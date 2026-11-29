@@ -946,7 +946,7 @@ The Pockels cell is linear in voltage (§91), the Kerr cell quadratic (§90; K i
 
 ### 9.4 Bleachable filter (saturable absorber)
 
-This is the very two-level system of Section 2.1: at high intensity the populations equalize and the filter becomes transparent (§89, item 6). For the code — one more equation for the density of absorbing molecules in the ground state N_g (out of a total density N_a, both in m⁻³) and a loss in the photon equation:
+The book calls it a two-level system that turns transparent when the light equalizes its populations (§89, item 6). The filters actually used are not quite that: a molecule (or a Cr⁴⁺ ion) lifted by the light drops within picoseconds to a level that does not absorb at the laser line and has no stimulated emission back down to the ground state, and stays there for τ_a. So the light empties the ground state almost completely, not just down to half, and the saturation intensity is hν/(σ_aτ_a), not the true two-level system's hν/(2σ_aτ_a). The equations below are this model. For the code: one more equation for the density of absorbing molecules in the ground state N_g (out of a total density N_a, both in m⁻³) and a loss in the photon equation:
 
 ```latex
 \frac{dN_g}{dt} = \frac{N_a - N_g}{\tau_a} - \frac{c}{n}\,\sigma_a N_g\,S, \qquad \gamma_a(t) = \sigma_a N_g(t)\,l_a, \qquad \alpha(I) = \frac{\alpha_0}{1 + I/I_{\text{sat},a}},\ \ I_{\text{sat},a} = \frac{h\nu}{\sigma_a\tau_a}
@@ -955,12 +955,14 @@ This is the very two-level system of Section 2.1: at high intensity the populati
 Here S is the photon density φ/V of Section 0, not the photon count φ: mixing them is off by the mode volume. In the rate equations' units (§11.2) the simulator uses the share a = N_g/N_a. The φ photons of the mode pass the filter at c·φ/(A_a·L_e) per unit area and time (they are spread along the optical length L_e, which already holds every element's n, so it is c, not c/n), and p = φ·p₁, p₁ the p of one photon (Bτ for four levels, 2Bτ for three). So
 
 ```latex
-\frac{da}{dt'} = \frac{\tau}{\tau_a}\,(1 - a) - b\,a\,p, \qquad b = \frac{\sigma_a c\,\tau}{A_a L_e\,p_1}, \qquad \frac{ds}{dt'} \mathrel{+}= -\frac{a\,(-\ln T_0)}{\gamma\,\varepsilon}
+\frac{da}{dt'} = \frac{\tau}{\tau_a}\,(1 - a) - b\,a\,p, \qquad b = \frac{\sigma_a c\,\tau}{A_a L_e\,p_1}, \qquad \frac{ds}{dt'} \mathrel{+}= -\frac{\big(a + r\,(1 - a)\big)(-\ln T_0)}{\gamma\,\varepsilon}
 ```
 
-with T₀ = e^{−σ_a N_a l_a} the filter's single-pass transmission when unbleached. Each photon absorbed bleaches one molecule, so the loss and the bleaching are one process (both are σ_a·c·φ·N_g·l_a/L_e photons per second). The simulator takes the filter's beam as wide as the mode in the medium, A_a = A.
+with T₀ = e^{−σ_a N_a l_a} the filter's single-pass transmission when unbleached. Each photon the ground state absorbs bleaches one molecule, so that loss and the bleaching are one process (both are σ_a·c·φ·N_g·l_a/L_e photons per second). For four levels with A_a = A, b is simply σ_a/σ (σ_a/2σ for three levels): the filter saturates σ_a/σ times as easily as the gain. The simulator takes the filter's beam as wide as the mode in the medium, A_a = A.
 
-Condition for it to work as a Q-switch: the absorber must saturate more easily than the gain medium, i.e. σ_a/A_a ≫ σ/A (A is the beam area in each element). Under continuous pumping the model by itself produces a train of pulses, as in the book: after each pulse the filter darkens again within τ_a, the inversion builds up, and everything repeats (the diode-pumped Nd:YAG of the simulator: a pulse every 300 µs).
+**Excited-state absorption.** The excited molecules absorb the laser light too, with a cross section σ_esa; the molecule lifted higher falls back to the same excited level within picoseconds, so this absorption bleaches nothing (a moves as before) but is a loss, r = σ_esa/σ_a times the unbleached one per molecule. Fully bleached, the filter still passes only T₀^r per pass, never 1. For Cr⁴⁺:YAG at 1.06 µm σ_a = 4.3×10⁻¹⁸ cm², σ_esa = 8.2×10⁻¹⁹ cm², τ_a = 3.4 µs (the values usually quoted together, after Burshtein et al. 1998; not checked against the printed paper), so r = 0.19: a T₀ = 0.5 plate bleached still passes 0.88. That is not small: for the flashlamp Nd:YAG behind T₀ = 0.5 it adds about as much loss again as the open cavity has, and the bleached cavity's loss, not the open one's, sets §4.3's pulse (`bench.giantPulse` uses it: threshold, τ_c and γ all times k = 1 + r·(−ln T₀)/γ). For the dye (cryptocyanine) the simulator models none (r = 0). A filter with r ≥ 1 would never bleach; the engine refuses it.
+
+Condition for it to work as a Q-switch: the absorber must saturate more easily than the gain medium, i.e. σ_a/A_a ≫ σ/A (A is the beam area in each element). Under continuous pumping the model by itself produces a train of pulses, as in the book: after each pulse the filter darkens again within τ_a, the inversion builds up, and everything repeats (the diode-pumped Nd:YAG of the simulator: a pulse of 1.5 kW every 276 µs, 300 µs and 2.6 kW before Cr:YAG's excited-state absorption was added).
 
 ### 9.5 Rotating prism
 

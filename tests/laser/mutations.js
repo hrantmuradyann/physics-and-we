@@ -1302,8 +1302,8 @@ const MUTATIONS = [
   },
   {
     file: "data/labs.json",
-    find: "\"title\": { \"hy\": \"Լազեր\", \"en\": \"Laser\" }",
-    replace: "\"title\": { \"hy\": \"\",",
+    find: "\"title\": { \"hy\": \"\u053c\u0561\u0566\u0565\u0580\", \"en\": \"Laser\" }",
+    replace: "\"title\": { \"hy\": \"\", \"en\": \"Laser\" }",
     why: "the banner's title with no Armenian"
   },
   {
@@ -1509,9 +1509,9 @@ const MUTATIONS = [
   /* ---------- stage 6: format.js ---------- */
   {
     file: "js/laser/ui/format.js",
-    find: "var chosen = prefixOf(rounded);",
-    replace: "var chosen = prefixOf(size);",
-    why: "the prefix chosen before rounding: 999.96 W written as 1000 W"
+    find: "var power = 3 * Math.floor(Math.floor(Math.log10(rounded) + 1e-12) / 3);",
+    replace: "var power = 3 * Math.floor(Math.floor(Math.log10(size) + 1e-12) / 3);",
+    why: "the power of ten chosen before rounding: 999.96 W written as 1000 W"
   },
   {
     file: "js/laser/ui/format.js",
@@ -2305,14 +2305,14 @@ const MUTATIONS = [
   },
   {
     file: "data/laser.json",
-    find: "\"button\": { \"hy\": \"Խորանալ լազերի ֆիզիկայի մեջ\",",
-    replace: "\"button\": { \"hy\": \"\",",
-    why: "the theory button without its Armenian words"
+    find: "\"title\": { \"hy\": \"\u053b\u0576\u0579\u057a\u0565\u057d \u0567 \u0561\u0577\u056d\u0561\u057f\u0578\u0582\u0574 \u056c\u0561\u0566\u0565\u0580\u0568\", \"en\": \"How a laser works\" },",
+    replace: "\"title\": { \"hy\": \"\", \"en\": \"How a laser works\" },",
+    why: "the last section's title (the way to the laser book) without its Armenian words"
   },
   {
     file: "data/laser.json",
-    find: "  \"photons\": {",
-    replace: "  \"photon\": {",
+    find: "\n  \"photons\": {",
+    replace: "\n  \"photon\": {",
     why: "the photon picture's words under another name"
   },
   {
@@ -3147,9 +3147,9 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/page.js",
-    find: "return { unit: \"mA\", factor: 1000 };",
-    replace: "return { unit: \"mA\", factor: 1 };",
-    why: "a current shown as mA but typed and read in A"
+    find: "return { unit: F.unit(-3, \"A\"), factor: 1000 };",
+    replace: "return { unit: F.unit(-3, \"A\"), factor: 1 };",
+    why: "a current shown as 10\u207b\u00b3 A but typed and read in A"
   },
   {
     file: "js/laser/page.js",
@@ -3758,7 +3758,7 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/engine/qswitch.js",
-    find: "rates[1] - depth * a / eps,",
+    find: "rates[1] - depth * (a + residual * (1 - a)) / eps,",
     replace: "rates[1] - depth / eps,",
     why: "the filter's loss not bleached by the light"
   },
@@ -3776,14 +3776,14 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/engine/qswitch.js",
-    find: "\"cr-yag\": Object.freeze({ sigma: 4.3e-18 * cm2, tau: 3.4 * us }),",
-    replace: "\"cr-yag\": Object.freeze({ sigma: 4.3e-18 * cm2, tau: 3.4 * 1e-3 }),",
+    find: "\"cr-yag\": Object.freeze({ sigma: 4.3e-18 * cm2, sigmaExcited: 8.2e-19 * cm2, tau: 3.4 * us }),",
+    replace: "\"cr-yag\": Object.freeze({ sigma: 4.3e-18 * cm2, sigmaExcited: 8.2e-19 * cm2, tau: 3.4 * 1e-3 }),",
     why: "Cr⁴⁺:YAG recovering in 3.4 ms instead of µs"
   },
   {
     file: "js/laser/engine/qswitch.js",
-    find: "\"cryptocyanine\": Object.freeze({ sigma: 8e-16 * cm2, tau: 22 * ps })",
-    replace: "\"cryptocyanine\": Object.freeze({ sigma: 8e-18 * cm2, tau: 22 * ps })",
+    find: "\"cryptocyanine\": Object.freeze({ sigma: 8e-16 * cm2, sigmaExcited: 0, tau: 22 * ps })",
+    replace: "\"cryptocyanine\": Object.freeze({ sigma: 8e-18 * cm2, sigmaExcited: 0, tau: 22 * ps })",
     why: "cryptocyanine's cross section 100 times too small"
   },
   {
@@ -3986,8 +3986,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/engine/bench.js",
-    find: "return sim.absorber * closedExtra(config, gamma);",
-    replace: "return closedExtra(config, gamma);",
+    find: "if (config.qSwitch === \"absorber\") return filterExtra(config, sim.absorber, gamma);",
+    replace: "if (config.qSwitch === \"absorber\") return filterExtra(config, 1, gamma);",
     why: "lossNow ignoring how far the filter is bleached"
   },
   {
@@ -4010,8 +4010,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/engine/bench.js",
-    find: "var x = sim.N / d.N_c;",
-    replace: "var x = sim.N / d.N_c + 1;",
+    find: "var x = sim.N / (k * d.N_c);",
+    replace: "var x = sim.N / (k * d.N_c) + 1;",
     why: "the giant pulse's x one too high"
   },
   {
@@ -4028,8 +4028,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/engine/qswitch.js",
-    find: "\"cryptocyanine\": Object.freeze({ sigma: 8e-16 * cm2, tau: 22 * ps })",
-    replace: "\"cryptocyanine\": ({ sigma: 8e-16 * cm2, tau: 22 * ps })",
+    find: "\"cryptocyanine\": Object.freeze({ sigma: 8e-16 * cm2, sigmaExcited: 0, tau: 22 * ps })",
+    replace: "\"cryptocyanine\": ({ sigma: 8e-16 * cm2, sigmaExcited: 0, tau: 22 * ps })",
     why: "one filter not frozen"
   },
   {
@@ -4125,14 +4125,14 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/engine/bench.js",
-    find: "    var open = d.lossClosed > 1 ? clampShare((d.lossClosed - loss) / (d.lossClosed - 1)) : 1;",
-    replace: "    var open = d.lossClosed > 1 ? clampShare((loss - 1) / (d.lossClosed - 1)) : 1;",
+    find: "    var open = d.lossClosed > d.lossBleached ? clampShare((d.lossClosed - loss) / (d.lossClosed - d.lossBleached)) : 1;",
+    replace: "    var open = d.lossClosed > d.lossBleached ? clampShare((loss - d.lossBleached) / (d.lossClosed - d.lossBleached)) : 1;",
     why: "how open the switch is turned upside down (1 closed, 0 open)"
   },
   {
     file: "js/laser/engine/bench.js",
-    find: "    var open = d.lossClosed > 1 ? clampShare((d.lossClosed - loss) / (d.lossClosed - 1)) : 1;",
-    replace: "    var open = clampShare((d.lossClosed - loss) / (d.lossClosed - 1));",
+    find: "    var open = d.lossClosed > d.lossBleached ? clampShare((d.lossClosed - loss) / (d.lossClosed - d.lossBleached)) : 1;",
+    replace: "    var open = clampShare((d.lossClosed - loss) / (d.lossClosed - d.lossBleached));",
     why: "a filter that holds nothing back: open as 0/0"
   },
   {
@@ -5693,8 +5693,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/ui/draw-atoms.js",
-    find: "      partner: { name: \"He\", term: \"2¹S\" }",
-    replace: "      partner: null",
+    find: "partner: { name: \"He\", term: \"2\u00b9S\", eV: 20.62 },",
+    replace: "partner: null,",
     why: "He-Ne without its helium"
   },
   {
@@ -5940,20 +5940,20 @@ const MUTATIONS = [
   },
   {
     file: "data/site.json",
-    find: "\"moreSimply\": { \"hy\": \"Ավելի պարզ\", \"en\": \"More simply\" },",
-    replace: "\"moreSimply\": { \"hy\": \"Ավելի պարզ\" },",
+    find: "\"moreSimply\": { \"hy\": \"\u0531\u057e\u0565\u056c\u056b \u057a\u0561\u0580\u0566\", \"en\": \"More simply\", \"ru\": \"\u041f\u0440\u043e\u0449\u0435\" },",
+    replace: "\"moreSimply\": { \"hy\": \"\u0531\u057e\u0565\u056c\u056b \u057a\u0561\u0580\u0566\", \"ru\": \"\u041f\u0440\u043e\u0449\u0435\" },",
     why: "the 'more simply' button without its English word"
   },
   {
     file: "data/laser-study.json",
-    find: "That something is called the pump.\"",
-    replace: "That something is called the pump, $P$.\"",
+    find: "Light comes in tiny pieces called photons.",
+    replace: "Light comes in tiny pieces called photons, $N$.",
     why: "a formula in the simple retelling"
   },
   {
     file: "data/laser-study.json",
-    find: "state is called a population inversion.\\n\\nIt never",
-    replace: "state is called a [population inversion](https://en.wikipedia.org/wiki/Population_inversion).\\n\\nIt never",
+    find: "An atom can absorb a photon and keep its energy",
+    replace: "An atom can [absorb](https://en.wikipedia.org/wiki/Absorption_%28electromagnetic_radiation%29) a photon and keep its energy",
     why: "a link that takes the beginner out of the simple box"
   },
 
@@ -6010,8 +6010,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser-study.js",
-    find: "    numberBook(latest, event.detail.data);\n",
-    replace: "",
+    find: "    numberBook(latest, book);\n    if (plain === null)",
+    replace: "    if (plain === null)",
     why: "the chapters never numbered"
   },
   {
@@ -6125,8 +6125,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser-study.js",
-    find: "        remove(todo);\n        return;",
-    replace: "        return;",
+    find: "        remove(todo);\n        // Its section puts",
+    replace: "        // Its section puts",
     why: "a picture that has arrived still shows the box saying what it should show"
   },
   {
@@ -6149,9 +6149,9 @@ const MUTATIONS = [
   },
   {
     file: "sections/laser-study.html",
-    find: " loading=\"lazy\"",
-    replace: "",
-    why: "every visitor downloads all the book's pictures in the background"
+    find: " loading=\"lazy\" data-study-image",
+    replace: " data-study-image",
+    why: "every visitor downloads all the book's first pictures in the background"
   },
   {
     file: "sections/laser-study.html",
@@ -6161,8 +6161,8 @@ const MUTATIONS = [
   },
   {
     file: "data/laser-study.json",
-    find: "\"image\": \"\",\n            \"alt\": {\n              \"hy\": \"Լույսը գնում-գալիս է",
-    replace: "\"image\": \"images/study/Mirrors.png\",\n            \"alt\": {\n              \"hy\": \"Լույսը գնում-գալիս է",
+    find: "\"image\": \"images/theory/1.2.png\"",
+    replace: "\"image\": \"images/theory/1.2.jpeg\"",
     why: "a picture's file that does not exist"
   },
 
@@ -6345,8 +6345,8 @@ const MUTATIONS = [
   },
   {
     file: "data/laser-study.json",
-    find: "A race began.",
-    replace: "A race began (www.laserfest.org).",
+    find: "proposes a solid-state maser pumped through a third level.",
+    replace: "proposes a solid-state maser pumped through a third level (www.nobelprize.org).",
     why: "an address written out in the text"
   },
   {
@@ -6842,6 +6842,84 @@ const MUTATIONS = [
     find: "\"stepOf\": { \"hy\": \"Քայլ {n}՝ {total}-ից\", \"en\": \"Step {n} of {total}\" },",
     replace: "\"stepOf\": { \"hy\": \"Քայլ {n}՝ {total}-ից\", \"en\": \"\" },",
     why: "a word of the tour missing in one language"
+  },
+  {
+    file: "js/laser/engine/qswitch.js",
+    find: "depth * (a + residual * (1 - a)) / eps",
+    replace: "depth * a / eps",
+    why: "Cr:YAG's excited-state absorption left out of the filter's loss"
+  },
+  {
+    file: "js/laser/engine/qswitch.js",
+    find: "depth * (a + residual * (1 - a)) / eps",
+    replace: "depth * (a + residual * a) / eps",
+    why: "the excited-state loss carried by the ground state instead of the excited one"
+  },
+  {
+    file: "js/laser/engine/qswitch.js",
+    find: "    if (residual === 1) {",
+    replace: "    if (residual > 1) {",
+    why: "an excited state as absorbing as the ground state allowed: a filter that never bleaches"
+  },
+  {
+    file: "js/laser/engine/qswitch.js",
+    find: "sigmaExcited: 8.2e-19 * cm2",
+    replace: "sigmaExcited: 8.2e-20 * cm2",
+    why: "Cr:YAG's \u03c3_esa ten times too small"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "    return filter.sigmaExcited / filter.sigma;",
+    replace: "    return filter.sigma / filter.sigmaExcited;",
+    why: "r upside down, \u03c3_a/\u03c3_esa"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "        residual: residualOf(config)\n",
+    replace: "        residual: 0\n",
+    why: "the run ignoring the excited-state absorption that lossNow shows"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "return config.qSwitch === \"absorber\" ? 1 + filterExtra(config, 0, gamma) : 1;",
+    replace: "return 1;",
+    why: "lossBleached always the open cavity's"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "      tau_c: d.tau_c / k,",
+    replace: "      tau_c: d.tau_c,",
+    why: "the bleached cavity's photon lifetime not shortened by its loss"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "      N_p: k * d.N_c,",
+    replace: "      N_p: d.N_c,",
+    why: "the bleached cavity's threshold inversion taken as the open one's"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "      gamma: k * d.gamma,",
+    replace: "      gamma: d.gamma,",
+    why: "the bleached cavity's loss taken as the open one's in \u00a74.3's share out"
+  },
+  {
+    file: "js/laser/engine/bench.js",
+    find: "return (a + residualOf(config) * (1 - a)) * closedExtra(config, gamma);",
+    replace: "return (a + residualOf(config) * a) * closedExtra(config, gamma);",
+    why: "the readouts' excited-state loss carried by the unbleached share"
+  },
+  {
+    file: "js/laser/engine/qswitch.js",
+    find: "    if (filter.sigmaExcited === filter.sigma) {",
+    replace: "    if (filter.sigmaExcited > filter.sigma) {",
+    why: "a filter whose excited state absorbs as much as its ground state let through"
+  },
+  {
+    file: "sections/laser-study.html",
+    find: " loading=\"lazy\" data-image=\"image\"",
+    replace: " data-image=\"image\"",
+    why: "every visitor downloads all the book's further pictures in the background"
   },
 ];
 

@@ -408,14 +408,19 @@ test("the loss now and §4.3's pulse, as the filter holds the light back and ble
   page.clock = 1000;
   browser.runFrame(page.clock);
   runFrames(page, 2);
-  // Over the open cavity's threshold, under the dark filter's: the
-  // prediction is written as the run goes.
-  while (last(seen.after).t < 100e-6) runFrames(page, 10);
+  // Over the bleached filter's threshold (lossBleached·N_c: Cr:YAG's excited
+  // molecules still absorb), under the dark filter's: the prediction is
+  // written as the run goes.
+  // (At most 250 µs: the first pulse comes at about 320 µs.)
+  while (last(seen.after).N < 1.05 * d.lossBleached * d.N_c && last(seen.after).t < 250e-6) runFrames(page, 10);
+  assert.ok(last(seen.after).N >= 1.05 * d.lossBleached * d.N_c, "over the bleached threshold before the first pulse");
+  runFrames(page, 12);                                // live readouts: every 0.1 s
+  assert.ok(last(seen.after).t < 280e-6, "still before the first pulse");
   assert.notEqual(section.readouts.giant.textContent, "—", "the prediction, live");
   section.play.fire("click");                         // paused: every readout written
   const sim = last(seen.after);
   const pulse = B(page).giantPulse({ sim, config });
-  assert.ok(pulse !== null, "above the open threshold behind the dark filter");
+  assert.ok(pulse !== null, "above the bleached threshold behind the dark filter");
   assert.equal(section.readouts.giant.textContent,
     F(page).si(pulse.energy, "J") + " · " + F(page).si(pulse.peakPower, "W") + " · " + F(page).si(pulse.width, "s"));
   assert.equal(section.readouts.lossNow.textContent, F(page).number(B(page).switchNow({ sim, config }).loss) + NB + "×");
@@ -430,7 +435,7 @@ test("the loss now and §4.3's pulse, as the filter holds the light back and ble
   assert.ok(top > 1000, "a giant pulse: " + top + " W");
 });
 
-test("§4.3's pulse is shown only from 1 % over the open threshold, where the engine gives one: just above it, the formula's pulse lasts for ever", () => {
+test("§4.3's pulse is shown only from 1 % over the threshold of the switch opened as far as it goes, where the engine gives one: just above it, the formula's pulse lasts for ever", () => {
   // The run is made to end at a chosen inversion (N), so the readout can
   // be checked on either side of the cutoff.
   let forced = null;
@@ -455,9 +460,11 @@ test("§4.3's pulse is shown only from 1 % over the open threshold, where the en
   const { section } = page;
   choose(section, "nd-yag", "diode", "absorber");
   const config = configNow(page);
-  const N_c = B(page).derive(config).N_c;
+  // The bleached filter's threshold: lossBleached·N_c (§9.4).
+  const derived = B(page).derive(config);
+  const N_th = derived.lossBleached * derived.N_c;
   for (const [x, shown] of [[1.005, false], [1.02, true], [1.0000001, false], [3, true]]) {
-    forced = x * N_c;
+    forced = x * N_th;
     runFrames(page, 3);
     section.play.fire("click");                       // paused: every readout written
     // The engine predicts no pulse below 1 % over threshold (bench.js,
@@ -586,11 +593,14 @@ test("every bench with the filter through a whole flash (or 600 µs of its diode
   // runs out of steps in 2 frames of its pulse: too few for the note,
   // which needs a quarter of a second's frames. (Stage 10a: Nd:glass's
   // flat mirrors lose 7.9×10⁻⁴ per pass, §7.7; its pulse was 2.825×10⁷ W.
-  // Stage 13g: the diode Nd:glass got the filter, measured the same way.)
+  // Stage 13g: the diode Nd:glass got the filter, measured the same way.
+  // 2026-11-29: Cr:YAG's excited-state absorption, §9.4, measured again:
+  // its four benches' pulses fell to 0.59–0.64 of 2.816×10⁷, 7.275×10⁶,
+  // 2.573×10³ and 567.92 W; ruby's dye, with none, is unchanged.)
   const cases = [
-    ["ruby", "flashlamp", 1500, 2.097e8], ["nd-glass", "flashlamp", 955, 2.816e7],
-    ["nd-yag", "flashlamp", 871, 7.275e6], ["nd-yag", "diode", 562, 2.573e3],
-    ["nd-glass", "diode", 554, 567.92]
+    ["ruby", "flashlamp", 1500, 2.097e8], ["nd-glass", "flashlamp", 813, 1.7364e7],
+    ["nd-yag", "flashlamp", 750, 4.0212e6], ["nd-yag", "diode", 499, 1514.8],
+    ["nd-glass", "diode", 580, 362.87]
   ];
   const page = built("en", { watch: true, show: ["bench"] });
   const { browser, section, seen } = page;
