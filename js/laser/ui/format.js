@@ -125,7 +125,8 @@
     var places = digits || 3;
     var size = Math.abs(value);
     if (size === 0) return "0" + NO_BREAK + unit;
-    // The prefix is chosen after rounding, so 999.96 W becomes 1.00 kW.
+    // The power of ten is chosen after rounding, so 999.96 W becomes
+    // 1.00 × 10³ W, not 1000 W.
     var rounded = Number(size.toPrecision(places));
     // Below the smallest prefix the number tells a visitor nothing more,
     // and toFixed() could not write it past 10⁻¹⁰⁰ (before the seed floor

@@ -1302,8 +1302,8 @@ const MUTATIONS = [
   },
   {
     file: "data/labs.json",
-    find: "\"title\": { \"hy\": \"Լազեր\", \"en\": \"Laser\" }",
-    replace: "\"title\": { \"hy\": \"\",",
+    find: "\"title\": { \"hy\": \"\u053c\u0561\u0566\u0565\u0580\", \"en\": \"Laser\" }",
+    replace: "\"title\": { \"hy\": \"\", \"en\": \"Laser\" }",
     why: "the banner's title with no Armenian"
   },
   {
@@ -1509,9 +1509,9 @@ const MUTATIONS = [
   /* ---------- stage 6: format.js ---------- */
   {
     file: "js/laser/ui/format.js",
-    find: "var chosen = prefixOf(rounded);",
-    replace: "var chosen = prefixOf(size);",
-    why: "the prefix chosen before rounding: 999.96 W written as 1000 W"
+    find: "var power = 3 * Math.floor(Math.floor(Math.log10(rounded) + 1e-12) / 3);",
+    replace: "var power = 3 * Math.floor(Math.floor(Math.log10(size) + 1e-12) / 3);",
+    why: "the power of ten chosen before rounding: 999.96 W written as 1000 W"
   },
   {
     file: "js/laser/ui/format.js",
@@ -2305,14 +2305,14 @@ const MUTATIONS = [
   },
   {
     file: "data/laser.json",
-    find: "\"button\": { \"hy\": \"Խորանալ լազերի ֆիզիկայի մեջ\",",
-    replace: "\"button\": { \"hy\": \"\",",
-    why: "the theory button without its Armenian words"
+    find: "\"title\": { \"hy\": \"\u053b\u0576\u0579\u057a\u0565\u057d \u0567 \u0561\u0577\u056d\u0561\u057f\u0578\u0582\u0574 \u056c\u0561\u0566\u0565\u0580\u0568\", \"en\": \"How a laser works\" },",
+    replace: "\"title\": { \"hy\": \"\", \"en\": \"How a laser works\" },",
+    why: "the last section's title (the way to the laser book) without its Armenian words"
   },
   {
     file: "data/laser.json",
-    find: "  \"photons\": {",
-    replace: "  \"photon\": {",
+    find: "\n  \"photons\": {",
+    replace: "\n  \"photon\": {",
     why: "the photon picture's words under another name"
   },
   {
@@ -3147,9 +3147,9 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/page.js",
-    find: "return { unit: \"mA\", factor: 1000 };",
-    replace: "return { unit: \"mA\", factor: 1 };",
-    why: "a current shown as mA but typed and read in A"
+    find: "return { unit: F.unit(-3, \"A\"), factor: 1000 };",
+    replace: "return { unit: F.unit(-3, \"A\"), factor: 1 };",
+    why: "a current shown as 10\u207b\u00b3 A but typed and read in A"
   },
   {
     file: "js/laser/page.js",
@@ -5693,8 +5693,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser/ui/draw-atoms.js",
-    find: "      partner: { name: \"He\", term: \"2¹S\" }",
-    replace: "      partner: null",
+    find: "partner: { name: \"He\", term: \"2\u00b9S\", eV: 20.62 },",
+    replace: "partner: null,",
     why: "He-Ne without its helium"
   },
   {
@@ -5940,20 +5940,20 @@ const MUTATIONS = [
   },
   {
     file: "data/site.json",
-    find: "\"moreSimply\": { \"hy\": \"Ավելի պարզ\", \"en\": \"More simply\" },",
-    replace: "\"moreSimply\": { \"hy\": \"Ավելի պարզ\" },",
+    find: "\"moreSimply\": { \"hy\": \"\u0531\u057e\u0565\u056c\u056b \u057a\u0561\u0580\u0566\", \"en\": \"More simply\", \"ru\": \"\u041f\u0440\u043e\u0449\u0435\" },",
+    replace: "\"moreSimply\": { \"hy\": \"\u0531\u057e\u0565\u056c\u056b \u057a\u0561\u0580\u0566\", \"ru\": \"\u041f\u0440\u043e\u0449\u0435\" },",
     why: "the 'more simply' button without its English word"
   },
   {
     file: "data/laser-study.json",
-    find: "That something is called the pump.\"",
-    replace: "That something is called the pump, $P$.\"",
+    find: "Light comes in tiny pieces called photons.",
+    replace: "Light comes in tiny pieces called photons, $N$.",
     why: "a formula in the simple retelling"
   },
   {
     file: "data/laser-study.json",
-    find: "state is called a population inversion.\\n\\nIt never",
-    replace: "state is called a [population inversion](https://en.wikipedia.org/wiki/Population_inversion).\\n\\nIt never",
+    find: "An atom can absorb a photon and keep its energy",
+    replace: "An atom can [absorb](https://en.wikipedia.org/wiki/Absorption_%28electromagnetic_radiation%29) a photon and keep its energy",
     why: "a link that takes the beginner out of the simple box"
   },
 
@@ -6010,8 +6010,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser-study.js",
-    find: "    numberBook(latest, event.detail.data);\n",
-    replace: "",
+    find: "    numberBook(latest, book);\n    if (plain === null)",
+    replace: "    if (plain === null)",
     why: "the chapters never numbered"
   },
   {
@@ -6125,8 +6125,8 @@ const MUTATIONS = [
   },
   {
     file: "js/laser-study.js",
-    find: "        remove(todo);\n        return;",
-    replace: "        return;",
+    find: "        remove(todo);\n        // Its section puts",
+    replace: "        // Its section puts",
     why: "a picture that has arrived still shows the box saying what it should show"
   },
   {
@@ -6149,9 +6149,9 @@ const MUTATIONS = [
   },
   {
     file: "sections/laser-study.html",
-    find: " loading=\"lazy\"",
-    replace: "",
-    why: "every visitor downloads all the book's pictures in the background"
+    find: " loading=\"lazy\" data-study-image",
+    replace: " data-study-image",
+    why: "every visitor downloads all the book's first pictures in the background"
   },
   {
     file: "sections/laser-study.html",
@@ -6161,8 +6161,8 @@ const MUTATIONS = [
   },
   {
     file: "data/laser-study.json",
-    find: "\"image\": \"\",\n            \"alt\": {\n              \"hy\": \"Լույսը գնում-գալիս է",
-    replace: "\"image\": \"images/study/Mirrors.png\",\n            \"alt\": {\n              \"hy\": \"Լույսը գնում-գալիս է",
+    find: "\"image\": \"images/theory/1.2.png\"",
+    replace: "\"image\": \"images/theory/1.2.jpeg\"",
     why: "a picture's file that does not exist"
   },
 
@@ -6345,8 +6345,8 @@ const MUTATIONS = [
   },
   {
     file: "data/laser-study.json",
-    find: "A race began.",
-    replace: "A race began (www.laserfest.org).",
+    find: "proposes a solid-state maser pumped through a third level.",
+    replace: "proposes a solid-state maser pumped through a third level (www.nobelprize.org).",
     why: "an address written out in the text"
   },
   {
@@ -6914,6 +6914,12 @@ const MUTATIONS = [
     find: "    if (filter.sigmaExcited === filter.sigma) {",
     replace: "    if (filter.sigmaExcited > filter.sigma) {",
     why: "a filter whose excited state absorbs as much as its ground state let through"
+  },
+  {
+    file: "sections/laser-study.html",
+    find: " loading=\"lazy\" data-image=\"image\"",
+    replace: " data-image=\"image\"",
+    why: "every visitor downloads all the book's further pictures in the background"
   },
 ];
 

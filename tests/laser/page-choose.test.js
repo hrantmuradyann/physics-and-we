@@ -103,6 +103,33 @@ test("the medium dropdown: the media in their groups, named in the visitor's lan
   }
 });
 
+test("a medium in a group that the bench cannot run yet is listed greyed out, marked \"(coming later)\"", () => {
+  // None is like that now (owner, 2026-11-21), so the bench is made to
+  // have no pumps for one grouped medium, as CaF₂:Dy and the diode laser
+  // once had none.
+  const later = "co2";
+  assert.ok(GROUPS.some(([, media]) => media.includes(later)), later + " is in a group");
+  for (const lang of ["hy", "en"]) {
+    const page = built(lang, {
+      reducedMotion: true,
+      prepare(browser) {
+        const real = browser.window.LaserEngine;
+        browser.window.LaserEngine = Object.assign({}, real, {
+          bench: Object.assign({}, real.bench, {
+            pumpsFor(medium) { return medium === later ? [] : real.bench.pumpsFor(medium); }
+          })
+        });
+      }
+    });
+    const options = optionsOf(page.section.choose.medium);
+    const shown = options.find((option) => option.value === later);
+    assert.ok(shown, lang + ": " + later + " listed");
+    assert.deepEqual(shown, { value: later, text: WORDS.media[later][lang] + " (" + WORDS.choose.later[lang] + ")", disabled: true }, lang);
+    assert.deepEqual(options.filter((option) => option.disabled).map((option) => option.value), [later], lang + ": only " + later);
+    assert.equal(options.find((option) => option.value === "he-ne").text, WORDS.media["he-ne"][lang], lang + ": the others as they are");
+  }
+});
+
 test("the pump dropdown: the chosen medium's pumps, named; it follows the medium", () => {
   const page = built("en", { reducedMotion: true });
   const { section } = page;

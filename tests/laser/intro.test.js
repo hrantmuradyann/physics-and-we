@@ -401,7 +401,7 @@ test("step 7 runs atom by atom: the candle lifts some, photons are swallowed; th
     const s = step.start(env(0));
     step.set(s, "pump", pump);
     step.set(s, "bright", bright);
-    const seen = { up: 0, sumUp: 0, frames: 0, light: 0, twin: 0, taken: 0, pumped: 0 };
+    const seen = { up: 0, sumUp: 0, frames: 0, light: 0, twin: 0, taken: 0, pumped: 0, leaving: 0 };
     for (let time = 0; time < seconds; time += 1 / 30) {
       step.update(s, 1 / 30, env(time));
       const up = s.up.filter(Boolean).length;
@@ -409,6 +409,7 @@ test("step 7 runs atom by atom: the candle lifts some, photons are swallowed; th
       seen.sumUp += up;
       seen.frames += 1;
       seen.light = Math.max(seen.light, s.light);
+      seen.leaving = Math.max(seen.leaving, s.leaving.length);
       // the sparks made in this frame (they have aged one frame since)
       for (const k of s.sparks) if (k.age <= 1 / 30 + 1e-9) seen[k.kind] += 1;
     }
@@ -424,6 +425,7 @@ test("step 7 runs atom by atom: the candle lifts some, photons are swallowed; th
   assert.ok(lamp.twin > 20, "the lamp's atoms give twins: " + lamp.twin);
   assert.ok(lamp.taken > 0, "and photons lift some atoms: " + lamp.taken);
   assert.ok(lamp.light >= P.BEAM_SHOWN, "a beam: " + lamp.light);
+  assert.ok(lamp.leaving > 0, "and some of it leaves through the right mirror (LETS_OUT): " + lamp.leaving);
 });
 test("the progress bar fills the current step's segment as it plays", () => {
   const t = setup();
