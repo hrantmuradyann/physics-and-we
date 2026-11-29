@@ -397,14 +397,39 @@ test("lossNow, the prism: lined up at opensAt and again every turn, turned away 
   assertClose(B.lossNow({ sim: simAt(cfg, 1e-3, { opensAt: null }), config: cfg }), d.lossClosed, 1e-12, "not fired");
 });
 
-test("lossNow, the filter: its depth times the share still unbleached", () => {
+test("lossNow, the filter: its depth times the share still unbleached, plus Cr:YAG's excited-state absorption", () => {
   const cfg = bench("nd-yag", "diode", "absorber");
   const d = B.derive(cfg);
   const depth = -Math.log(0.95) / d.gamma;
+  const r = Q.ABSORBERS["cr-yag"].sigmaExcited / Q.ABSORBERS["cr-yag"].sigma;
   assertClose(B.lossNow({ sim: B.start(cfg), config: cfg }), 1 + depth, 1e-12);
   assertClose(d.lossClosed, 1 + depth, 1e-12);
-  assertClose(B.lossNow({ sim: simAt(cfg, 0, { absorber: 0.25 }), config: cfg }), 1 + 0.25 * depth, 1e-12);
-  assert.equal(B.lossNow({ sim: simAt(cfg, 0, { absorber: 0 }), config: cfg }), 1);
+  assertClose(B.lossNow({ sim: simAt(cfg, 0, { absorber: 0.25 }), config: cfg }), 1 + depth * (0.25 + r * 0.75), 1e-12);
+  // Fully bleached, Cr⁴⁺:YAG still passes only T₀^r per pass (§9.4).
+  assertClose(B.lossNow({ sim: simAt(cfg, 0, { absorber: 0 }), config: cfg }), 1 + r * depth, 1e-12);
+  assertClose(Math.exp(-(B.lossNow({ sim: simAt(cfg, 0, { absorber: 0 }), config: cfg }) - 1) * d.gamma),
+    Math.pow(0.95, r), 1e-12, "T₀^r");
+  // Ruby's dye has none modelled: bleached, the open cavity's loss.
+  const ruby = bench("ruby", "flashlamp", "absorber");
+  assert.equal(B.lossNow({ sim: simAt(ruby, 0, { absorber: 0 }), config: ruby }), 1);
+});
+
+test("derive: lossBleached, the loss with the switch as open as it gets: 1 + r·(lossClosed − 1) for a filter, 1 for a shutter", () => {
+  for (const medium of FLASH_BENCHES) {
+    assert.equal(B.derive(bench(medium, "flashlamp", "none")).lossBleached, null, medium + " none");
+    for (const kind of ["cell", "prism"]) {
+      assert.equal(B.derive(bench(medium, "flashlamp", kind)).lossBleached, 1, medium + " " + kind);
+    }
+    const cfg = bench(medium, "flashlamp", "absorber");
+    const d = B.derive(cfg);
+    const filter = Q.ABSORBERS[cfg.absorber];
+    assertClose(d.lossBleached, 1 + (filter.sigmaExcited / filter.sigma) * (d.lossClosed - 1), 1e-12, medium + " filter");
+  }
+  // The flashlamp Nd:YAG behind Cr:YAG at T₀ = 0.5: bleached, it still
+  // loses about as much again as the open cavity (r·(−ln 0.5)/γ ≈ 1.04).
+  const d = B.derive(bench("nd-yag", "flashlamp", "absorber"));
+  assert.ok(d.lossBleached > 1.9 && d.lossBleached < 2.2, "Nd:YAG T₀ = 0.5: " + d.lossBleached);
+  assertClose(B.derive(bench("ruby", "flashlamp", "absorber")).lossBleached, 1, 1e-15);
 });
 
 /* ---------- the page's view of the switch (stage 8b) ---------- */
@@ -471,8 +496,12 @@ test("switchNow: the filter is as open as it is bleached; one that holds nothing
   assertClose(recovered.loss, d.lossClosed, 1e-12);
   const quarter = B.switchNow({ sim: simAt(filter, 0, { absorber: 0.25 }), config: filter });
   assertClose(quarter.open, 0.75, 1e-12, "a quarter unbleached");
-  assertClose(quarter.loss, 1 + 0.25 * (d.lossClosed - 1), 1e-12);
-  assert.equal(B.switchNow({ sim: simAt(filter, 0, { absorber: 0 }), config: filter }).open, 1, "bleached");
+  assertClose(quarter.loss, B.lossNow({ sim: simAt(filter, 0, { absorber: 0.25 }), config: filter }), 1e-12);
+  // Bleached it is as open as it gets, though Cr:YAG still loses a little.
+  const bleached = B.switchNow({ sim: simAt(filter, 0, { absorber: 0 }), config: filter });
+  assertClose(bleached.open, 1, 1e-12, "bleached");
+  assertClose(bleached.loss, d.lossBleached, 1e-12);
+  assert.ok(bleached.loss > 1);
   // A filter that lets everything through holds nothing back: open, not 0/0.
   const clear = bench("nd-yag", "diode", "absorber", { absorberT0: 1 });
   assert.equal(JSON.stringify(B.switchNow({ sim: B.start(clear), config: clear })), JSON.stringify({ loss: 1, open: 1 }));
@@ -611,6 +640,32 @@ test("giantPulse({ sim, config }): §4.3 with the inversion of sim; null at or b
   assert.ok(B.giantPulse({ sim: simAt(none, 0, { N: 2 * d.N_c }), config: none }).energy > 0);
   const two = bench("two-level", "flashlamp", "none");
   assert.equal(B.giantPulse({ sim: simAt(two, 0, { N: 0 }), config: two }), null);
+});
+
+test("giantPulse behind the filter: §4.3 for the bleached cavity, whose loss is lossBleached times the open one's", () => {
+  for (const [medium, pump] of [["nd-yag", "flashlamp"], ["nd-yag", "diode"], ["ruby", "flashlamp"]]) {
+    const cfg = bench(medium, pump, "absorber");
+    const d = B.derive(cfg);
+    const k = d.lossBleached;
+    const N = 4 * k * d.N_c;
+    const pulse = B.giantPulse(deepFreeze({ sim: simAt(cfg, 0, { N }), config: cfg }));
+    const expected = Q.giantPulse({
+      x: 4, N_p: k * d.N_c, V_a: cfg.area * cfg.l_g, nu: E.media.get(medium).nu, tau_c: d.tau_c / k,
+      gamma: k * d.gamma, gammaOut: -Math.log(cfg.refl2), scheme: d.scheme
+    });
+    for (const key of ["eta_E", "energy", "peakPower", "width"]) {
+      assertClose(pulse[key], expected[key], 1e-12, medium + " " + pump + " " + key);
+    }
+    // Under the bleached cavity's threshold there is no pulse to predict.
+    assert.equal(B.giantPulse({ sim: simAt(cfg, 0, { N: 1.005 * k * d.N_c }), config: cfg }), null, medium + " " + pump);
+  }
+  // Cr:YAG's residual loss takes energy from the pulse: less than the
+  // open cavity's §4.3 would give from the same inversion.
+  const cfg = bench("nd-yag", "flashlamp", "absorber");
+  const d = B.derive(cfg);
+  const withEsa = B.giantPulse({ sim: simAt(cfg, 0, { N: 6 * d.N_c }), config: cfg });
+  const open = B.giantPulse({ sim: simAt(bench("nd-yag", "flashlamp", "cell"), 0, { N: 6 * d.N_c }), config: bench("nd-yag", "flashlamp", "cell") });
+  assert.ok(withEsa.energy < 0.6 * open.energy, withEsa.energy + " J against " + open.energy + " J");
 });
 
 test("giantPulse predicts a pulse only from 1 % over threshold: just above it §4.3's pulse is nothing and lasts for ever", () => {
@@ -847,7 +902,8 @@ test("the filter on ruby: held back, then one giant pulse that bleaches it; reco
 });
 
 test("the filter on the diode-pumped Nd:YAG: a train of equal pulses at a steady rate (§9.4)", () => {
-  // Measured: one pulse every 299.9 µs, 2.57 kW each.
+  // Measured: one pulse every 276.3 µs, 1.51 kW each (299.9 µs and
+  // 2.57 kW before Cr:YAG's excited-state absorption, stage 15).
   const cfg = bench("nd-yag", "diode", "absorber");
   const run = follow(B.start(cfg), cfg, 2.2e-3, 1e-6, 750);   // measured: at most 494 a call
   const pulses = pulsesOf(run.peaks, 0.1);
@@ -864,6 +920,29 @@ test("the filter on the diode-pumped Nd:YAG: a train of equal pulses at a steady
   // Each pulse is far above the laser without the filter (1.7 W).
   const steady = B.derive(bench("nd-yag", "diode", "none")).P_out;
   assert.ok(later[0].power > 100 * steady, later[0].power + " W against " + steady + " W");
+});
+
+test("the filter on the diode Nd:YAG in a run: bleached by each pulse to its residual loss, never below it", () => {
+  const cfg = bench("nd-yag", "diode", "absorber");
+  const d = B.derive(cfg);
+  // Up to the first pulse in 1 µs calls (it comes at about 320 µs; at most
+  // 1 ms), then through it in 0.2 µs calls, watching the loss.
+  let sim = B.start(cfg);
+  let lowest = Infinity;
+  let calls = 0;
+  while (calls < 1000) {
+    const run = reach(sim, cfg, 1e-6, 400);
+    calls++;
+    if (run.peak.power > 10) break;
+    sim = run.sim;
+  }
+  assert.ok(calls < 1000, "a pulse within 1 ms");
+  for (let i = 0; i < 100; i++) {
+    sim = reach(sim, cfg, 0.2e-6, 400).sim;
+    lowest = Math.min(lowest, B.lossNow({ sim, config: cfg }));
+  }
+  assert.ok(lowest >= d.lossBleached - 1e-9, "lowest loss " + lowest + " against " + d.lossBleached);
+  assert.ok(lowest < d.lossBleached + 0.05 * (d.lossClosed - d.lossBleached), "bleached by the pulse: " + lowest);
 });
 
 /* ---------- the page's frames ---------- */

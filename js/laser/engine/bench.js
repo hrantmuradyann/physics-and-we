@@ -294,7 +294,8 @@
     // Stage 13g's fix: the bleachable filter, a thin Cr⁴⁺:YAG plate of
     // T₀ = 0.99 (the cavity loses so little that 0.95 needs 1.9 W): behind
     // it the threshold is 0.65 W, under the default 1 W, and it pulses
-    // (0.57 kW peaks), as the diode Nd:YAG does; its doubling crystal had
+    // (0.36 kW peaks with Cr:YAG's excited-state absorption, stage 15;
+    // 0.57 kW before), as the diode Nd:YAG does; its doubling crystal had
     // no pulses to turn green. Its filter's slider starts at 0.9
     // (absorberMin; threshold 3.56 W, under the 5 W top): from the usual
     // 0.2, 95 % of it never lased (0.85 needs 5.31 W; review).
@@ -807,6 +808,29 @@
     return config.qSwitch === "none" ? null : 1 + closedExtra(config, gamma);
   }
 
+  // The filter's excited-state absorption over its ground state's,
+  // σ_esa/σ_a (§9.4); 0 for a shutter or no Q-switch.
+  function residualOf(config) {
+    if (config.qSwitch !== "absorber") return 0;
+    var filter = E.qswitch.ABSORBERS[config.absorber];
+    return filter.sigmaExcited / filter.sigma;
+  }
+
+  // The filter's extra single-pass loss over γ with a share a of its
+  // molecules in the ground state: (a + r·(1 − a))·depth, the loss of
+  // qswitch.withAbsorber (§9.4). The one place the readouts work it out.
+  function filterExtra(config, a, gamma) {
+    return (a + residualOf(config) * (1 - a)) * closedExtra(config, gamma);
+  }
+
+  // The loss, over the open cavity's, with the Q-switch as open as it gets:
+  // 1 for an open shutter; for a bleached filter (a = 0) 1 + r·depth, as
+  // its excited molecules still absorb (§9.4); null without a Q-switch.
+  function bleachedLoss(config, gamma) {
+    if (config.qSwitch === "none") return null;
+    return config.qSwitch === "absorber" ? 1 + filterExtra(config, 0, gamma) : 1;
+  }
+
   // The loss, over the open cavity's, that the inversion must overcome
   // before any light builds up: the unbleached filter's, which only the
   // light itself can open; 1 otherwise (a shutter is opened by Fire, and
@@ -898,6 +922,9 @@
       // The loss with the Q-switch closed (the filter unbleached), in units
       // of the open cavity's: the inversion y it holds back without lasing.
       lossClosed: closedLoss(config, scales.gamma),
+      // The loss with it as open as it gets: 1 for a shutter, more for a
+      // bleached filter whose excited molecules still absorb (§9.4).
+      lossBleached: bleachedLoss(config, scales.gamma),
       // Filled in below, by pump: a steady pump, a discharge or a flash.
       R_p: null,
       x: null,
@@ -989,9 +1016,11 @@
   //   a flashlamp: flashPeak (the lamp's peak, W) and xPeak (the pump then
   //   in units of threshold; null for two levels). Its steady numbers are
   //   null.
-  //   with a Q-switch: qSwitch, and lossClosed, the loss with it closed
-  //   (the filter unbleached) over the open cavity's, so the inversion it
-  //   holds back; null without one. The other numbers are the open
+  //   with a Q-switch: qSwitch, lossClosed, the loss with it closed (the
+  //   filter unbleached) over the open cavity's, so the inversion it holds
+  //   back, and lossBleached, the loss with it as open as it gets (1 for a
+  //   shutter, 1 + r·(lossClosed − 1) for a filter, r = σ_esa/σ_a); null
+  //   without one. The other numbers are the open
   //   cavity's, except for a steady pump behind a Q-switch, which pulses:
   //   no steady numbers (ySteady, P_out, slope, T_opt, T_best, period and
   //   t_damp null), and pumpThreshold the pump that starts it behind the
@@ -1234,7 +1263,8 @@
         f: f, eps: d.eps,
         depth: closedExtra(config, d.gamma),
         recovery: tau / filter.tau,
-        bleach: filter.sigma * c * tau / (config.area * d.L_e * Math.exp(d.sOnePhoton))
+        bleach: filter.sigma * c * tau / (config.area * d.L_e * Math.exp(d.sOnePhoton)),
+        residual: residualOf(config)
       });
       state.push(sim.absorber);
     }
@@ -1345,14 +1375,14 @@
   // The Q-switch's extra single-pass loss at the moment of sim, over γ.
   function extraLossNow(config, sim, gamma) {
     if (hasShutter(config)) return shutterLossFunction(config, sim.opensAt)(sim.t) / gamma;
-    if (config.qSwitch === "absorber") return sim.absorber * closedExtra(config, gamma);
+    if (config.qSwitch === "absorber") return filterExtra(config, sim.absorber, gamma);
     return 0;
   }
 
   // lossNow({ sim, config }) -> the cavity's loss at the moment of sim, in
   // units of the open cavity's: 1 + the shutter's extra loss over γ, or
-  // 1 + the filter's (its share still unbleached times its depth); 1
-  // without a Q-switch.
+  // 1 + the filter's (its depth times a + r·(1 − a), a the share still
+  // unbleached, r = σ_esa/σ_a); 1 without a Q-switch.
   function lossNow(params) {
     var where = at("lossNow");
     check.params(where, params, ["sim", "config"]);
@@ -1367,8 +1397,10 @@
   // Q-switch: what the page draws of the switch at the moment of sim.
   //   loss   the cavity's loss over the open cavity's (lossNow)
   //   open   how far the loss has come down from the closed switch's to
-  //          the open cavity's: (lossClosed − loss)/(lossClosed − 1), 0
-  //          closed to 1 open; for the filter, the share bleached
+  //          the lowest it can reach: (lossClosed − loss)/(lossClosed −
+  //          lossBleached), 0 closed to 1 open; for the filter, the share
+  //          bleached (a bleached Cr:YAG filter is open, though it still
+  //          loses r·depth)
   function switchNow(params) {
     var where = at("switchNow");
     check.params(where, params, ["sim", "config"]);
@@ -1381,7 +1413,7 @@
     var loss = 1 + extraLossNow(config, sim, d.gamma);
     // A filter that lets all the light through (T₀ = 1), or a shutter
     // whose leak is 1, holds nothing back: always open.
-    var open = d.lossClosed > 1 ? clampShare((d.lossClosed - loss) / (d.lossClosed - 1)) : 1;
+    var open = d.lossClosed > d.lossBleached ? clampShare((d.lossClosed - loss) / (d.lossClosed - d.lossBleached)) : 1;
     return { loss: loss, open: open };
   }
 
@@ -1422,9 +1454,12 @@
 
   // giantPulse({ sim, config }) -> { eta_E, energy, peakPower, width }, or
   // null: §4.3's giant pulse if the cavity opened fully now, with the
-  // inversion of sim (x = N/N_c over the open cavity's threshold). null
-  // below PULSE_FROM times threshold, and for the two-level atom, which
-  // never lases.
+  // inversion of sim. "Fully" is as open as the switch gets: the open
+  // cavity for a shutter (x = N/N_c), and for a filter the bleached one,
+  // whose loss is k = lossBleached times γ (Cr:YAG's excited molecules
+  // still absorb, §9.4), so its threshold is k·N_c and its τ_c is τ_c/k.
+  // null below PULSE_FROM times that threshold, and for the two-level
+  // atom, which never lases.
   function giantPulse(params) {
     var where = at("giantPulse");
     check.params(where, params, ["sim", "config"]);
@@ -1433,15 +1468,16 @@
     var read = readConfig(where, config);
     refuseStrangeSim(where, sim, read, config);
     var d = compute(where, config, read);
-    var x = sim.N / d.N_c;
+    var k = d.lossBleached === null ? 1 : d.lossBleached;
+    var x = sim.N / (k * d.N_c);
     if (d.scheme === "two-level" || !(x >= PULSE_FROM)) return null;
     return E.qswitch.giantPulse({
       x: x,
-      N_p: d.N_c,
+      N_p: k * d.N_c,
       V_a: config.area * config.l_g,
       nu: read.medium.nu,
-      tau_c: d.tau_c,
-      gamma: d.gamma,
+      tau_c: d.tau_c / k,
+      gamma: k * d.gamma,
       gammaOut: Math.abs(Math.log(config.refl2)),
       scheme: d.scheme
     });

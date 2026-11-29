@@ -176,9 +176,9 @@ test("withLoss adds −loss(t′)/ε to ds/dt′ and leaves dy/dt′ as it is", 
   assertClose(atThreshold[1], seedOnly[1] + (3 * 1e-8 - 1e-8) * Math.exp(0) / 1e-3, 1e-9, "y = 1 + q", 1e-9);
 });
 
-test("withAbsorber: a third entry, its loss depth·a, and da/dt′ = recovery·(1 − a) − bleach·a·p", () => {
+test("withAbsorber: a third entry, its loss depth·(a + residual·(1 − a)), and da/dt′ = recovery·(1 − a) − bleach·a·p", () => {
   const f = E.rates.fourLevel.derivatives(RATE);
-  const params = { f, eps: 1e-3, depth: 1.5, recovery: 40, bleach: 3 };
+  const params = { f, eps: 1e-3, depth: 1.5, recovery: 40, bleach: 3, residual: 0 };
   const g = call("withAbsorber", params);
   const state = deepFreeze([2.5, Math.log(0.2), 0.6]);
   const rates = g(0.1, state);
@@ -187,21 +187,43 @@ test("withAbsorber: a third entry, its loss depth·a, and da/dt′ = recovery·(
   assert.equal(rates[0], medium[0]);
   assertClose(rates[1], medium[1] - 1.5 * 0.6 / 1e-3, 1e-12, "the filter's loss");
   assertClose(rates[2], 40 * 0.4 - 3 * 0.6 * 0.2, 1e-12, "the filter's ground share");
-  // Recovered with no light: nothing changes. Fully bleached: no loss.
+  // Recovered with no light: nothing changes. Fully bleached, with no
+  // excited-state absorption: no loss.
   assertClose(g(0, [0.5, -40, 1])[2], 0, 0, "recovered", 1e-15);
   assert.equal(g(0, [0.5, -3, 0])[1], f(0, [0.5, -3])[1]);
   // A filter of no depth is allowed (T₀ = 1).
   call("withAbsorber", Object.assign({}, params, { depth: 0 }));
 });
 
+test("withAbsorber: excited-state absorption keeps residual·depth of the loss when bleached, and bleaches nothing (§9.4)", () => {
+  const f = E.rates.fourLevel.derivatives(RATE);
+  const plainFilter = call("withAbsorber", { f, eps: 1e-3, depth: 1.5, recovery: 40, bleach: 3, residual: 0 });
+  const esa = call("withAbsorber", { f, eps: 1e-3, depth: 1.5, recovery: 40, bleach: 3, residual: 0.2 });
+  const state = deepFreeze([2.5, Math.log(0.2), 0.6]);
+  const medium = f(0.1, [2.5, Math.log(0.2)]);
+  // The excited share 1 − a = 0.4 absorbs 0.2 times as strongly.
+  assertClose(esa(0.1, state)[1], medium[1] - 1.5 * (0.6 + 0.2 * 0.4) / 1e-3, 1e-12, "partly bleached");
+  assertClose(esa(0, [0.5, -3, 0])[1], f(0, [0.5, -3])[1] - 1.5 * 0.2 / 1e-3, 1e-12, "fully bleached");
+  // Unbleached, the excited state plays no part: T₀ is the ground state's.
+  assertClose(esa(0, [0.5, -3, 1])[1], plainFilter(0, [0.5, -3, 1])[1], 1e-12, "unbleached");
+  // An excited ion that absorbs falls back to the same level within
+  // picoseconds: the share a moves exactly as without it.
+  assert.equal(esa(0.1, state)[2], plainFilter(0.1, state)[2]);
+  assert.equal(esa(0.1, state)[0], plainFilter(0.1, state)[0]);
+});
+
 test("withLoss and withAbsorber check their inputs and name themselves", () => {
   const f = E.rates.fourLevel.derivatives(RATE);
   const loss = { f, eps: 1e-3, loss: () => 1 };
-  const filter = { f, eps: 1e-3, depth: 1, recovery: 1, bleach: 1 };
+  const filter = { f, eps: 1e-3, depth: 1, recovery: 1, bleach: 1, residual: 0.2 };
   const cases = [
     ["withLoss", loss, { f: 3 }], ["withLoss", loss, { eps: 0 }], ["withLoss", loss, { loss: 2 }], ["withLoss", loss, { q: 1 }],
     ["withAbsorber", filter, { depth: -1 }], ["withAbsorber", filter, { recovery: 0 }], ["withAbsorber", filter, { bleach: NaN }],
-    ["withAbsorber", filter, { eps: -1 }], ["withAbsorber", filter, { f: null }], ["withAbsorber", filter, { loss: () => 1 }]
+    ["withAbsorber", filter, { eps: -1 }], ["withAbsorber", filter, { f: null }], ["withAbsorber", filter, { loss: () => 1 }],
+    // residual is σ_esa/σ_a: an excited state that absorbs as much as the
+    // ground state, or more, would never bleach.
+    ["withAbsorber", filter, { residual: -0.1 }], ["withAbsorber", filter, { residual: 1 }], ["withAbsorber", filter, { residual: NaN }],
+    ["withAbsorber", filter, { residual: undefined }]
   ];
   for (const [name, base, change] of cases) {
     assert.throws(() => call(name, Object.assign({}, base, change)),
@@ -222,12 +244,48 @@ test("ABSORBERS: each filter's σ_a and τ_a in SI, and each saturates far more 
   const dye = Q.ABSORBERS.cryptocyanine;
   assert.ok(dye.sigma > 1e-20 && dye.sigma < 1e-18, "cryptocyanine σ_a in m²: " + dye.sigma);
   assert.ok(dye.tau > 1e-12 && dye.tau < 1e-10, "cryptocyanine τ_a in s: " + dye.tau);
+  // Excited-state absorption at the laser line (§9.4): Cr⁴⁺:YAG's
+  // σ_esa = 8.2×10⁻¹⁹ cm², about 0.19 of σ_a, so bleached it still
+  // passes only T₀^0.19; none is modelled for the dye.
+  assertClose(cr.sigmaExcited, 8.2e-19 * 1e-4, 1e-12, "Cr:YAG σ_esa in m²");
+  assertClose(cr.sigmaExcited / cr.sigma, 0.1907, 1e-3, "Cr:YAG σ_esa/σ_a");
+  assert.equal(dye.sigmaExcited, 0);
+  for (const id of ids) {
+    const a = Q.ABSORBERS[id];
+    assert.ok(a.sigmaExcited >= 0 && a.sigmaExcited < a.sigma, id + ": σ_esa below σ_a, or it would never bleach");
+  }
   // §9.4's condition, σ_a/A_a ≫ σ/A, with the filter's beam as wide as the
   // mode (A_a = A): σ_a at least 10 times the medium's σ.
   for (const [filter, medium] of [["cr-yag", "nd-yag"], ["cr-yag", "nd-glass"], ["cryptocyanine", "ruby"]]) {
     const ratio = Q.ABSORBERS[filter].sigma / E.media.get(medium).sigma;
     assert.ok(ratio > 10, filter + " with " + medium + ": σ_a/σ = " + ratio);
   }
+});
+
+test("ABSORBERS is checked when qswitch.js loads: a filter whose excited state absorbs as much as its ground state is refused", () => {
+  // qswitch.js run again in a fresh sandbox, with Cr:YAG's σ_esa raised to
+  // its σ_a (the bench works out σ_esa/σ_a without withAbsorber's check).
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const vm = require("node:vm");
+  const { ENGINE_DIR, ENGINE_FILES } = require("./helpers.js");
+  const load = (change) => {
+    const sandbox = {};
+    vm.createContext(sandbox);
+    for (const file of ENGINE_FILES.slice(0, ENGINE_FILES.indexOf("qswitch.js") + 1)) {
+      let code = fs.readFileSync(path.join(ENGINE_DIR, file), "utf8");
+      if (file === "qswitch.js") code = change(code);
+      vm.runInContext(code, sandbox);
+    }
+    return sandbox.LaserEngine.qswitch;
+  };
+  assert.ok(load((code) => code).ABSORBERS["cr-yag"], "loads unchanged");
+  const raised = (code) => code.replace("sigmaExcited: 8.2e-19 * cm2", "sigmaExcited: 4.3e-18 * cm2");
+  assert.throws(() => load(raised), /^Error: LaserEngine\.qswitch\.ABSORBERS: ABSORBERS\["cr-yag"\]\.sigmaExcited must be below sigma/);
+  const above = (code) => code.replace("sigmaExcited: 8.2e-19 * cm2", "sigmaExcited: 5e-18 * cm2");
+  assert.throws(() => load(above), /^Error: LaserEngine\.qswitch\.ABSORBERS: /);
+  const missing = (code) => code.replace("sigmaExcited: 0, ", "");
+  assert.throws(() => load(missing), /^Error: LaserEngine\.qswitch\.ABSORBERS: /);
 });
 
 test("qswitch is frozen, and so is every filter", () => {

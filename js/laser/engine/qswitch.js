@@ -29,10 +29,12 @@
      prism     a rotating prism that is the back mirror (§9.5): it keeps
                ℓ + (1 − ℓ)·e^(−(θ/θ_tol)²) of the light, θ its angle away
                from the aligned position, turning at `rotation` rev/s.
-     absorber  a bleachable filter (§9.4): its loss is a·(−ln T₀), with T₀
-               its transmission when every molecule is in the ground state
-               and a the share that is. The light bleaches it, and it
-               recovers in τ_a.
+     absorber  a bleachable filter (§9.4): its loss is
+               (a + r·(1 − a))·(−ln T₀), with T₀ its transmission when every
+               molecule is in the ground state, a the share that is, and
+               r = σ_esa/σ_a its excited state's absorption over the ground
+               state's (Cr⁴⁺:YAG 0.19: bleached, it still passes only T₀^r).
+               The light bleaches it, and it recovers in τ_a.
 
    In the rate equations (rates.js, §11.2) an extra loss q (in units of the
    open cavity's γ) slows the photons: ds/dt′ = ((y − 1 − q) + seed)/ε. So a
@@ -53,14 +55,17 @@
          again: the solver calls it several times a step
      LaserEngine.qswitch.withLoss({ f, eps, loss })
          f(t′, [y, s]) of rates.js with the extra loss loss(t′) (units of γ)
-     LaserEngine.qswitch.withAbsorber({ f, eps, depth, recovery, bleach })
+     LaserEngine.qswitch.withAbsorber({ f, eps, depth, recovery, bleach, residual })
          an f for [y, s, a]: the medium's f plus the filter, with
            depth     −ln T₀ / γ, its loss when unbleached, units of γ
            recovery  τ/τ_a
            bleach    the share of the filter one unit of p bleaches per
                      unit of t′: σ_a·c·τ/(A_a·L_e·p₁), p₁ the p of one photon
-         da/dt′ = recovery·(1 − a) − bleach·a·p, loss depth·a
-     LaserEngine.qswitch.ABSORBERS   the filters' σ_a and τ_a, by id
+           residual  σ_esa/σ_a, from 0 up to (not including) 1
+         da/dt′ = recovery·(1 − a) − bleach·a·p,
+         loss depth·(a + residual·(1 − a))
+     LaserEngine.qswitch.ABSORBERS   the filters' σ_a, σ_esa (sigmaExcited)
+                                     and τ_a, by id
 
    Tests: tests/laser/qswitch.test.js
    ========================================================================== */
@@ -248,33 +253,57 @@
     };
   }
 
-  // withAbsorber({ f, eps, depth, recovery, bleach }) -> f for [y, s, a]
+  // withAbsorber({ f, eps, depth, recovery, bleach, residual }) -> f for [y, s, a]
+  //
+  // The excited molecules (1 − a) absorb too, residual times as strongly:
+  // an excited Cr⁴⁺ ion lifted higher falls back to the same level within
+  // picoseconds, so this loss bleaches nothing and a moves as without it.
   function withAbsorber(params) {
     var where = at("withAbsorber");
-    check.params(where, params, ["f", "eps", "depth", "recovery", "bleach"]);
+    check.params(where, params, ["f", "eps", "depth", "recovery", "bleach", "residual"]);
     var f = check.func(where, "f", params.f);
     var eps = check.positive(where, "eps", params.eps);
     var depth = check.atLeast(where, "depth", params.depth, 0);
     var recovery = check.positive(where, "recovery", params.recovery);
     var bleach = check.positive(where, "bleach", params.bleach);
+    var residual = check.between(where, "residual", params.residual, 0, 1);
+    if (residual === 1) {
+      check.fail(where, "residual must be below 1: an excited state that absorbs as strongly as the ground state never bleaches.");
+    }
     return function (tPrime, state) {
       var a = state[2];
       var rates = f(tPrime, [state[0], state[1]]);
       var p = Math.exp(state[1]);
       return [
         rates[0],
-        rates[1] - depth * a / eps,
+        rates[1] - depth * (a + residual * (1 - a)) / eps,
         recovery * (1 - a) - bleach * a * p
       ];
     };
   }
 
   // The filters (§9.4), not verified against printed sources:
-  //   cr-yag         Cr⁴⁺:YAG, the usual filter of Nd lasers at 1.06 µm
-  //   cryptocyanine  the dye in methanol of the first Q-switched ruby lasers
+  //   cr-yag         Cr⁴⁺:YAG, the usual filter of Nd lasers at 1.06 µm; its
+  //                  excited state absorbs at 1.06 µm too (σ_esa, the
+  //                  values usually quoted with σ_a, after Burshtein et al.
+  //                  1998), so bleached it still passes only T₀^0.19
+  //   cryptocyanine  the dye in methanol of the first Q-switched ruby lasers;
+  //                  no excited-state absorption modelled
   var ABSORBERS = Object.freeze({
-    "cr-yag": Object.freeze({ sigma: 4.3e-18 * cm2, tau: 3.4 * us }),
-    "cryptocyanine": Object.freeze({ sigma: 8e-16 * cm2, tau: 22 * ps })
+    "cr-yag": Object.freeze({ sigma: 4.3e-18 * cm2, sigmaExcited: 8.2e-19 * cm2, tau: 3.4 * us }),
+    "cryptocyanine": Object.freeze({ sigma: 8e-16 * cm2, sigmaExcited: 0, tau: 22 * ps })
+  });
+  // Checked once here: the bench works out σ_esa/σ_a for its readouts
+  // without passing through withAbsorber's check.
+  Object.keys(ABSORBERS).forEach(function (id) {
+    var filter = ABSORBERS[id];
+    var name = "ABSORBERS[\"" + id + "\"]";
+    check.positive(at("ABSORBERS"), name + ".sigma", filter.sigma);
+    check.positive(at("ABSORBERS"), name + ".tau", filter.tau);
+    check.between(at("ABSORBERS"), name + ".sigmaExcited", filter.sigmaExcited, 0, filter.sigma);
+    if (filter.sigmaExcited === filter.sigma) {
+      check.fail(at("ABSORBERS"), name + ".sigmaExcited must be below sigma: such a filter never bleaches.");
+    }
   });
 
   E.qswitch = Object.freeze({
