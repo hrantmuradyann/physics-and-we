@@ -13,20 +13,14 @@
   ══════════════════════════════════════════════════════════════════════════
 -->
 
-<!-- ░░ THE TITLE, BESIDE THE LOGO'S MAGNET ░░ -->
+<!-- ░░ THE TITLE, BESIDE TWO OF THE LOGO'S MAGNETS ░░ -->
 <section class="hero">
 
   <div class="container hero__content">
     <div class="hero__text">
       <p class="eyebrow reveal" data-text="hero.eyebrow"></p>
 
-      <!-- The title, with the logo's magnet and its field lines right beside
-           it (made by docs/hero-magnet.py). A picture without words, so
-           screen readers skip it (alt=""). -->
-      <div class="hero__head">
-        <h1 class="hero__title reveal" data-text="hero.title"></h1>
-        <img class="hero__magnet" src="images/hero-magnet.svg" alt="" width="560" height="430">
-      </div>
+      <h1 class="hero__title reveal" data-text="hero.title"></h1>
 
       <p class="hero__subtitle reveal" data-text="hero.subtitle"></p>
 
@@ -35,6 +29,11 @@
         <a class="btn btn--ghost" data-route="hero.secondaryButton.route" data-text="hero.secondaryButton.label"></a>
       </div>
     </div>
+
+    <!-- Two of the logo's magnets, their poles facing each other, and the
+         field lines of both (made by docs/hero-magnet.py), beside the whole
+         text. A picture without words, so screen readers skip it (alt=""). -->
+    <img class="hero__magnet" src="images/hero-magnet.svg" alt="" width="900" height="600">
   </div>
 </section>
 
