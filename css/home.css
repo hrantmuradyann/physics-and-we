@@ -1,7 +1,7 @@
 /* ============================================================================
    home.css — only the opening block of the home page (the "hero"): the
    title, a line under it and two buttons, beside the logo's magnet with
-   its field lines (images/hero-magnet.svg). (Until 2026-11-22 it filled
+   its field lines (images/hero-magnet.svg): two magnets facing each other. (Until 2026-11-22 it filled
    the screen, with moving stars, glows and a scroll hint.)
 
    Everything else on the home page (cards, numbers, picture, invitation)
@@ -16,36 +16,41 @@
   overflow: hidden;
 }
 
+/* Two columns: the text on the left, the two magnets on the right. */
 .hero__content {
   position: relative;
   padding-top: 2.5rem;
-}
-
-/* The title, and the magnet right beside it. */
-.hero__head {
   display: flex;
   align-items: center;
   gap: clamp(1rem, 3vw, 2.5rem);
 }
 
-/* The title keeps its width (up to 15em, about two lines); the magnet
-   takes the room that is left, so it shrinks before a word would break. */
-.hero__head .hero__title {
-  flex: 0 0 auto;
+/* The text keeps its width (the title up to 15em, about two lines); the
+   magnets take the room that is left, so they shrink before a word would
+   break. */
+.hero__text {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.hero__text .hero__title {
   max-width: 15em;
 }
 
-/* The field lines fade out at the picture's edges, so it needs no frame. */
+/* The two magnets facing each other, with their field: the room beside the
+   text, and on a wide screen some of the page's empty margin on the right
+   too. The field lines fade out at the picture's edges, so it needs no
+   frame. */
 .hero__magnet {
-  flex: 0 1 440px;
-  min-width: 100px;
+  flex: 1 1 0;
+  min-width: 220px;
   display: block;
-  width: 440px;
+  width: 100%;
   height: auto;
-  margin-left: auto;              /* to the right edge of the page's column */
-  /* Its faint field reaches above and below the title instead of pushing
-     the lines around it apart. */
-  margin-block: clamp(-7rem, -7vw, -1.2rem);
+  /* A negative margin lets it reach into the empty space right of the
+     page's column: half of what the screen has beyond the column, at most
+     12rem, none on a narrow screen. */
+  margin-right: calc(-1 * clamp(0px, (100vw - var(--max-width)) / 2, 12rem));
 }
 
 .hero .eyebrow {
@@ -82,9 +87,15 @@
     padding-top: 1.5rem;
   }
 
-  /* A phone is too narrow for 15em of title: both give way. */
-  .hero__head .hero__title {
-    flex-shrink: 1;
+  /* A phone is too narrow for a column beside the text: the magnets go
+     under it. */
+  .hero__content {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero__magnet {
     min-width: 0;
+    margin-right: 0;
   }
 }

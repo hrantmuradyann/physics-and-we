@@ -596,11 +596,11 @@ All of this lives in its own file, [css/home.css](css/home.css), and is used onl
 | Class | How it looks | CSS |
 |---|---|---|
 | `.hero` | A plain white block with 3rem of space above and 4rem below, and a thin black rule under it. | [css/home.css](css/home.css) |
-| `.hero__content` | The text block, 2.5rem below the header. Used together with `.container`. | [css/home.css](css/home.css) |
+| `.hero__content` | 2.5rem below the header, a row of two columns: the text (`.hero__text`) and the magnets (`.hero__magnet`); on a phone (under 640 px) the magnets go under the text. Used together with `.container`. | [css/home.css](css/home.css) |
 | `.hero .eyebrow` | The section label, with 1rem of space below. | [css/home.css](css/home.css) |
-| `.hero__head` | A row: the title, and the magnet right beside it. The title keeps its width (up to 15em, about two lines) and the magnet gets the room that is left, so a long word never breaks. | [css/home.css](css/home.css) |
+| `.hero__text` | The left column: label, title, subtitle, buttons. It keeps its width (the title up to 15em, about two lines) and the magnets get the room that is left, so a long word never breaks. | [css/home.css](css/home.css) |
 | `.hero__title` | The largest text on the site: from 1.7rem up to **3rem**, navy, semi-bold. | [css/home.css](css/home.css) |
-| `.hero__magnet` | The logo's magnet with its field lines ([images/hero-magnet.svg](images/hero-magnet.svg), made by [docs/hero-magnet.py](docs/hero-magnet.py)), its right half red. Up to 440 px wide; its faint field reaches over the space above and below the title. A picture without words (`alt=""`). | [css/home.css](css/home.css) |
+| `.hero__magnet` | The right column: two of the logo's magnets lying on their sides, poles facing (N opposite S), with the field lines of both, darker between the poles and paler further out, and small arrows showing the field's direction ([images/hero-magnet.svg](images/hero-magnet.svg), made by [docs/hero-magnet.py](docs/hero-magnet.py)). It takes the room beside the text and, on a wide screen, up to 12rem of the empty margin on the right. A picture without words (`alt=""`). | [css/home.css](css/home.css) |
 | `.hero__subtitle` | The subtitle, 1.05–1.3rem, grey, up to 48 characters wide. | [css/home.css](css/home.css) |
 | `.hero__actions` | The row of two buttons, 1rem gap, wrapping on a phone. | [css/home.css](css/home.css) |
 
