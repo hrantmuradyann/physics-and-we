@@ -67,8 +67,9 @@ an N pole, its letters set in Noto Sans. The site takes its look from it: one
 typeface, Noto Sans (stored in [vendor/fonts](vendor/fonts)), headings in the
 logo's semi-bold; the logo's navy for text and structure; one red, only for
 what you can press (the north pole); white paper with a pale steel for the
-page heads and the footer. The home page shows the magnet itself beside the
-title, with its field lines. (Until 2026-11-22 the site also had a dark and a
+page heads and the footer. The home page shows light gathered by a glass ball
+into a caustic beside the title (until 2026-11-30, the logo's magnets
+with their field lines). (Until 2026-11-22 the site also had a dark and a
 light theme with a button in the header.) Nothing in the CSS names a colour
 directly: it uses the variables in
 [section 22](#22-css-variables-colours-and-sizes), so a colour is changed in
@@ -596,11 +597,11 @@ All of this lives in its own file, [css/home.css](css/home.css), and is used onl
 | Class | How it looks | CSS |
 |---|---|---|
 | `.hero` | A plain white block with 3rem of space above and 4rem below, and a thin black rule under it. | [css/home.css](css/home.css) |
-| `.hero__content` | 2.5rem below the header, a row of two columns: the text (`.hero__text`) and the magnets (`.hero__magnet`); on a phone (under 640 px) the magnets go under the text. Used together with `.container`. | [css/home.css](css/home.css) |
+| `.hero__content` | 2.5rem below the header, a row of two columns: the text (`.hero__text`) and the picture (`.hero__caustic`); on a phone (under 640 px) the magnets go under the text. Used together with `.container`. | [css/home.css](css/home.css) |
 | `.hero .eyebrow` | The section label, with 1rem of space below. | [css/home.css](css/home.css) |
-| `.hero__text` | The left column: label, title, subtitle, buttons. It keeps its width (the title up to 15em, about two lines) and the magnets get the room that is left, so a long word never breaks. | [css/home.css](css/home.css) |
+| `.hero__text` | The left column: label, title, subtitle, buttons. It keeps its width (the title up to 15em, about two lines) and the picture gets the room that is left, so a long word never breaks. | [css/home.css](css/home.css) |
 | `.hero__title` | The largest text on the site: from 1.7rem up to **3rem**, navy, semi-bold. | [css/home.css](css/home.css) |
-| `.hero__magnet` | The right column: two of the logo's magnets lying on their sides, poles facing (N opposite S), with the field lines of both, darker between the poles and paler further out, and small arrows showing the field's direction ([images/hero-magnet.svg](images/hero-magnet.svg), made by [docs/hero-magnet.py](docs/hero-magnet.py)). It takes the room beside the text and, on a wide screen, up to 12rem of the empty margin on the right. A picture without words (`alt=""`). | [css/home.css](css/home.css) |
+| `.hero__caustic` | The right column: parallel light through a glass ball ([images/hero-caustic.svg](images/hero-caustic.svg), made by [docs/hero-caustic.py](docs/hero-caustic.py)). 71 fine navy rays, each refracted by Snell's law where it enters and leaves the ball; the outer ones are bent more, so they cross sooner, and the light gathers into a bright curve with a point on the axis (a caustic, the bright line at the bottom of a cup of tea). The rays fade out at the picture's edges. The light sweeps in once on load (still for less motion). It takes the room beside the text and, on a wide screen, up to 12rem of the empty margin on the right. A picture without words (`alt=""`). | [css/home.css](css/home.css) |
 | `.hero__subtitle` | The subtitle, 1.05–1.3rem, grey, up to 48 characters wide. | [css/home.css](css/home.css) |
 | `.hero__actions` | The row of two buttons, 1rem gap, wrapping on a phone. | [css/home.css](css/home.css) |
 
