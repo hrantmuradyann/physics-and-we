@@ -1,9 +1,9 @@
 /* ============================================================================
    home.css — only the opening block of the home page (the "hero"): the
-   title, a line under it and two buttons, beside parallel light bent by a
-   glass ball into a caustic (images/hero-caustic.svg, made by
-   docs/hero-caustic.py; until 2026-11-30 the logo's magnets with their
-   field lines). (Until 2026-11-22 it filled
+   title, a line under it and two buttons, beside light carried by glass
+   fibres (images/hero-fibre.svg, made by docs/hero-fibre.py; until
+   2026-11-30 the logo's magnets with their field lines, then for a day a
+   glass ball's caustic). (Until 2026-11-22 it filled
    the screen, with moving stars, glows and a scroll hint.)
 
    Everything else on the home page (cards, numbers, picture, invitation)
@@ -18,7 +18,7 @@
   overflow: hidden;
 }
 
-/* Two columns: the text on the left, the glass ball and its light on the right. */
+/* Two columns: the text on the left, the glass fibres on the right. */
 .hero__content {
   position: relative;
   padding-top: 2.5rem;
@@ -39,10 +39,10 @@
   max-width: 15em;
 }
 
-/* The glass ball and its light: the room beside the text, and on a wide
-   screen some of the page's empty margin on the right too. The light
-   fades out at the picture's edges, so it needs no frame. */
-.hero__caustic {
+/* The glass fibres: the room beside the text, and on a wide screen some
+   of the page's empty margin on the right too. The light fades out at the
+   picture's edges, so it needs no frame. */
+.hero__fibre {
   flex: 1 1 0;
   min-width: 220px;
   display: block;
@@ -95,7 +95,7 @@
     align-items: stretch;
   }
 
-  .hero__caustic {
+  .hero__fibre {
     min-width: 0;
     margin-right: 0;
   }
