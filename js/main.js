@@ -7,8 +7,10 @@
 (function (global) {
   "use strict";
 
-  var SUPPORTED_LANGS = ["hy", "en"];
-  var DEFAULT_LANG = "hy";          // Armenian is the site's main language
+  // Armenian is switched off for now, while its text is being fixed.
+  // To bring it back: SUPPORTED_LANGS = ["hy", "en"] and DEFAULT_LANG = "hy".
+  var SUPPORTED_LANGS = ["en"];
+  var DEFAULT_LANG = "en";
 
   // First-time visitors see the main language. Set this to true to instead
   // start in the visitor's own browser language when we support it.
@@ -106,7 +108,8 @@
 
     var tools = document.createElement("div");
     tools.className = "header-tools";
-    tools.appendChild(switcher);
+    // With only one language there is nothing to switch to.
+    if (SUPPORTED_LANGS.length > 1) tools.appendChild(switcher);
 
     host.appendChild(logo);
     host.appendChild(nav);
