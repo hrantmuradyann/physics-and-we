@@ -239,7 +239,7 @@
   },
 
   "intro": {
-    "_readme": "The step-by-step tour that opens full screen each time the laser page opens, and from the 'Watch the introduction' button (replay) (js/laser-intro.js; the steps are js/laser-intro-steps.js). 'steps' are the eight steps in order; each has a 'title', a 'hint' (shown over its controls, after the 'tryIt' badge), its 'captions' (written under the picture while it plays; their timing is in the script, so keep their number), 'canvas' (words drawn on the picture) and 'try' (the controls' names and readouts). {n}, {p}, {t}, ... are filled in by the script; **words** in a caption are its key words (shown bold). 'canvas.cover' (step 1) is the title card the tour opens with. Laser light is always red in the pictures and ordinary light amber; a photon an atom sends out on its own is the ruby's red but dashed, as in the lab's cartoon. Times and lengths are written as in the lab, a power of ten and no prefix (2.00 × 10⁻⁹ s, the owner's choice). Wherever 'monochromatic' or 'coherent' appears, its plain meaning follows in brackets (the owner's wish).",
+    "_readme": "The step-by-step tour that opens full screen each time the laser page opens, and from the 'Watch the introduction' button (replay) (js/laser-intro.js; the steps are js/laser-intro-steps.js). 'steps' are the twelve steps in order (the owner's story, 2026-12-20: first the atoms and population inversion, steps 1-6, then the mirrors, the candle, the waves, the laser and your turn); each has a 'title', a 'hint' (shown over its controls, after the 'tryIt' badge), its 'captions' (written under the picture while it plays; their timing is in the script, so keep their number), 'canvas' (words drawn on the picture) and 'try' (the controls' names and readouts). {n}, {p}, {t}, ... are filled in by the script; **words** in a caption are its key words (shown bold). 'canvas.cover' (step 1, the atom) is the title card the tour opens with. Laser light is always red in the pictures and ordinary light amber; a photon an atom sends out on its own is the ruby's red but dashed, as in the lab's cartoon. Times and lengths are written as in the lab, a power of ten and no prefix (2.00 × 10⁻⁹ s, the owner's choice). Wherever 'monochromatic' or 'coherent' appears, its plain meaning follows in brackets (the owner's wish).",
     "label": { "hy": "Ինչպես է աշխատում լազերը․ քայլ առ քայլ ներածություն", "en": "How a laser works: a step-by-step introduction" },
     "replay": { "hy": "Դիտել ներածությունը", "en": "Watch the introduction" },
     "skip": { "hy": "Բաց թողնել", "en": "Skip" },
@@ -251,15 +251,163 @@
     "next": { "hy": "Հաջորդը", "en": "Next" },
     "steps": [
       {
+        "title": { "hy": "Ատոմը ինքնուրույն", "en": "An atom on its own" },
+        "hint": { "hy": "Սեղմիր ատոմի վրա՝ նրան էներգիա տալու համար, կամ գրգռիր բոլորին միանգամից։", "en": "Click an atom to give it energy, or excite them all at once." },
+        "captions": [
+          { "hy": "Լույսը գալիս է ատոմներից։ Ատոմը կարող է կլանել ֆոտոն և ցատկել ավելի բարձր մակարդակ, բայց **միայն ճիշտ գույնի ֆոտոն**, և այդ էլ ոչ ամեն անգամ․ շատերն անցնում են կողքով։", "en": "Light comes from atoms. An atom can take in a photon and jump up to a higher level, but **only a photon of the right colour**, and even then not every time: most fly past." },
+          { "hy": "Որոշ ժամանակ անց այն ինքնիրեն ետ է ընկնում և էներգիան տալիս մեկ ֆոտոնի՝ լույսի փոքրիկ բաժնի տեսքով, **պատահական ուղղությամբ և պատահական պահին**։", "en": "After a while it falls back by itself and gives the energy out as one photon, a small piece of light, **in a random direction and at a random moment**." },
+          { "hy": "Նույնիսկ եթե շատ ատոմներ միասին են ընկնում, յուրաքանչյուրն իր ֆոտոնը նետում է իր ուղղությամբ։ Այսպես է ստեղծվում սովորական լամպի լույսը։", "en": "Even if many atoms fall together, each one throws its photon its own way. That is how the light of an ordinary lamp is made." }
+        ],
+        "canvas": {
+          "cover": { "hy": "Ինչպե՞ս է աշխատում լազերը", "en": "How does a laser work?" },
+          "high": { "hy": "բարձր մակարդակ", "en": "high level" },
+          "low": { "hy": "ցածր մակարդակ", "en": "low level" },
+          "click": { "hy": "Սեղմիր ատոմի վրա՝ նրան էներգիա տալու համար", "en": "Click an atom to give it energy" }
+        },
+        "try": {
+          "all": { "hy": "Գրգռել բոլորին", "en": "Excite them all" },
+          "sent": { "hy": "Արձակված ֆոտոններ՝ {n}։ Յուրաքանչյուրը գնաց իր ճանապարհով։", "en": "Photons sent: {n}. Each went its own way." }
+        }
+      },
+      {
+        "title": { "hy": "Երկվորյակ ֆոտոնը", "en": "The twin photon" },
+        "hint": { "hy": "Ընտրիր, թե քանի ատոմ է գրգռված, և ֆոտոն ուղարկիր բյուրեղի միջով։", "en": "Set how many atoms are excited and send a photon through the crystal." },
+        "captions": [
+          { "hy": "Ընկնելու երկրորդ ձև էլ կա։ Կողքով անցնող ֆոտոնը կարող է ստիպել գրգռված ատոմին իջնել և արձակել երկվորյակ՝ նույն գույնի, նույն ուղղությամբ, համաքայլ։ Սա կոչվում է **հարկադրական ճառագայթում**։", "en": "There is a second way to fall. A passing photon can make an excited atom drop and send out a twin: the same colour, the same direction, in step. This is called **stimulated emission**." },
+          { "hy": "Բայց ֆոտոնը նույնքան հավանականությամբ կարող է կլանվել նաև ներքևում գտնվող ատոմի կողմից։ Ուստի լույսն աճում է միայն այն դեպքում, երբ **վերևում ավելի շատ ատոմ կա, քան ներքևում**։", "en": "But a photon can also be swallowed by an atom that is down, just as likely. So light only grows when **more atoms are up than down**." },
+          { "hy": "Երբ վերևում ավելի շատ ատոմ կա, քան ներքևում, դա կոչվում է **բնակեցվածության շրջում** (ինվերսիա)։ Սովորաբար ատոմները հակառակ վիճակում են, և հաջորդ քայլերը ցույց են տալիս, թե ինչու է դժվար դրան հասնել։", "en": "Having more atoms up than down is called **population inversion**. Atoms are normally the other way round, and the next steps show why it is hard to get there." }
+        ],
+        "canvas": {
+          "twin": { "hy": "Հարկադրական ճառագայթում․ նույնական երկվորյակ", "en": "Stimulated emission: an identical twin" },
+          "waiting": { "hy": "Գրգռված ատոմ, որը սպասում է", "en": "An excited atom, waiting" },
+          "passedBy": { "hy": "Այս մեկն անցավ կողքով․ երկվորյակ ամեն անգամ չի ծնվում։", "en": "This one flew past: a twin is not made every time." },
+          "fewUp": { "hy": "Ներքևում ավելի շատ ատոմ կա, քան վերևում․ լույսը կլանվում է", "en": "More atoms down than up: the light is swallowed" },
+          "manyUp": { "hy": "Վերևում ավելի շատ ատոմ կա, քան ներքևում․ լույսն աճում է", "en": "More atoms up than down: the light grows" },
+          "out": { "hy": "Դուրս՝ {n}", "en": "Out: {n}" },
+          "crystal": { "hy": "Ռուբինի բյուրեղ", "en": "Ruby crystal" },
+          "upNow": { "hy": "Գրգռված ատոմներ՝ {n}-ը {total}-ից", "en": "Excited atoms: {n} of {total}" }
+        },
+        "try": {
+          "up": { "hy": "Գրգռված ատոմներ", "en": "Excited atoms" },
+          "upValue": { "hy": "{n}-ը {total}-ից", "en": "{n} of {total}" },
+          "send": { "hy": "Ուղարկել ֆոտոն", "en": "Send a photon" },
+          "inOut": { "hy": "Մուտք՝ 1 ֆոտոն։ Ելք՝ {n}։", "en": "In: 1 photon. Out: {n}." },
+          "again": { "hy": "Ամեն անգամ արդյունքը տարբեր է՝ պատահականությունից․ ուղարկիր նորից։", "en": "Each run comes out differently, by chance: send it again." },
+          "sendFirst": { "hy": "Ուղարկիր ֆոտոն և տես, թե քանիսը դուրս կգան։", "en": "Send a photon and see how many come out." }
+        }
+      },
+      {
+        "title": { "hy": "Ատոմների մեծ մասը ներքևում է", "en": "Most atoms are down" },
+        "hint": { "hy": "Տաքացրու բյուրեղը և հետևիր, թե քանի ատոմ է բարձրանում։", "en": "Heat the crystal and watch how many atoms go up." },
+        "captions": [
+          { "hy": "Որպեսզի լույսն աճի, վերևում պետք է ավելի շատ ատոմ լինի, քան ներքևում։ Իրենց հանգիստ թողած՝ ատոմները հակառակ վիճակում են․ **գրեթե բոլորը ցածր մակարդակում են**։", "en": "For light to grow, more atoms must be up than down. Left alone, atoms are the other way round: **nearly all of them sit on the low level**." },
+          { "hy": "Ջերմությունը նրանց էներգիա է տալիս։ Սենյակային ջերմաստիճանում ռուբինի ատոմներից վերևում է մոտավորապես 10³⁰-ից մեկը։ 6000 K-ում, որքան տաք է Արեգակի մակերևույթը, մոտ 3%-ը։", "en": "Heat gives them energy. In ruby at room temperature about one atom in 10³⁰ is up. At 6000 K, as hot as the surface of the Sun, about 3%." },
+          { "hy": "Որքան էլ տաքացնենք, վերևում գտնվողների բաժինը մոտենում է կեսին, բայց **երբեք չի անցնում այն**։ Միայն ջերմությամբ վերևում երբեք ավելի շատ ատոմ չի լինի, քան ներքևում։", "en": "However hot it gets, the share up comes close to half but **never passes it**. Heat alone never puts more atoms up than down." }
+        ],
+        "canvas": {
+          "ground": { "hy": "ցածր մակարդակ", "en": "low level" },
+          "upper": { "hy": "բարձր մակարդակ", "en": "high level" },
+          "barUpper": { "hy": "վերևում", "en": "up" },
+          "barLower": { "hy": "ներքևում", "en": "down" },
+          "inversion": { "hy": "Շրջում կա", "en": "Inversion" },
+          "noInversion": { "hy": "Շրջում չկա", "en": "No inversion" }
+        },
+        "try": {
+          "temp": { "hy": "Ջերմաստիճան", "en": "Temperature" },
+          "tempValue": { "hy": "{T} K", "en": "{T} K" },
+          "oneIn": { "hy": "Վերևում է մոտավորապես {n} ատոմից մեկը։", "en": "About one atom in {n} is up." },
+          "percent": { "hy": "Միջինում ատոմների {p}%-ը վերևում է։", "en": "On average {p}% of the atoms are up." },
+          "never": { "hy": "Երբեք կեսից ավելի չէ․ շրջում չկա։", "en": "Never more than half: no inversion." }
+        }
+      },
+      {
+        "title": { "hy": "Երկու մակարդակ․ երբեք կեսից ավելի", "en": "Two levels: never past half" },
+        "hint": { "hy": "Ավելի պայծառ դարձրու մղող լույսը և հետևիր սյուներին։", "en": "Make the pump light brighter and watch the bars." },
+        "captions": [
+          { "hy": "Փորձենք ատոմները բարձրացնել լույսով․ նրանց վրա ճիշտ գույնի լույս ուղղենք։ Սա կոչվում է **մղում**։ Ֆոտոն կլանած յուրաքանչյուր ատոմ բարձրանում է։", "en": "Let's lift the atoms with light instead: shine light of the right colour on them. This is called **pumping**. Each atom that takes a photon goes up." },
+          { "hy": "Բայց նույն լույսը հանդիպում է նաև արդեն վերևում գտնվող ատոմներին և ստիպում նրանց իջնել՝ երկվորյակ արձակելով, **նույնքան հաճախ**։ Ավելի պայծառ լույսն ավելի շատ ատոմ է բարձրացնում և ավելի շատ է իջեցնում։", "en": "But the same light also meets atoms that are already up and makes them fall with a twin, **just as often**. Brighter light lifts more atoms and brings more down." },
+          { "hy": "Երկուսը հավասարակշռվում են կեսի վրա։ Միայն երկու մակարդակով լույսը կարող է ատոմների կեսը բարձրացնել, բայց **վերևում երբեք ավելի շատ չի լինի, քան ներքևում**։", "en": "The two balance at half. With only two levels, light can put half the atoms up, but **never more up than down**." }
+        ],
+        "canvas": {
+          "ground": { "hy": "ցածր մակարդակ", "en": "low level" },
+          "upper": { "hy": "բարձր մակարդակ", "en": "high level" },
+          "pump": { "hy": "մղող լույս", "en": "pump light" },
+          "barUpper": { "hy": "վերևում", "en": "up" },
+          "barLower": { "hy": "ներքևում", "en": "down" },
+          "inversion": { "hy": "Շրջում կա", "en": "Inversion" },
+          "noInversion": { "hy": "Շրջում չկա", "en": "No inversion" }
+        },
+        "try": {
+          "pump": { "hy": "Մղող լույս", "en": "Pump light" },
+          "pumpValue": { "hy": "{p}%", "en": "{p}%" },
+          "percent": { "hy": "Միջինում ատոմների {p}%-ը վերևում է։", "en": "On average {p}% of the atoms are up." },
+          "never": { "hy": "Երբեք կեսից ավելի չէ․ շրջում չկա։", "en": "Never more than half: no inversion." }
+        }
+      },
+      {
+        "title": { "hy": "Երեք մակարդակ․ ռուբին", "en": "Three levels: ruby" },
+        "hint": { "hy": "Փոխիր մղումը և գտիր, թե որտեղից է սկսվում շրջումը։", "en": "Change the pump and find where the inversion starts." },
+        "captions": [
+          { "hy": "Ռուբինն այս խնդիրը լուծում է երրորդ մակարդակով։ Լամպի լույսը քրոմի ատոմը բարձրացնում է վերևի **լայն գոտի**, որտեղից ատոմը գրեթե անմիջապես իջնում է լազերային վերին մակարդակ։", "en": "Ruby gets around this with a third level. A lamp's light lifts a chromium atom to a **wide band** high up, and from there the atom drops almost at once to the upper laser level." },
+          { "hy": "Այնտեղից լամպի լույսը չի կարող նրան իջեցնել․ այդ անկումը կարմիր լույս է տալիս, այլ գույնի։ Ատոմն այնտեղ սպասում է մոտ վայրկյանի 3 հազարերորդական, որը ատոմի համար երկար է։", "en": "The lamp's light cannot bring it down from there: that drop gives red light, a different colour. The atom waits there about 3 thousandths of a second, a long time for an atom." },
+          { "hy": "Բայց կարմիր անկումն ավարտվում է հիմնական մակարդակում, որտեղ մնացած բոլոր ատոմներն են։ Ուստի շրջման համար պետք է բարձրացնել **բոլոր ատոմների կեսից ավելին**։ Այն նյութը, որում հնարավոր է շրջում ստանալ, կոչվում է **ակտիվ միջավայր**․ ռուբինն առաջինն էր՝ 1960 թվականին։", "en": "But the red drop ends on the ground level, where all the other atoms are. So **more than half of all the atoms** must be lifted for an inversion. A material in which an inversion can be made is called a **gain medium**; ruby was the first, in 1960." }
+        ],
+        "canvas": {
+          "ground": { "hy": "հիմնական մակարդակ", "en": "ground level" },
+          "upper": { "hy": "լազերային վերին մակարդակ", "en": "upper laser level" },
+          "band": { "hy": "մղման գոտի", "en": "pump band" },
+          "pump": { "hy": "լամպի լույս", "en": "lamp light" },
+          "laser": { "hy": "կարմիր լազերային լույս", "en": "red laser light" },
+          "barUpper": { "hy": "վերին", "en": "upper" },
+          "barLower": { "hy": "հիմնական", "en": "ground" },
+          "inversion": { "hy": "Շրջում կա", "en": "Inversion" },
+          "noInversion": { "hy": "Շրջում չկա", "en": "No inversion" }
+        },
+        "try": {
+          "pump": { "hy": "Մղում", "en": "Pump" },
+          "pumpValue": { "hy": "{p}%", "en": "{p}%" },
+          "percent": { "hy": "Միջինում ատոմների {p}%-ը վերին մակարդակում է։", "en": "On average {p}% of the atoms are on the upper level." },
+          "inverted": { "hy": "Շրջում կա․ վերին մակարդակում ավելի շատ ատոմ կա, քան հիմնականում։", "en": "Inversion: more atoms on the upper level than on the ground." },
+          "notYet": { "hy": "Շրջում դեռ չկա․ կեսից ավելին պետք է վերևում լինի։", "en": "No inversion yet: more than half must be up." }
+        }
+      },
+      {
+        "title": { "hy": "Չորս մակարդակ․ Nd:YAG", "en": "Four levels: Nd:YAG" },
+        "hint": { "hy": "Մղումը շատ թուլացրու և նայիր երկու սյուներին։", "en": "Turn the pump down low and look at the two bars." },
+        "captions": [
+          { "hy": "Լազերների մեծ մասն աշխատում է չորս մակարդակով։ Nd:YAG-ում՝ նեոդիմի ատոմներով բյուրեղում, լազերային անկումն ավարտվում է ոչ թե հիմնական մակարդակում, այլ **նրանից քիչ վերև գտնվող ստորին մակարդակում**։", "en": "Most lasers use four levels. In Nd:YAG, a crystal with neodymium atoms, the laser drop ends not on the ground but on a **lower level just above it**." },
+          { "hy": "Այնտեղ հասած ատոմը մոտ վայրկյանի տասը միլիարդերորդականում իջնում է հիմնական մակարդակ, ուստի ստորին մակարդակը **գրեթե միշտ դատարկ է**։", "en": "An atom that lands there drops to the ground in about a ten-billionth of a second, so the lower level **stays almost empty**." },
+          { "hy": "Ուստի վերևում գտնվող մի քանի ատոմն արդեն ավելի շատ է, քան ստորին մակարդակում եղածները․ **շրջում՝ թույլ մղմամբ**։ Այդ պատճառով Nd:YAG-ն աշխատում է փոքր լազերային դիոդներով, իսկ ռուբինին պայծառ բռնկման լամպ է պետք։", "en": "So a few atoms up already outnumber those on the lower level: **an inversion with a weak pump**. This is why Nd:YAG runs on small laser diodes, while ruby needs a bright flash lamp." }
+        ],
+        "canvas": {
+          "ground": { "hy": "հիմնական մակարդակ", "en": "ground level" },
+          "lower": { "hy": "լազերային ստորին մակարդակ", "en": "lower laser level" },
+          "upper": { "hy": "լազերային վերին մակարդակ", "en": "upper laser level" },
+          "band": { "hy": "մղման գոտի", "en": "pump band" },
+          "pump": { "hy": "մղող լույս", "en": "pump light" },
+          "laser": { "hy": "լազերային լույս", "en": "laser light" },
+          "barUpper": { "hy": "վերին", "en": "upper" },
+          "barLower": { "hy": "ստորին", "en": "lower" },
+          "inversion": { "hy": "Շրջում կա", "en": "Inversion" },
+          "noInversion": { "hy": "Շրջում չկա", "en": "No inversion" }
+        },
+        "try": {
+          "pump": { "hy": "Մղում", "en": "Pump" },
+          "pumpValue": { "hy": "{p}%", "en": "{p}%" },
+          "percent": { "hy": "Միջինում ատոմների {p}%-ը վերին մակարդակում է, իսկ ստորինում՝ գրեթե ոչ մեկը։", "en": "On average {p}% of the atoms are on the upper level, and almost none on the lower one." },
+          "inverted": { "hy": "Շրջում կա․ վերին մակարդակում ավելի շատ ատոմ կա, քան ստորինում։", "en": "Inversion: more atoms on the upper level than on the lower one." },
+          "off": { "hy": "Մղումն անջատված է․ բոլոր ատոմները հիմնական մակարդակում են։", "en": "Pump off: every atom is on the ground." }
+        }
+      },
+      {
         "title": { "hy": "Երկու հայելի և մի քիչ լույս", "en": "Two mirrors and some light" },
         "hint": { "hy": "Դանդաղեցրու կամ արագացրու լույսը և փոխիր հայելիների միջև հեռավորությունը։", "en": "Slow the light down or speed it up, and move the mirrors apart." },
         "captions": [
-          { "hy": "Երկու հայելի դեմ առ դեմ են։ Նրանց միջև մի քիչ լույս ենք թողնում։", "en": "Two mirrors face each other. We let a little light in between them." },
+          { "hy": "Շրջում ունեցող նյութը լույսն աճեցնում է, բայց բյուրեղով մեկ անցումը կարճ է։ Ուստի երկու հայելի դնում ենք դեմ առ դեմ և նրանց միջև մի քիչ լույս թողնում։", "en": "A material with an inversion makes light grow, but one pass through a crystal is short. So we put two mirrors face to face and let a little light in between them." },
           { "hy": "Լույսն ուղիղ գնում է մի հայելուց մյուսը և անդրադառնում։ Լույսը շատ արագ է․ 0.3 մ-ն անցնում է վայրկյանի մեկ միլիարդերորդականում, ուստի այստեղ այն **միլիարդ անգամ դանդաղեցված է**։", "en": "The light runs straight from one mirror to the other and bounces back. Light is very fast: it crosses 0.3 m in one billionth of a second, so here it is **slowed down a billion times**." },
           { "hy": "**Ոչինչ չի կորչում**, և ոչինչ չի կատարվում։ Լույսը պարզապես գնում-գալիս է։", "en": "**Nothing is lost** and nothing happens. The light just goes back and forth." }
         ],
         "canvas": {
-          "cover": { "hy": "Ինչպե՞ս է աշխատում լազերը", "en": "How does a laser work?" },
           "distance": { "hy": "{m}", "en": "{m}" },
           "slowed": { "hy": "Դանդաղեցված է {n} անգամ", "en": "Slowed down {n} times" },
           "clock": { "hy": "Իրական ժամանակը՝ {t}", "en": "Real time: {t}" },
@@ -313,7 +461,7 @@
           "flame": { "hy": "Բոց", "en": "Flame" },
           "flameValue": { "hy": "{p}%", "en": "{p}%" },
           "litNote": { "hy": "Դուրս եկող լույսը թույլ է և առկայծում է բոցի հետ։ Այն երբեք փունջ չի դառնում։", "en": "The light coming out is weak and flickers with the flame. It never becomes a beam." },
-          "outNote": { "hy": "Առանց մոմի հայելիների միջև լույսը վերանում է նանովայրկյանների ընթացքում, ինչպես 2-րդ քայլում։", "en": "Without the candle the light between the mirrors is gone within nanoseconds, as in step 2." }
+          "outNote": { "hy": "Առանց մոմի հայելիների միջև լույսը վերանում է նանովայրկյանների ընթացքում, ինչպես 8-րդ քայլում։", "en": "Without the candle the light between the mirrors is gone within nanoseconds, as in step 8." }
         }
       },
       {
@@ -345,55 +493,10 @@
         }
       },
       {
-        "title": { "hy": "Ատոմը ինքնուրույն", "en": "An atom on its own" },
-        "hint": { "hy": "Սեղմիր ատոմի վրա՝ նրան էներգիա տալու համար, կամ գրգռիր բոլորին միանգամից։", "en": "Click an atom to give it energy, or excite them all at once." },
-        "captions": [
-          { "hy": "Լույսը գալիս է ատոմներից։ Ատոմը կարող է կլանել ֆոտոն և ցատկել ավելի բարձր մակարդակ, բայց **միայն ճիշտ գույնի ֆոտոն**, և այդ էլ ոչ ամեն անգամ․ շատերն անցնում են կողքով։", "en": "Light comes from atoms. An atom can take in a photon and jump up to a higher level, but **only a photon of the right colour**, and even then not every time: most fly past." },
-          { "hy": "Որոշ ժամանակ անց այն ինքնիրեն ետ է ընկնում և էներգիան տալիս մեկ ֆոտոնի՝ լույսի փոքրիկ բաժնի տեսքով, **պատահական ուղղությամբ և պատահական պահին**։", "en": "After a while it falls back by itself and gives the energy out as one photon, a small piece of light, **in a random direction and at a random moment**." },
-          { "hy": "Նույնիսկ եթե շատ ատոմներ միասին են ընկնում, յուրաքանչյուրն իր ֆոտոնը նետում է իր ուղղությամբ։ Սա դեռ նույն մոմի քաոսն է։", "en": "Even if many atoms fall together, each one throws its photon its own way. That is still the candle's chaos." }
-        ],
-        "canvas": {
-          "high": { "hy": "բարձր մակարդակ", "en": "high level" },
-          "low": { "hy": "ցածր մակարդակ", "en": "low level" },
-          "click": { "hy": "Սեղմիր ատոմի վրա՝ նրան էներգիա տալու համար", "en": "Click an atom to give it energy" }
-        },
-        "try": {
-          "all": { "hy": "Գրգռել բոլորին", "en": "Excite them all" },
-          "sent": { "hy": "Արձակված ֆոտոններ՝ {n}։ Յուրաքանչյուրը գնաց իր ճանապարհով։", "en": "Photons sent: {n}. Each went its own way." }
-        }
-      },
-      {
-        "title": { "hy": "Երկվորյակ ֆոտոնը", "en": "The twin photon" },
-        "hint": { "hy": "Ընտրիր, թե քանի ատոմ է գրգռված, և ֆոտոն ուղարկիր բյուրեղի միջով։", "en": "Set how many atoms are excited and send a photon through the crystal." },
-        "captions": [
-          { "hy": "Ընկնելու երկրորդ ձև էլ կա։ Կողքով անցնող ֆոտոնը կարող է ստիպել գրգռված ատոմին իջնել և արձակել երկվորյակ՝ նույն գույնի, նույն ուղղությամբ, համաքայլ։ Սա կոչվում է **հարկադրական ճառագայթում**։", "en": "There is a second way to fall. A passing photon can make an excited atom drop and send out a twin: the same colour, the same direction, in step. This is called **stimulated emission**." },
-          { "hy": "Բայց ֆոտոնը նույնքան հավանականությամբ կարող է կլանվել նաև ներքևում գտնվող ատոմի կողմից։ Ուստի լույսն աճում է միայն այն դեպքում, երբ **վերևում ավելի շատ ատոմ կա, քան ներքևում**։", "en": "But a photon can also be swallowed by an atom that is down, just as likely. So light only grows when **more atoms are up than down**." },
-          { "hy": "Այն նյութը, որում դա հնարավոր է անել, կոչվում է **ակտիվ միջավայր**։ Ռուբինը այդպիսի նյութ է․ նրա քրոմի ատոմները կարող են բավական երկար պահել էներգիան։", "en": "A material where we can manage that is called a **gain medium**. Ruby is one: its chromium atoms can hold the energy long enough." }
-        ],
-        "canvas": {
-          "twin": { "hy": "Հարկադրական ճառագայթում․ նույնական երկվորյակ", "en": "Stimulated emission: an identical twin" },
-          "waiting": { "hy": "Գրգռված ատոմ, որը սպասում է", "en": "An excited atom, waiting" },
-          "passedBy": { "hy": "Այս մեկն անցավ կողքով․ երկվորյակ ամեն անգամ չի ծնվում։", "en": "This one flew past: a twin is not made every time." },
-          "fewUp": { "hy": "Ներքևում ավելի շատ ատոմ կա, քան վերևում․ լույսը կլանվում է", "en": "More atoms down than up: the light is swallowed" },
-          "manyUp": { "hy": "Վերևում ավելի շատ ատոմ կա, քան ներքևում․ լույսն աճում է", "en": "More atoms up than down: the light grows" },
-          "out": { "hy": "Դուրս՝ {n}", "en": "Out: {n}" },
-          "crystal": { "hy": "Ռուբինի բյուրեղ", "en": "Ruby crystal" },
-          "upNow": { "hy": "Գրգռված ատոմներ՝ {n}-ը {total}-ից", "en": "Excited atoms: {n} of {total}" }
-        },
-        "try": {
-          "up": { "hy": "Գրգռված ատոմներ", "en": "Excited atoms" },
-          "upValue": { "hy": "{n}-ը {total}-ից", "en": "{n} of {total}" },
-          "send": { "hy": "Ուղարկել ֆոտոն", "en": "Send a photon" },
-          "inOut": { "hy": "Մուտք՝ 1 ֆոտոն։ Ելք՝ {n}։", "en": "In: 1 photon. Out: {n}." },
-          "again": { "hy": "Ամեն անգամ արդյունքը տարբեր է՝ պատահականությունից․ ուղարկիր նորից։", "en": "Each run comes out differently, by chance: send it again." },
-          "sendFirst": { "hy": "Ուղարկիր ֆոտոն և տես, թե քանիսը դուրս կգան։", "en": "Send a photon and see how many come out." }
-        }
-      },
-      {
         "title": { "hy": "Կառուցում ենք լազերը", "en": "Building the laser" },
         "hint": { "hy": "Ընտրիր մղումը և դրա պայծառությունը և տես, թե երբ է լազերը սկսում աշխատել։", "en": "Choose the pump and its brightness, and see when the laser starts." },
         "captions": [
-          { "hy": "Հիմա մոմը դուրս է։ Կիզակետային հեռավորության վրա դրված ոսպնյակը նրա լույսը դարձնում է **զուգահեռ ճառագայթներ**, և ձախ հայելին դրանք ներս է թողնում․ այն թողնում է մոմի գույները և անդրադարձնում լազերի կարմիրը։", "en": "Now the candle goes outside. A lens set one focal length away turns its light into **parallel rays**, and the left mirror lets them in: it lets the candle's colours through and reflects the laser's red." },
+          { "hy": "2-րդ քայլի երկվորյակներն ունեն երեքն էլ․ նույն գույնը, նույն ուղղությունը, համաքայլ են։ Հիմա մոմը դուրս է։ Կիզակետային հեռավորության վրա դրված ոսպնյակը նրա լույսը դարձնում է **զուգահեռ ճառագայթներ**, և ձախ հայելին դրանք ներս է թողնում․ այն թողնում է մոմի գույները և անդրադարձնում լազերի կարմիրը։", "en": "The twins of step 2 have all three: the same colour, the same direction, in step. Now the candle goes outside. A lens set one focal length away turns its light into **parallel rays**, and the left mirror lets them in: it lets the candle's colours through and reflects the laser's red." },
           { "hy": "Մոմի լույսը ռուբինի ատոմների մի մասը բարձրացնում է վերև, և դրանք ինքնիրեն ետ են ընկնում՝ յուրաքանչյուր ֆոտոնն իր ուղղությամբ։ Այն մեկը, որը պատահաբար գնում է հայելիների ուղղությամբ, կարող է **երկվորյակներ ստեղծել**, բայց ներքևում մնացած շատ ատոմները նույնպես կլանում են ֆոտոններ։", "en": "The candle's light lifts some of ruby's atoms up, and they fall back by themselves, each photon going its own way. One that happens to run along the mirrors can **make twins**, but the many atoms still down swallow photons too." },
           { "hy": "Բայց ամեն շրջապտույտի ժամանակ աջ հայելին դուրս է թողնում 10%։ Լույսն աճում է միայն այն դեպքում, երբ ռուբինն ավելին է ավելացնում, իսկ մոմը չի կարող բավականաչափ ատոմ բարձրացնել։ Իսկական լազերին **շատ ավելի պայծառ մղում** է պետք։", "en": "But each round trip the right mirror lets 10% out. The light only grows if the ruby adds more than that, and a candle cannot lift enough atoms. A real laser needs **a much brighter pump**." }
         ],

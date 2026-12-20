@@ -1,6 +1,6 @@
 /* =========================================================================
    The laser intro tour's drawing helpers (js/laser-intro.js is the tour,
-   js/laser-intro-steps.js its eight steps).
+   js/laser-intro-steps.js its twelve steps).
 
    Every step draws on one 1280 x 720 board with these. They draw with the
    context and the colours the tour hands them (LaserIntro.draw.use(g,

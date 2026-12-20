@@ -7,8 +7,8 @@
        logo's semi-bold for headings;
      · navy (the logo's #304a6b) for text and structure: the south pole;
      · one red (--red) only for what you can press: the north pole;
-     · the one bold element is the home page's magnet with its field lines
-       (images/hero-magnet.svg, worked out by docs/hero-magnet.py);
+     · the one bold element is the home page's light in glass fibres
+       (images/hero-fibre.svg, worked out by docs/hero-fibre.py);
        everything else stays quiet: thin borders, small corners, no
        shadows, lifts, glows or fade-ins.
    The colours are in css/style.css (:root). This file is linked last.

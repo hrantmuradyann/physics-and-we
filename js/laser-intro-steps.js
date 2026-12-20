@@ -1,14 +1,18 @@
 /* =========================================================================
-   The laser intro tour's eight steps (js/laser-intro.js runs them; the
+   The laser intro tour's twelve steps (js/laser-intro.js runs them; the
    drawing helpers are js/laser-intro-draw.js).
 
-   The story (the owner's, 2026-11-24): two mirrors and some light; one
-   mirror lets 10% through, so the light dies in nanoseconds; a candle
-   between the mirrors keeps light coming, but it is just candlelight; up
-   close it is a jumble of waves; one atom on its own sends light any way;
-   a passing photon makes a twin, and light grows where more atoms are up
-   than down; the laser, with the candle outside, too weak, and a flash
-   lamp that starts it; your turn.
+   The story (the owner's, 2026-11-24; population inversion first and in
+   depth since 2026-12-20): one atom on its own sends light any way; a
+   passing photon makes a twin, and light grows where more atoms are up
+   than down (population inversion); left alone or heated, most atoms are
+   down; two levels pumped by light never pass half; three levels (ruby)
+   need more than half lifted; four levels (Nd:YAG) invert with any pump;
+   two mirrors and some light; one mirror lets 10% through, so the light
+   dies in nanoseconds; a candle between the mirrors keeps light coming,
+   but it is just candlelight; up close it is a jumble of waves; the
+   laser, with the candle outside, too weak, and a flash lamp that starts
+   it; your turn.
 
    Each step is watched first (`watch` seconds, captions starting at
    `captions`), then played with (its `controls`). A step is an object:
@@ -106,7 +110,7 @@
   // n photons pass atom i of `atoms` (true: up; changed in place): with
   // the chance meetChance(n) one of them acts on it. An excited atom gives
   // a twin and goes down; a calm one swallows a photon and goes up.
-  // Returns the photons after it. Step 6's rows run on this.
+  // Returns the photons after it. Step 2's rows run on this.
   function passAtom(atoms, i, n, random) {
     if (n > 0 && random() < meetChance(n)) {
       if (atoms[i]) {
@@ -142,7 +146,7 @@
     };
   }
 
-  /* The laser of step 7, atom by atom (an illustration: far fewer atoms,
+  /* The laser of step 11, atom by atom (an illustration: far fewer atoms,
      and far slower, than a real ruby). Each of the ruby's atoms is up or
      down. The pump lifts a calm atom by chance, at PUMP_RATE (per second,
      at full brightness: a candle's light lifts few, a flash lamp's many);
@@ -153,7 +157,7 @@
      mirrors is followed on its own: passing an atom it acts on it with
      the chance P_RUBY: an excited atom gives a twin (flying with it), a
      calm one swallows the photon and goes up (the same chance both ways,
-     as in step 6). The left mirror turns every photon back; at the right
+     as in step 2). The left mirror turns every photon back; at the right
      one each leaves with the chance LETS_OUT. */
   var RUBY_ATOMS = 32;
   var PUMP_RATE = { candle: 0.15, lamp: 4 };
@@ -193,6 +197,99 @@
     return up[i] ? "taken" : "twin";
   }
 
+  /* Population inversion (steps 3-6): the average share of the atoms on
+     the laser's upper and lower levels. Degeneracies (the levels' g) are
+     left out, as everywhere in the tour. */
+
+  function constants() {
+    return global.LaserEngine.constants;
+  }
+
+  // The energy of ruby's laser step, J (694.3 nm: 1.79 eV). Worked out
+  // once: the heat step asks for it for every atom in every frame.
+  var gapOfRuby = null;
+  function rubyGap() {
+    if (gapOfRuby === null) {
+      var K = constants();
+      gapOfRuby = K.h * K.c / global.LaserEngine.media.get("ruby").lam;
+    }
+    return gapOfRuby;
+  }
+
+  // Left alone at the temperature T (K): Boltzmann's share up of two
+  // levels ruby's step apart, 1 / (1 + e^(ΔE/kT)). Never half.
+  function thermalUp(T) {
+    return 1 / (1 + Math.exp(rubyGap() / (constants().k * T)));
+  }
+
+  // Two levels under a pump light w = W·τ: it lifts a calm atom at W and
+  // brings an excited one down at W too, so up = w / (1 + 2w): under half.
+  function twoLevelUp(w) {
+    return w / (1 + 2 * w);
+  }
+
+  // Three or four levels: the pump lifts at W to a band, which empties
+  // into the upper laser level at once; the upper level falls at 1/τ. So
+  // up = w / (1 + w), past half once w > 1.
+  function pumpedUp(w) {
+    return w / (1 + w);
+  }
+
+  // [upper, lower]: the average shares on the laser's two levels, for a
+  // scheme of steps 3-6 ("heat": `value` is T in K; else it is w). Four
+  // levels' lower one empties at once (about 10⁻¹⁰ s), so it holds none.
+  function laserPair(scheme, value) {
+    var up;
+    if (scheme === "heat") up = thermalUp(value);
+    else if (scheme === "two") up = twoLevelUp(value);
+    else up = pumpedUp(value);
+    if (scheme === "four") return [up, 0];
+    return [up, 1 - up];
+  }
+
+  // Steps 3-6's atoms, jumping by chance (an illustration: their average
+  // is what laserPair states). r = 1 / LEVEL_LIFE is the upper level's
+  // rate of falling by itself, in screen time (a real ruby's is
+  // 1 / (3 × 10⁻³ s)); w = W·τ is the pump.
+  var LEVEL_ATOMS = 20;
+  var LEVEL_LIFE = 2;       // seconds of screen time an atom stays up, on average
+  var LEVEL_FAST = 10;      // per second: the quick drops (band -> upper, lower -> ground)
+
+  // The chance per second that an atom on `level` moves, and to where:
+  // [[to, rate], ...]. `value` is the temperature (K) for heat, else w.
+  function levelMoves(scheme, level, value) {
+    var r = 1 / LEVEL_LIFE;
+    if (scheme === "heat") {
+      // down at r, up at r·e^(−ΔE/kT): on average thermalUp(T) up
+      var boltzmann = Math.exp(-rubyGap() / (constants().k * value));
+      return level === 0 ? [[1, r * boltzmann]] : [[0, r]];
+    }
+    if (scheme === "two") return level === 0 ? [[1, value * r]] : [[0, (value + 1) * r]];
+    if (scheme === "three") {
+      if (level === 0) return [[2, value * r]];
+      if (level === 2) return [[1, LEVEL_FAST]];
+      return [[0, r]];
+    }
+    // four levels
+    if (level === 0) return [[3, value * r]];
+    if (level === 3) return [[2, LEVEL_FAST]];
+    if (level === 2) return [[1, r]];
+    return [[0, LEVEL_FAST]];
+  }
+
+  // Moves each atom on by dt seconds, by chance.
+  function levelJumps(levels, scheme, value, dt, random) {
+    for (var i = 0; i < levels.length; i++) {
+      var moves = levelMoves(scheme, levels[i], value);
+      for (var m = 0; m < moves.length; m++) {
+        if (random() < 1 - Math.exp(-moves[m][1] * dt)) {
+          levels[i] = moves[m][0];
+          break;
+        }
+      }
+    }
+  }
+
   var physics = Object.freeze({
     C: C,
     roundTrip: roundTrip,
@@ -212,7 +309,15 @@
     BEAM_SHOWN: BEAM_SHOWN,
     pumpNow: pumpNow,
     upShare: upShare,
-    photonMeets: photonMeets
+    photonMeets: photonMeets,
+    rubyGap: rubyGap,
+    thermalUp: thermalUp,
+    twoLevelUp: twoLevelUp,
+    pumpedUp: pumpedUp,
+    laserPair: laserPair,
+    levelJumps: levelJumps,
+    LEVEL_ATOMS: LEVEL_ATOMS,
+    LEVEL_LIFE: LEVEL_LIFE
   });
 
   /* ---------- Small helpers ---------- */
@@ -261,8 +366,8 @@
     return D.colors();
   }
 
-  // The two mirrors of steps 1-3, `length` (m) apart, centred on the board. 0.3 m, the
-  // length of steps 2 and 3, is 760 px; the picture is not to scale (1 m
+  // The two mirrors of steps 7-9, `length` (m) apart, centred on the board. 0.3 m, the
+  // length of steps 8 and 9, is 760 px; the picture is not to scale (1 m
   // would not fit), but a longer cavity is always drawn wider.
   var MIRROR_W = 22;
   function pairFor(length) {
@@ -306,7 +411,7 @@
     return { x: p.xr - f * p.gap, dir: -1 };
   }
 
-  // The title card the tour opens with (step 1's first seconds): the
+  // The title card the tour opens with (step 1's first seconds, the atom's): the
   // question and a red beam drawn across under it.
   var COVER = 5.5;           // film seconds the title card stays (time to read it)
   function drawCover(env) {
@@ -328,13 +433,13 @@
   }
 
   /* ======================================================================
-     Step 1: two mirrors and some light
+     Step 7: two mirrors and some light
      ====================================================================== */
 
-  var step1 = {
+  var mirrorsStep = {
     view: [80, 510],
-    watch: 21,
-    captions: [COVER, 9.5, 15.5],
+    watch: 15.5,
+    captions: [0, 4, 10],
     controls: [
       { type: "slider", name: "slow", min: 7, max: 9, step: 0.05 },
       { type: "slider", name: "length", min: 0.1, max: 1, step: 0.05 },
@@ -344,7 +449,7 @@
       return { length: 0.3, power: 9, pos: 0.5, real: 0, going: false };
     },
     update: function (s, dt, env) {
-      if (!s.going && (env.t >= COVER + 1.6 || env.trying)) s.going = true;
+      if (!s.going && (env.t >= 1.6 || env.trying)) s.going = true;
       if (!s.going) return;
       var slow = Math.pow(10, s.power);
       var crossing = s.length / C * slow;   // seconds of screen time per crossing
@@ -354,12 +459,8 @@
     draw: function (s, env) {
       var c = colours();
       var slow = Math.pow(10, s.power);
-      if (!env.trying && env.t < COVER) {
-        drawCover(env);
-        return;
-      }
       var pair = pairFor(s.length);
-      var show = env.trying ? 1 : fadeIn(env.t, COVER - 0.2, 1);
+      var show = env.trying ? 1 : fadeIn(env.t, 0, 1);
       drawPair(true, show, pair);
       D.scaleBar(pair.xl, pair.xr, 420, env.w("canvas.distance", { m: metres(s.length) }));
       if (!s.going) return;
@@ -405,27 +506,27 @@
   };
 
   /* ======================================================================
-     Step 2: one mirror lets light through
+     Step 8: one mirror lets light through
      ====================================================================== */
 
-  var STEP2_SLOW = 5e8;     // twice step 1's pace at its start: easy to follow (the owner)
-  var STEP2_LENGTH = 0.3;
+  var LEAK_SLOW = 5e8;     // twice step 7's pace at its start: easy to follow (the owner)
+  var LEAK_LENGTH = 0.3;
 
-  function step2Start(through) {
+  function leakStart(through) {
     return { through: through, pos: 0.5, left: 1, history: [1], outs: [], wait: 0 };
   }
 
-  var step2 = {
+  var leakStep = {
     view: [150, 700],
     watch: 26,
     captions: [0, 6, 16],
     controls: [{ type: "slider", name: "through", min: 1, max: 50, step: 1 }],
     start: function () {
-      return step2Start(0.1);
+      return leakStart(0.1);
     },
     update: function (s, dt, env) {
       if (env.t < 1.5 && !env.trying) return;
-      var crossing = STEP2_LENGTH / C * STEP2_SLOW;
+      var crossing = LEAK_LENGTH / C * LEAK_SLOW;
       var speed = GAP / crossing;
       for (var i = 0; i < s.outs.length; i++) s.outs[i].x += speed * dt;
       s.outs = s.outs.filter(function (o) { return o.x < W + 80; });
@@ -435,7 +536,7 @@
           s.wait += dt;
           if (s.wait > 1.2) {
             var keep = s.through;
-            var fresh = step2Start(keep);
+            var fresh = leakStart(keep);
             resetTo(s, fresh);
           }
         }
@@ -470,7 +571,7 @@
       return Math.round(s.through * 100);
     },
     set: function (s, name, v) {
-      var fresh = step2Start(v / 100);
+      var fresh = leakStart(v / 100);
       resetTo(s, fresh);
     },
     valueText: function (s, name, env) {
@@ -483,7 +584,7 @@
       return [
         env.w("try.half", { n: half }),
         env.w("try.tenth", { n: tenth }),
-        env.w("try.gone", { n: gone, t: si(gone * roundTrip(STEP2_LENGTH), "s") })
+        env.w("try.gone", { n: gone, t: si(gone * roundTrip(LEAK_LENGTH), "s") })
       ];
     }
   };
@@ -525,7 +626,7 @@
   }
 
   /* ======================================================================
-     Step 3: a candle between the mirrors
+     Step 9: a candle between the mirrors
      ====================================================================== */
 
   var CANDLE_X = 640;
@@ -537,7 +638,7 @@
   // The candle's light, drawn as rings spreading out from the flame: light
   // leaves a flame in every direction at once. Along the mirrors' line a
   // faint band stays, the little light the mirrors keep sending back.
-  var step3 = {
+  var candleStep = {
     view: [60, 560],
     watch: 13,
     captions: [0, 4.5, 9.5],
@@ -630,7 +731,7 @@
   };
 
   /* ======================================================================
-     Step 4: a closer look: chaos
+     Step 10: a closer look: chaos
      ====================================================================== */
 
   var NM_PX = 0.3;          // px of the board per nm of wavelength
@@ -666,7 +767,7 @@
     return "colours";
   }
 
-  var step4 = {
+  var wavesStep = {
     view: [20, 715],
     watch: 25,
     captions: [0, 8, 15, 20],
@@ -777,7 +878,7 @@
   }
 
   /* ======================================================================
-     Step 5: an atom on its own
+     Step 1: an atom on its own
      ====================================================================== */
 
   var ATOM_SPEED = 260;     // px per second, a photon's
@@ -809,10 +910,11 @@
   var LEVEL_UP = 220;
   var LEVEL_DOWN = 450;
 
-  var step5 = {
+  var atomStep = {
     view: [110, 690],
-    watch: 18,
-    captions: [0, 5.5, 11.5],
+    // the tour opens on this step: its title card first (COVER seconds)
+    watch: COVER + 18,
+    captions: [COVER, COVER + 5.5, COVER + 11.5],
     controls: [{ type: "button", name: "all" }],
     start: function () {
       return {
@@ -825,7 +927,7 @@
       };
     },
     update: function (s, dt, env) {
-      var t = env.t;
+      var t = env.t - COVER;   // the film's time after the title card
       // the watching part's single atom: the lamp sends photons at it; one
       // of a wrong colour flies through, one of the right colour flies past
       // too (it is a chance), the next is taken and the atom goes up; it
@@ -888,6 +990,10 @@
     draw: function (s, env) {
       var c = colours();
       var i;
+      if (!env.trying && env.t < COVER) {
+        drawCover(env);
+        return;
+      }
       if (!s.grid) {
         D.atom(s.one.x, s.one.y, s.one.glow, 24);
         // its two levels, with a dot on the one it is on
@@ -940,7 +1046,7 @@
   };
 
   /* ======================================================================
-     Step 6: the twin photon
+     Step 2: the twin photon
      ====================================================================== */
 
   var ROW = 10;
@@ -986,7 +1092,7 @@
     }
   }
 
-  var step6 = {
+  var twinStep = {
     view: [110, 470],
     watch: 21,
     captions: [0, 7.5, 14],
@@ -1105,7 +1211,264 @@
   };
 
   /* ======================================================================
-     Step 7: the laser
+     Steps 3-6: population inversion, level by level
+
+     One picture for the four steps: a row of LEVEL_ATOMS atoms, each in
+     its own column, sitting on the level it is on (the levels drawn as
+     lines, a pump band as a strip), and on the right two bars: the
+     average share of the atoms on the laser's upper level and on its
+     lower one (laserPair in LaserIntro.physics, as the readout); an
+     inversion is the left bar taller. The atoms jump by chance with the
+     rates of levelMoves, so on average they do what the bars show, but
+     for the few passing through a pump band or a four-level lower level:
+     a real crystal empties those at once (10⁻⁷ s, 10⁻¹⁰ s), the picture
+     in 1/LEVEL_FAST of a second, so they can be seen (at the slider's
+     top about 4% of the atoms are in the pump band, and 4% on Nd:YAG's
+     lower level). The bars are the average, not the atoms counted: with
+     20 atoms, half up and half down by chance would often look like an
+     inversion.
+
+     The schemes (each level's index counts from the ground, 0, upwards):
+       heat    two levels; heat alone, at the temperature T
+       two     two levels; the pump's light lifts an atom at w·r and
+               brings an excited one down at w·r too (stimulated)
+       three   ruby: pumped to a band (2), dropping fast to the upper
+               laser level (1), which ends on the ground (0)
+       four    Nd:YAG: pumped to a band (3), dropping fast to the upper
+               level (2), which ends on a lower level (1), emptied fast
+               to the ground (0)
+     (their rates: levelMoves, with LaserIntro.physics)
+     ====================================================================== */
+
+  var PUMP_TOP = { two: 10, three: 4, four: 4 };   // w at the pump slider's top
+  var LOG_ROOM = Math.log(300) / Math.LN10;        // the temperature slider's bottom, 300 K
+  var LOG_HOT = 5;                                 // its top, 10⁵ K
+  // 50 steps from 300 K to 10⁵ K: a step that divides the range, so the
+  // slider reaches its top (the browser snaps to min + n·step)
+  var LOG_STEP = (LOG_HOT - LOG_ROOM) / 50;
+
+  var LEVEL_X0 = 150;       // the first atom's column
+  var LEVEL_STEP = 30;      // between two columns
+  var LEVEL_LINE = [130, 740];
+  var BAR = { x: 1000, gap: 120, w: 80, base: 560, tall: 320 };
+
+  var SCHEMES = {
+    // heat and two levels share one picture: SCHEMES.two = SCHEMES.heat below
+    heat: { ys: [540, 260], names: ["ground", "upper"], laser: [1, 0], band: -1 },
+    three: { ys: [560, 300, 170], names: ["ground", "upper", "band"], laser: [1, 0], band: 2 },
+    four: { ys: [570, 470, 280, 160], names: ["ground", "lower", "upper", "band"], laser: [2, 1], band: 3 }
+  };
+
+  function levelStart(scheme, value) {
+    // every atom on the ground, the bars at their average for the value
+    var atoms = [];
+    var shown = [];
+    for (var i = 0; i < LEVEL_ATOMS; i++) {
+      atoms.push(0);
+      shown.push(SCHEMES[scheme].ys[0]);
+    }
+    var s = { scheme: scheme, value: value, levels: atoms, y: shown };
+    s.bars = laserPair(scheme, levelValue(s));
+    return s;
+  }
+
+  // The watching part's slider: `script` is [[at, value], ...]; the value
+  // goes from one to the next over RAMP seconds.
+  var RAMP = 1.5;
+  function scripted(script, t) {
+    var v = script[0][1];
+    for (var i = 1; i < script.length; i++) {
+      if (t >= script[i][0]) v = lerp(script[i - 1][1], script[i][1], fadeIn(t, script[i][0], RAMP));
+    }
+    return v;
+  }
+
+  // "3.1", "49", "< 0.1": a share as a percentage, two significant digits.
+  function percentText(share) {
+    if (share > 0 && share < 0.001) return "< 0.1";
+    return global.LaserUI.format.number(100 * share, 2);
+  }
+
+  // The slider's value as the physics takes it: T in K, or w.
+  function levelValue(s) {
+    if (s.scheme === "heat") return Math.pow(10, s.value);
+    return PUMP_TOP[s.scheme] * s.value / 100;
+  }
+
+  // 1.0e30 -> "10³⁰" (the nearest power of ten).
+  var SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  function powerOfTen(value) {
+    var digits = String(Math.round(Math.log(value) / Math.LN10));
+    var out = "10";
+    for (var i = 0; i < digits.length; i++) out += SUPERSCRIPT.charAt(Number(digits.charAt(i)));
+    return out;
+  }
+
+  function drawLevels(s, env, arrows) {
+    var c = colours();
+    var g = D.context();
+    var spec = SCHEMES[s.scheme];
+    var i;
+    // the band: a strip; the levels: lines
+    g.save();
+    for (i = 0; i < spec.ys.length; i++) {
+      if (i === spec.band) {
+        g.globalAlpha = 0.18;
+        g.fillStyle = c.amberRaw;
+        g.fillRect(LEVEL_LINE[0], spec.ys[i] - 22, LEVEL_LINE[1] - LEVEL_LINE[0], 44);
+        g.globalAlpha = 1;
+      } else {
+        g.strokeStyle = c.heading;
+        g.lineWidth = 3;
+        D.line(LEVEL_LINE[0], spec.ys[i], LEVEL_LINE[1], spec.ys[i]);
+      }
+    }
+    g.restore();
+    for (i = 0; i < spec.ys.length; i++) {
+      D.text(env.w("canvas." + spec.names[i]), LEVEL_LINE[1] + 16, spec.ys[i], { size: 18, align: "left", color: c.muted, maxWidth: 210 });
+    }
+    // the arrows on the left: the pump up (ordinary light), the laser
+    // light down (red); their names under the ground level
+    if (arrows.pump !== undefined) {
+      var top = spec.ys[arrows.pump];
+      g.save();
+      g.strokeStyle = c.amber;
+      g.fillStyle = c.amber;
+      g.lineWidth = 4;
+      D.line(80, spec.ys[0] - 4, 80, top + 18);
+      D.arrowHead(80, top + 4, 0, -1, 16);
+      g.restore();
+      D.text(env.w("canvas.pump"), 40, spec.ys[0] + 36, { size: 17, align: "left", color: c.amber, weight: "600", maxWidth: 600 });
+    }
+    if (arrows.laser) {
+      var from = spec.ys[spec.laser[0]];
+      var to = spec.ys[spec.laser[1]];
+      g.save();
+      g.strokeStyle = c.beam;
+      g.fillStyle = c.beam;
+      g.lineWidth = 4;
+      D.line(112, from + 4, 112, to - 18);
+      D.arrowHead(112, to - 4, 0, 1, 16);
+      g.restore();
+      D.text(env.w("canvas.laser"), 40, spec.ys[0] + 62, { size: 17, align: "left", color: c.beam, weight: "600", maxWidth: 600 });
+    }
+    // the atoms, each in its own column, sliding to its level
+    for (i = 0; i < s.levels.length; i++) {
+      var level = s.levels[i];
+      var energy = level === 0 ? 0 : (s.scheme === "four" && level === 1 ? 0.35 : 1);
+      D.atom(LEVEL_X0 + i * LEVEL_STEP, s.y[i] - 14, energy, 11);
+    }
+    // the two bars: the laser's upper level against its lower one
+    var pair = laserPair(s.scheme, levelValue(s));
+    var bars = [[s.bars[0], pair[0], c.accent, "canvas.barUpper"], [s.bars[1], pair[1], c.muted, "canvas.barLower"]];
+    for (i = 0; i < 2; i++) {
+      var x = BAR.x + i * BAR.gap;
+      var h = BAR.tall * bars[i][0];
+      g.save();
+      g.fillStyle = bars[i][2];
+      g.fillRect(x, BAR.base - h, BAR.w, h);
+      g.strokeStyle = c.line;
+      g.lineWidth = 1.5;
+      D.line(x - 10, BAR.base, x + BAR.w + 10, BAR.base);
+      g.restore();
+      D.text(percentText(bars[i][1]) + "%", x + BAR.w / 2, BAR.base - h - 18, { size: 22, color: c.heading, weight: "600" });
+      D.text(env.w(bars[i][3]), x + BAR.w / 2, BAR.base + 26, { size: 17, color: c.muted, maxWidth: BAR.gap - 6 });
+    }
+    var inverted = pair[0] > pair[1];
+    D.tag(env.w(inverted ? "canvas.inversion" : "canvas.noInversion"), BAR.x + (BAR.w + BAR.gap) / 2, 170,
+      { width: 260, border: inverted ? c.beam : c.line, color: inverted ? c.beam : c.heading });
+  }
+
+  // A step of this kind: `scheme`, its slider (`control`), the watching
+  // part's script for the slider, the arrows it draws, and its readouts.
+  function levelStep(scheme, control, script, arrows, notes) {
+    return {
+      view: [110, 650],
+      watch: 18,
+      captions: [0, 6, 12],
+      controls: [control],
+      start: function () {
+        return levelStart(scheme, script[0][1]);
+      },
+      update: function (s, dt, env) {
+        if (!env.trying) s.value = scripted(script, env.t);
+        levelJumps(s.levels, scheme, levelValue(s), dt, env.random);
+        var ys = SCHEMES[scheme].ys;
+        var ease = Math.min(1, dt * 9);
+        for (var i = 0; i < s.levels.length; i++) {
+          s.y[i] += (ys[s.levels[i]] - s.y[i]) * ease;
+        }
+        var pair = laserPair(scheme, levelValue(s));
+        s.bars[0] += (pair[0] - s.bars[0]) * ease;
+        s.bars[1] += (pair[1] - s.bars[1]) * ease;
+      },
+      draw: function (s, env) {
+        drawLevels(s, env, arrows);
+      },
+      value: function (s) {
+        return s.value;
+      },
+      set: function (s, name, v) {
+        s.value = v;
+      },
+      valueText: function (s, name, env) {
+        if (scheme === "heat") return env.w("try.tempValue", { T: bigNumber(Math.pow(10, s.value)) });
+        return env.w("try.pumpValue", { p: Math.round(s.value) });
+      },
+      notes: function (s, env) {
+        return notes(levelValue(s), env);
+      }
+    };
+  }
+
+  SCHEMES.two = SCHEMES.heat;
+
+  var PUMP_SLIDER = { type: "slider", name: "pump", min: 0, max: 100, step: 1 };
+
+  var heatStep = levelStep(
+    "heat",
+    { type: "slider", name: "temp", min: LOG_ROOM, max: LOG_HOT, step: LOG_STEP },
+    [[0, LOG_ROOM], [6, Math.log(6000) / Math.LN10], [12, LOG_HOT]],
+    {},
+    function (T, env) {
+      var share = thermalUp(T);
+      // "one in 10³⁰" only where a percentage would read "< 0.1" (the bar's)
+      if (share < 0.001) return [env.w("try.oneIn", { n: powerOfTen(1 / share) }), env.w("try.never")];
+      return [env.w("try.percent", { p: percentText(share) }), env.w("try.never")];
+    }
+  );
+
+  var twoLevelStep = levelStep(
+    "two", PUMP_SLIDER,
+    [[0, 0], [1, 30], [6, 60], [12, 100]],
+    { pump: 1 },
+    function (w, env) {
+      return [env.w("try.percent", { p: percentText(twoLevelUp(w)) }), env.w("try.never")];
+    }
+  );
+
+  var threeLevelStep = levelStep(
+    "three", PUMP_SLIDER,
+    [[0, 0], [1, 15], [12, 100]],
+    { pump: 2, laser: true },
+    function (w, env) {
+      var up = pumpedUp(w);
+      return [env.w("try.percent", { p: percentText(up) }), env.w(up > 0.5 ? "try.inverted" : "try.notYet")];
+    }
+  );
+
+  var fourLevelStep = levelStep(
+    "four", PUMP_SLIDER,
+    [[0, 0], [1, 5], [12, 10]],
+    { pump: 3, laser: true },
+    function (w, env) {
+      if (w <= 0) return [env.w("try.off")];
+      return [env.w("try.percent", { p: percentText(pumpedUp(w)) }), env.w("try.inverted")];
+    }
+  );
+
+  /* ======================================================================
+     Step 11: the laser
      ====================================================================== */
 
   var L7 = {
@@ -1117,7 +1480,7 @@
     lamp: { x: 450, y: AXIS + 74, w: 380, h: 22, cap: 12 }
   };
 
-  function step7Start(pump, bright) {
+  function laserStart(pump, bright) {
     var up = [];
     for (var i = 0; i < RUBY_ATOMS; i++) up.push(false);
     return {
@@ -1269,7 +1632,7 @@
     s.leaving = s.leaving.filter(function (q) { return q.x < W + 40; });
   }
 
-  var step7 = {
+  var laserStep = {
     view: [60, 550],
     watch: 24,
     captions: [0, 8, 15],
@@ -1278,7 +1641,7 @@
       { type: "slider", name: "bright", min: 0, max: 1, step: 0.05 }
     ],
     start: function () {
-      return step7Start("candle", 1);
+      return laserStart("candle", 1);
     },
     update: function (s, dt, env) {
       s.clock += dt;
@@ -1357,7 +1720,7 @@
       D.mirror(L7.right, false, false, AXIS, 30);
       if (!lamp) {
         // the flame's middle on the axis, one focal length from the lens
-        // (step 3's candle stands 16 px higher, its flame among the rays)
+        // (step 9's candle stands 16 px higher, its flame among the rays)
         D.candle(L7.candleX, AXIS, RAIL, env.trying || env.t > 3 ? s.bright : 0, env.t, env.still);
         D.lens(L7.lensX, AXIS, 130);
         // the focal length: the candle sits one focal length from the lens
@@ -1423,7 +1786,7 @@
     },
     set: function (s, name, v) {
       if (name === "pump") {
-        var fresh = step7Start(v, s.bright);
+        var fresh = laserStart(v, s.bright);
         resetTo(s, fresh);
       } else {
         s.bright = v;
@@ -1460,10 +1823,10 @@
   }
 
   /* ======================================================================
-     Step 8: your turn
+     Step 12: your turn
      ====================================================================== */
 
-  var step8 = {
+  var yourTurnStep = {
     view: [110, 620],
     watch: 6,
     captions: [0],
@@ -1492,5 +1855,8 @@
   };
 
   LaserIntro.physics = physics;
-  LaserIntro.steps = Object.freeze([step1, step2, step3, step4, step5, step6, step7, step8]);
+  LaserIntro.steps = Object.freeze([
+    atomStep, twinStep, heatStep, twoLevelStep, threeLevelStep, fourLevelStep,
+    mirrorsStep, leakStep, candleStep, wavesStep, laserStep, yourTurnStep
+  ]);
 })(this);

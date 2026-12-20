@@ -1,7 +1,9 @@
 /* ============================================================================
    home.css — only the opening block of the home page (the "hero"): the
-   title, a line under it and two buttons, beside the logo's magnet with
-   its field lines (images/hero-magnet.svg): two magnets facing each other. (Until 2026-11-22 it filled
+   title, a line under it and two buttons, beside light carried by glass
+   fibres (images/hero-fibre.svg, made by docs/hero-fibre.py; until
+   2026-11-30 the logo's magnets with their field lines, then for a day a
+   glass ball's caustic). (Until 2026-11-22 it filled
    the screen, with moving stars, glows and a scroll hint.)
 
    Everything else on the home page (cards, numbers, picture, invitation)
@@ -16,7 +18,7 @@
   overflow: hidden;
 }
 
-/* Two columns: the text on the left, the two magnets on the right. */
+/* Two columns: the text on the left, the glass fibres on the right. */
 .hero__content {
   position: relative;
   padding-top: 2.5rem;
@@ -26,7 +28,7 @@
 }
 
 /* The text keeps its width (the title up to 15em, about two lines); the
-   magnets take the room that is left, so they shrink before a word would
+   picture takes the room that is left, so it shrinks before a word would
    break. */
 .hero__text {
   flex: 0 1 auto;
@@ -37,11 +39,10 @@
   max-width: 15em;
 }
 
-/* The two magnets facing each other, with their field: the room beside the
-   text, and on a wide screen some of the page's empty margin on the right
-   too. The field lines fade out at the picture's edges, so it needs no
-   frame. */
-.hero__magnet {
+/* The glass fibres: the room beside the text, and on a wide screen some
+   of the page's empty margin on the right too. The light fades out at the
+   picture's edges, so it needs no frame. */
+.hero__fibre {
   flex: 1 1 0;
   min-width: 220px;
   display: block;
@@ -62,7 +63,7 @@
   line-height: 1.15;
   font-weight: 600;
   /* A very long word (the Armenian title joins two words with ՝ and no
-     space) wraps inside its room instead of running into the magnet. */
+     space) wraps inside its room instead of running into the picture. */
   overflow-wrap: break-word;
   color: var(--heading);
 }
@@ -87,14 +88,14 @@
     padding-top: 1.5rem;
   }
 
-  /* A phone is too narrow for a column beside the text: the magnets go
+  /* A phone is too narrow for a column beside the text: the picture goes
      under it. */
   .hero__content {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .hero__magnet {
+  .hero__fibre {
     min-width: 0;
     margin-right: 0;
   }

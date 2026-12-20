@@ -1047,6 +1047,23 @@ html.laser-intro-open #site-footer {
   background: var(--laser-line);
 }
 
+/* Twelve steps on a phone: a 22 px button per step left no room for the
+   segments (12 x 24 px + the gaps is wider than a 360 px screen's bar),
+   so there the buttons are 14 px and the gaps smaller. */
+@media (max-width: 640px) {
+  .laser-intro__progress {
+    gap: 3px;
+  }
+
+  .laser-intro__part {
+    gap: 0;
+  }
+
+  .laser-intro__jump {
+    width: 14px;
+  }
+}
+
 /* The fill grows with the step's watching part (--p, 0 to 1, from
    js/laser-intro.js every frame, so no transition is needed). */
 .laser-intro__fill {
