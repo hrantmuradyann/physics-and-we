@@ -6737,6 +6737,36 @@ const MUTATIONS = [
   /* ---------- the intro tour (2026-11-24) ---------- */
   {
     file: "js/laser-intro-steps.js",
+    find: "    return w / (1 + 2 * w);",
+    replace: "    return w / (1 + w);",
+    why: "two levels inverted by light, like three"
+  },
+  {
+    file: "js/laser-intro-steps.js",
+    find: "    if (scheme === \"two\") return level === 0 ? [[1, value * r]] : [[0, (value + 1) * r]];",
+    replace: "    if (scheme === \"two\") return level === 0 ? [[1, value * r]] : [[0, r]];",
+    why: "two-level atoms not brought down by the pump's light"
+  },
+  {
+    file: "js/laser-intro-steps.js",
+    find: "    return 1 / (1 + Math.exp(rubyGap() / (constants().k * T)));",
+    replace: "    return 1 / Math.exp(rubyGap() / (constants().k * T));",
+    why: "heat putting more atoms up than down when very hot"
+  },
+  {
+    file: "js/laser-intro-steps.js",
+    find: "    if (scheme === \"four\") return [up, 0];\n",
+    replace: "",
+    why: "four levels' lower level filling as if it were the ground"
+  },
+  {
+    file: "js/laser-intro-steps.js",
+    find: "        if (random() < 1 - Math.exp(-moves[m][1] * dt)) {",
+    replace: "        if (random() < moves[m][1]) {",
+    why: "the level steps' atoms jumping regardless of the frame's length"
+  },
+  {
+    file: "js/laser-intro-steps.js",
     find: "    while (left >= share && bounces < 100000) {",
     replace: "    while (left > share && bounces < 100000) {",
     why: "counting the bounce that leaves exactly the share as below it"
@@ -6763,7 +6793,7 @@ const MUTATIONS = [
     file: "js/laser-intro-steps.js",
     find: "        if (random() < LETS_OUT) {",
     replace: "        if (random() < 0) {",
-    why: "step 7's right mirror never letting a photon out"
+    why: "step 11's right mirror never letting a photon out"
   },
   {
     file: "js/laser-intro.js",
@@ -6793,13 +6823,13 @@ const MUTATIONS = [
     file: "js/laser-intro-steps.js",
     find: "          born.push({",
     replace: "          if (false) born.push({",
-    why: "step 7's photons never making twins"
+    why: "step 11's photons never making twins"
   },
   {
     file: "js/laser-intro-steps.js",
     find: "          gone = true;",
     replace: "          gone = false;",
-    why: "step 7's calm atoms lifted by photons without swallowing them"
+    why: "step 11's calm atoms lifted by photons without swallowing them"
   },
   {
     file: "js/laser-intro.js",

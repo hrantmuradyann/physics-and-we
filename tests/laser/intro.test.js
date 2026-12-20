@@ -5,12 +5,14 @@
    1. The numbers its words state (LaserIntro.physics): 7 and 22 bounces
       for a mirror letting 10% out, 2 ns there and back over 30 cm, twins
       in a row of atoms, the candle below the mirror's loss and the lamp
-      above it.
+      above it, and population inversion (steps 3-6): heat never past
+      half, two levels never past half, three levels past it once w > 1,
+      four levels with any pump.
    2. Its words: every step has its title, hint and captions in hy and en,
       and every word the steps ask for while playing exists.
    3. The tour in the fake browser: it opens once by itself, never for a
       visitor who asked for less motion, from the page's button any time;
-      it walks through the eight steps; Skip, Esc and another page close
+      it walks through the twelve steps; Skip, Esc and another page close
       it and take its listeners away.
    ========================================================================== */
 "use strict";
@@ -23,7 +25,7 @@ const { ROOT, ENGINE_FILES, UI_FILES } = require("./helpers.js");
 const { createBrowser, fakeElement, fakeCanvas, fakeContainer } = require("./fake-browser.js");
 
 const DATA = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "laser.json"), "utf8"));
-const STEPS = 8;
+const STEPS = 12;
 
 /* ---------- a browser with the tour ---------- */
 
@@ -202,7 +204,7 @@ test("twins in a row of ten atoms, by chance: on average the light grows only wh
   }
 });
 
-test("the laser of step 7, atom by atom: the candle lifts some atoms, never half; the lamp lifts enough", () => {
+test("the laser of step 11, atom by atom: the candle lifts some atoms, never half; the lamp lifts enough", () => {
   const { w } = setup();
   const P = w.LaserIntro.physics;
   const N = P.RUBY_ATOMS;
@@ -229,7 +231,66 @@ test("the laser of step 7, atom by atom: the candle lifts some atoms, never half
   assert.ok(top > 0.99 && top <= 1, "the flash's top is the brightness: " + top);
   assert.equal(P.pumpNow("candle", 0.6, 1.234), 0.6, "a candle burns steadily");
 });
-test("data/laser.json: eight steps, each with its title, hint and captions in both languages", () => {
+test("population inversion, steps 3-6: heat and two levels never past half, three levels past it once w > 1, four with any pump", () => {
+  const { w } = setup();
+  const P = w.LaserIntro.physics;
+  // ruby's step: 694.3 nm is 1.79 eV
+  assert.ok(Math.abs(P.rubyGap() / 1.602176634e-19 - 1.786) < 0.001, "1.79 eV: " + P.rubyGap());
+  // the heat step's words: one in 10³⁰ at room temperature, about 3% at 6000 K
+  assert.equal(Math.round(Math.log10(1 / P.thermalUp(300))), 30);
+  assert.ok(Math.abs(P.thermalUp(6000) - 0.031) < 0.001, "6000 K: " + P.thermalUp(6000));
+  for (const T of [300, 1000, 1e4, 1e5, 1e7, 1e12]) assert.ok(P.thermalUp(T) < 0.5, T + " K: under half");
+  assert.ok(P.thermalUp(1e12) > 0.4999, "close to half when very hot");
+  for (const pump of [0, 0.1, 1, 10, 1e6]) {
+    assert.ok(P.twoLevelUp(pump) < 0.5, "two levels, w = " + pump + ": under half");
+    const pair = P.laserPair("two", pump);
+    assert.ok(pair[0] < pair[1], "two levels: no inversion");
+  }
+  assert.equal(P.pumpedUp(1), 0.5, "three levels: half at w = 1");
+  assert.ok(P.laserPair("three", 0.99)[0] < P.laserPair("three", 0.99)[1], "below w = 1: none");
+  assert.ok(P.laserPair("three", 1.01)[0] > P.laserPair("three", 1.01)[1], "above: an inversion");
+  for (const pump of [0.01, 0.2, 4]) {
+    const pair = P.laserPair("four", pump);
+    assert.ok(pair[0] > pair[1], "four levels, w = " + pump + ": an inversion");
+  }
+  assert.deepEqual(Array.from(P.laserPair("four", 0)), [0, 0], "pump off: nothing up");
+  assert.ok(Math.abs(P.laserPair("heat", 6000)[0] + P.laserPair("heat", 6000)[1] - 1) < 1e-12);
+});
+
+test("steps 3-6: the atoms, jumping by chance, do on average what the bars show", () => {
+  const { w } = setup();
+  const P = w.LaserIntro.physics;
+  // the average share on each level over a long run (a repeatable chance)
+  const run = (scheme, value, seconds) => {
+    const random = P.seeded(99);
+    const levels = [];
+    for (let i = 0; i < P.LEVEL_ATOMS; i++) levels.push(0);
+    const sums = [0, 0, 0, 0];
+    let frames = 0;
+    for (let t = 0; t < seconds; t += 1 / 30) {
+      P.levelJumps(levels, scheme, value, 1 / 30, random);
+      if (t < 10) continue;   // settled first
+      for (const l of levels) sums[l] += 1 / P.LEVEL_ATOMS;
+      frames += 1;
+    }
+    return sums.map((x) => x / frames);
+  };
+  const near = (got, want, what) => assert.ok(Math.abs(got - want) < 0.04, what + ": " + got + " against " + want);
+  let share = run("heat", 1e5, 400);
+  near(share[1], P.thermalUp(1e5), "heat at 10⁵ K");
+  share = run("heat", 300, 60);
+  assert.equal(share[1], 0, "room temperature: nothing up");
+  share = run("two", 10, 400);
+  near(share[1], P.twoLevelUp(10), "two levels, w = 10");
+  share = run("three", 4, 400);
+  near(share[1] + share[2], P.pumpedUp(4), "three levels, w = 4 (upper and band)");
+  share = run("three", 0.6, 400);
+  near(share[1] + share[2], P.pumpedUp(0.6), "three levels, w = 0.6");
+  share = run("four", 0.2, 400);
+  near(share[2] + share[3], P.pumpedUp(0.2), "four levels, w = 0.2 (upper and band)");
+  assert.ok(share[1] < 0.01, "four levels: the lower level nearly empty, " + share[1]);
+});
+test("data/laser.json: twelve steps, each with its title, hint and captions in both languages", () => {
   const intro = DATA.intro;
   for (const key of ["label", "replay", "skip", "stepOf", "watchAgain", "back", "next"]) {
     assert.ok(intro[key] && intro[key].hy && intro[key].en, key);
@@ -304,11 +365,11 @@ test("captions: none during the title card, then each fades in whole, key words 
   assert.equal(caption.children.length, 1);
   const line = caption.children[0];
   assert.equal(line.className, "laser-intro__line");
-  assert.equal(line.children.map((el) => el.textContent).join(""), DATA.intro.steps[0].captions[0].en);
+  assert.equal(line.children.map((el) => el.textContent).join(""), DATA.intro.steps[0].captions[0].en.replace(/\*\*/g, ""));
   // the second caption: its key words in <strong>
   for (let k = 0; k < 400 && caption.getAttribute("data-text") === DATA.intro.steps[0].captions[0].en; k++) play(t, 0.1);
   const strong = all(caption).filter((el) => el.tagName === "STRONG").map((el) => el.textContent);
-  assert.deepEqual(strong, ["slowed down a billion times"]);
+  assert.deepEqual(strong, ["in a random direction and at a random moment"]);
   assert.equal(one(t, "laser-intro__try").hidden, true);
 });
 
@@ -370,11 +431,11 @@ test("Skip goes forward through the captions as Back goes back, then the red Nex
   // after the last caption: the Try it part, and the red Next
   button.fire("click");
   assert.equal(tryRow.hidden, false);
-  assert.equal(count.textContent, "Step 1 of 8", "on the same step");
+  assert.equal(count.textContent, "Step 1 of 12", "on the same step");
   assert.equal(button.textContent, DATA.intro.next.en);
   assert.match(button.className, /btn--primary/);
   button.fire("click");
-  assert.equal(count.textContent, "Step 2 of 8");
+  assert.equal(count.textContent, "Step 2 of 12");
   assert.equal(button.textContent, DATA.intro.skipStep.en, "Skip again on the new step");
   // step 2 opens in its first caption's reading; Skip shows its picture,
   // and Back undoes that: the same caption's reading again
@@ -384,16 +445,16 @@ test("Skip goes forward through the captions as Back goes back, then the red Nex
   one(t, "laser-intro__nav").children[2].fire("click");
   assert.equal(box.getAttribute("data-reading"), "true", "Back: that caption's reading again");
   // the last step: Skip while watched, no Next after
-  goToStep(t, 6);
-  assert.equal(count.textContent, "Step 8 of 8");
+  goToStep(t, 10);
+  assert.equal(count.textContent, "Step 12 of 12");
   for (let k = 0; k < 20 && tryRow.hidden; k++) button.fire("click");
   assert.equal(tryRow.hidden, false);
   assert.equal(button.hidden, true);
 });
 
-test("step 7 runs atom by atom: the candle lifts some, photons are swallowed; the lamp makes twins and a beam", () => {
+test("step 11 runs atom by atom: the candle lifts some, photons are swallowed; the lamp makes twins and a beam", () => {
   const t = setup();
-  const step = t.w.LaserIntro.steps[6];
+  const step = t.w.LaserIntro.steps[10];
   const P = t.w.LaserIntro.physics;
   const runFor = (pump, bright, seconds) => {
     const random = P.seeded(31);
@@ -432,7 +493,7 @@ test("the progress bar fills the current step's segment as it plays", () => {
   ready(t);
   t.button.fire("click", { currentTarget: t.button });
   const fills = byClass(t, "laser-intro__fill");
-  assert.equal(fills.length, 8);
+  assert.equal(fills.length, STEPS);
   const share = (i) => Number(fills[i].style["--p"]);
   play(t, 2);
   const early = share(0);
@@ -452,18 +513,18 @@ test("a circle before each step's segment goes straight to that step", () => {
   ready(t);
   t.button.fire("click", { currentTarget: t.button });
   const jumps = byClass(t, "laser-intro__jump");
-  assert.equal(jumps.length, 8);
-  assert.equal(jumps[5].getAttribute("aria-label"), "Step 6 of 8: " + DATA.intro.steps[5].title.en);
+  assert.equal(jumps.length, STEPS);
+  assert.equal(jumps[5].getAttribute("aria-label"), "Step 6 of 12: " + DATA.intro.steps[5].title.en);
   assert.equal(jumps[0].getAttribute("aria-current"), "step");
   jumps[5].fire("click");
-  assert.match(one(t, "laser-intro__count").textContent, /Step 6 of 8/);
+  assert.match(one(t, "laser-intro__count").textContent, /Step 6 of 12/);
   assert.equal(one(t, "laser-intro__title").textContent, DATA.intro.steps[5].title.en);
   assert.equal(jumps[5].getAttribute("aria-current"), "step");
   assert.equal(jumps[0].getAttribute("aria-current"), null);
   assert.match(jumps[4].className, /is-done/);
   assert.equal(one(t, "laser-intro__try").hidden, true, "from the step's start");
   jumps[1].fire("click");
-  assert.match(one(t, "laser-intro__count").textContent, /Step 2 of 8/, "and back");
+  assert.match(one(t, "laser-intro__count").textContent, /Step 2 of 12/, "and back");
 });
 
 test("not by itself for a visitor who asked for less motion; another page closes it", () => {
@@ -478,7 +539,7 @@ test("not by itself for a visitor who asked for less motion; another page closes
 });
 
 for (const lang of ["en", "hy"]) {
-  test("walks through all eight steps (" + lang + "): watch, then try every control, every word there", () => {
+  test("walks through all twelve steps (" + lang + "): watch, then try every control, every word there", () => {
     const t = setup({ lang });
     ready(t);
     t.button.fire("click", { currentTarget: t.button });
@@ -506,8 +567,8 @@ for (const lang of ["en", "hy"]) {
         b.fire("click");
         play(t, 1.5);
       }
-      if (i === 4) {
-        // a click on an atom of step 5 excites it
+      if (i === 0) {
+        // a click on an atom of step 1 excites it
         one(t, "laser-intro__film").fire("pointerdown", { clientX: 400 * 1000 / 1280, clientY: 200 * 1000 / 1280 });
         play(t, 4);
       }
@@ -546,12 +607,12 @@ test("an error in a step closes the tour, so the button can open it again", () =
   assert.equal(t.w.LaserIntro.isOpen(), true);
 });
 
-test("step 7 calls it a working laser only when the beam is there", () => {
+test("step 11 calls it a working laser only when the beam is there", () => {
   const t = setup();
   ready(t);
   t.button.fire("click", { currentTarget: t.button });
-  goToStep(t, 6);
-  watchStep(t, 6);
+  goToStep(t, 10);
+  watchStep(t, 10);
   const notes = () => one(t, "laser-intro__notes").children.map((p) => p.textContent).join(" ");
   assert.match(notes(), /Too weak/, "the candle");
   all(one(t, "laser-intro__controls")).find((el) => el.getAttribute && el.getAttribute("data-option") === "lamp").fire("click");
@@ -573,11 +634,12 @@ test("the page behind the open tour is taken away (the lab's loop stops, Tab sta
   assert.match(rule[1], /display:\s*none/);
 });
 
-test("step 1: the mirrors move apart as the distance grows", () => {
+test("step 7: the mirrors move apart as the distance grows", () => {
   const t = setup();
   ready(t);
   t.button.fire("click", { currentTarget: t.button });
-  watchStep(t, 0);
+  goToStep(t, 6);
+  watchStep(t, 6);
   const recorder = t.canvases[0].recorder;
   // the mirrors' glass: 22 x 160 rectangles on the board
   const mirrorsAt = () => {
@@ -599,12 +661,12 @@ test("step 1: the mirrors move apart as the distance grows", () => {
   assert.ok(widths[2] <= 1280 - 2 * 60, "1 m still fits on the board: " + widths[2]);
 });
 
-test("step 6 shows on the picture the count the readout states", () => {
+test("step 2 shows on the picture the count the readout states", () => {
   const t = setup();
   ready(t);
   t.button.fire("click", { currentTarget: t.button });
-  goToStep(t, 5);
-  watchStep(t, 5);
+  goToStep(t, 1);
+  watchStep(t, 1);
   const slider = one(t, "laser-intro__range");
   const send = all(one(t, "laser-intro__controls")).find((el) => el.tagName === "BUTTON");
   const recorder = t.canvases[0].recorder;

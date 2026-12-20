@@ -1,10 +1,12 @@
 /* =========================================================================
    The laser intro: a step-by-step tour of how a laser works, over the
    whole screen (the owner's story, 2026-11-24; it replaced a one-minute
-   film). Eight steps: two mirrors and some light; a mirror that lets 10%
-   out; a candle between the mirrors; a closer look at its waves; one atom
-   on its own; the twin photon; the laser, pumped by the candle and then
-   by a flash lamp; your turn. The steps are in js/laser-intro-steps.js,
+   film; population inversion first since 2026-12-20). Twelve steps: one
+   atom on its own (after the title card); the twin photon; population
+   inversion, level by level (heat, two levels, three levels: ruby, four
+   levels: Nd:YAG); two mirrors and some light; a mirror that lets 10%
+   out; a candle between the mirrors; a closer look at its waves; the
+   laser, pumped by the candle and then by a flash lamp; your turn. The steps are in js/laser-intro-steps.js,
    the drawing helpers in js/laser-intro-draw.js; this file is the frame.
 
    Each step is first watched (a short animation, its captions written
@@ -476,7 +478,7 @@
       var stateClass = i === index ? " is-current" : i < index ? " is-done" : "";
       ui.dots[i].className = "laser-intro__segment" + stateClass;
       ui.jumps[i].className = "laser-intro__jump" + stateClass;
-      // "Step 3 of 8: A candle between the mirrors"
+      // "Step 9 of 12: A candle between the mirrors"
       var name = fill(word("intro.stepOf"), { n: i + 1, total: LaserIntro.steps.length }) +
         ": " + word("intro.steps." + i + ".title");
       ui.jumps[i].setAttribute("aria-label", name);
@@ -657,7 +659,7 @@
     draw();
   }
 
-  // A click on the picture (an atom of step 5), in the board's units.
+  // A click on the picture (an atom of step 1), in the board's units.
   function onPointer(event) {
     var s = step();
     if (!s.pointer || !trying) return;
