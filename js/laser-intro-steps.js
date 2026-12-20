@@ -278,11 +278,14 @@
   }
 
   // Moves each atom on by dt seconds, by chance.
-  function levelJumps(levels, scheme, value, dt, random) {
+  // Each jump made is added to `made` (optional) as { atom, from, to },
+  // for the picture to play.
+  function levelJumps(levels, scheme, value, dt, random, made) {
     for (var i = 0; i < levels.length; i++) {
       var moves = levelMoves(scheme, levels[i], value);
       for (var m = 0; m < moves.length; m++) {
         if (random() < 1 - Math.exp(-moves[m][1] * dt)) {
+          if (made) made.push({ atom: i, from: levels[i], to: moves[m][0] });
           levels[i] = moves[m][0];
           break;
         }
@@ -737,14 +740,43 @@
   var NM_PX = 0.3;          // px of the board per nm of wavelength
   var WAVE_SPEED = 120;     // px per second: every wave moves at the speed of light
   var BASE_LAM = 600;       // nm: the first wave's
-  var WAVES = 12;
+  var WAVES = 4;            // few, so each can be followed (the owner, 2026-12-20)
+  var TRAIN_PHASES = 16;    // the phases a wave's trains take in turn
 
+  // Ordinary light, all of one wavelength (the owner's choice,
+  // 2026-12-20): each wave is a row of short trains, and each train
+  // starts at its own moment (a new phase), as the light of atoms falling
+  // at random does. Waves of one wavelength and fixed phases would add up
+  // to one clean wave; these add up to a jumble.
   function randomWaves(random) {
     var list = [];
     for (var i = 0; i < WAVES; i++) {
-      list.push({ lam: 420 + random() * 280, phase: random() * Math.PI * 2 });
+      var phases = [];
+      for (var k = 0; k < TRAIN_PHASES; k++) phases.push(random() * Math.PI * 2);
+      list.push({ train: 300 + random() * 300, start: random() * 400, phases: phases });
     }
     return list;
+  }
+
+  var TRAIN_BLEND = 0.25;   // the last quarter of each train turns smoothly into the next
+
+  // The height (-1 to 1) of wave `w` at `u` px from the left end, moved on
+  // by `shift`: its trains move with it. Over the last TRAIN_BLEND of a
+  // train the wave turns smoothly into the next train's, so it never jumps.
+  function trainY(w, u, shift) {
+    var along = u - shift + w.start;
+    var k = Math.floor(along / w.train);
+    var into = along / w.train - k;          // 0 to 1 along this train
+    var angle = 2 * Math.PI * (u - shift) / (BASE_LAM * NM_PX);
+    var now = Math.sin(angle + w.phases[trainIndex(k)]);
+    if (into < 1 - TRAIN_BLEND) return now;
+    var next = Math.sin(angle + w.phases[trainIndex(k + 1)]);
+    var b = smooth((into - (1 - TRAIN_BLEND)) / TRAIN_BLEND);
+    return (1 - b) * now + b * next;
+  }
+
+  function trainIndex(k) {
+    return ((k % TRAIN_PHASES) + TRAIN_PHASES) % TRAIN_PHASES;
   }
 
   function waveColour(lam) {
@@ -757,14 +789,13 @@
     return Math.sin(2 * Math.PI * (x - shift) / (lam * NM_PX) + phase);
   }
 
-  // The words for two waves: in step, cancelling, or neither.
-  function twoWaves(lam2, phaseDeg) {
-    var sameColour = Math.abs(lam2 - BASE_LAM) < 3;
+  // The words for the two waves (both of one wavelength, the owner's
+  // choice 2026-12-20): in step, cancelling, or neither.
+  function twoWaves(phaseDeg) {
     var p = ((phaseDeg % 360) + 360) % 360;
-    if (sameColour && (p < 20 || p > 340)) return "inStep";
-    if (sameColour && Math.abs(p - 180) < 20) return "cancel";
-    if (sameColour) return "partly";
-    return "colours";
+    if (p < 20 || p > 340) return "inStep";
+    if (Math.abs(p - 180) < 20) return "cancel";
+    return "partly";
   }
 
   var wavesStep = {
@@ -772,30 +803,26 @@
     watch: 25,
     captions: [0, 8, 15, 20],
     controls: [
-      { type: "slider", name: "lam", min: 420, max: 700, step: 5 },
       { type: "slider", name: "phase", min: 0, max: 360, step: 5 }
     ],
     start: function (env) {
-      return { mode: "two", lam2: BASE_LAM, phase2: 0, waves: randomWaves(env.random), shift: 0 };
+      return { mode: "two", phase2: 0, waves: randomWaves(env.random), shift: 0 };
     },
     // the playing part: two waves, starting in step
     toTry: function (s) {
       s.mode = "two";
-      s.lam2 = BASE_LAM;
       s.phase2 = 0;
     },
     update: function (s, dt, env) {
       s.shift += WAVE_SPEED * dt;
       if (!env.trying) {
-        // the watching part: two waves in step, then cancelling, then of
-        // two colours; then all twelve
+        // the watching part: two waves of one colour in step, then
+        // cancelling; then all four
         var t = env.t;
         if (t < 8) s.mode = "many";
         else if (t < 15) {
           s.mode = "two";
-          s.lam2 = BASE_LAM;
           s.phase2 = t < 10.5 ? 0 : 180 * fadeIn(t, 10.5, 1.5);
-          if (t > 13) s.lam2 = BASE_LAM - 140 * fadeIn(t, 13, 1);
         } else s.mode = "many";
       }
     },
@@ -827,22 +854,23 @@
       var x;
       if (s.mode === "two") {
         D.wave(x0, x1, 150, 62, BASE_LAM * NM_PX, 0, s.shift, waveColour(BASE_LAM), 4.5);
-        D.wave(x0, x1, 310, 62, s.lam2 * NM_PX, s.phase2 * Math.PI / 180, s.shift, waveColour(s.lam2), 4.5);
+        D.wave(x0, x1, 310, 62, BASE_LAM * NM_PX, s.phase2 * Math.PI / 180, s.shift, waveColour(BASE_LAM), 4.5);
         for (x = x0; x <= x1; x += 3) {
-          var sum = waveY(x - x0, BASE_LAM, 0, s.shift) + waveY(x - x0, s.lam2, s.phase2 * Math.PI / 180, s.shift);
+          var sum = waveY(x - x0, BASE_LAM, 0, s.shift) + waveY(x - x0, BASE_LAM, s.phase2 * Math.PI / 180, s.shift);
           points.push({ x: x, y: sumMid - 62 * sum });
         }
         D.curve(points, c.heading, 4.5);
-        var verdict = twoWaves(s.lam2, s.phase2);
+        var verdict = twoWaves(s.phase2);
         D.tag(env.w("canvas." + verdict), 1040, sumTop - 24, { width: 360 });
       } else {
         for (var i = 0; i < s.waves.length; i++) {
-          var wv = s.waves[i];
-          D.wave(x0, x1, 240, 110, wv.lam * NM_PX, wv.phase, s.shift, waveColour(wv.lam), 3, 0.55);
+          var one = [];
+          for (x = x0; x <= x1; x += 3) one.push({ x: x, y: 240 - 110 * trainY(s.waves[i], x - x0, s.shift) });
+          D.curve(one, waveColour(BASE_LAM), 3, 0.55);
         }
         for (x = x0; x <= x1; x += 3) {
           var total = 0;
-          for (var k = 0; k < s.waves.length; k++) total += waveY(x - x0, s.waves[k].lam, s.waves[k].phase, s.shift);
+          for (var k = 0; k < s.waves.length; k++) total += trainY(s.waves[k], x - x0, s.shift);
           points.push({ x: x, y: sumMid - 130 * total / s.waves.length });
         }
         D.curve(points, c.heading, 4.5);
@@ -856,16 +884,14 @@
       }
       g.restore();
     },
-    value: function (s, name) {
-      return name === "lam" ? s.lam2 : s.phase2;
+    value: function (s) {
+      return s.phase2;
     },
     set: function (s, name, v) {
       s.mode = "two";
-      if (name === "lam") s.lam2 = v;
-      else s.phase2 = v;
+      s.phase2 = v;
     },
     valueText: function (s, name, env) {
-      if (name === "lam") return env.w("try.lamValue", { lam: si(s.lam2 * 1e-9, "m") });
       return env.w("try.phaseValue", { deg: s.phase2 });
     },
     notes: function (s, env) {
@@ -1267,9 +1293,109 @@
       atoms.push(0);
       shown.push(SCHEMES[scheme].ys[0]);
     }
-    var s = { scheme: scheme, value: value, levels: atoms, y: shown };
+    var s = { scheme: scheme, value: value, levels: atoms, y: shown, queue: [], leg: [], effects: [] };
+    for (var k = 0; k < LEVEL_ATOMS; k++) {
+      s.queue.push([]);
+      s.leg.push(null);
+    }
     s.bars = laserPair(scheme, levelValue(s));
     return s;
+  }
+
+  /* How each jump is shown. The model jumps at once; the picture plays
+     the jumps of each atom one after another, each a move of LEG seconds,
+     so a visit to the pump band (in the model about 0.1 s) can be seen:
+     up from the ground to the band, then down to the upper level. */
+  var LEG = 0.45;            // seconds a drawn jump takes
+  var QUEUE_MAX = 3;         // jumps waiting to be drawn, at most (older ones are skipped)
+  var EFFECTS_MAX = 60;
+
+  // What a jump is: "pump" (lifted by the pump's light), "warm" (lifted by
+  // heat), "light" (a fall that sends out the laser's light) or "heat" (a
+  // quick fall that gives its energy to the crystal as heat).
+  function jumpKind(scheme, from, to) {
+    if (to > from) return scheme === "heat" ? "warm" : "pump";
+    var laser = SCHEMES[scheme].laser;
+    if (from === laser[0] && to === laser[1]) return "light";
+    return "heat";
+  }
+
+  // The effect a jump starts with: a pump photon rising into the atom, a
+  // red photon leaving it, or a wisp of heat beside it.
+  function jumpEffect(s, kind, x, y, random) {
+    if (kind === "pump") s.effects.push({ kind: kind, x: x, y: y + 60, dx: 0, dy: -1, speed: 170, age: 0, life: LEG });
+    else if (kind === "light") {
+      var angle = (random() - 0.5) * 1.2;
+      s.effects.push({ kind: kind, x: x, y: y, dx: Math.cos(angle), dy: Math.sin(angle), speed: 260, age: 0, life: 1.1 });
+    } else if (kind === "heat") s.effects.push({ kind: kind, x: x + 16, y: y, age: 0, life: 0.7 });
+    if (s.effects.length > EFFECTS_MAX) s.effects.shift();
+  }
+
+  // Moves the drawn atoms along their jumps and the effects on.
+  function playJumps(s, made, dt, env) {
+    var ys = SCHEMES[s.scheme].ys;
+    var i;
+    if (env.still) {
+      // less motion asked: each atom simply stands on its level
+      for (i = 0; i < s.levels.length; i++) {
+        s.y[i] = ys[s.levels[i]];
+        s.queue[i] = [];
+        s.leg[i] = null;
+      }
+      s.effects = [];
+      return;
+    }
+    for (var m = 0; m < made.length; m++) {
+      var q = s.queue[made[m].atom];
+      q.push(made[m]);
+      if (q.length > QUEUE_MAX) q.shift();
+    }
+    for (i = 0; i < s.levels.length; i++) {
+      if (!s.leg[i] && s.queue[i].length) {
+        var jump = s.queue[i].shift();
+        var kind = jumpKind(s.scheme, jump.from, jump.to);
+        s.leg[i] = { from: s.y[i], to: ys[jump.to], t: 0 };
+        jumpEffect(s, kind, LEVEL_X0 + i * LEVEL_STEP, s.y[i] - 14, env.random);
+      }
+      var leg = s.leg[i];
+      if (leg) {
+        leg.t = Math.min(1, leg.t + dt / LEG);
+        s.y[i] = lerp(leg.from, leg.to, smooth(leg.t));
+        if (leg.t >= 1) s.leg[i] = null;
+      }
+    }
+    for (var e = 0; e < s.effects.length; e++) {
+      var fx = s.effects[e];
+      fx.age += dt;
+      if (fx.speed) {
+        fx.x += fx.dx * fx.speed * dt;
+        fx.y += fx.dy * fx.speed * dt;
+      }
+    }
+    s.effects = s.effects.filter(function (fx) {
+      return fx.age < fx.life;
+    });
+  }
+
+  function smooth(t) {
+    return t * t * (3 - 2 * t);
+  }
+
+  function drawEffects(s) {
+    var c = colours();
+    for (var e = 0; e < s.effects.length; e++) {
+      var fx = s.effects[e];
+      var alpha = 1 - fx.age / fx.life;
+      if (fx.kind === "pump") D.photon(fx.x, fx.y, 0, -1, c.amber, alpha, 1.1);
+      else if (fx.kind === "light") D.photon(fx.x, fx.y, fx.dx, fx.dy, c.beam, alpha, 1.3);
+      else {
+        // heat: a short wavy wisp drifting up beside the atom
+        var points = [];
+        var rise = 18 * fx.age / fx.life;
+        for (var k = 0; k <= 8; k++) points.push({ x: fx.x + 5 * Math.sin(k * 1.6), y: fx.y - rise - k * 3.5 });
+        D.curve(points, c.muted, 2.5, alpha);
+      }
+    }
   }
 
   // The watching part's slider: `script` is [[at, value], ...]; the value
@@ -1352,12 +1478,16 @@
       g.restore();
       D.text(env.w("canvas.laser"), 40, spec.ys[0] + 62, { size: 17, align: "left", color: c.beam, weight: "600", maxWidth: 600 });
     }
-    // the atoms, each in its own column, sliding to its level
+    // the atoms, each in its own column, moving along its jumps; the
+    // higher an atom is, the more it glows
+    var bottom = spec.ys[0];
+    var top = spec.ys[spec.ys.length - 1];
     for (i = 0; i < s.levels.length; i++) {
-      var level = s.levels[i];
-      var energy = level === 0 ? 0 : (s.scheme === "four" && level === 1 ? 0.35 : 1);
+      var height = (bottom - s.y[i]) / (bottom - top);
+      var energy = height < 0.02 ? 0 : Math.max(0.35, Math.min(1, height));
       D.atom(LEVEL_X0 + i * LEVEL_STEP, s.y[i] - 14, energy, 11);
     }
+    drawEffects(s);
     // the two bars: the laser's upper level against its lower one
     var pair = laserPair(s.scheme, levelValue(s));
     var bars = [[s.bars[0], pair[0], c.accent, "canvas.barUpper"], [s.bars[1], pair[1], c.muted, "canvas.barLower"]];
@@ -1392,12 +1522,10 @@
       },
       update: function (s, dt, env) {
         if (!env.trying) s.value = scripted(script, env.t);
-        levelJumps(s.levels, scheme, levelValue(s), dt, env.random);
-        var ys = SCHEMES[scheme].ys;
+        var made = [];
+        levelJumps(s.levels, scheme, levelValue(s), dt, env.random, made);
+        playJumps(s, made, dt, env);
         var ease = Math.min(1, dt * 9);
-        for (var i = 0; i < s.levels.length; i++) {
-          s.y[i] += (ys[s.levels[i]] - s.y[i]) * ease;
-        }
         var pair = laserPair(scheme, levelValue(s));
         s.bars[0] += (pair[0] - s.bars[0]) * ease;
         s.bars[1] += (pair[1] - s.bars[1]) * ease;
