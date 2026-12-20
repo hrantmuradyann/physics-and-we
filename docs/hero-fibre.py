@@ -8,10 +8,10 @@ gentle S, fanning out. Light enters each fibre's end face; inside, every
 ray goes straight until it meets the fibre's wall. There it is reflected
 whole if it meets the wall at more than the critical angle,
 sin(theta_c) = n_out / n_core (total internal reflection), so the light
-follows the fibre's curve in zigzags. One fibre is bent too tightly: at
-its sharpest bend some rays meet the wall too steeply, are not trapped,
-and leave the glass (refracted by Snell's law) in a fine spray. At the far
-end the light leaves each fibre through its flat end face.
+follows the fibre's curve in zigzags. The fibres bend gently enough that
+every ray stays trapped (the owner's wish, 2026-12-20: no light leaves
+through a wall; the script stops if one would). At the far end the light
+leaves each fibre through its flat end face.
 
 All of it is traced, not drawn by hand: the walls are fine polylines, each
 ray is followed bounce by bounce.
@@ -32,7 +32,6 @@ HALF = 19.0                     # the fibre's half-width
 X_LEFT, X_RIGHT = 80.0, 790.0
 LEFT_YS = [205 + 40 * i for i in range(3)]      # bundled, nearly touching
 RIGHT_YS = [110 + 150 * i for i in range(3)]    # fanned out
-LEAKY = 0                      # the fibre bent too tightly
 STEP = 1.5                     # the walls' polyline step (px)
 # the rays entering each fibre: their angle in the glass (radians) and
 # where on the end face they enter (shares of HALF), mixed so the fibre
@@ -48,12 +47,10 @@ def smooth(t):
 
 def centre_y(i, x):
     """The middle line of fibre i: from the bundle to its place on the
-    right in an S, plus, for the leaky fibre, a tight kink."""
+    right in a gentle S."""
     t = (x - X_LEFT) / (X_RIGHT - X_LEFT)
     y = LEFT_YS[i] + (RIGHT_YS[i] - LEFT_YS[i]) * smooth(t)
     y += 18 * math.sin(2 * math.pi * t)
-    if i == LEAKY:
-        y -= 38 * math.exp(-((x - 430) / 70) ** 2)
     return y
 
 
@@ -101,8 +98,8 @@ def refract_out(d, normal, n_after=N_OUT):
 
 
 def trace(i, offset, angle):
-    """One ray through fibre i: its path inside, and how it leaves
-    ('end' through the far face, or 'leak' through the wall)."""
+    """One ray through fibre i: its path inside, and its direction as it
+    leaves through the far face."""
     upper, lower, _ = walls(i)
     segments = [(upper[k], upper[k + 1], -1) for k in range(len(upper) - 1)]
     segments += [(lower[k], lower[k + 1], 1) for k in range(len(lower) - 1)]
@@ -130,7 +127,7 @@ def trace(i, offset, angle):
             face_normal = (fy / length, -fx / length)
             if face_normal[0] * d[0] + face_normal[1] * d[1] < 0:
                 face_normal = (-face_normal[0], -face_normal[1])
-            return path, "end", refract_out(d, face_normal, 1.0)
+            return path, refract_out(d, face_normal, 1.0)
         assert best is not None, "a ray left the fibre unseen"
         p = (p[0] + best * d[0], p[1] + best * d[1])
         path.append(p)
@@ -141,8 +138,7 @@ def trace(i, offset, angle):
         if normal[0] * d[0] + normal[1] * d[1] < 0:
             normal = (-normal[0], -normal[1])
         cos_i = normal[0] * d[0] + normal[1] * d[1]
-        if math.acos(min(1.0, cos_i)) < CRITICAL:
-            return path, "leak", refract_out(d, normal)
+        assert math.acos(min(1.0, cos_i)) >= CRITICAL, "a ray leaks out of fibre %d: bend it more gently" % i
         d = (d[0] - 2 * cos_i * normal[0], d[1] - 2 * cos_i * normal[1])
     raise AssertionError("a ray bounced too often")
 
@@ -183,14 +179,13 @@ for i in range(len(LEFT_YS) - 1):
         assert gap > 2 * HALF + 1, "fibres %d and %d touch at x = %d" % (i, i + 1, x)
 
 fibres, rays, outs = [], [], []
-leaks = [0] * len(LEFT_YS)
 for i in range(len(LEFT_YS)):
     upper, lower, radius = walls(i)
     assert radius > 1.5 * HALF, "fibre %d bends so tightly its walls would cross" % i
     outline = "M" + " L".join("%.1f %.1f" % q for q in upper) + " L" + " L".join("%.1f %.1f" % q for q in reversed(lower)) + " Z"
     fibres.append('<path d="%s" fill="%s" stroke="%s" stroke-width="1.5" stroke-linejoin="round"/>' % (outline, GLASS, STEEL))
     for offset, angle in zip(RAY_OFFSETS, RAY_ANGLES):
-        path, how, d = trace(i, offset, angle)
+        path, d = trace(i, offset, angle)
         # the light coming in from the left, before the end face
         # in the air before the left face the ray is steeper:
         # sin(outside) = N_CORE sin(inside), measured from the fibre's axis
@@ -200,29 +195,11 @@ for i in range(len(LEFT_YS)):
         lead = (start[0] - 45 * math.cos(outside), start[1] - 45 * math.sin(outside))
         rays.append('<path class="ray" pathLength="1" d="M%.1f %.1f L%s"/>'
                     % (lead + (" L".join("%.1f %.1f" % q for q in path),)))
+        # through the flat end face: bent away from the axis by Snell's law
         last = path[-1]
-        if how == "end":
-            # through the flat end face: bent away from the axis by Snell's law
-            out = (last[0] + OUT_LENGTH * d[0], last[1] + OUT_LENGTH * d[1])
-            outs.append('<path d="M%.1f %.1f L%.1f %.1f"/>' % (last + out))
-        else:
-            leaks[i] += 1
-            # the escaped light goes on until it meets another fibre
-            reach = 95
-            for j in range(len(LEFT_YS)):
-                if j == i:
-                    continue
-                up, low, _ = walls(j)
-                for wall in (up, low):
-                    for k in range(len(wall) - 1):
-                        t = cross(last, d, wall[k], wall[k + 1])
-                        if t is not None:
-                            reach = min(reach, t)
-            out = (last[0] + reach * d[0], last[1] + reach * d[1])
-            outs.append('<path d="M%.1f %.1f L%.1f %.1f" stroke-opacity="0.8"/>' % (last + out))
-    print("fibre %d: tightest bend %.0f px, %d of %d rays leak" % (i, radius, leaks[i], len(RAY_ANGLES)))
-assert leaks[LEAKY] > 0, "the tight fibre must leak"
-assert sum(leaks) == leaks[LEAKY], "only the tight fibre may leak"
+        out = (last[0] + OUT_LENGTH * d[0], last[1] + OUT_LENGTH * d[1])
+        outs.append('<path d="M%.1f %.1f L%.1f %.1f"/>' % (last + out))
+    print("fibre %d: tightest bend %.0f px, all %d rays stay inside" % (i, radius, len(RAY_ANGLES)))
 
 svg.append('<g mask="url(#fade)"><g mask="url(#fade-updown)">')
 svg.extend(fibres)
