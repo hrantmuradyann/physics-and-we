@@ -737,7 +737,7 @@
   var NM_PX = 0.3;          // px of the board per nm of wavelength
   var WAVE_SPEED = 120;     // px per second: every wave moves at the speed of light
   var BASE_LAM = 600;       // nm: the first wave's
-  var WAVES = 12;
+  var WAVES = 4;            // few, so each can be followed (the owner, 2026-12-20)
   var TRAIN_PHASES = 16;    // the phases a wave's trains take in turn
 
   // Ordinary light, all of one wavelength (the owner's choice,
@@ -750,7 +750,7 @@
     for (var i = 0; i < WAVES; i++) {
       var phases = [];
       for (var k = 0; k < TRAIN_PHASES; k++) phases.push(random() * Math.PI * 2);
-      list.push({ train: 120 + random() * 220, start: random() * 400, phases: phases });
+      list.push({ train: 300 + random() * 300, start: random() * 400, phases: phases });
     }
     return list;
   }
@@ -802,7 +802,7 @@
       s.shift += WAVE_SPEED * dt;
       if (!env.trying) {
         // the watching part: two waves of one colour in step, then
-        // cancelling; then all twelve
+        // cancelling; then all four
         var t = env.t;
         if (t < 8) s.mode = "many";
         else if (t < 15) {
