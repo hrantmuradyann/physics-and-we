@@ -738,13 +738,30 @@
   var WAVE_SPEED = 120;     // px per second: every wave moves at the speed of light
   var BASE_LAM = 600;       // nm: the first wave's
   var WAVES = 12;
+  var TRAIN_PHASES = 16;    // the phases a wave's trains take in turn
 
+  // Ordinary light, all of one wavelength (the owner's choice,
+  // 2026-12-20): each wave is a row of short trains, and each train
+  // starts at its own moment (a new phase), as the light of atoms falling
+  // at random does. Waves of one wavelength and fixed phases would add up
+  // to one clean wave; these add up to a jumble.
   function randomWaves(random) {
     var list = [];
     for (var i = 0; i < WAVES; i++) {
-      list.push({ lam: 420 + random() * 280, phase: random() * Math.PI * 2 });
+      var phases = [];
+      for (var k = 0; k < TRAIN_PHASES; k++) phases.push(random() * Math.PI * 2);
+      list.push({ train: 120 + random() * 220, start: random() * 400, phases: phases });
     }
     return list;
+  }
+
+  // The height (-1 to 1) of wave `w` at `u` px from the left end, moved on
+  // by `shift`: its trains move with it.
+  function trainY(w, u, shift) {
+    var along = u - shift + w.start;
+    var k = Math.floor(along / w.train);
+    var index = ((k % TRAIN_PHASES) + TRAIN_PHASES) % TRAIN_PHASES;
+    return Math.sin(2 * Math.PI * (u - shift) / (BASE_LAM * NM_PX) + w.phases[index]);
   }
 
   function waveColour(lam) {
@@ -832,12 +849,13 @@
         D.tag(env.w("canvas." + verdict), 1040, sumTop - 24, { width: 360 });
       } else {
         for (var i = 0; i < s.waves.length; i++) {
-          var wv = s.waves[i];
-          D.wave(x0, x1, 240, 110, wv.lam * NM_PX, wv.phase, s.shift, waveColour(wv.lam), 3, 0.55);
+          var one = [];
+          for (x = x0; x <= x1; x += 3) one.push({ x: x, y: 240 - 110 * trainY(s.waves[i], x - x0, s.shift) });
+          D.curve(one, waveColour(BASE_LAM), 3, 0.55);
         }
         for (x = x0; x <= x1; x += 3) {
           var total = 0;
-          for (var k = 0; k < s.waves.length; k++) total += waveY(x - x0, s.waves[k].lam, s.waves[k].phase, s.shift);
+          for (var k = 0; k < s.waves.length; k++) total += trainY(s.waves[k], x - x0, s.shift);
           points.push({ x: x, y: sumMid - 130 * total / s.waves.length });
         }
         D.curve(points, c.heading, 4.5);

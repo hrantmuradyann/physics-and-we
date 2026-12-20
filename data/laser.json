@@ -468,9 +468,9 @@
         "title": { "hy": "Ավելի մոտիկից․ քաոս", "en": "A closer look: chaos" },
         "hint": { "hy": "Փոխիր երկրորդ ալիքի շեղումը և հետևիր դրանց գումարին։", "en": "Change the shift of the second wave and watch their sum." },
         "captions": [
-          { "hy": "Մոտիկից մոմի լույսը տարբեր գույների և երկարությունների բազմաթիվ ալիքներ է, որոնցից յուրաքանչյուրը սկսվում է իր պահին։", "en": "Up close, candlelight is many waves of different colours and lengths, each starting at its own moment." },
+          { "hy": "Մոտիկից մոմի լույսը բազմաթիվ կարճ ալիքներ է, որոնցից յուրաքանչյուրը սկսվում է իր պահին։ Այստեղ բոլորը նույն գույնի են, որպեսզի ավելի պարզ լինի։", "en": "Up close, candlelight is many short waves, each starting at its own moment. Here they are all one colour, to keep it simple." },
           { "hy": "Երբ ալիքները հանդիպում են, նրանք գումարվում են։ Կատարը կատարի վրա ավելի մեծ ալիք է տալիս, իսկ կատարը փոսի վրա՝ մարում։ Սա կոչվում է **ինտերֆերենցիա**։", "en": "When waves meet they add up. Crest on crest makes a bigger wave, and crest on trough cancels. This is called **interference**." },
-          { "hy": "Բայց այս ալիքները տարբեր երկարություններ ունեն և համաքայլ չեն, ուստի նրանց գումարը **խառնաշփոթ է**։ Միջինում ոչինչ չի ուժեղանում, և լույսը մնում է քաոսային։", "en": "But these waves have different lengths and are out of step, so their sum is **a jumble**. On average nothing builds up, and the light stays chaotic." },
+          { "hy": "Բայց այս ալիքները համաքայլ չեն, ուստի նրանց գումարը **խառնաշփոթ է**։ Միջինում ոչինչ չի ուժեղանում, և լույսը մնում է քաոսային։", "en": "But these waves are out of step, so their sum is **a jumble**. On average nothing builds up, and the light stays chaotic." },
           { "hy": "Կարգի համար լույսին երեք բան է պետք․ լինել **մոնոքրոմատիկ** (մեկ գույն․ բոլոր ալիքները նույն երկարության), **կոհերենտ** (համաքայլ․ բոլոր ալիքների կատարները համընկնում են և մնում համընկած) և **ուղղորդված** (ամբողջը գնում է մեկ ուղղությամբ)։ Ինչպե՞ս հասնել դրան։", "en": "For order, the light would need three things: **monochromatic** (one colour: every wave the same length), **coherent** (in step: the crests of all the waves line up and stay lined up) and **directional** (all of it going one way). How can we get that?" }
         ],
         "canvas": {
