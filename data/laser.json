@@ -466,7 +466,7 @@
       },
       {
         "title": { "hy": "Ավելի մոտիկից․ քաոս", "en": "A closer look: chaos" },
-        "hint": { "hy": "Փոխիր երկրորդ ալիքի գույնը և շեղումը և հետևիր դրանց գումարին։", "en": "Change the colour and the shift of the second wave and watch their sum." },
+        "hint": { "hy": "Փոխիր երկրորդ ալիքի շեղումը և հետևիր դրանց գումարին։", "en": "Change the shift of the second wave and watch their sum." },
         "captions": [
           { "hy": "Մոտիկից մոմի լույսը տարբեր գույների և երկարությունների բազմաթիվ ալիքներ է, որոնցից յուրաքանչյուրը սկսվում է իր պահին։", "en": "Up close, candlelight is many waves of different colours and lengths, each starting at its own moment." },
           { "hy": "Երբ ալիքները հանդիպում են, նրանք գումարվում են։ Կատարը կատարի վրա ավելի մեծ ալիք է տալիս, իսկ կատարը փոսի վրա՝ մարում։ Սա կոչվում է **ինտերֆերենցիա**։", "en": "When waves meet they add up. Crest on crest makes a bigger wave, and crest on trough cancels. This is called **interference**." },
@@ -478,18 +478,15 @@
           "sum": { "hy": "Նրանց գումարը", "en": "Their sum" },
           "inStep": { "hy": "Համաքայլ են։ Գումարը կրկնակի բարձր է", "en": "In step! The sum is twice as tall" },
           "cancel": { "hy": "Կատարը փոսի վրա․ մարում են", "en": "Crest on trough: they cancel" },
-          "partly": { "hy": "Նույն գույնը, մասամբ ոչ համաքայլ", "en": "Same colour, partly out of step" },
-          "colours": { "hy": "Երկու գույն․ գումարն անընդհատ փոխվում է", "en": "Two colours: the sum keeps changing" },
+          "partly": { "hy": "Մասամբ ոչ համաքայլ", "en": "Partly out of step" },
           "mono": { "hy": "մոնոքրոմատիկ (մեկ գույն)", "en": "monochromatic (one colour)" },
           "coherent": { "hy": "կոհերենտ (համաքայլ)", "en": "coherent (in step)" },
           "direction": { "hy": "ուղղորդված (մեկ ուղղությամբ)", "en": "directional (one way)" }
         },
         "try": {
-          "lam": { "hy": "Երկրորդ ալիքի գույնը", "en": "Colour of the second wave" },
-          "lamValue": { "hy": "{lam}", "en": "{lam}" },
           "phase": { "hy": "Երկրորդ ալիքի շեղումը", "en": "Shift of the second wave" },
           "phaseValue": { "hy": "{deg}°", "en": "{deg}°" },
-          "twoNote": { "hy": "Նույն գույն և առանց շեղման․ ալիքները համաքայլ են, և գումարը կրկնակի բարձր է։ Կես ալիքի շեղում․ մարում են։", "en": "Same colour and no shift: the waves are in step and the sum is twice as tall. Half a wave of shift: they cancel." }
+          "twoNote": { "hy": "Առանց շեղման ալիքները համաքայլ են, և գումարը կրկնակի բարձր է։ Կես ալիքի շեղում․ մարում են։", "en": "No shift: the waves are in step and the sum is twice as tall. Half a wave of shift: they cancel." }
         }
       },
       {

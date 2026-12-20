@@ -757,14 +757,13 @@
     return Math.sin(2 * Math.PI * (x - shift) / (lam * NM_PX) + phase);
   }
 
-  // The words for two waves: in step, cancelling, or neither.
-  function twoWaves(lam2, phaseDeg) {
-    var sameColour = Math.abs(lam2 - BASE_LAM) < 3;
+  // The words for the two waves (both of one wavelength, the owner's
+  // choice 2026-12-20): in step, cancelling, or neither.
+  function twoWaves(phaseDeg) {
     var p = ((phaseDeg % 360) + 360) % 360;
-    if (sameColour && (p < 20 || p > 340)) return "inStep";
-    if (sameColour && Math.abs(p - 180) < 20) return "cancel";
-    if (sameColour) return "partly";
-    return "colours";
+    if (p < 20 || p > 340) return "inStep";
+    if (Math.abs(p - 180) < 20) return "cancel";
+    return "partly";
   }
 
   var wavesStep = {
@@ -772,30 +771,26 @@
     watch: 25,
     captions: [0, 8, 15, 20],
     controls: [
-      { type: "slider", name: "lam", min: 420, max: 700, step: 5 },
       { type: "slider", name: "phase", min: 0, max: 360, step: 5 }
     ],
     start: function (env) {
-      return { mode: "two", lam2: BASE_LAM, phase2: 0, waves: randomWaves(env.random), shift: 0 };
+      return { mode: "two", phase2: 0, waves: randomWaves(env.random), shift: 0 };
     },
     // the playing part: two waves, starting in step
     toTry: function (s) {
       s.mode = "two";
-      s.lam2 = BASE_LAM;
       s.phase2 = 0;
     },
     update: function (s, dt, env) {
       s.shift += WAVE_SPEED * dt;
       if (!env.trying) {
-        // the watching part: two waves in step, then cancelling, then of
-        // two colours; then all twelve
+        // the watching part: two waves of one colour in step, then
+        // cancelling; then all twelve
         var t = env.t;
         if (t < 8) s.mode = "many";
         else if (t < 15) {
           s.mode = "two";
-          s.lam2 = BASE_LAM;
           s.phase2 = t < 10.5 ? 0 : 180 * fadeIn(t, 10.5, 1.5);
-          if (t > 13) s.lam2 = BASE_LAM - 140 * fadeIn(t, 13, 1);
         } else s.mode = "many";
       }
     },
@@ -827,13 +822,13 @@
       var x;
       if (s.mode === "two") {
         D.wave(x0, x1, 150, 62, BASE_LAM * NM_PX, 0, s.shift, waveColour(BASE_LAM), 4.5);
-        D.wave(x0, x1, 310, 62, s.lam2 * NM_PX, s.phase2 * Math.PI / 180, s.shift, waveColour(s.lam2), 4.5);
+        D.wave(x0, x1, 310, 62, BASE_LAM * NM_PX, s.phase2 * Math.PI / 180, s.shift, waveColour(BASE_LAM), 4.5);
         for (x = x0; x <= x1; x += 3) {
-          var sum = waveY(x - x0, BASE_LAM, 0, s.shift) + waveY(x - x0, s.lam2, s.phase2 * Math.PI / 180, s.shift);
+          var sum = waveY(x - x0, BASE_LAM, 0, s.shift) + waveY(x - x0, BASE_LAM, s.phase2 * Math.PI / 180, s.shift);
           points.push({ x: x, y: sumMid - 62 * sum });
         }
         D.curve(points, c.heading, 4.5);
-        var verdict = twoWaves(s.lam2, s.phase2);
+        var verdict = twoWaves(s.phase2);
         D.tag(env.w("canvas." + verdict), 1040, sumTop - 24, { width: 360 });
       } else {
         for (var i = 0; i < s.waves.length; i++) {
@@ -856,16 +851,14 @@
       }
       g.restore();
     },
-    value: function (s, name) {
-      return name === "lam" ? s.lam2 : s.phase2;
+    value: function (s) {
+      return s.phase2;
     },
     set: function (s, name, v) {
       s.mode = "two";
-      if (name === "lam") s.lam2 = v;
-      else s.phase2 = v;
+      s.phase2 = v;
     },
     valueText: function (s, name, env) {
-      if (name === "lam") return env.w("try.lamValue", { lam: si(s.lam2 * 1e-9, "m") });
       return env.w("try.phaseValue", { deg: s.phase2 });
     },
     notes: function (s, env) {
