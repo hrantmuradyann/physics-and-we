@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="170 0 560 470" width="560" height="470">
+<style>
+  .bob { fill: #304a6b; animation: swing var(--half) cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+  .track { stroke: #8a9db4; stroke-width: 1; stroke-opacity: 0.35; stroke-linecap: round; }
+  @keyframes swing { from { transform: translateY(-175px); } to { transform: translateY(175px); } }
+  @media (prefers-reduced-motion: reduce) { .bob { animation: none; transform: translateY(var(--rest)); } }
+</style>
+
+<g><g>
+<line class="track" x1="195.0" y1="235.0" x2="705.0" y2="235.0"/>
+<line class="track" x1="215.0" y1="60.0" x2="215.0" y2="410.0"/>
+<circle class="bob" style="--half:0.58824s;--rest:102.9px" cx="215.0" cy="235.0" r="8"/>
+<line class="track" x1="248.6" y1="60.0" x2="248.6" y2="410.0"/>
+<circle class="bob" style="--half:0.57692s;--rest:-54.1px" cx="248.6" cy="235.0" r="8"/>
+<line class="track" x1="282.1" y1="60.0" x2="282.1" y2="410.0"/>
+<circle class="bob" style="--half:0.56604s;--rest:-166.4px" cx="282.1" cy="235.0" r="8"/>
+<line class="track" x1="315.7" y1="60.0" x2="315.7" y2="410.0"/>
+<circle class="bob" style="--half:0.55556s;--rest:-141.6px" cx="315.7" cy="235.0" r="8"/>
+<line class="track" x1="349.3" y1="60.0" x2="349.3" y2="410.0"/>
+<circle class="bob" style="--half:0.54545s;--rest:-0.0px" cx="349.3" cy="235.0" r="8"/>
+<line class="track" x1="382.9" y1="60.0" x2="382.9" y2="410.0"/>
+<circle class="bob" style="--half:0.53571s;--rest:141.6px" cx="382.9" cy="235.0" r="8"/>
+<line class="track" x1="416.4" y1="60.0" x2="416.4" y2="410.0"/>
+<circle class="bob" style="--half:0.52632s;--rest:166.4px" cx="416.4" cy="235.0" r="8"/>
+<line class="track" x1="450.0" y1="60.0" x2="450.0" y2="410.0"/>
+<circle class="bob" style="--half:0.51724s;--rest:54.1px" cx="450.0" cy="235.0" r="8"/>
+<line class="track" x1="483.6" y1="60.0" x2="483.6" y2="410.0"/>
+<circle class="bob" style="--half:0.50847s;--rest:-102.9px" cx="483.6" cy="235.0" r="8"/>
+<line class="track" x1="517.1" y1="60.0" x2="517.1" y2="410.0"/>
+<circle class="bob" style="--half:0.50000s;--rest:-175.0px" cx="517.1" cy="235.0" r="8"/>
+<line class="track" x1="550.7" y1="60.0" x2="550.7" y2="410.0"/>
+<circle class="bob" style="--half:0.49180s;--rest:-102.9px" cx="550.7" cy="235.0" r="8"/>
+<line class="track" x1="584.3" y1="60.0" x2="584.3" y2="410.0"/>
+<circle class="bob" style="--half:0.48387s;--rest:54.1px" cx="584.3" cy="235.0" r="8"/>
+<line class="track" x1="617.9" y1="60.0" x2="617.9" y2="410.0"/>
+<circle class="bob" style="--half:0.47619s;--rest:166.4px" cx="617.9" cy="235.0" r="8"/>
+<line class="track" x1="651.4" y1="60.0" x2="651.4" y2="410.0"/>
+<circle class="bob" style="--half:0.46875s;--rest:141.6px" cx="651.4" cy="235.0" r="8"/>
+<line class="track" x1="685.0" y1="60.0" x2="685.0" y2="410.0"/>
+<circle class="bob" style="--half:0.46154s;--rest:0.0px" cx="685.0" cy="235.0" r="8"/>
+</g></g>
+</svg>

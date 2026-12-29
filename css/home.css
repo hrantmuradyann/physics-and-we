@@ -100,3 +100,44 @@
     margin-right: 0;
   }
 }
+
+/* TEMPORARY (2026-12-30): the 1-15 buttons that swap the hero picture while
+   the owner compares the candidates (sections/home.html, js/home.js). */
+.hero__fibre[hidden] {
+  display: none;
+}
+
+.hero__pick {
+  position: absolute;
+  right: 0;
+  bottom: -2.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.hero__pick button {
+  width: 2rem;
+  height: 2rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--heading);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.hero__pick button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--heading);
+  border-color: var(--heading);
+}
+
+@media (max-width: 640px) {
+  .hero__pick {
+    position: static;
+    justify-content: center;
+  }
+}

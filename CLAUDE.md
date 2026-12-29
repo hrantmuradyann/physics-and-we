@@ -84,6 +84,7 @@ css/laser.css            the laser page and the .lab-feature banner on the Labs 
 images/lab-lines.svg     the silver background lines .line-art showed (unused since 2026-11-22, kept for the commented rule)
 images/hero-fibre.svg    the home hero's light in glass fibres; made by docs/hero-fibre.py (never edit the SVG by hand)
 docs/hero-fibre.py       traces rays through three curved glass fibres (total internal reflection, Snell's law), writes images/hero-fibre.svg (Python 3, no packages)
+docs/hero-candidates.py  TEMPORARY (2026-12-30): writes images/hero-2.svg … hero-15.svg (all but 12), candidate hero pictures the owner is comparing (bubble chamber, Chladni, the Earth–Venus rose with YSO in its lines, harmonograph, ripples, lensing, hydrogen cloud, double slit, galaxy, pendulum wave, Lorenz, cooling magnet, soap film); docs/hero-snowflake.py writes hero-12.svg (Reiter's snow-crystal model, about a minute). The hero shows buttons 1–15 under the picture (`.hero__pick` in sections/home.html, css/home.css; `setupHeroPick` in js/home.js, choice in localStorage `hero-pick`); picture 14 is put into the page as an inline <svg> so its arrows turn towards the pointer (`startMagnet`; its classes and ids carry a `magnet-` prefix because inline SVG styles reach the whole page). Once the owner picks one: remove the buttons, their code and the unchosen pictures and scripts, and update this file
 css/admin.css            admin panel only (always light; its own colours)
 
 js/content.js            data-* attribute binder + icon set
