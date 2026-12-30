@@ -46,11 +46,19 @@
                    part's outline (body(): light passes a part only
                    through its holes; mirrorBack: a mirror's back plate)
      inside, outside  the glass names on each side ("air" for none)
+     clear      an optic's face: the radius of its clear opening (the
+                glass, the mirror, the cage's window; cage: true for that
+                window, on whichever side the light comes through). A beam
+                wider than it is cut to it (trace.js); light outside the
+                whole part (build()'s reach) goes on past it
 
    Settings (DEFAULTS, every one checked): sources { on }, stageMirror
    { travel } (m), polarizer { theta }, halfWave/quarterWave { theta,
-   design }, lens { focal, flip }, iris { diameter }, slit { shape, width,
-   diameter }, nd { od }; the others have none. Angles in rad, from h
+   design, size }, lens { focal, flip, size } (the size at most
+   lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
+   diameter, size }, nd { od, size }, mirror and bsPlate { size }; the
+   others have none. size: a round optic's diameter, its mount growing
+   with it (SIZES; the owner's wish, 2026-12-31). Angles in rad, from h
    towards v as read on the mount (doc §0).
 
    Tests: tests/playground/trace.test.js (the parts act through the tracer)
@@ -80,13 +88,33 @@
     lamp: Object.freeze({ on: true }),
     photonSource: Object.freeze({ on: true }),
     stageMirror: Object.freeze({ travel: 0 }),
-    polarizer: Object.freeze({ theta: 0 }),
-    halfWave: Object.freeze({ theta: 0, design: 632.8 * nm }),
-    quarterWave: Object.freeze({ theta: 0, design: 632.8 * nm }),
-    lens: Object.freeze({ focal: 0.1, flip: false }),
+    mirror: Object.freeze({ size: INCH }),
+    bsPlate: Object.freeze({ size: INCH }),
+    polarizer: Object.freeze({ theta: 0, size: INCH }),
+    halfWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
+    quarterWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
+    lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
     iris: Object.freeze({ diameter: 25 * mm }),
-    slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6 }),
-    nd: Object.freeze({ od: 1 })
+    slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
+    nd: Object.freeze({ od: 1, size: INCH })
+  });
+
+  // The round optics' sizes (m, the optic's diameter), 1 inch by default:
+  // the card's slider. Each mount grows with its optic, so the biggest
+  // still stands on a post above the table (a rotation mount is the
+  // widest for its optic). A lens is also no wider than lensMaxDiameter.
+  function sizes(max) {
+    return Object.freeze({ min: 10 * mm, max: max });
+  }
+  var SIZES = Object.freeze({
+    lens: sizes(100 * mm),
+    mirror: sizes(75 * mm),
+    bsPlate: sizes(75 * mm),
+    nd: sizes(75 * mm),
+    slit: sizes(75 * mm),
+    polarizer: sizes(50 * mm),
+    halfWave: sizes(50 * mm),
+    quarterWave: sizes(50 * mm)
   });
 
   // ----- The parts' numbers (doc §11) -----
@@ -95,7 +123,8 @@
   var PLATE = { glass: "fusedSilica", thickness: 5 * mm, reflV: 0.6, reflH: 0.4 };
   var CUBE = { glass: "nbk7", side: INCH, refl: 0.47, trans: 0.47 };
   var PBS = { glass: "nsf1", side: INCH, transH: 0.95, reflH: 0.05, transV: 0.0009, reflV: 0.9991 };
-  var LENS = { glass: "nbk7", clear: INCH / 2, edge: 1.8 * mm, concaveCentre: 2 * mm, mount: 16.5 * mm };
+  // ring: the mount's metal round the glass (16.5 mm round a Ø1" lens).
+  var LENS = { glass: "nbk7", edge: 1.8 * mm, concaveCentre: 2 * mm, ring: 3.8 * mm };
   var PRISM = { glass: "nsf11", side: 25 * mm };
   var GRATING = { glass: "b270", thickness: 3 * mm, half: 12.5 * mm, period: 1e-3 / 300, blaze: 550 * nm };
   var SLIT_LENGTH = 3 * mm;
@@ -177,15 +206,18 @@
   var KINEMATIC = { from: -19 * mm, to: LIP, half: 19 * mm };
   var CAGE = { half: 20.5 * mm, hole: 15.5 * mm };
 
-  // A thin element across the beam at u = 0, |w| ≤ half, in a mount to outer.
-  function thin(type, half, outer, extra) {
-    return [segment(type, point(0, -half), point(0, half), point(-1, 0), extra)].concat(mountAt(0, half, outer));
+  // A thin element across the beam at u = 0, |w| ≤ half, in a mount to
+  // outer. clear: an optic cuts a wider beam to its opening (an aperture
+  // or a detector does its own sums).
+  function thin(type, half, outer, extra, clear) {
+    var face = Object.assign({}, extra, clear ? { clear: half } : {});
+    return [segment(type, point(0, -half), point(0, half), point(-1, 0), face)].concat(mountAt(0, half, outer));
   }
 
   // A square block of glass, side s, centred, its four faces AR-coated.
   function glassSquare(glass, side) {
     var h = side / 2;
-    var glassy = { inside: glass, outside: "air" };
+    var glassy = { inside: glass, outside: "air", clear: CAGE.hole, cage: true };
     return [
       segment("refract", point(-h, -h), point(-h, h), point(-1, 0), glassy),
       segment("refract", point(h, -h), point(h, h), point(1, 0), glassy),
@@ -207,20 +239,39 @@
     ];
   }
 
-  // A plano-convex (f > 0) or plano-concave (f < 0) N-BK7 lens, its curved
-  // face towards −u (flip: towards +u). R_s = |f|(n − 1) at 587.6 nm; the
-  // centre is as thick as the edge plus the sag (convex), or 2 mm (concave).
+  // The curved face's radius R_s = |f|(n − 1) at 587.6 nm.
+  function lensRadius(focal) {
+    return Math.abs(focal) * (O.glass.index({ glass: LENS.glass, lam: 587.6 * nm }) - 1);
+  }
+
+  // The widest lens of this focal length: its glass no wider than 0.99 of
+  // its curved face's sphere (a short lens is nearly a half ball), and at
+  // most LENS.maxDiameter.
+  function lensMaxDiameter(focal) {
+    check.between("OpticsEngine.parts.lensMaxDiameter", "focal", Math.abs(focal), 0.02, 1.0);
+    return Math.min(SIZES.lens.max, 2 * 0.99 * lensRadius(focal));
+  }
+
+  // A plano-convex (f > 0) or plano-concave (f < 0) N-BK7 lens of the
+  // set size, its curved face towards −u (flip: towards +u). The
+  // centre is as thick as the edge plus the sag (convex), or 2 mm
+  // (concave), centred on u = 0. Its metal: the ring, LENS.ring round the
+  // glass's rim (where the 3D model holds it, models.js), and the outline
+  // round the glass and the ring.
   function lens(settings) {
-    var nd = O.glass.index({ glass: LENS.glass, lam: 587.6 * nm });
     var f = settings.focal;
-    var radius = Math.abs(f) * (nd - 1);
-    var a = LENS.clear;
+    var radius = lensRadius(f);
+    var a = settings.size / 2;
+    var outer = a + LENS.ring;
     var sag = radius - Math.sqrt(radius * radius - a * a);
     var convex = f > 0;
     var centreThickness = convex ? LENS.edge + sag : LENS.concaveCentre;
     var vertexU = -centreThickness / 2;
     var flatU = centreThickness / 2;
-    var glassy = { inside: LENS.glass, outside: "air" };
+    var front = convex ? vertexU : vertexU - sag;      // the glass's front end along u
+    var rimU = convex ? sag / 2 : -sag / 2;            // the middle of its rim, in the ring
+    // clear: the glass's radius; a beam wider than the glass is cut to it (trace.js).
+    var glassy = { inside: LENS.glass, outside: "air", clear: a };
     var curved = {
       type: "refract", shape: "arc",
       centre: point(convex ? vertexU + radius : vertexU - radius, 0),
@@ -228,12 +279,16 @@
       vertex: point(vertexU, 0),
       half: a,
       outward: convex ? 1 : -1,
-      inside: LENS.glass, outside: "air"
+      inside: LENS.glass, outside: "air",
+      clear: a
     };
     var faces = [
       curved,
       segment("refract", point(flatU, -a), point(flatU, a), point(1, 0), glassy)
-    ].concat(mountAt(0, a, LENS.mount));
+    ].concat(mountAt(rimU, a, outer), body({
+      from: Math.min(-4 * mm, front - LIP), to: Math.max(5 * mm, flatU + LIP),
+      half: outer, holeFrom: a, holeTo: a, holeSides: 0
+    }));
     if (settings.flip) faces = faces.map(mirrorFace);
     return faces;
   }
@@ -260,7 +315,7 @@
     var left = point(-s / 2, -h / 3);
     var right = point(s / 2, -h / 3);
     var apex = point(0, 2 * h / 3);
-    var glassy = { inside: PRISM.glass, outside: "air" };
+    var glassy = { inside: PRISM.glass, outside: "air", clear: CAGE.hole, cage: true };
     return [
       segment("bare", left, right, point(0, -1), glassy),
       segment("bare", left, apex, point(-Math.sqrt(3) / 2, 0.5), glassy),
@@ -287,6 +342,10 @@
       check.between(where, "focal", Math.abs(settings.focal), 0.02, 1.0);
       if (typeof settings.flip !== "boolean") check.fail(where, "flip must be true or false.");
     }
+    if (SIZES[kind]) {
+      var widest = kind === "lens" ? lensMaxDiameter(settings.focal) : SIZES[kind].max;
+      check.between(where, "size", settings.size, SIZES[kind].min, widest);
+    }
     if (kind === "iris") check.between(where, "diameter", settings.diameter, 1.4 * mm, 25 * mm);
     if (kind === "slit") {
       if (settings.shape !== "slit" && settings.shape !== "pinhole") {
@@ -300,7 +359,9 @@
   }
 
   function facesOf(kind, s) {
-    var r = INCH / 2;
+    // A round optic and its mount, k times its 1-inch size.
+    var k = SIZES[kind] ? s.size / INCH : 1;
+    var r = k * INCH / 2;
     switch (kind) {
       case "hene":
       case "green":
@@ -311,21 +372,21 @@
       case "mirror":
       case "stageMirror": {
         var u = kind === "stageMirror" ? -s.travel : 0;
-        return [segment("mirror", point(u, -r), point(u, r), point(1, 0), { refl: MIRROR_R })].concat(body({
-          from: u + KINEMATIC.from, to: u + KINEMATIC.to, half: KINEMATIC.half,
+        return [segment("mirror", point(u, -r), point(u, r), point(1, 0), { refl: MIRROR_R, clear: r })].concat(body({
+          from: u + k * KINEMATIC.from, to: u + KINEMATIC.to, half: k * KINEMATIC.half,
           holeFrom: 0, holeTo: r, holeSides: 0, backOf: { mirrorBack: true }
         }));
       }
       case "bsPlate":
         return [
           segment("split", point(0, -r), point(0, r), point(1, 0), {
-            inside: PLATE.glass, outside: "air",
+            inside: PLATE.glass, outside: "air", clear: r,
             reflH: PLATE.reflH, reflV: PLATE.reflV, transH: 1 - PLATE.reflH, transV: 1 - PLATE.reflV
           }),
           segment("refract", point(-PLATE.thickness, -r), point(-PLATE.thickness, r), point(-1, 0),
-            { inside: PLATE.glass, outside: "air" })
-        ].concat(mountAt(-PLATE.thickness, r, 19 * mm), body({
-          from: KINEMATIC.from, to: KINEMATIC.to, half: KINEMATIC.half,
+            { inside: PLATE.glass, outside: "air", clear: r })
+        ].concat(mountAt(-PLATE.thickness, r, k * 19 * mm), body({
+          from: k * KINEMATIC.from, to: KINEMATIC.to, half: k * KINEMATIC.half,
           holeFrom: Infinity, holeTo: r, holeSides: 0          // its back plate has a big hole: open
         }));
       case "bsCube":
@@ -341,33 +402,36 @@
         ], cage());
       }
       case "polarizer":
-        return thin("polarizer", 11 * mm, 27 * mm, { theta: s.theta }).concat(rotationMount());
+        return thin("polarizer", k * 11 * mm, k * 27 * mm, { theta: s.theta }, true).concat(rotationMount(k));
       case "halfWave":
       case "quarterWave":
-        return thin("waveplate", 11 * mm, 27 * mm, {
+        return thin("waveplate", k * 11 * mm, k * 27 * mm, {
           theta: s.theta, design: s.design, kind: kind === "halfWave" ? "half" : "quarter"
-        }).concat(rotationMount());
+        }, true).concat(rotationMount(k));
       case "lens":
-        return lens(s).concat(ringMount(LENS.clear));
+        return lens(s);
       case "iris":
         return thin("aperture", 12.5 * mm, 21.9 * mm, { hole: "round", radius: s.diameter / 2 }).concat(body({
           from: -3.3 * mm, to: 3.3 * mm, half: 21.85 * mm, holeFrom: 12.5 * mm, holeTo: 12.5 * mm, holeSides: 0
         }));
       case "slit":
-        return thin("aperture", 11.5 * mm, 16.5 * mm, s.shape === "slit"
+        return thin("aperture", k * 11.5 * mm, k * 16.5 * mm, s.shape === "slit"
           ? { hole: "slit", width: s.width, length: SLIT_LENGTH }
-          : { hole: "round", radius: s.diameter / 2 }).concat(ringMount(11.5 * mm));
+          : { hole: "round", radius: s.diameter / 2 }).concat(ringMount(k * 11.5 * mm, k));
       case "nd":
-        return thin("filter", 11.5 * mm, 16.5 * mm, { trans: Math.pow(10, -s.od), glass: "nbk7" }).concat(ringMount(11.5 * mm));
+        return thin("filter", k * 11.5 * mm, k * 16.5 * mm, { trans: Math.pow(10, -s.od), glass: "nbk7" }, true)
+          .concat(ringMount(k * 11.5 * mm, k));
       case "prism":
         return prism().concat(cage());
       case "grating": {
         var g = GRATING;
         var t = g.thickness / 2;
         return [
-          segment("bare", point(-t, -g.half), point(-t, g.half), point(-1, 0), { inside: g.glass, outside: "air", noLoss: true }),
+          segment("bare", point(-t, -g.half), point(-t, g.half), point(-1, 0), {
+            inside: g.glass, outside: "air", noLoss: true, clear: g.half
+          }),
           segment("grating", point(t, -g.half), point(t, g.half), point(1, 0), {
-            inside: g.glass, outside: "air", period: g.period, blaze: g.blaze
+            inside: g.glass, outside: "air", period: g.period, blaze: g.blaze, clear: g.half
           })
         ].concat(mountAt(-t, g.half, 17.5 * mm), mountAt(t, g.half, 17.5 * mm), body({
           from: -7 * mm, to: 4 * mm, half: 17.5 * mm, holeFrom: g.half, holeTo: g.half, holeSides: 0
@@ -391,14 +455,17 @@
     return [];
   }
 
-  // A rotation mount (polarizer, wave plates): its ring and turning ring.
-  function rotationMount() {
-    return body({ from: -6 * mm, to: 12 * mm, half: 27 * mm, holeFrom: 11 * mm, holeTo: 11 * mm, holeSides: 0 });
+  // A rotation mount (polarizer, wave plates): its ring and turning ring,
+  // k times its 1-inch size.
+  function rotationMount(k) {
+    return body({ from: k * -6 * mm, to: k * 12 * mm, half: k * 27 * mm, holeFrom: k * 11 * mm, holeTo: k * 11 * mm, holeSides: 0 });
   }
 
-  // A plain ring mount (lens, slit, filter) round an opening of this radius.
-  function ringMount(opening) {
-    return body({ from: -4 * mm, to: 5 * mm, half: 16.5 * mm, holeFrom: opening, holeTo: opening, holeSides: 0 });
+  // A plain ring mount (slit, filter) round an opening of this radius, k
+  // times its 1-inch size (1 if left out).
+  function ringMount(opening, k) {
+    var scale = k || 1;
+    return body({ from: scale * -4 * mm, to: scale * 5 * mm, half: scale * 16.5 * mm, holeFrom: opening, holeTo: opening, holeSides: 0 });
   }
 
   // The cage cube round a cube or the prism: a window in each side.
@@ -412,6 +479,15 @@
     return body({ from: -LIP, to: depth, half: half, holeFrom: opening, holeTo: 0, holeSides: 0 });
   }
 
+  function reachOf(faces) {
+    var reach = 0;
+    faces.forEach(function (face) {
+      if (face.shape === "arc") reach = Math.max(reach, face.half);
+      else reach = Math.max(reach, Math.abs(face.a.w), Math.abs(face.b.w));
+    });
+    return reach;
+  }
+
   function build(params) {
     var where = "OpticsEngine.parts.build";
     check.params(where, params, ["kind", "settings"]);
@@ -420,12 +496,17 @@
     }
     var settings = readSettings(where, params.kind, params.settings);
     var isSource = O.sources.KINDS.indexOf(params.kind) !== -1;
+    var faces = facesOf(params.kind, settings);
     return {
       kind: params.kind,
       settings: settings,
-      faces: facesOf(params.kind, settings),
+      faces: faces,
       // A source's light starts just in front of its output face.
-      emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null
+      emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null,
+      // How far the part reaches across its axis (m): a beam wider than
+      // that goes on past it (trace.js). Not for a source, a long housing
+      // a beam can meet from the side.
+      reach: isSource ? null : reachOf(faces)
     };
   }
 
@@ -470,6 +551,8 @@
     KINDS: KINDS,
     DEFAULTS: DEFAULTS,
     build: build,
+    SIZES: SIZES,
+    lensMaxDiameter: lensMaxDiameter,
     polarizerAt: polarizerAt,
     gratingEfficiency: gratingEfficiency
   });

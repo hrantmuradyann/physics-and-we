@@ -49,9 +49,16 @@
    - Thin parts (polarizer, wave plates, filter, apertures, detectors) are
      planes; a beam passes them where its central ray crosses.
    - An optic passes its whole beam if the central ray is inside its clear
-     aperture, and stops it on the mount if not; only the iris, slit and
-     pinhole clip a beam (1 − e^(−2a²/w²) and the like), after which it goes
-     on as the fitted Gaussian of doc §9, 1/w² + 1/w_fit².
+     aperture, and stops it on the mount if not; the iris, slit and pinhole
+     clip a beam (1 − e^(−2a²/w²) and the like), after which it goes on as
+     the fitted Gaussian of doc §9, 1/w² + 1/w_fit². A beam wider than a
+     part (the owner, 2026-12-31: "should work for everything"): the light
+     outside the whole part (its reach, parts.js) goes on past it unchanged
+     (a beam that skips the part's faces, `skip`), and an optic with a
+     clear opening (a lens's glass, a mirror, a polarizer's window, a
+     cage's window) acts only on the middle, cut to that opening as by a
+     hole; what falls on the metal between stops. Not for a source, whose
+     long housing a beam may meet from the side.
    - A grating's orders carry their efficiency but not the phase of the
      grooves; a ghost is reflected off a flat face.
 
@@ -70,6 +77,7 @@
   var MAX_DEPTH = 64;
   var MAX_SEGMENTS = 2000;
   var MIN_SHARE = 1e-6;
+  var CLIP = 1e-3;              // a part cuts a beam with more than this share outside its opening
   var NEAR_GRAZING = Math.PI / 2 - 1e-6;
   var IDENTITY = [[1, 0], [0, 1]];
 
@@ -151,9 +159,11 @@
   }
 
   // The nearest face the ray origin + s·dir meets: { face, distance, point }.
-  function nearest(faces, origin, dir) {
+  // skip: a part whose faces it passes (light going on past a lens).
+  function nearest(faces, origin, dir, skip) {
     var best = null;
     faces.forEach(function (face) {
+      if (skip && face.part.id === skip) return;
       var found = null;
       if (face.shape === "arc") {
         var hits = S.hitCircle(origin, dir, face.centre, face.radius);
@@ -236,7 +246,8 @@
           m2h: b.m2h, m2v: b.m2v,
           fh: C.of(1), fv: C.of(1),
           jones: C.identity(), opl: 0, group: 0,
-          depth: 0, parent: -1, aperture: null, abcd: null
+          depth: 0, parent: -1, aperture: null, abcd: null,
+          came: place.id, skip: null
         });
       });
     });
@@ -247,7 +258,7 @@
         break;
       }
       var beam = queue.shift();
-      var hit = nearest(faces, beam.origin, beam.dir);
+      var hit = nearest(faces, beam.origin, beam.dir, beam.skip);
       var length = hit ? hit.distance : toEdge(bounds, beam.origin, beam.dir);
       var medium = index(beam.medium, beam.lam);
       var space = G.space({ length: length, n: medium.n });
@@ -280,7 +291,8 @@
         opl: beam.opl + medium.n * length,
         group: beam.group + medium.ng * length,
         abcd: beam.abcd ? { h: G.multiply(space, beam.abcd.h), v: G.multiply(space, beam.abcd.v) } : null,
-        parent: index_
+        parent: index_,
+        skip: null
       });
       record.finish = { kind: "optic", partId: hit.face.part.id };
       var children = interact(arrived, hit, record, hits, flags, index);
@@ -327,7 +339,68 @@
     return C.diag(C.of(k), C.of(k));
   }
 
+  // A beam on a part's face: what the face does, and, for light coming
+  // from elsewhere, the cut to its clear opening and the light that goes
+  // on past the part. Every beam a part sends on knows it came from it.
   function interact(arrived, hit, record, hits, flags, index) {
+    var place = hit.face.part;
+    var fresh = arrived.came !== place.id;
+    var past = fresh ? pastPart(arrived, place) : null;
+    var onPart = arrived;
+    if (fresh && hit.face.clear && arrived.medium === "air") onPart = throughOpening(arrived, hit.face);
+    var children = act(onPart, hit, record, hits, flags, index);
+    children.forEach(function (child) { child.came = place.id; });
+    if (past) children.push(past);
+    return children;
+  }
+
+  // The light outside a part, seen along the beam as a disc of its reach
+  // round its centre: it goes on past the part, as if nothing were there.
+  // null for a source, or when all but CLIP of the beam is on the part.
+  function pastPart(arrived, place) {
+    if (!place.built.reach) return null;
+    var lam = arrived.lam;
+    var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
+    var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
+    var off = Math.abs(across(arrived, place));
+    var outside = 1 - G.shareInHole(place.built.reach, off, wh, wv);
+    if (outside < CLIP) return null;
+    var past = onward(arrived, { through: scalar(Math.sqrt(outside)) });
+    past.skip = place.id;
+    return past;
+  }
+
+  // Where the part's centre is across the beam, along h = z × k.
+  function across(arrived, place) {
+    var toCentre = minus({ x: place.x, y: place.y }, arrived.origin);
+    return arrived.dir.x * toCentre.y - arrived.dir.y * toCentre.x;
+  }
+
+  // The middle of a beam wider than an optic's clear opening: a disc of
+  // radius `clear` round the part's centre, facing along the part's axis
+  // (a cage's window: whichever side the light comes through). Seen along
+  // the beam it is an ellipse, clear·cos θ wide and clear high, so the
+  // share is that of a round hole with the beam's width and offset
+  // stretched by 1/cos θ, and the beam goes on fitted to the ellipse (doc
+  // §9); the detectors take it as a round hole of the same area. The beam
+  // itself when all but CLIP of it is inside.
+  function throughOpening(arrived, face) {
+    var lam = arrived.lam;
+    var cos = Math.abs(dot(arrived.dir, face.axis));
+    if (face.cage) cos = Math.max(cos, Math.abs(dot(arrived.dir, face.across)));
+    cos = Math.max(cos, 0.05);
+    var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
+    var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
+    var centre = across(arrived, face.part);
+    var share = G.shareInHole(face.clear, Math.abs(centre) / cos, wh / cos, wv);
+    if (share > 1 - CLIP) return arrived;
+    return cutTo(arrived, share, wh, wv, 0.892 * face.clear * cos, 0.892 * face.clear, {
+      partId: face.part.id, hole: "round", offset: centre, share: share,
+      radius: face.clear * Math.sqrt(cos), width: null, length: null, centre: centre
+    });
+  }
+
+  function act(arrived, hit, record, hits, flags, index) {
     var face = hit.face;
     var dir = arrived.dir;
     var lam = arrived.lam;
@@ -429,6 +502,22 @@
       fitH = 0.892 * face.radius;
       fitV = fitH;
     }
+    return [cutTo(arrived, share, wh, wv, fitH, fitV, {
+      partId: face.part.id, hole: face.hole, offset: offset, share: share,
+      radius: face.hole === "round" ? face.radius : null,
+      width: face.hole === "slit" ? face.width : null,
+      length: face.hole === "slit" ? face.length : null,
+      // where the hole's centre is across the beam (along h)
+      centre: -offset * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1)
+    })];
+  }
+
+  // A beam cut by a hole: its share through, fitted to the hole's sizes
+  // fitH, fitV across and up (doc §9), and the hole kept for the
+  // diffraction behind it (detect.js), with the beam and amplitude
+  // factors it had there.
+  function cutTo(arrived, share, wh, wv, fitH, fitV, hole) {
+    var lam = arrived.lam;
     var newH = 1 / Math.sqrt(1 / (wh * wh) + 1 / (fitH * fitH));
     var newV = 1 / Math.sqrt(1 / (wv * wv) + 1 / (fitV * fitV));
     var child = onward(arrived, { through: scalar(Math.sqrt(share)) });
@@ -439,19 +528,11 @@
     child.m2v = Math.max(1, arrived.m2v * newV / wv);
     child.qh = narrowed(arrived.qh, lam, child.m2h, newH);
     child.qv = narrowed(arrived.qv, lam, child.m2v, newV);
-    child.aperture = {
-      partId: face.part.id, hole: face.hole, offset: offset, share: share,
-      radius: face.hole === "round" ? face.radius : null,
-      width: face.hole === "slit" ? face.width : null,
-      length: face.hole === "slit" ? face.length : null,
-      qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv,
-      // where the hole's centre is across the beam (along h), and the
-      // amplitude factors so far, for the diffraction (detect.js)
-      centre: -offset * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1),
-      fh: arrived.fh, fv: arrived.fv
-    };
+    child.aperture = Object.assign({
+      qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv, fh: arrived.fh, fv: arrived.fv
+    }, hole);
     child.abcd = { h: IDENTITY, v: IDENTITY };
-    return [child];
+    return child;
   }
 
   // Glass: refraction (coated, bare or a splitter's coating), the ghost

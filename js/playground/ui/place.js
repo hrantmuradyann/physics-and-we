@@ -238,22 +238,31 @@ export function nextId(kind, ids) {
 // says a new part may stand, place = { x, y, angle: 0 }; null if none does.
 // Holes at the same distance are tried in a fixed order (by y, then x).
 export function freeHoleNear(centre, pitch, area, fits) {
-  const holes = [];
+  // The table has about 96 000 holes, so they are looked at in a square
+  // round the centre that doubles until a free one is found: one found no
+  // farther than the square's half side (`reach`) is the nearest, as every
+  // hole that near is in the square.
   const first = function (min) { return Math.ceil(min / pitch - 0.5); };
   const last = function (max) { return Math.floor(max / pitch - 0.5); };
-  for (let i = first(area.xMin); i <= last(area.xMax); i += 1) {
-    for (let j = first(area.yMin); j <= last(area.yMax); j += 1) {
-      const x = (i + 0.5) * pitch;
-      const y = (j + 0.5) * pitch;
-      holes.push({ x: x, y: y, distance: Math.hypot(x - centre.x, y - centre.y) });
+  for (let reach = 8 * pitch; ; reach *= 2) {
+    const whole = centre.x - reach <= area.xMin && centre.x + reach >= area.xMax &&
+      centre.y - reach <= area.yMin && centre.y + reach >= area.yMax;
+    const holes = [];
+    for (let i = first(Math.max(area.xMin, centre.x - reach)); i <= last(Math.min(area.xMax, centre.x + reach)); i += 1) {
+      for (let j = first(Math.max(area.yMin, centre.y - reach)); j <= last(Math.min(area.yMax, centre.y + reach)); j += 1) {
+        const x = (i + 0.5) * pitch;
+        const y = (j + 0.5) * pitch;
+        holes.push({ x: x, y: y, distance: Math.hypot(x - centre.x, y - centre.y) });
+      }
     }
+    holes.sort(function (a, b) {
+      return a.distance - b.distance || a.y - b.y || a.x - b.x;
+    });
+    for (const hole of holes) {
+      if (!whole && hole.distance > reach) break;
+      const place = { x: hole.x, y: hole.y, angle: 0 };
+      if (fits(place)) return place;
+    }
+    if (whole) return null;
   }
-  holes.sort(function (a, b) {
-    return a.distance - b.distance || a.y - b.y || a.x - b.x;
-  });
-  for (const hole of holes) {
-    const place = { x: hole.x, y: hole.y, angle: 0 };
-    if (fits(place)) return place;
-  }
-  return null;
 }

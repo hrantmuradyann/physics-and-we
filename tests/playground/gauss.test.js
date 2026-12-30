@@ -135,3 +135,15 @@ test("glass shortens the reduced length (B = d/n); bad inputs are refused, namin
   assert.throws(() => G.fromWaist({ w0: 1e-3, lam: 633e-9, m2: 0.5, distance: 0 }), /m2 must be/);
   assert.throws(() => G.surface({ n1: 1, n2: 1.5, curvature: 0, theta: 0 }), /thetaOut/);
 });
+
+test("a beam far smaller than a round hole: all of it inside, half of it on the edge", () => {
+  // A 0.4 mm laser in a lens's 12.7 mm: the share must come out 1, not
+  // the 0.74 that steps over the whole hole gave (they missed the beam).
+  assertClose(G.shareInHole(12.7e-3, 0, 0.4e-3, 0.4e-3), 1, 1e-9);
+  assertClose(G.shareInHole(12.7e-3, 5e-3, 0.4e-3, 0.4e-3), 1, 1e-9, "off centre, still inside");
+  assertClose(G.shareInHole(12.7e-3, 12.7e-3, 0.4e-3, 0.4e-3), 0.5, 0.02, "on the edge, nearly straight there");
+  // Comparable sizes keep the closed form 1 − e^(−2a²/w²) of a centred round beam.
+  for (const w of [2e-3, 6e-3, 13e-3, 30e-3]) {
+    assertClose(G.shareInHole(12.7e-3, 0, w, w), 1 - Math.exp(-2 * (12.7e-3 / w) ** 2), 1e-4, "w = " + w);
+  }
+});
