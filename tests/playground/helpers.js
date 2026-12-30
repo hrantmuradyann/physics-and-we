@@ -25,7 +25,10 @@ const ENGINE_FILES = [
   "glass.js",
   "gauss.js",
   "polar.js",
-  "surfaces.js"
+  "surfaces.js",
+  "sources.js",
+  "parts.js",
+  "trace.js"
 ];
 
 function loadEngineWithSandbox() {

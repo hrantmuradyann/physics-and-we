@@ -80,14 +80,21 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | **P1** ✅ | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
 | P2 ✅ | `finishes.js`, `models.js`: all 22 parts (the 19 rows, the detectors four) in a showroom on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
 | P3 ✅ | engine core: complex, glass, gauss, polar, surfaces | tests only |
-| P4 | tracer and every part's optics | tests only |
+| P4 ✅ | tracer and every part's optics | tests only |
 | P5 | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
 | P6 | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
 | later | placing parts (its own plan) | |
 
 ## Status
 
-P0–P3 done (2026-12-30). Next: P4, the tracer and every part's optics.
+P0–P4 done (2026-12-30). Next: P5, the detectors.
+
+P4 notes:
+- `sources.js`, `parts.js`, `trace.js`. A part is built in its own frame (u along its axis, w to its left, from its post), as faces with a type; the tracer turns them onto the table and follows every source's beams breadth-first. One table, one call: `trace.run({ parts, bounds })`.
+- Simple on purpose: thin parts (polarizer, wave plates, filter, apertures, detectors) are planes with no thickness, so they add no phase or group path and ignore their tilt; an optic passes its whole beam if the central ray is inside its clear aperture and stops it on the mount if not, so only the iris, slit and pinhole clip a beam; a grating's orders keep their efficiency, not the grooves' phase across the face; the plate splitter has no wedge, so its back face's ghost is not made (it is AR-coated anyway).
+- The wave plate's common delay (the P3 note) is left out with its thickness: thin parts add no path. A visible effect needs a plate in one arm of an interferometer only, and then it is a constant shift of the fringes.
+- An equilateral prism meets the beam head on at about −30° (the doc's minimum deviation at 62.8° on the first face); unturned, the light hits the second face past the critical angle.
+- After a hard aperture the beam goes on as the doc's fitted Gaussian; each hit carries the aperture and the ABCD matrices from it to the detector, for P5's diffraction.
 
 P3 notes:
 - `js/playground/engine/` = `complex.js`, `glass.js`, `gauss.js`, `polar.js`, `surfaces.js`: plain scripts adding to the global `OpticsEngine`, the laser engine's rules (tests/playground/engine-rules.test.js; the forbidden-words checker now lives in tests/laser/helpers.js for both). They use `LaserEngine.check` for the functions that take physical values; the arithmetic the tracer calls in its inner loop (complex numbers, `gauss.propagate`/`multiply`, `polar.transform`/`power`/`stokes`/`ellipse`, the hit and direction functions) does not check its inputs.

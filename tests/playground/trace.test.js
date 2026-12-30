@@ -1,0 +1,312 @@
+/* The tracer and the parts' optics (stage P4) against
+   docs/playground-physics.md §4–§7 and §12. Each test lays a few parts on
+   the table and follows the light. */
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { loadEngine, assertClose, DEG } = require("./helpers.js");
+
+const O = loadEngine();
+const G = O.gauss;
+const P = O.polar;
+const BOUNDS = Object.freeze({ xMin: -1, xMax: 1, yMin: -1, yMax: 1 });
+const HENE_MW = 5e-3;
+
+function run(parts) {
+  return O.trace.run({ parts: parts, bounds: BOUNDS });
+}
+
+function hene(extra) {
+  return Object.assign({ id: "laser", kind: "hene", x: 0, y: 0, angle: 0 }, extra || {});
+}
+
+function width(q, lam, m2) {
+  return G.describe({ q: q, lam: lam, m2: m2 || 1, n: 1 }).w;
+}
+
+function hitOn(result, partId) {
+  return result.hits.filter((h) => h.partId === partId);
+}
+
+function angleOf(dir) {
+  return Math.atan2(dir.y, dir.x);
+}
+
+test("a mirror at 45° turns the HeNe by 90° and keeps 99 %; the screen sees the free beam's width", () => {
+  const result = run([
+    hene(),
+    { id: "mirror", kind: "mirror", x: 0.3, y: 0, angle: 135 * DEG },
+    { id: "card", kind: "screen", x: 0.3, y: 0.4, angle: 90 * DEG }
+  ]);
+  assert.equal(result.segments.length, 2);
+  const [hit] = hitOn(result, "card");
+  assertClose(hit.power, 0.99 * HENE_MW, 1e-9);
+  assertClose(angleOf(hit.dir), 90 * DEG, 1e-9);
+  const expected = width(G.fromWaist({ w0: 0.405e-3, lam: 632.8e-9, m2: 1, distance: 0.7 }), 632.8e-9);
+  assertClose(width(hit.qh, hit.lam), expected, 1e-6, "w after 0.7 m");
+  assertClose(hit.opl, 0.7, 0, "the phase path is the distance in air (from 1 µm in front of the laser)", 2e-6);
+  assert.equal(result.segments[0].finish.kind, "optic");
+  assert.equal(result.segments[1].finish.kind, "detected");
+});
+
+test("an f = 100 mm plano-convex lens focuses the HeNe to λf/(πw0)/√(1 + (f/z_R)²), and steers an off-centre beam", () => {
+  const result = run([
+    hene(),
+    { id: "lens", kind: "lens", x: 0.01, y: 0, angle: 0, settings: { focal: 0.1 } },
+    { id: "card", kind: "screen", x: 0.6, y: 0, angle: 0 }
+  ]);
+  const out = result.segments[result.segments.length - 1];
+  const seen = G.describe({ q: out.qStart.h, lam: out.lam, m2: 1, n: 1 });
+  const n = O.glass.index({ glass: "nbk7", lam: 632.8e-9 });
+  const f = 0.1 * (O.glass.index({ glass: "nbk7", lam: 587.6e-9 }) - 1) / (n - 1);   // 100.33 mm at 632.8 nm
+  const zR = Math.PI * 0.405e-3 ** 2 / 632.8e-9;
+  assertClose(seen.w0, 632.8e-9 * f / (Math.PI * 0.405e-3) / Math.sqrt(1 + (f / zR) ** 2), 0.01, "waist at the focus");
+  assertClose(seen.w0, 49.36e-6, 0.01, "about the doc's 49.36 µm");
+  assert.equal(result.segments.filter((s) => s.medium === "nbk7").length, 1, "one piece inside the glass");
+
+  // 2 mm off centre the ray bends towards the axis and crosses it near the focus.
+  const off = run([
+    hene({ y: 2e-3 }),
+    { id: "lens", kind: "lens", x: 0.01, y: 0, angle: 0, settings: { focal: 0.1 } }
+  ]);
+  const leaving = off.segments[2];
+  assert.ok(leaving.dir.y < 0, "bent towards the axis");
+  const crossing = leaving.start.x - leaving.start.y * leaving.dir.x / leaving.dir.y;
+  assertClose(crossing - 0.01, f, 0.03, "it crosses the axis about f after the lens");
+});
+
+test("a 50 + 200 mm telescope makes the beam 4 times wider", () => {
+  const result = run([
+    hene(),
+    { id: "short", kind: "lens", x: 0.05, y: 0, angle: 0, settings: { focal: 0.05 } },
+    { id: "long", kind: "lens", x: 0.3, y: 0, angle: 0, settings: { focal: 0.2 } },
+    { id: "card", kind: "screen", x: 0.32, y: 0, angle: 0 }
+  ]);
+  const [hit] = hitOn(result, "card");
+  const before = width(G.fromWaist({ w0: 0.405e-3, lam: 632.8e-9, m2: 1, distance: 0.05 }), 632.8e-9);
+  assertClose(width(hit.qh, hit.lam) / before, 4, 0.04, "×4");
+});
+
+test("the N-SF11 prism: minimum deviation 65.57° at 632.8 nm, and its first face's ghost (R_s 29.4 %) there", () => {
+  let best = { deviation: Infinity };
+  // Unturned, the light meets the second face at 43.7°, past the critical
+  // angle; minimum deviation needs 62.8° on the first face: turned about −33°.
+  for (let degrees = -33; degrees <= -27; degrees += 0.02) {
+    // 6 mm aside, so the beam meets the middle of the first face, not its corner.
+    const result = run([hene(), { id: "prism", kind: "prism", x: 0.2, y: -0.006, angle: degrees * DEG }]);
+    // The main beam: through two faces, the strongest one that leaves in air.
+    const out = result.segments.filter((s) => s.medium === "air" && s.depth === 2)
+      .sort((a, b) => b.power - a.power)[0];
+    if (!out) continue;
+    const deviation = Math.abs(angleOf(out.dir));
+    if (deviation < best.deviation) best = { deviation: deviation, result: result };
+  }
+  assertClose(best.deviation / DEG, 65.57, 2e-4, "minimum deviation");
+  const ghost = best.result.segments.find((s) => s.depth === 1 && s.medium === "air");
+  assertClose(ghost.power / HENE_MW, 0.294, 0.01, "the HeNe is vertical, s on this face");
+});
+
+test("the lamp through the prism: violet is bent more than red", () => {
+  const result = O.trace.run({
+    parts: [
+      { id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 },
+      { id: "prism", kind: "prism", x: 0.2, y: -0.006, angle: -30 * DEG }
+    ],
+    bounds: BOUNDS
+  });
+  const roots = result.segments.filter((s) => s.parent === -1);
+  assert.equal(roots.length, 31, "31 wavelengths");
+  let total = 0;
+  roots.forEach((s) => { total += s.power; });
+  assertClose(total, 4.3e-3, 1e-9, "4.3 mW in 400–700 nm");
+  const angleAt = (sample) => {
+    const out = result.segments.filter((s) => s.sample === sample && s.medium === "air" && s.parent !== -1)
+      .sort((a, b) => b.power - a.power)[0];
+    return angleOf(out.dir);
+  };
+  assert.notEqual(angleAt(0), angleAt(30), "the colours part");
+  assert.ok(Math.abs(angleAt(0)) > Math.abs(angleAt(30)), "400 nm deviated more than 700 nm");
+});
+
+test("the 300 /mm grating at normal incidence: first order at 10.94°, 9.18°, 6.98°, with 66 %, 74 %, 42 %", () => {
+  const lasers = [["hene", 10.94, 0.66, 5e-3], ["green", 9.18, 0.74, 4.5e-3], ["violet", 6.98, 0.42, 4.5e-3]];
+  for (const [kind, angle, efficiency, power] of lasers) {
+    const result = run([
+      { id: "laser", kind: kind, x: 0, y: 0, angle: 0 },
+      { id: "grating", kind: "grating", x: 0.2, y: 0, angle: 0 }
+    ]);
+    const out = result.segments.filter((s) => s.medium === "air" && s.parent !== -1 && s.dir.x > 0);
+    const first = out.sort((a, b) => b.power - a.power)[0];
+    assertClose(Math.abs(angleOf(first.dir)) / DEG, angle, 1e-3, kind + " first order");
+    assertClose(first.power / power, efficiency, 0.01, kind + " efficiency");
+    let all = 0;
+    out.forEach((s) => { all += s.power; });
+    assert.ok(all < power, "the orders carry less than came in");
+    const ghost = result.segments.find((s) => s.medium === "air" && s.dir.x < 0);
+    assert.ok(ghost && ghost.power / power > 0.03 && ghost.power / power < 0.06, "the entrance face's 4 % ghost");
+  }
+});
+
+test("vertical light, a λ/2 plate turned t, a polarizing cube: transmitted ≈ 0.95 sin²2t, and the two ports add up", () => {
+  for (const degrees of [0, 10, 22.5, 45]) {
+    const result = run([
+      hene(),
+      { id: "plate", kind: "halfWave", x: 0.1, y: 0, angle: 0, settings: { theta: (90 + degrees) * DEG } },
+      { id: "pbs", kind: "pbs", x: 0.2, y: 0, angle: 0 },
+      { id: "straight", kind: "meter", x: 0.35, y: 0, angle: 0 },
+      { id: "turned", kind: "meter", x: 0.2, y: 0.15, angle: 90 * DEG }
+    ]);
+    const [through] = hitOn(result, "straight");
+    const [turned] = hitOn(result, "turned");
+    const s2 = Math.sin(2 * degrees * DEG) ** 2;
+    assertClose(through.power / HENE_MW, 0.95 * s2 + 0.0009 * (1 - s2), 0.01, "transmitted at " + degrees + "°", 2e-3);
+    assertClose((through.power + turned.power) / HENE_MW, 1, 1e-9, "nothing lost at " + degrees + "°");
+  }
+});
+
+test("a λ/4 plate at 45°, a mirror and back: vertical comes back horizontal, into the laser (G3)", () => {
+  const result = run([
+    hene(),
+    { id: "quarter", kind: "quarterWave", x: 0.1, y: 0, angle: 0, settings: { theta: 45 * DEG } },
+    { id: "mirror", kind: "mirror", x: 0.3, y: 0, angle: 180 * DEG }
+  ]);
+  const circular = result.segments[1];
+  const once = P.stokes(P.transform(circular.jones, circular.J0 || P.coherency({ power: HENE_MW, angle: 90 * DEG, ratio: 500 })));
+  assertClose(Math.abs(once[3] / once[0]), 499 / 501, 1e-6, "circular after one pass");
+  const back = result.segments[3];
+  const J = P.transform(back.jones, P.coherency({ power: HENE_MW, angle: 90 * DEG, ratio: 500 }));
+  const s = P.stokes(J);
+  assertClose(s[1] / s[0], 499 / 501, 1e-6, "horizontal on its way back (S₁ > 0)");
+  assert.equal(back.finish.kind, "into-laser");
+  assert.deepEqual(Array.from(result.flags.intoLaser), ["laser"]);
+});
+
+test("Malus with the film polarizer: T_pass·cos²(θ − 90°) of the vertical HeNe", () => {
+  const { tPass, tBlock } = O.parts.polarizerAt(632.8e-9);
+  for (const degrees of [90, 60, 45, 0]) {
+    const result = run([
+      hene(),
+      { id: "pol", kind: "polarizer", x: 0.1, y: 0, angle: 0, settings: { theta: degrees * DEG } },
+      { id: "meter", kind: "meter", x: 0.2, y: 0, angle: 0 }
+    ]);
+    const [hit] = hitOn(result, "meter");
+    const vertical = 500 / 501;
+    const along = vertical * Math.cos((degrees - 90) * DEG) ** 2 + (1 - vertical) * Math.sin((degrees - 90) * DEG) ** 2;
+    const expected = tPass * along + tBlock * (1 - along);
+    assertClose(hit.power / HENE_MW, expected, 1e-3, "at " + degrees + "°", 1e-6);
+  }
+});
+
+test("hard apertures: the iris passes 1 − e^(−2a²/w²), a pinhole leaves a narrow beam and the place to diffract from", () => {
+  const green = { id: "laser", kind: "green", x: 0, y: 0, angle: 0 };
+  const result = run([
+    green,
+    { id: "iris", kind: "iris", x: 0.001, y: 0, angle: 0, settings: { diameter: 2e-3 } },
+    { id: "card", kind: "screen", x: 0.2, y: 0, angle: 0 }
+  ]);
+  const [hit] = hitOn(result, "card");
+  const w = 1.75e-3;
+  assertClose(hit.power / 4.5e-3, 1 - Math.exp(-2 * 1e-6 / (w * w)), 2e-3, "centred iris");
+  assert.equal(hit.aperture.partId, "iris");
+  assertClose(hit.abcd.h[0][1], 0.2 - 0.001, 1e-6, "from the aperture to the card: B = the distance");
+
+  const pin = run([
+    hene(),
+    { id: "pin", kind: "slit", x: 0.01, y: 0, angle: 0, settings: { shape: "pinhole", diameter: 50e-6 } }
+  ]);
+  const after = pin.segments[1];
+  const a = 25e-6;
+  const w0 = width(pin.segments[0].qEnd.h, 632.8e-9);
+  assertClose(after.power / HENE_MW, 2 * a * a / (w0 * w0), 0.02, "a small hole: ≈ 2a²/w² of the light");
+  assertClose(width(after.qStart.h, 632.8e-9), 0.892 * a, 0.01, "the beam goes on 0.892a wide");
+
+  const slit = run([
+    hene(),
+    { id: "slit", kind: "slit", x: 0.01, y: 0, angle: 0, settings: { width: 100e-6 } }
+  ]);
+  assert.equal(slit.segments[1].aperture.hole, "slit");
+  assert.ok(slit.segments[1].power < 0.2 * HENE_MW);
+
+  // Off its hole, the beam stops on the plate.
+  const missed = run([hene({ y: 3e-3 }), { id: "pin", kind: "slit", x: 0.01, y: 0, angle: 0, settings: { shape: "pinhole" } }]);
+  assert.equal(missed.segments[0].finish.kind, "stopped");
+});
+
+test("the plate splitter at 45°: 60 % of the vertical HeNe turned, the rest through, 1.57 mm aside", () => {
+  const result = run([hene(), { id: "plate", kind: "bsPlate", x: 0.2, y: 0, angle: 135 * DEG }]);
+  const turned = result.segments.find((s) => s.depth === 1 && s.medium === "air");
+  assertClose(angleOf(turned.dir), 90 * DEG, 1e-9);
+  const vertical = 500 / 501;
+  assertClose(turned.power / HENE_MW, 0.6 * vertical + 0.4 * (1 - vertical), 1e-9);
+  const through = result.segments.find((s) => s.depth === 2 && s.medium === "air");
+  assertClose(through.dir.x, 1, 1e-12, "parallel to the input");
+  assertClose(Math.abs(through.start.y), 1.57e-3, 3e-3, "the offset");
+});
+
+test("a Michelson with the cube: both arms reach the screen with R·T·0.99 each, balanced; the stage adds 2Δ", () => {
+  function michelson(travel) {
+    return run([
+      hene(),
+      { id: "cube", kind: "bsCube", x: 0.2, y: 0, angle: 0 },
+      { id: "arm1", kind: "stageMirror", x: 0.35, y: 0, angle: 180 * DEG, settings: { travel: travel } },
+      { id: "arm2", kind: "mirror", x: 0.2, y: 0.15, angle: -90 * DEG },
+      { id: "card", kind: "screen", x: 0.2, y: -0.2, angle: 90 * DEG }
+    ]);
+  }
+  const even = hitOn(michelson(0), "card");
+  assert.equal(even.length, 2, "two beams on the screen");
+  for (const hit of even) assertClose(hit.power / HENE_MW, 0.47 * 0.47 * 0.99, 1e-9);
+  assertClose(even[0].opl, even[1].opl, 1e-12, "equal arms, equal phase paths", 1e-12);
+  assertClose(even[0].group, even[1].group, 1e-12, "the cube is balanced: equal glass in both arms (G7)", 1e-12);
+  const moved = hitOn(michelson(1e-3), "card");
+  assertClose(Math.abs(moved[0].opl - moved[1].opl), 2e-3, 1e-9, "the mirror 1 mm back: 2 mm more path");
+  assert.ok(michelson(0).flags.intoLaser.length === 1, "the other half goes back into the laser");
+});
+
+test("an ND filter of OD 2 passes 1 %, its front face sends a ghost back", () => {
+  const result = run([
+    hene(),
+    { id: "nd", kind: "nd", x: 0.1, y: 0, angle: 5 * DEG, settings: { od: 2 } },
+    { id: "meter", kind: "meter", x: 0.3, y: 0, angle: 0 }
+  ]);
+  const [hit] = hitOn(result, "meter");
+  assertClose(hit.power / HENE_MW, 0.01, 1e-9);
+  const ghost = result.segments.find((s) => s.depth === 1 && s.dir.x < 0);
+  assertClose(ghost.power / HENE_MW, 0.042, 0.05, "about 4 %");
+});
+
+test("flags and stops: a mirror's back, a missed lens, the table's edge, a laser turned off", () => {
+  const back = run([hene(), { id: "m", kind: "mirror", x: 0.1, y: 0, angle: 0 }]);
+  assert.equal(back.segments[0].finish.kind, "stopped", "a mirror's back is its mount");
+  const missed = run([hene({ y: 0.015 }), { id: "lens", kind: "lens", x: 0.1, y: 0, angle: 0 }]);
+  assert.equal(missed.segments[0].finish.kind, "stopped", "outside the lens: its mount");
+  const free = run([hene()]);
+  assert.equal(free.flags.leavesTable, true);
+  assertClose(free.segments[0].end.x, 1, 1e-12, "it runs to the table's edge");
+  assert.equal(free.segments[0].finish.kind, "leaves");
+  assert.equal(run([hene({ settings: { on: false } })]).segments.length, 0, "off");
+});
+
+test("limits: 70 lossless wave plates in a row stop the light after 64 interactions; the lamp's 31 colours fill the 2000 segments", () => {
+  const plates = [];
+  for (let i = 0; i < 70; i++) {
+    plates.push({ id: "p" + i, kind: "halfWave", x: 0.05 + 0.012 * i, y: 0, angle: 0, settings: { theta: 90 * DEG } });
+  }
+  const laser = run([hene()].concat(plates));
+  assert.equal(laser.flags.limited, true);
+  assert.equal(laser.segments.length, O.trace.MAX_DEPTH + 1, "the source's piece and one after each of 64 plates");
+  const lamp = run([{ id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 }].concat(plates));
+  assert.equal(lamp.flags.truncated, true);
+  assert.equal(lamp.segments.length, O.trace.MAX_SEGMENTS);
+});
+
+test("bad tables are refused, naming the part", () => {
+  assert.throws(() => run([{ id: "x", kind: "laser", x: 0, y: 0, angle: 0 }]), /kind must be one of/);
+  assert.throws(() => run([hene(), hene()]), /used twice/);
+  assert.throws(() => run([{ id: "i", kind: "iris", x: 0, y: 0, angle: 0, settings: { diameter: 0.1 } }]), /diameter/);
+  assert.throws(() => run([{ id: "l", kind: "lens", x: 0, y: 0, angle: 0, settings: { power: 10 } }]), /power is not one of its inputs/);
+  assert.throws(() => run([{ id: "w", kind: "halfWave", x: 0, y: 0, angle: 0, settings: { design: 600e-9 } }]), /design must be one of/);
+  assert.throws(() => O.trace.run({ parts: [], bounds: { xMin: 1, xMax: 0, yMin: 0, yMax: 1 } }), /min < max/);
+  assert.throws(() => run([hene({ x: NaN })]), /parts\[0\]\): x must be/);
+});
