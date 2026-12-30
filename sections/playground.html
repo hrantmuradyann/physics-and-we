@@ -14,9 +14,9 @@
 
   THE BLOCKS (css/playground.css places them):
     parts     the parts, by group
-    view      the table, with the eye button that switches its view
-    inspect   the part chosen on the table
-    setups    ready experiments, under the three
+    view      the table, pinned beside the parts as the page scrolls, with
+              the eye button that switches its view and the chosen part's card
+    setups    ready experiments, under the two
   ══════════════════════════════════════════════════════════════════════════
 -->
 
@@ -74,23 +74,21 @@
             <span class="playground-eye__name" data-playground-eye-name="top" data-text="view.toTop"></span>
             <span class="playground-eye__name" data-playground-eye-name="angled" data-text="view.toAngled" hidden></span>
           </button>
+          <!-- The part chosen, in the drawer or on the table: its name and
+               what it does, on a small card in the board's corner. page.js
+               copies them from the chosen tile; the × lets it go. -->
+          <div class="playground-note" data-playground-inspect aria-live="polite" hidden>
+            <button class="playground-note__close" type="button" data-playground-inspect-close>
+              <span aria-hidden="true">×</span>
+              <span class="playground-hidden" data-text="inspector.close"></span>
+            </button>
+            <h2 class="playground-note__name" data-playground-inspect-name></h2>
+            <p class="playground-note__text" data-playground-inspect-text></p>
+          </div>
           <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
           <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
         </div>
       </div>
-
-      <!-- The part chosen, in the drawer or on the table. page.js fills
-           its picture, name and words from the chosen tile; the empty line
-           shows until something is chosen. -->
-      <aside class="playground-inspect" aria-labelledby="playground-inspect-title" aria-live="polite">
-        <h2 class="playground-box__title" id="playground-inspect-title" data-text="inspector.title"></h2>
-        <p class="playground-inspect__empty" data-playground-inspect-empty data-text="inspector.empty"></p>
-        <div class="playground-inspect__part" data-playground-inspect hidden>
-          <img class="playground-inspect__picture" alt="" data-playground-inspect-picture hidden>
-          <h3 class="playground-inspect__name" data-playground-inspect-name></h3>
-          <p class="playground-inspect__text" data-playground-inspect-text></p>
-        </div>
-      </aside>
 
     </div>
 

@@ -54,7 +54,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 22, "the plan's 19 rows, its detectors row being four parts");
   for (const item of data.setups.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-empty", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-inspect-picture"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -97,7 +97,7 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(page, /import\(SCENE_URL\)/);
   // The one import() sits in loadModule, called from startScene, called on view:shown
   // (and on a rebuild while the page is on screen), never on a hidden build.
-  assert.match(page, /if \(shown\) startScene\(current\)/);
+  assert.match(page, /if \(shown\) \{\s*pinBelowHeader\(current\.container\);\s*startScene\(current\)/);
   const scene = read("js/playground/ui/scene.js");
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);

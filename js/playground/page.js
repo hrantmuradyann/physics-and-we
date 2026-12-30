@@ -16,8 +16,8 @@
    - The drawer's tiles (data-playground-part, data-id = the part's id)
      show a picture of each part, made once from its 3D model
      (makePictures) and kept for later builds. A click on a tile, or on a
-     part on the table, chooses it: the inspector shows its picture, name
-     and words (copied from the tile), the tile is marked aria-pressed and
+     part on the table, chooses it: a card on the board shows its name and
+     words (copied from the tile; its × lets it go), the tile is marked aria-pressed and
      the part is ringed on the table. The choice survives rebuilds.
    - If the 3D cannot start (no WebGL, or the files did not load), the
      page says so (data-playground-status="failed").
@@ -84,7 +84,7 @@
     });
   }
 
-  // Fill the inspector from the chosen tile (or empty it).
+  // Fill the board's card from the chosen tile (or hide it).
   function showChosen(current) {
     var container = current.container;
     var tile = chosenPart ? tileFor(container, chosenPart) : null;
@@ -92,19 +92,12 @@
     each(container, "[data-playground-part]", function (other) {
       other.setAttribute("aria-pressed", other === tile ? "true" : "false");
     });
-    each(container, "[data-playground-inspect-empty]", function (line) { line.hidden = !!tile; });
     each(container, "[data-playground-inspect]", function (box) { box.hidden = !tile; });
     if (tile) {
       var name = tile.querySelector(".playground-part__name");
       var text = tile.querySelector("[data-playground-part-text]");
-      var from = tile.querySelector("[data-playground-picture]");
       each(container, "[data-playground-inspect-name]", function (el) { el.textContent = name ? name.textContent : ""; });
       each(container, "[data-playground-inspect-text]", function (el) { el.textContent = text ? text.textContent : ""; });
-      each(container, "[data-playground-inspect-picture]", function (el) {
-        var url = from && !from.hidden ? from.getAttribute("src") : "";
-        if (url) el.setAttribute("src", url);
-        el.hidden = !url;
-      });
     }
     if (current.scene) current.scene.select(chosenPart);
   }
@@ -164,6 +157,21 @@
     });
   }
 
+  // The board is pinned below the site's header as the page scrolls: the
+  // header's height (two or three rows, by language and width) is handed to
+  // css/playground.css as --playground-top.
+  function pinBelowHeader(container) {
+    var header = document.getElementById("site-header");
+    var height = header ? header.getBoundingClientRect().height : 0;
+    var sticky = header && global.getComputedStyle && global.getComputedStyle(header).position === "sticky";
+    container.style.setProperty("--playground-top", (sticky ? height : 0) + "px");
+  }
+
+  function onResize() {
+    if (build) pinBelowHeader(build.container);
+  }
+  global.addEventListener("resize", onResize);
+
   function teardown() {
     if (!build) return;
     if (build.scene) build.scene.destroy();
@@ -181,6 +189,11 @@
         choose(current, tile.getAttribute("data-id"));
         return;
       }
+      if (click.target.closest && click.target.closest("[data-playground-inspect-close]")) {
+        chosenPart = null;
+        showChosen(current);
+        return;
+      }
       var button = click.target.closest ? click.target.closest("[data-playground-eye]") : null;
       if (!button) return;
       chosenView = chosenView === "top" ? "angled" : "top";
@@ -192,12 +205,18 @@
     markButtons(current.container);
     showPictures(current.container);
     showChosen(current);
-    if (shown) startScene(current);   // a language switch while the page is on screen
+    if (shown) {
+      pinBelowHeader(current.container);
+      startScene(current);
+    }   // a language switch while the page is on screen
   });
 
   global.addEventListener("view:shown", function (event) {
     if (!event.detail) return;
     shown = event.detail.route === ROUTE;
-    if (shown && build) startScene(build);
+    if (shown && build) {
+      pinBelowHeader(build.container);
+      startScene(build);
+    }
   });
 })(this);

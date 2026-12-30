@@ -340,13 +340,9 @@
     }
   },
   "inspector": {
-    "title": {
-      "hy": "Ընտրված մասը",
-      "en": "Selected part"
-    },
-    "empty": {
-      "hy": "Սեղմի՛ր որևէ մասի վրա՝ այստեղ կամ սեղանին, տեսնելու, թե ինչ է այն անում։",
-      "en": "Click a part, here or on the table, to see what it does."
+    "close": {
+      "hy": "Փակել",
+      "en": "Close"
     }
   },
   "setups": {
