@@ -147,3 +147,22 @@ test("a beam far smaller than a round hole: all of it inside, half of it on the 
     assertClose(G.shareInHole(12.7e-3, 0, w, w), 1 - Math.exp(-2 * (12.7e-3 / w) ** 2), 1e-4, "w = " + w);
   }
 });
+
+test("a long round housing in a beam: a hole end on, a rectangle from the side", () => {
+  const a = 22.2e-3;
+  assertClose(G.shareOnTube(a, 0, 1, 5e-3, 40e-3, 30e-3), G.shareInHole(a, 5e-3, 40e-3, 30e-3), 1e-12, "end on");
+  assertClose(G.shareOnTube(a, 0.15, 0, 0.02, 40e-3, 30e-3), G.shareInSlit(0.15, 0.02, 40e-3) * G.shareInSlit(a, 0, 30e-3), 1e-3, "from the side");
+  assertClose(G.shareOnTube(a, 0.15, 0, 0, 0.4e-3, 0.4e-3), 1, 1e-6, "a thin laser: all of it");
+});
+
+test("a shadow in the beam: no light in it, the rest as it was; the same however far the beam spreads", () => {
+  const w = 10e-3;
+  const a = 12.7e-3;
+  const shadow = [{ centre: 0, middle: 0, round: a / w, up: a / w }];
+  assertClose(G.shareInHole(a, 0, w, w, shadow), 0, 1, "a hole right behind the part", 1e-6);
+  assertClose(G.shareInHole(1, 0, w, w, shadow), Math.exp(-2 * (a / w) ** 2), 0.03, "all of it: what went past");
+  assertClose(G.shareInHole(2 * a, 0, 2 * w, 2 * w, shadow), 0, 1, "twice as wide further on, and the shadow with it", 1e-6);
+  assert.ok(G.shareInHole(a, 2 * a, w, w, shadow) > 0.9 * G.shareInHole(a, 2 * a, w, w), "beside the shadow: its light still there");
+  assert.equal(G.inShadow(0, 0, w, w, shadow), true);
+  assert.equal(G.inShadow(1.1 * a, 0, w, w, shadow), false);
+});

@@ -22,19 +22,35 @@
        with the Gouy phase), jones (the path's Jones matrix so far), opl and
        group (the phase and group paths so far, m), parent (the segment it
        came from, −1 for a source), depth, aperture (the last hard aperture
-       it passed, or null), finish { kind, partId } }
+       it passed, or null), sourceKind, J0 (the light its source sent out),
+       swaps, shadows, lit (below), finish { kind, partId, share, outline } }
    finish.kind: "optic" (the light goes on as new segments), "stopped" (on
    metal: a mount, a housing), "mirror-back" (on a mirror's back, its
    mount: the page says to turn the mirror round), "into-laser" (back into
    a laser's output),
    "detected" (a screen, meter or camera), "absorbed" (the beam block),
    "leaves" (off the table's bounds).
+   finish.share: how much of the light fell on the part (less than 1 when
+   some of it went on past), and finish.outline { centre, across, up }: the
+   part as the beam sees it (its middle along h, half its width and its
+   height, m), so the spot is drawn no bigger than the part; null for
+   "leaves".
+
+   SHADOWS. Light that goes on past a part is dark where the part stood:
+   shadows is the list of those parts' outlines, in units of the beam's own
+   radii (gauss.js), and lit the share of the whole Gaussian outside them
+   (1 without any). What a hole, a lens or a detector in the shadow gets is
+   counted without that light, so a part right behind another is dark.
 
    Each HIT is light arriving on a detector or the block, as it arrives:
      { partId, detector, segment, point, offset (from the face's middle, m,
        along the face), along (the face's direction, a unit vector),
        cosIncidence, lam, source, sourceKind, sample, J0, power, qh, qv, m2,
-       factor, jones, opl, group, dir, aperture, abcd }
+       factor, jones, opl, group, dir, aperture, abcd, mirrored, swaps,
+       shadows, lit }
+   mirrored: −1 when an odd number of mirrors since that aperture has
+   turned the beam's left and right round, else 1; swaps: the same since
+   the source.
    abcd { h, v }: the matrices from the last aperture to here (identity
    without one), for the diffraction of stage P5. aperture: { partId, hole,
    offset, centre (the hole's centre across the beam, along h), share,
@@ -57,8 +73,8 @@
      (a beam that skips the part's faces, `skip`), and an optic with a
      clear opening (a lens's glass, a mirror, a polarizer's window, a
      cage's window) acts only on the middle, cut to that opening as by a
-     hole; what falls on the metal between stops. Not for a source, whose
-     long housing a beam may meet from the side.
+     hole; what falls on the metal between stops. A source's housing is a
+     long tube (`tube`), so its outline is the tube's as seen along the beam.
    - A grating's orders carry their efficiency but not the phase of the
      grooves; a ghost is reflected off a flat face.
 
@@ -246,7 +262,8 @@
           m2h: b.m2h, m2v: b.m2v,
           fh: C.of(1), fv: C.of(1),
           jones: C.identity(), opl: 0, group: 0,
-          depth: 0, parent: -1, aperture: null, abcd: null,
+          depth: 0, parent: -1, aperture: null, abcd: null, mirrored: 1, swaps: 1,
+          shadows: [], lit: 1,
           came: place.id, skip: null
         });
       });
@@ -266,7 +283,8 @@
       var stepV = G.propagate(beam.qv, space);
       var end = hit ? hit.point : { x: beam.origin.x + length * beam.dir.x, y: beam.origin.y + length * beam.dir.y };
       var record = {
-        source: beam.source, sample: beam.sample, lam: beam.lam,
+        source: beam.source, sourceKind: beam.sourceKind, sample: beam.sample, lam: beam.lam, J0: beam.J0,
+        swaps: beam.swaps, shadows: beam.shadows, lit: beam.lit,
         start: beam.origin, end: end, dir: beam.dir, length: length,
         medium: beam.medium, n: medium.n,
         power: P.power(P.transform(beam.jones, beam.J0)),
@@ -275,7 +293,7 @@
         factor: { h: beam.fh, v: beam.fv },
         jones: beam.jones, opl: beam.opl, group: beam.group,
         parent: beam.parent, depth: beam.depth, aperture: beam.aperture,
-        finish: { kind: "leaves", partId: null }
+        finish: { kind: "leaves", partId: null, share: 1, outline: null }
       };
       var index_ = segments.length;
       segments.push(record);
@@ -291,10 +309,11 @@
         opl: beam.opl + medium.n * length,
         group: beam.group + medium.ng * length,
         abcd: beam.abcd ? { h: G.multiply(space, beam.abcd.h), v: G.multiply(space, beam.abcd.v) } : null,
+        shadows: carried(beam.shadows, beam.qh, space),
         parent: index_,
         skip: null
       });
-      record.finish = { kind: "optic", partId: hit.face.part.id };
+      record.finish = { kind: "optic", partId: hit.face.part.id, share: 1, outline: null };
       var children = interact(arrived, hit, record, hits, flags, index);
       children.forEach(function (child) {
         child.depth = beam.depth + 1;
@@ -325,6 +344,7 @@
       child.qv = v.q;
       child.fh = C.mul(arrived.fh, h.factor);
       child.fv = C.mul(arrived.fv, v.factor);
+      child.shadows = carried(arrived.shadows, arrived.qh, change.matrices.h);
       if (arrived.abcd) {
         child.abcd = { h: G.multiply(change.matrices.h, arrived.abcd.h), v: G.multiply(change.matrices.v, arrived.abcd.v) };
       }
@@ -333,6 +353,30 @@
     delete child.matrices;
     delete child.through;
     return child;
+  }
+
+  // A beam sent back by a face: its left and right change places.
+  function reflected(arrived, normal, change) {
+    return onward(arrived, Object.assign({
+      dir: S.reflect(arrived.dir, normal),
+      mirrored: -arrived.mirrored,
+      swaps: -arrived.swaps,
+      shadows: turnedRound(arrived.shadows)
+    }, change));
+  }
+
+  // The shadows seen the other way round: left is right.
+  function turnedRound(shadows) {
+    return shadows.map(function (shadow) { return Object.assign({}, shadow, { centre: -shadow.centre }); });
+  }
+
+  // The shadows after a step with the matrix m: in units of the beam's
+  // width they stay as they are, except that rays that have crossed the
+  // axis (past a focus) have changed sides.
+  function carried(shadows, q, m) {
+    if (!shadows.length) return shadows;
+    var inverse = C.div(C.of(1), q);
+    return m[0][0] + m[0][1] * inverse.re < 0 ? turnedRound(shadows) : shadows;
   }
 
   function scalar(k) {
@@ -345,7 +389,9 @@
   function interact(arrived, hit, record, hits, flags, index) {
     var place = hit.face.part;
     var fresh = arrived.came !== place.id;
-    var past = fresh ? pastPart(arrived, place) : null;
+    var outline = outlineOf(arrived, place);
+    record.finish.outline = { centre: outline.centre, across: outline.middle + outline.cos * outline.radius, up: outline.radius };
+    var past = fresh ? pastPart(arrived, place, outline, record) : null;
     var onPart = arrived;
     if (fresh && hit.face.clear && arrived.medium === "air") onPart = throughOpening(arrived, hit.face);
     var children = act(onPart, hit, record, hits, flags, index);
@@ -354,25 +400,47 @@
     return children;
   }
 
-  // The light outside a part, seen along the beam as a disc of its reach
-  // round its centre: it goes on past the part, as if nothing were there.
-  // null for a source, or when all but CLIP of the beam is on the part.
-  function pastPart(arrived, place) {
-    if (!place.built.reach) return null;
+  // A part as the beam sees it: a disc of its reach round its centre, or
+  // for a source its housing's tube (gauss.shareOnTube): centre, where its
+  // middle is across the beam (along h), and the tube's middle and cos θ.
+  function outlineOf(arrived, place) {
+    var radius = place.built.reach;
+    var half = place.built.tube / 2;
+    if (!half) return { centre: across(arrived, place), radius: radius, middle: 0, cos: 1 };
+    var axis = { x: place.c, y: place.s };
+    return {
+      centre: across(arrived, toWorld(place, { u: -half, w: 0 })),
+      radius: radius,
+      middle: half * Math.abs(arrived.dir.x * axis.y - arrived.dir.y * axis.x),
+      cos: Math.abs(dot(arrived.dir, axis))
+    };
+  }
+
+  // The light outside a part's outline: it goes on past the part as it
+  // came, with the part's shadow in it. null when all but CLIP of the beam
+  // is on the part.
+  function pastPart(arrived, place, outline, record) {
     var lam = arrived.lam;
     var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
     var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
-    var off = Math.abs(across(arrived, place));
-    var outside = 1 - G.shareInHole(place.built.reach, off, wh, wv);
+    var onPart = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, arrived.shadows);
+    var outside = 1 - onPart / arrived.lit;
     if (outside < CLIP) return null;
-    var past = onward(arrived, { through: scalar(Math.sqrt(outside)) });
-    past.skip = place.id;
-    return past;
+    record.finish.share = 1 - outside;
+    return onward(arrived, {
+      through: scalar(Math.sqrt(outside)),
+      shadows: arrived.shadows.concat({
+        centre: outline.centre / wh, middle: outline.middle / wh,
+        round: outline.cos * outline.radius / wh, up: outline.radius / wv
+      }),
+      lit: arrived.lit - onPart,
+      skip: place.id
+    });
   }
 
-  // Where the part's centre is across the beam, along h = z × k.
-  function across(arrived, place) {
-    var toCentre = minus({ x: place.x, y: place.y }, arrived.origin);
+  // Where a point (a part's centre) is across the beam, along h = z × k.
+  function across(arrived, point) {
+    var toCentre = minus({ x: point.x, y: point.y }, arrived.origin);
     return arrived.dir.x * toCentre.y - arrived.dir.y * toCentre.x;
   }
 
@@ -392,7 +460,7 @@
     var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
     var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
     var centre = across(arrived, face.part);
-    var share = G.shareInHole(face.clear, Math.abs(centre) / cos, wh / cos, wv);
+    var share = G.shareInHole(face.clear, centre / cos, wh / cos, wv, arrived.shadows) / arrived.lit;
     if (share > 1 - CLIP) return arrived;
     return cutTo(arrived, share, wh, wv, 0.892 * face.clear * cos, 0.892 * face.clear, {
       partId: face.part.id, hole: "round", offset: centre, share: share,
@@ -407,7 +475,7 @@
     var id = face.part.id;
 
     function finish(kind) {
-      record.finish = { kind: kind, partId: id };
+      record.finish.kind = kind;
       return [];
     }
 
@@ -440,14 +508,15 @@
           qh: arrived.qh, qv: arrived.qv, m2: { h: arrived.m2h, v: arrived.m2v },
           factor: { h: arrived.fh, v: arrived.fv }, jones: arrived.jones,
           opl: arrived.opl, group: arrived.group, dir: dir,
-          aperture: arrived.aperture, abcd: arrived.abcd || { h: IDENTITY, v: IDENTITY }
+          aperture: arrived.aperture, abcd: arrived.abcd || { h: IDENTITY, v: IDENTITY },
+          mirrored: arrived.mirrored, swaps: arrived.swaps, shadows: arrived.shadows, lit: arrived.lit
         });
         return finish(face.type === "absorb" ? "absorbed" : "detected");
       }
 
       case "mirror":
         if (dot(dir, face.normal) >= 0) return finish("mirror-back");     // its back: the mount
-        return [onward(arrived, { dir: S.reflect(dir, face.normal), through: P.mirror(face.refl) })];
+        return [reflected(arrived, face.normal, { through: P.mirror(face.refl) })];
 
       case "polarizer": {
         var pz = O.parts.polarizerAt(lam);
@@ -467,7 +536,7 @@
         var ghost = S.fresnel({ n1: 1, n2: index(face.glass, lam).n, theta: front });
         return [
           onward(arrived, { through: scalar(Math.sqrt(face.trans)) }),
-          onward(arrived, { dir: S.reflect(dir, face.normal), through: C.diag(ghost.rh, ghost.rv) })
+          reflected(arrived, face.normal, { through: C.diag(ghost.rh, ghost.rv) })
         ];
       }
 
@@ -488,17 +557,19 @@
     var lam = arrived.lam;
     var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
     var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
+    // where the hole's centre is across the beam (along h)
+    var centre = -offset * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1);
     var share;
     var fitH;
     var fitV;
     if (face.hole === "slit") {
       if (Math.abs(offset) > face.width / 2) return finish("stopped");
-      share = G.shareInSlit(face.width / 2, offset, wh) * G.shareInSlit(face.length / 2, 0, wv);
+      share = G.shareInBox(face.width / 2, face.length / 2, centre, wh, wv, arrived.shadows) / arrived.lit;
       fitH = 0.505 * face.width;
       fitV = 0.505 * face.length;
     } else {
       if (Math.abs(offset) > face.radius) return finish("stopped");
-      share = G.shareInHole(face.radius, offset, wh, wv);
+      share = G.shareInHole(face.radius, centre, wh, wv, arrived.shadows) / arrived.lit;
       fitH = 0.892 * face.radius;
       fitV = fitH;
     }
@@ -507,8 +578,7 @@
       radius: face.hole === "round" ? face.radius : null,
       width: face.hole === "slit" ? face.width : null,
       length: face.hole === "slit" ? face.length : null,
-      // where the hole's centre is across the beam (along h)
-      centre: -offset * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1)
+      centre: centre
     })];
   }
 
@@ -532,6 +602,11 @@
       qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv, fh: arrived.fh, fv: arrived.fv
     }, hole);
     child.abcd = { h: IDENTITY, v: IDENTITY };
+    // The hole's own edge decides what goes on: earlier shadows are only
+    // counted in its share.
+    child.mirrored = 1;
+    child.shadows = [];
+    child.lit = 1;
     return child;
   }
 
@@ -578,7 +653,7 @@
     else if (face.type === "split") {
       back = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV }).reflect;
     }
-    if (back) children.push(onward(arrived, { dir: S.reflect(dir, normal), medium: from, through: back }));
+    if (back) children.push(reflected(arrived, normal, { medium: from, through: back }));
     return children;
   }
 

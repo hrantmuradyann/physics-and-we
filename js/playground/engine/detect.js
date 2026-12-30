@@ -10,11 +10,17 @@
      });
      OpticsEngine.detect.image({ hits: hits, grid: { xMin: -0.01, xMax: 0.01, nx: 200,
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
-       → { xs, zs, layers: [{ source, sample, lam, irradiance }] }
+       → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
      OpticsEngine.detect.meter({ hits: hits }) → { power, underRange, overRange }
      OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], light, lit }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
+     OpticsEngine.detect.meeting({ hits: hits })
+       → { path, coherence, polarization, contrast, fringes, step } or null
+     OpticsEngine.detect.closeUp({ hits: hits, within: the whole face's xMin, xMax, zMin, zMax })
+       → { xMin, xMax, zMin, zMax }, a window round the light
+     OpticsEngine.detect.beams({ segments: OpticsEngine.trace.run(table).segments })
+       → [{ index, members, power, J }]
 
    THE FACE'S COORDINATES. X along the face from its middle, in the
    direction of the face's `along` (a hit's `offset` is its X), and Z up
@@ -36,12 +42,32 @@
    INTERFERENCE. Light of one source and one wavelength sample adds as
    fields: I = Σ P_a|u_a|² + 2 Re Σ_(a<b) tr(G M_a J₀ M_b†)·γ(τ_ab)·u_a u_b*,
    G = diag(k̂_a·k̂_b, 1); τ_ab is the difference of group paths over c, and
-   γ the source's coherence (`coherence`). Different sources, different
-   wavelengths and the lamp add as irradiances: one layer each.
+   γ the source's coherence (`coherence`). Different sources and different
+   wavelengths add as irradiances, one layer each; so does the light on a
+   face's front and back. A sample of the lamp is a slice of its band,
+   spread as wide as a prism or a grating spreads it. Each point of a
+   picture stands for its whole cell: fringes finer than a cell are averaged
+   over it, so they fade into an even grey as they would to an eye, and
+   never show a false pattern. `brightest` is the brightest place the picture would have
+   without interference, so a dark place can be shown as dark; a layer's
+   `share` is how much of its source's light at that wavelength arrives.
+
+   ON THE WAY (`beams`): pieces of light of one source that run along the
+   same line, after a beam splitter has brought them together, are one beam;
+   its power is theirs added as waves (the overlap of their Gaussians), so
+   one way out of an interferometer can be dark and the other carry it all.
+
+   A MEETING (`meeting`) says how the two strongest beams of one source meet
+   on a face: the difference of their paths (m), how far the laser's
+   coherence allows fringes at it (0 to 1), how alike their polarizations
+   are (0 to 1), the fringes' contrast (0 to 1), about how many fringes lie
+   across the light, and whether they are in step in its middle (step, from
+   1, bright, to −1, dark).
 
    THE METER sums the light inside its Ø9.5 mm disc: each beam's share in
-   the disc (gauss.shareInHole), and the cross terms as overlap integrals
-   of the Gaussians over the whole face (the fringes inside the disc).
+   the disc (gauss.shareInHole), and the cross terms: the overlap integral
+   of the two Gaussians when both are inside it whole, else their sum over
+   the disc, point by point.
    Behind an aperture it counts the fitted Gaussian the tracer goes on with.
 
    THE CAMERA: electrons = energy on a pixel (3.45 µm, whatever the grid's
@@ -81,30 +107,33 @@
   var SPREAD = 5;
   var FULL = 0.9999;                 // a hole passing more than this is not diffracted
   var EDGE = 3;                      // the light within 3 w counts
+  var CLOSE_UPS = [40, 30, 20, 15, 10, 7, 5, 3, 2].map(function (size) { return size * 1e-3; });   // m wide
 
   function dot(a, b) { return a.x * b.x + a.y * b.y; }
 
   // ----- Coherence -----
 
   // γ(τ) of a source for a group delay τ (s), as a complex number: the
-  // envelope only; the carrier is in the fields' phases (§8).
-  function envelope(kind, delay) {
-    var source = O.sources.SOURCES[kind];
-    var spectrum = source.spectrum;
-    if (spectrum.kind === "lines") {
-      var middle = (spectrum.weights.length - 1) / 2;
-      var sum = C.of(0);
-      for (var l = 0; l < spectrum.weights.length; l++) {
-        sum = C.add(sum, C.scale(C.expi(2 * Math.PI * (l - middle) * spectrum.spacing * delay), spectrum.weights[l]));
-      }
-      return sum;
+  // envelope only; the carrier is in the fields' phases (§8). Its lines
+  // beat with each other, and each line's own width lets it die away. The
+  // lamp's is that of one of its samples, a slice of its band round lam.
+  function envelope(kind, delay, lam) {
+    var spectrum = O.sources.SOURCES[kind].spectrum;
+    if (spectrum.kind === "band") {
+      return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
     }
-    if (spectrum.kind === "gaussian") {
-      var width = LIGHT * spectrum.fwhm / (source.lam * source.lam);
-      var x = Math.PI * width * delay;
-      return C.of(Math.exp(-x * x / (4 * Math.LN2)));
+    var middle = (spectrum.weights.length - 1) / 2;
+    var sum = C.of(0);
+    for (var l = 0; l < spectrum.weights.length; l++) {
+      sum = C.add(sum, C.scale(C.expi(2 * Math.PI * (l - middle) * spectrum.spacing * delay), spectrum.weights[l]));
     }
-    return C.of(0);
+    return C.scale(sum, dyingAway(spectrum.width, delay));
+  }
+
+  // A Gaussian line `width` wide (its full width at half height, Hz).
+  function dyingAway(width, delay) {
+    var x = Math.PI * width * delay;
+    return Math.exp(-x * x / (4 * Math.LN2));
   }
 
   function coherence(params) {
@@ -113,7 +142,20 @@
     if (O.sources.KINDS.indexOf(params.kind) === -1) {
       check.fail(where, "kind must be one of " + O.sources.KINDS.join(", ") + ", got " + check.describe(params.kind) + ".");
     }
-    return envelope(params.kind, check.finite(where, "delay", params.delay));
+    var delay = check.finite(where, "delay", params.delay);
+    if (O.sources.SOURCES[params.kind].spectrum.kind !== "band") return envelope(params.kind, delay);
+    // All of the lamp's samples together, each turning at its own colour's
+    // rate (counted from the middle one's).
+    var beams = O.sources.beamsOf(params.kind);
+    var middle = LIGHT / beams[(beams.length - 1) / 2].lam;
+    var sum = C.of(0);
+    var power = 0;
+    beams.forEach(function (beam) {
+      var turn = C.expi(2 * Math.PI * (LIGHT / beam.lam - middle) * delay);
+      sum = C.add(sum, C.scale(C.mul(turn, envelope(params.kind, delay, beam.lam)), beam.power));
+      power += beam.power;
+    });
+    return C.scale(sum, 1 / power);
   }
 
   // ----- Inputs -----
@@ -148,12 +190,14 @@
     return { xs: xs, zs: zs };
   }
 
-  // Hits of one source and one wavelength sample, which can interfere.
+  // Hits of one source and one wavelength sample on the same side of the
+  // face, which can interfere.
   function groupsOf(hits) {
     var groups = [];
     var byKey = {};
     hits.forEach(function (hit) {
-      var key = hit.source + "#" + hit.sample;
+      var front = hit.dir.x * hit.along.y - hit.dir.y * hit.along.x > 0;
+      var key = hit.source + "#" + hit.sample + (front ? "#front" : "#back");
       if (!byKey[key]) {
         byKey[key] = { source: hit.source, kind: hit.sourceKind, sample: hit.sample, lam: hit.lam, hits: [] };
         groups.push(byKey[key]);
@@ -163,13 +207,28 @@
     return groups;
   }
 
+  // M_a J₀ M_b†·γ(τ_ab): what beams a and b have in common.
+  function crossMatrix(a, b, kind) {
+    var gamma = C.scale(envelope(kind, (a.group - b.group) / LIGHT, a.lam), alikeAcross(a, b));
+    return C.matScale(C.matMul(C.matMul(a.jones, a.J0), C.dagger(b.jones)), gamma);
+  }
+
+  // A beam worse than a perfect one (M² > 1: the lamp's) is in step with
+  // itself only over a short way across, σ = w/√(M⁴ − 1). Two copies of it
+  // that lie s apart across interfere by e^(−s²/2σ²), and not at all when a
+  // mirror has turned one of them left to right.
+  function alikeAcross(a, b) {
+    if (a.m2.h <= 1) return 1;
+    if (a.swaps !== b.swaps) return 0;
+    var h = { x: -a.dir.y, y: a.dir.x };
+    var apart = (a.offset - b.offset) * dot(a.along, h) / shapeOf(a.qh, a.lam, a.m2.h).w;
+    return Math.exp(-apart * apart * (Math.pow(a.m2.h, 4) - 1) / 2);
+  }
+
   // tr(G M_a J₀ M_b†)·γ(τ_ab): how strongly beams a and b interfere.
   function crossFactor(a, b, kind) {
-    if (O.sources.SOURCES[kind].spectrum.kind === "incoherent") return null;
-    var both = C.matMul(C.matMul(a.jones, a.J0), C.dagger(b.jones));
-    var hh = C.scale(both[0][0], dot(a.dir, b.dir));
-    var strength = C.add(hh, both[1][1]);
-    return C.mul(strength, envelope(kind, (a.group - b.group) / LIGHT));
+    var both = crossMatrix(a, b, kind);
+    return C.add(C.scale(both[0][0], dot(a.dir, b.dir)), both[1][1]);
   }
 
   // ----- One beam on the face -----
@@ -292,8 +351,10 @@
 
   // The field of a beam diffracted by its last aperture, on the face's
   // points (beam coordinates across, xs, and up, zs): an nz × nx array.
-  function diffracted(hit, across, ups) {
+  function diffracted(hit, faceAcross, ups) {
     var ap = hit.aperture;
+    // The hole's own left and right, which mirrors since may have swapped.
+    var across = faceAcross.map(function (x) { return x * hit.mirrored; });
     var lam = hit.lam;
     var wh = widthAt(ap.qh, lam);
     var wv = widthAt(ap.qv, lam);
@@ -312,11 +373,9 @@
         v = slitAxis(ap.qv, lam, -half, half, mv, ups, MAX_POINTS_SLIT) || shadowAxis(ap.qv, lam, -half, half, mv, ups);
       }
       var scale = 1 / Math.sqrt(h.norm * v.norm);
-      return ups.map(function (z, j) {
-        return across.map(function (x, i) { return C.scale(C.mul(h.values[i], v.values[j]), scale); });
-      });
+      return { row: h.values.map(function (value) { return C.scale(value, scale); }), column: v.values };
     }
-    return hole(ap, lam, wh, wv, mh, mv, across, ups);
+    return { rows: hole(ap, lam, wh, wv, mh, mv, across, ups) };
   }
 
   // A round hole: the 2-D integral over the hole as two matrix products,
@@ -413,38 +472,164 @@
     return Boolean(hit.aperture) && hit.aperture.share < FULL && hit.m2.h < 1.5 && hit.m2.v < 1.5;
   }
 
-  // The field of one hit on the grid, power-normalised: field[j][i].
-  function fieldOf(hit, xs, zs) {
+  // The field of one hit on the grid, power-normalised: its real and
+  // imaginary parts row by row (at j·nx + i). fitted: the Gaussian the
+  // tracer goes on with, even behind an aperture.
+  function fieldOf(hit, xs, zs, fitted) {
     var lam = hit.lam;
     var k = 2 * Math.PI / lam;
+    var nx = xs.length;
+    var nz = zs.length;
     var h = { x: -hit.dir.y, y: hit.dir.x };
     var c = dot(hit.along, h);
     var s = dot(hit.along, hit.dir);
     var across = xs.map(function (x) { return (x - hit.offset) * c; });
     var tilt = xs.map(function (x) { return C.expi(k * s * (x - hit.offset)); });
-    var lean = Math.sqrt(Math.abs(c));
-    var profile;
-    var phase;
-    if (clipped(hit)) {
-      profile = diffracted(hit, across, zs);
-      phase = k * hit.opl + C.arg(hit.aperture.fh) + C.arg(hit.aperture.fv);
-    } else {
-      var sh = shapeOf(hit.qh, lam, hit.m2.h);
-      var sv = shapeOf(hit.qv, lam, hit.m2.v);
-      var uh = gaussian(across, sh.w, sh.curvature, k);
-      var uv = gaussian(zs, sv.w, sv.curvature, k);
-      profile = zs.map(function (z, j) {
-        return xs.map(function (x, i) { return C.mul(uh[i], uv[j]); });
-      });
-      phase = k * hit.opl + C.arg(hit.factor.h) + C.arg(hit.factor.v);
+    var sh = shapeOf(hit.qh, lam, hit.m2.h);
+    var sv = shapeOf(hit.qv, lam, hit.m2.v);
+    var re = new Float64Array(nx * nz);
+    var im = new Float64Array(nx * nz);
+    var size = Math.sqrt(Math.abs(c) / hit.lit);
+    var i;
+    var j;
+
+    // Its shape: a row across times a column up, or, behind a round hole,
+    // a whole row for each height.
+    var holeBehind = clipped(hit) && !fitted;
+    var shape = holeBehind
+      ? diffracted(hit, across, zs)
+      : { row: gaussian(across, sh.w, sh.curvature, k), column: gaussian(zs, sv.w, sv.curvature, k) };
+    var phase = k * hit.opl + (holeBehind
+      ? C.arg(hit.aperture.fh) + C.arg(hit.aperture.fv)
+      : C.arg(hit.factor.h) + C.arg(hit.factor.v));
+    var start = C.scale(C.expi(phase), size);
+    var turns = tilt.map(function (value) { return C.mul(value, start); });
+    for (j = 0; j < nz; j++) {
+      var values = shape.rows ? shape.rows[j] : shape.row;
+      var up = shape.rows ? C.of(1) : shape.column[j];
+      for (i = 0; i < nx; i++) {
+        var a = values[i].re * turns[i].re - values[i].im * turns[i].im;
+        var b = values[i].re * turns[i].im + values[i].im * turns[i].re;
+        re[j * nx + i] = a * up.re - b * up.im;
+        im[j * nx + i] = a * up.im + b * up.re;
+      }
     }
-    var common = C.scale(C.expi(phase), lean);
-    return profile.map(function (row) {
-      return row.map(function (value, i) { return C.mul(C.mul(value, tilt[i]), common); });
+    if (hit.shadows.length) {
+      for (j = 0; j < nz; j++) {
+        for (i = 0; i < nx; i++) {
+          if (!G.inShadow(across[i], zs[j], sh.w, sv.w, hit.shadows)) continue;
+          re[j * nx + i] = 0;
+          im[j * nx + i] = 0;
+        }
+      }
+    }
+    return {
+      re: re, im: im,
+      // How fast its phase turns along X at each column, and along Z at
+      // each row (rad/m), from its direction and curvature.
+      slopeX: across.map(function (x) { return k * (sh.curvature * x * c + s); }),
+      slopeZ: zs.map(function (z) { return k * sv.curvature * z; })
+    };
+  }
+
+  // A wave averaged over a cell of the grid across which its phase turns
+  // by 2u: sin(u)/u.
+  function averaged(u) {
+    return Math.abs(u) < 1e-6 ? 1 : Math.sin(u) / u;
+  }
+
+  function step(points) {
+    return points.length > 1 ? points[1] - points[0] : 0;
+  }
+
+  // Adds one beam's own light to the picture, each row spread evenly over
+  // `cells` cells (a slice of the lamp's band, sliceWidth) when that is
+  // more than one.
+  function addBeam(total, field, power, nx, cells) {
+    var n;
+    if (!(cells > 1)) {
+      for (n = 0; n < total.length; n++) {
+        total[n] += power * (field.re[n] * field.re[n] + field.im[n] * field.im[n]);
+      }
+      return;
+    }
+    var upTo = new Float64Array(nx + 1);          // the row's light before each cell
+    function lightBefore(x) {
+      if (x <= 0) return 0;
+      if (x >= nx) return upTo[nx];
+      var cell = x | 0;                           // the whole part
+      return upTo[cell] + (upTo[cell + 1] - upTo[cell]) * (x - cell);
+    }
+    for (var first = 0; first < total.length; first += nx) {
+      for (var i = 0; i < nx; i++) {
+        n = first + i;
+        upTo[i + 1] = upTo[i] + power * (field.re[n] * field.re[n] + field.im[n] * field.im[n]);
+      }
+      for (i = 0; i < nx; i++) {
+        total[first + i] += (lightBefore(i + 0.5 + cells / 2) - lightBefore(i + 0.5 - cells / 2)) / cells;
+      }
+    }
+  }
+
+  // Each of the lamp's samples stands for a slice of its band. Behind a
+  // prism or a grating the slice is itself spread out across the face, half
+  // way to the samples on either side: its width there (m), 0 for a laser.
+  // The same light at the next wavelength is the hit nearest to this one;
+  // when it missed the face (the nearest is then another order, far away),
+  // the other side's distance serves for both.
+  function sliceWidth(groups, g, a) {
+    var group = groups[g];
+    if (O.sources.SOURCES[group.kind].spectrum.kind !== "band") return 0;
+    var distances = [];
+    [groups[g - 1], groups[g + 1]].forEach(function (other) {
+      if (!other || other.source !== group.source || Math.abs(other.sample - group.sample) !== 1) return;
+      var nearest = Infinity;
+      other.hits.forEach(function (hit) {
+        nearest = Math.min(nearest, Math.abs(hit.offset - group.hits[a].offset));
+      });
+      distances.push(nearest);
     });
+    if (!distances.length) return 0;
+    if (distances.length === 1) return distances[0];
+    var least = Math.min(distances[0], distances[1]);
+    var most = Math.max(distances[0], distances[1]);
+    return most > 2 * least ? least : (least + most) / 2;
+  }
+
+  // Adds beams a and b's fringes, 2 Re(factor·u_a u_b*), to the picture,
+  // each point the average over its cell.
+  function addFringes(total, a, b, factor, xs, zs) {
+    var nx = xs.length;
+    var dx = step(xs) / 2;
+    var dz = step(zs) / 2;
+    var alongX = xs.map(function (x, i) { return averaged((a.slopeX[i] - b.slopeX[i]) * dx); });
+    for (var j = 0; j < zs.length; j++) {
+      var alongZ = averaged((a.slopeZ[j] - b.slopeZ[j]) * dz);
+      for (var i = 0; i < nx; i++) {
+        var n = j * nx + i;
+        var re = a.re[n] * b.re[n] + a.im[n] * b.im[n];
+        var im = a.im[n] * b.re[n] - a.re[n] * b.im[n];
+        total[n] += 2 * (re * factor.re - im * factor.im) * alongX[i] * alongZ;
+      }
+    }
   }
 
   // ----- The image -----
+
+  // A plain array, for the engine's answer; rounding can leave a dark
+  // fringe a hair below 0.
+  function plainArray(total) {
+    var values = [];
+    for (var n = 0; n < total.length; n++) values.push(total[n] > 0 ? total[n] : 0);
+    return values;
+  }
+
+  // The share of what its source sends out at this wavelength.
+  function shareOfSource(group) {
+    var power = 0;
+    group.hits.forEach(function (hit) { power += hit.power; });
+    return power / O.polar.power(group.hits[0].J0);
+  }
 
   function image(params) {
     var where = "OpticsEngine.detect.image";
@@ -453,33 +638,33 @@
     var axes = readGrid(where, params.grid);
     var xs = axes.xs;
     var zs = axes.zs;
-    var layers = groupsOf(hits).map(function (group) {
+    var size = xs.length * zs.length;
+    var plain = new Float64Array(size);          // all the light, as if nothing interfered
+    var groups = groupsOf(hits);
+    var layers = groups.map(function (group, g) {
+      var total = new Float64Array(size);
       var fields = group.hits.map(function (hit) { return fieldOf(hit, xs, zs); });
-      var irradiance = [];
-      for (var j = 0; j < zs.length; j++) {
-        for (var i = 0; i < xs.length; i++) {
-          var sum = 0;
-          for (var a = 0; a < fields.length; a++) sum += group.hits[a].power * C.abs2(fields[a][j][i]);
-          irradiance.push(sum);
+      fields.forEach(function (field, a) {
+        addBeam(total, field, group.hits[a].power, xs.length, sliceWidth(groups, g, a) / (step(xs) || 1));
+      });
+      for (var n = 0; n < size; n++) plain[n] += total[n];
+      for (var a = 0; a < fields.length; a++) {
+        for (var b = a + 1; b < fields.length; b++) {
+          var factor = crossFactor(group.hits[a], group.hits[b], group.kind);
+          if (C.abs(factor) > 0) addFringes(total, fields[a], fields[b], factor, xs, zs);
         }
       }
-      for (var a2 = 0; a2 < fields.length; a2++) {
-        for (var b = a2 + 1; b < fields.length; b++) {
-          var factor = crossFactor(group.hits[a2], group.hits[b], group.kind);
-          if (!factor) continue;
-          for (var jj = 0; jj < zs.length; jj++) {
-            for (var ii = 0; ii < xs.length; ii++) {
-              var both = C.mul(C.mul(fields[a2][jj][ii], C.conj(fields[b][jj][ii])), factor);
-              irradiance[jj * xs.length + ii] += 2 * both.re;
-            }
-          }
-        }
-      }
-      // Rounding can leave a dark fringe a hair below 0.
-      irradiance = irradiance.map(function (value) { return Math.max(0, value); });
-      return { source: group.source, sample: group.sample, lam: group.lam, irradiance: irradiance };
+      return {
+        source: group.source, sample: group.sample, lam: group.lam,
+        share: shareOfSource(group),
+        irradiance: plainArray(total)
+      };
     });
-    return { xs: xs, zs: zs, layers: layers };
+    var brightest = 0;
+    for (var n = 0; n < size; n++) {
+      if (plain[n] > brightest) brightest = plain[n];
+    }
+    return { xs: xs, zs: zs, layers: layers, brightest: brightest };
   }
 
   // ----- The power meter -----
@@ -526,20 +711,59 @@
     return C.scale(C.expi(z.im), Math.exp(z.re));
   }
 
+  // Two beams that went on past parts meet only where neither is in
+  // shadow: with the same shadows their overlap is a whole beam's; the
+  // light round a part and the light through it do not overlap.
+  function sameShadows(a, b) {
+    if (a.shadows.length !== b.shadows.length) return false;
+    return a.shadows.every(function (one, i) {
+      return ["centre", "middle", "round", "up"].every(function (key) { return Math.abs(one[key] - b.shadows[i][key]) < 1e-3; });
+    });
+  }
+
+  // 2 Re ∫ factor·u_a u_b* over a disc in the face's middle, point by point
+  // over the part of it that both beams reach.
+  function fringesInDisc(a, b, shapeA, shapeB, factor, radius) {
+    var n = 96;
+    var from = Math.max(-radius, shapeA.centre - EDGE * shapeA.wFace, shapeB.centre - EDGE * shapeB.wFace);
+    var to = Math.min(radius, shapeA.centre + EDGE * shapeA.wFace, shapeB.centre + EDGE * shapeB.wFace);
+    var up = Math.min(radius, EDGE * shapeA.wv, EDGE * shapeB.wv);
+    if (to <= from) return 0;
+    var xs = midpoints(from, to, n);
+    var zs = midpoints(-up, up, n);
+    var total = new Float64Array(n * n);
+    addFringes(total, fieldOf(a, xs, zs, true), fieldOf(b, xs, zs, true), factor, xs, zs);
+    var sum = 0;
+    for (var j = 0; j < n; j++) {
+      for (var i = 0; i < n; i++) {
+        if (xs[i] * xs[i] + zs[j] * zs[j] <= radius * radius) sum += total[j * n + i];
+      }
+    }
+    return sum * (to - from) / n * 2 * up / n;
+  }
+
   // The light of one group (one source's wavelength sample) inside a disc
   // of the given radius in the face's middle: each beam's share in it, and
-  // the cross terms as overlaps over the whole face (the fringes inside).
+  // the fringes between them.
   function powerInDisc(group, radius) {
-    var shapes = group.hits.map(axisOf);
-    var power = 0;
-    group.hits.forEach(function (hit, a) {
-      power += hit.power * G.shareInHole(radius, shapes[a].centre, shapes[a].wFace, shapes[a].wv);
+    var hits = group.hits;
+    var shapes = hits.map(axisOf);
+    var shares = hits.map(function (hit, a) {
+      // The disc's middle as the beam sees it, along its own h.
+      var side = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x }) >= 0 ? 1 : -1;
+      return G.shareInHole(radius, -side * shapes[a].centre, shapes[a].wFace, shapes[a].wv, hit.shadows) / hit.lit;
     });
-    for (var a = 0; a < group.hits.length; a++) {
-      for (var b = a + 1; b < group.hits.length; b++) {
-        var factor = crossFactor(group.hits[a], group.hits[b], group.kind);
-        if (!factor) continue;
-        power += 2 * C.mul(overlap(shapes[a], shapes[b]), factor).re;
+    var power = 0;
+    hits.forEach(function (hit, a) { power += hit.power * shares[a]; });
+    for (var a = 0; a < hits.length; a++) {
+      for (var b = a + 1; b < hits.length; b++) {
+        var factor = crossFactor(hits[a], hits[b], group.kind);
+        if (!(C.abs(factor) > 0)) continue;
+        if (shares[a] > FULL && shares[b] > FULL) {
+          if (sameShadows(hits[a], hits[b])) power += 2 * C.mul(overlap(shapes[a], shapes[b]), factor).re;
+        } else {
+          power += fringesInDisc(hits[a], hits[b], shapes[a], shapes[b], factor, radius);
+        }
       }
     }
     return power;
@@ -555,6 +779,202 @@
     });
     power = Math.max(0, power);
     return { power: power, underRange: power < METER.min, overRange: power > METER.max };
+  }
+
+  // ----- A close-up -----
+
+  // The part of a face that shows its light large: { xMin, xMax, zMin,
+  // zMax }, a window of one of the sizes CLOSE_UPS round the light, with the
+  // sides of the whole face `within`, which it never passes.
+  function closeUp(params) {
+    var where = "OpticsEngine.detect.closeUp";
+    check.params(where, params, ["hits", "within"]);
+    var hits = readHits(where, params.hits);
+    var within = params.within;
+    var halfX = (within.xMax - within.xMin) / 2;
+    var halfZ = (within.zMax - within.zMin) / 2;
+    var most = 0;
+    hits.forEach(function (hit) { most = Math.max(most, hit.power); });
+    var from = Infinity;
+    var to = -Infinity;
+    var up = 0;
+    hits.forEach(function (hit) {
+      if (!(hit.power > 0.01 * most)) return;
+      // A hole's diffraction spreads wider than the Gaussian that fits it.
+      var widths = clipped(hit) ? 4 : 1.7;
+      var shape = axisOf(hit);
+      from = Math.min(from, shape.centre - widths * shape.wFace);
+      to = Math.max(to, shape.centre + widths * shape.wFace);
+      up = Math.max(up, widths * shape.wv);
+    });
+    var wanted = Math.max((to - from) / 2, up * halfX / halfZ);
+    var half = halfX;
+    CLOSE_UPS.forEach(function (size) {
+      if (size / 2 >= wanted && size / 2 < half) half = size / 2;
+    });
+    if (!(half < halfX)) return { xMin: within.xMin, xMax: within.xMax, zMin: within.zMin, zMax: within.zMax };
+    var tall = half * halfZ / halfX;
+    var x = Math.min(within.xMax - half, Math.max(within.xMin + half, (from + to) / 2));
+    var z = Math.min(within.zMax - tall, Math.max(within.zMin + tall, 0));
+    return { xMin: x - half, xMax: x + half, zMin: z - tall, zMax: z + tall };
+  }
+
+  // ----- Light on the same way -----
+
+  // How a segment's beam lies on the plane across the beam `first` where
+  // that one starts, as a hit there (for axisOf and overlap).
+  function asHit(segment, first) {
+    var h = { x: -first.dir.y, y: first.dir.x };
+    var from = { x: segment.start.x - first.start.x, y: segment.start.y - first.start.y };
+    var ahead = dot(from, first.dir);
+    return {
+      along: h, dir: segment.dir, offset: dot(from, h), lam: segment.lam,
+      qh: segment.qStart.h, qv: segment.qStart.v, m2: segment.m2, factor: segment.factor,
+      opl: segment.opl - segment.n * ahead, group: segment.group - segment.n * ahead,
+      jones: segment.jones, J0: segment.J0, swaps: segment.swaps, shadows: segment.shadows
+    };
+  }
+
+  // Do two segments run together: from the same place to the same place
+  // (within half their width), and about as wide?
+  function runTogether(a, b) {
+    function near(p, q, w) { return Math.hypot(p.x - q.x, p.y - q.y) < Math.max(1e-4, 0.5 * w); }
+    function alike(w1, w2) { return w1 < 1.5 * w2 && w2 < 1.5 * w1; }
+    return alike(a.from, b.from) && alike(a.to, b.to) &&
+      near(a.segment.start, b.segment.start, Math.min(a.from, b.from)) &&
+      near(a.segment.end, b.segment.end, Math.min(a.to, b.to));
+  }
+
+  function beams(params) {
+    var where = "OpticsEngine.detect.beams";
+    check.params(where, params, ["segments"]);
+    if (!Array.isArray(params.segments)) check.fail(where, "segments must be an array.");
+    var segments = params.segments;
+    var ways = [];
+    var byKey = {};
+    segments.forEach(function (segment, index) {
+      var key = [segment.source, segment.sample, segment.medium, segment.finish.partId].join("#");
+      var one = {
+        segment: segment, index: index,
+        from: shapeOf(segment.qStart.h, segment.lam, segment.m2.h).w,
+        to: shapeOf(segment.qEnd.h, segment.lam, segment.m2.h).w
+      };
+      if (!byKey[key]) byKey[key] = [];
+      var found = null;
+      byKey[key].forEach(function (way) {
+        if (!found && runTogether(way[0], one)) found = way;
+      });
+      if (found) {
+        found.push(one);
+        return;
+      }
+      byKey[key].push([one]);
+      ways.push(byKey[key][byKey[key].length - 1]);
+    });
+    return ways.map(addUp);
+  }
+
+  // The members of one way added as waves: J = Σ_ab M_a J₀ M_b†·γ_ab·∫u_a u_b*.
+  function addUp(way) {
+    var strongest = way[0];
+    var J = C.matScale(C.identity(), C.of(0));
+    way.forEach(function (one) {
+      if (one.segment.power > strongest.segment.power) strongest = one;
+      J = plus(J, O.polar.transform(one.segment.jones, one.segment.J0));
+    });
+    if (way.length > 1) {
+      var hits = way.map(function (one) { return asHit(one.segment, way[0].segment); });
+      var shapes = hits.map(axisOf);
+      for (var a = 0; a < hits.length; a++) {
+        for (var b = a + 1; b < hits.length; b++) {
+          var both = crossMatrix(hits[a], hits[b], way[a].segment.sourceKind);
+          if (!sameShadows(hits[a], hits[b])) continue;
+          var shared = C.matScale(both, overlap(shapes[a], shapes[b]));
+          J = plus(plus(J, shared), C.dagger(shared));
+        }
+      }
+    }
+    return {
+      index: strongest.index,
+      members: way.map(function (one) { return one.index; }),
+      power: Math.max(0, O.polar.power(J)),
+      J: J
+    };
+  }
+
+  function plus(m, n) {
+    return [
+      [C.add(m[0][0], n[0][0]), C.add(m[0][1], n[0][1])],
+      [C.add(m[1][0], n[1][0]), C.add(m[1][1], n[1][1])]
+    ];
+  }
+
+  // How the two strongest beams of one source meet on a face (the header),
+  // or null when no two do. The lamp's samples count together: they are in
+  // step with each other only near equal paths.
+  function meeting(params) {
+    var where = "OpticsEngine.detect.meeting";
+    check.params(where, params, ["hits"]);
+    var pairs = [];
+    var best = null;
+    groupsOf(readHits(where, params.hits)).forEach(function (group) {
+      var pair = pairOf(group);
+      if (!pair) return;
+      pairs.push(pair);
+      if (!best || pair.weight > best.weight) best = pair;
+    });
+    if (!best) return null;
+    var sum = C.of(0);
+    var most = 0;
+    pairs.forEach(function (pair) {
+      if (pair.source !== best.source) return;
+      sum = C.add(sum, pair.together);
+      most += C.abs(pair.together);
+    });
+    var agree = most > 0 ? C.abs(sum) / most : 0;
+    return {
+      path: best.path,
+      coherence: best.coherence * agree,
+      polarization: best.polarization,
+      contrast: best.contrast * agree,
+      fringes: best.fringes,
+      step: C.abs(sum) > 0 ? sum.re / C.abs(sum) : 0
+    };
+  }
+
+  // One group's two strongest beams, or null when they do not meet.
+  function pairOf(group) {
+    var sorted = group.hits.slice().sort(function (one, other) { return other.power - one.power; });
+    if (sorted.length < 2 || sorted[1].power < 0.01 * sorted[0].power) return null;
+    var a = sorted[0];
+    var b = sorted[1];
+    var one = axisOf(a);
+    var other = axisOf(b);
+    if (Math.abs(one.centre - other.centre) > one.wFace + other.wFace) return null;
+    var k = 2 * Math.PI / group.lam;
+    var both = C.matMul(C.matMul(a.jones, a.J0), C.dagger(b.jones));
+    var size = Math.sqrt(a.power * b.power);
+    var alike = Math.min(1, C.abs(C.add(C.scale(both[0][0], dot(a.dir, b.dir)), both[1][1])) / size);
+    var gamma = C.abs(envelope(group.kind, (a.group - b.group) / LIGHT, group.lam)) * alikeAcross(a, b);
+    // Fringes across the light: from the angle between the beams, and from
+    // the difference of their wavefronts' curvatures.
+    var reach = Math.min(one.wFace, other.wFace);
+    var curved = Math.abs(shapeOf(a.qh, group.lam, a.m2.h).curvature - shapeOf(b.qh, group.lam, b.m2.h).curvature);
+    // In step or not, at the middle between the two beams.
+    var xs = [(a.offset + b.offset) / 2];
+    var fieldA = fieldOf(a, xs, [0], true);
+    var fieldB = fieldOf(b, xs, [0], true);
+    var product = C.mul(C.of(fieldA.re[0], fieldA.im[0]), C.of(fieldB.re[0], -fieldB.im[0]));
+    return {
+      source: group.source,
+      weight: b.power,
+      path: Math.abs(a.group - b.group),
+      coherence: gamma,
+      polarization: alike,
+      contrast: Math.min(1, 2 * size / (a.power + b.power) * gamma * alike),
+      fringes: (Math.abs(one.tilt - other.tilt) * 2 * reach + 0.5 * k * curved * reach * reach) / (2 * Math.PI),
+      together: C.mul(product, crossFactor(a, b, group.kind))
+    };
   }
 
   // ----- The photon detector (stage P10) -----
@@ -626,6 +1046,9 @@
     coherence: coherence,
     quantumEfficiency: quantumEfficiency,
     image: image,
+    closeUp: closeUp,
+    beams: beams,
+    meeting: meeting,
     meter: meter,
     camera: camera
   });

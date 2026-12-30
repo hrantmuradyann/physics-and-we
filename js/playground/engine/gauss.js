@@ -32,7 +32,16 @@
    check their inputs; the functions that take physical values do. So are
    the shares of a beam through a hole (stage P4), shareInSlit(half,
    offset, w) and shareInHole(radius, offset, wh, wv), for the tracer's
-   apertures and the power meter's disc, and erf.
+   apertures and the power meter's disc, and erf; and the share on a long
+   round housing seen from any side, shareOnTube(radius, middle, cos,
+   offset, wh, wv), and in a slit of a finite length, shareInBox(half,
+   halfUp, offset, wh, wv). The last three take the beam's shadows: light
+   that went on past a part has that part's shadow in it, a list of
+   { centre, middle, round, up }, each a tube's outline as in shareOnTube
+   (round = a·cos) in units of the beam's own radii, across in wh and up in
+   wv. In those units a shadow stays the same as the beam spreads or is
+   focused: it takes the same share of the light. A share is then of the
+   whole Gaussian, without the shadows.
 
    Tests: tests/playground/gauss.test.js
    ========================================================================== */
@@ -184,11 +193,55 @@
     return 0.5 * (erf(k * (half - offset)) + erf(k * (half + offset)));
   }
 
+  // The light between lo and hi across the beam at the height y, outside
+  // the shadows (each a stretch of that row, joined where they overlap).
+  function litBetween(lo, hi, y, wh, wv, shadows) {
+    var all = shareInSlit((hi - lo) / 2, (hi + lo) / 2, wh);
+    if (!shadows || !shadows.length) return all;
+    var dark = [];
+    shadows.forEach(function (shadow) {
+      var t = y / (shadow.up * wv);
+      if (Math.abs(t) >= 1) return;
+      var half = (shadow.middle + shadow.round * Math.sqrt(1 - t * t)) * wh;
+      var from = Math.max(lo, shadow.centre * wh - half);
+      var to = Math.min(hi, shadow.centre * wh + half);
+      if (to > from) dark.push([from, to]);
+    });
+    dark.sort(function (a, b) { return a[0] - b[0]; });
+    var done = lo;
+    dark.forEach(function (stretch) {
+      var from = Math.max(done, stretch[0]);
+      if (stretch[1] <= from) return;
+      all -= shareInSlit((stretch[1] - from) / 2, (stretch[1] + from) / 2, wh);
+      done = stretch[1];
+    });
+    return Math.max(0, all);
+  }
+
+  // Is the point (x across, y up) of a beam in one of its shadows?
+  function inShadow(x, y, wh, wv, shadows) {
+    for (var i = 0; i < shadows.length; i++) {
+      var t = y / (shadows[i].up * wv);
+      if (Math.abs(t) >= 1) continue;
+      if (Math.abs(x / wh - shadows[i].centre) < shadows[i].middle + shadows[i].round * Math.sqrt(1 - t * t)) return true;
+    }
+    return false;
+  }
+
   // The share of an elliptical Gaussian (wh across, wv up), its centre
   // offset across, through a round hole of radius a: the doc's 1-D
   // integral over the height of the closed form across (y = a sin φ).
-  // Both shares are inner-loop arithmetic: their inputs are not checked.
-  function shareInHole(a, offset, wh, wv) {
+  // The shares are inner-loop arithmetic: their inputs are not checked.
+  function shareInHole(a, offset, wh, wv, shadows) {
+    return shareOnTube(a, 0, 1, offset, wh, wv, shadows);
+  }
+
+  // The share of the same beam on a tube of radius a lying across or along
+  // it (a laser's housing), as the beam sees it: a rectangle 2·middle wide
+  // (middle = half the tube's length · sin θ, θ between the tube and the
+  // beam) between its two round ends, each a circle a·cos θ wide. End on
+  // (middle 0, cos 1) it is the round hole above.
+  function shareOnTube(a, middle, cos, offset, wh, wv, shadows) {
     var steps = 64;
     var total = 0;
     var up = function (y) { return Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv)); };
@@ -199,7 +252,8 @@
       // would miss it (they gave 0.74 for a 0.4 mm beam in 12.7 mm).
       for (var k = 0; k < steps; k++) {
         var yk = -tall + 2 * tall * (k + 0.5) / steps;
-        total += up(yk) * shareInSlit(Math.sqrt(a * a - yk * yk), offset, wh) * 2 * tall / steps;
+        var half = middle + cos * Math.sqrt(a * a - yk * yk);
+        total += up(yk) * litBetween(offset - half, offset + half, yk, wh, wv, shadows) * 2 * tall / steps;
       }
       return Math.min(1, total);
     }
@@ -207,8 +261,22 @@
       var phi = -Math.PI / 2 + Math.PI * (i + 0.5) / steps;
       var y = a * Math.sin(phi);
       var dy = a * Math.cos(phi) * Math.PI / steps;
-      var across = Math.sqrt(Math.max(0, a * a - y * y));
-      total += up(y) * shareInSlit(across, offset, wh) * dy;
+      var across = middle + cos * Math.sqrt(Math.max(0, a * a - y * y));
+      total += up(y) * litBetween(offset - across, offset + across, y, wh, wv, shadows) * dy;
+    }
+    return Math.min(1, total);
+  }
+
+  // The share in a slit: half its width, half its length (up), its middle.
+  function shareInBox(half, halfUp, offset, wh, wv, shadows) {
+    if (!shadows || !shadows.length) return shareInSlit(half, offset, wh) * shareInSlit(halfUp, 0, wv);
+    var steps = 64;
+    var tall = Math.min(halfUp, 6 * wv);
+    var total = 0;
+    for (var i = 0; i < steps; i++) {
+      var from = -tall + 2 * tall * i / steps;
+      var middle = from + tall / steps;
+      total += shareInSlit(tall / steps, middle, wv) * litBetween(offset - half, offset + half, middle, wh, wv, shadows);
     }
     return Math.min(1, total);
   }
@@ -225,6 +293,9 @@
     mirror: mirror,
     erf: erf,
     shareInSlit: shareInSlit,
-    shareInHole: shareInHole
+    shareInHole: shareInHole,
+    shareOnTube: shareOnTube,
+    shareInBox: shareInBox,
+    inShadow: inShadow
   });
 })(this);

@@ -492,14 +492,12 @@ test("a beam wider than a polarizer or a screen: the polarizer's window cuts the
 // docs/playground-part-rules.md, rules 1, 2 and 5, for every part there is
 // and every part added later: one that misses its reach or an opening
 // fails here.
-test("the part rules hold for every part: a reach (not a source), an opening on every optic face light meets from the air, 1 inch by default", () => {
+test("the part rules hold for every part: a reach, an opening on every optic face light meets from the air, 1 inch by default", () => {
   const OPTIC = ["mirror", "polarizer", "waveplate", "filter"];
   const GLASS = ["refract", "bare", "split", "grating"];
   for (const kind of O.parts.KINDS) {
     const built = O.parts.build({ kind });
-    const source = O.sources.KINDS.includes(kind);
-    if (source) assert.equal(built.reach, null, kind + ": a source has no reach");
-    else assert.ok(built.reach > 0, kind + ": a reach");
+    assert.ok(built.reach > 0, kind + ": a reach");
     built.faces.forEach((face, i) => {
       const fromAir = OPTIC.includes(face.type) || (GLASS.includes(face.type) && (face.inside === "air" || face.outside === "air"));
       if (fromAir) assert.ok(face.clear > 0, kind + " face " + i + " (" + face.type + "): an opening, clear");
@@ -507,4 +505,73 @@ test("the part rules hold for every part: a reach (not a source), an opening on 
     });
     if (O.parts.SIZES[kind]) assert.equal(O.parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
   }
+});
+
+// The owner's case (2026-12-31): a wide beam met a laser's front, and all
+// of it stopped there. A source was the one part no light went past.
+test("a wide beam goes on past every part, from every side: one beam straight on, unchanged, with the light outside the part", () => {
+  for (const kind of O.parts.KINDS) {
+    for (const turn of [0, 30, 45, 90, 180, 250]) {
+      const name = kind + " turned " + turn + "°";
+      const part = { id: "part", kind: kind, x: 0.6, y: 0, angle: turn * DEG };
+      if (O.sources.KINDS.includes(kind)) part.settings = { on: false };
+      const result = run([
+        hene({ x: -0.9 }),
+        { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.02, size: 12e-3 } },
+        part
+      ]);
+      const into = result.segments.findIndex((s) => s.finish.partId === "part" && s.parent >= 0);
+      const arriving = result.segments[into];
+      assert.ok(width(arriving.qEnd.h, arriving.lam) > 20e-3, name + ": a wide beam");
+      const past = result.segments.filter((s) => s.parent === into && s.medium === "air" &&
+        Math.abs(s.dir.x - arriving.dir.x) < 1e-12 && Math.abs(s.qStart.h.im - arriving.qEnd.h.im) < 1e-9);
+      assert.equal(past.length, 1, name + ": one beam past it");
+      assertClose(past[0].power, arriving.power * (1 - arriving.finish.share), 1e-9, name);
+      assert.ok(arriving.finish.share < 0.95, name + ": light past it, " + arriving.finish.share);
+      assert.equal(past[0].finish.kind, "leaves", name);
+    }
+  }
+});
+
+test("a laser's housing in a wide beam: a disc from the front, a long shadow from the side; the light that misses it lands on a screen behind", () => {
+  const onto = (angle, y) => {
+    const result = run([
+      hene({ x: -0.9 }),
+      { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.02, size: 12e-3 } },
+      { id: "other", kind: "hene", x: 0.4, y: y || 0, angle: angle * DEG, settings: { on: false } },
+      { id: "card", kind: "screen", x: 0.9, y: 0, angle: 0 }
+    ]);
+    const into = result.segments.findIndex((s) => s.finish.partId === "other");
+    return { result, arriving: result.segments[into] };
+  };
+  const front = onto(180);
+  const wh = width(front.arriving.qEnd.h, front.arriving.lam);
+  const wv = width(front.arriving.qEnd.v, front.arriving.lam);
+  assert.equal(front.arriving.finish.kind, "into-laser");
+  assertClose(front.arriving.finish.share, G.shareInHole(22.2e-3, 0, wh, wv), 1e-9, "a 44.4 mm disc");
+  assert.equal(hitOn(front.result, "card").length, 1, "the rest lands on the screen behind the laser");
+  // From the side, the beam on the middle of the 0.30 m housing: only the
+  // light above and below it goes past.
+  const side = onto(90, 0.15);
+  const sideH = width(side.arriving.qEnd.h, side.arriving.lam);
+  const sideV = width(side.arriving.qEnd.v, side.arriving.lam);
+  assert.equal(side.arriving.finish.kind, "stopped");
+  assertClose(side.arriving.finish.outline.across, 0.15, 1e-9);
+  assertClose(side.arriving.finish.share, G.shareInSlit(0.15, 0, sideH) * G.shareInSlit(22.2e-3, 0, sideV), 1e-3, "a 300 × 44.4 mm shadow");
+  // The laser's own narrow beam coming back is all on its front.
+  const back = run([hene(), { id: "m", kind: "mirror", x: 0.3, y: 0, angle: 180 * DEG }]);
+  assert.equal(JSON.stringify(back.flags.intoLaser), '["laser"]');
+  assert.equal(back.segments.length, 2, "nothing goes on past it");
+  assert.equal(back.segments[1].finish.share, 1);
+});
+
+test("light past a part leaves its shadow: a lens right behind another gets nothing round the first", () => {
+  const lens = (id, x, size) => ({ id: id, kind: "lens", x: x, y: 0, angle: 0, settings: { focal: 0.2, size: size } });
+  const lamp = { id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 };
+  const result = O.trace.run({ parts: [lamp, lens("small", 0.1, 0.0254), lens("behind", 0.13, 0.0254)], bounds: O.setups.LIGHT_BOUNDS });
+  const past = result.segments.filter((segment) => segment.shadows.length > 0 && segment.sample === 0);
+  assert.ok(past.length > 0, "light goes on past the small lens");
+  past.filter((segment) => segment.finish.partId === "behind").forEach((segment) => {
+    assert.ok(segment.finish.share < 0.02, "in the first one's shadow: " + segment.finish.share);
+  });
 });

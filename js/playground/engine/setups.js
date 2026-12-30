@@ -57,10 +57,14 @@
     {
       // A diverging lens before the cube: the two arms see the light come
       // from points 2·travel apart, so the screen shows rings.
+      // The lens stands 2 cm in front of the laser: half of an
+      // interferometer's light comes back through it, and there it still
+      // falls on the laser's front. 15 cm away it had opened to 5 cm, and
+      // most of it went on past the laser, over the table.
       id: "michelson",
       chosen: "arm1",
       parts: [
-        part("laser", "hene", hole(-14), AXIS),
+        part("laser", "hene", hole(-8) - 0.02, AXIS),
         part("lens", "lens", hole(-8), AXIS, 0, { focal: -0.025 }),
         part("cube", "bsCube", hole(0), AXIS),
         part("arm1", "stageMirror", hole(6), AXIS, 180 * DEG, { travel: 5e-3 }),

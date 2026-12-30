@@ -146,8 +146,8 @@
               "en": "Mirror"
             },
             "text": {
-              "hy": "Անդրադարձնում է լույսի 99 %-ը։ Կրիչի երկու պտուտակը նրան նրբորեն թեքում են։",
-              "en": "Reflects 99 % of the light. Two knobs on its mount tilt it finely."
+              "hy": "Անդրադարձնում է լույսի 99 %-ը։",
+              "en": "Reflects 99 % of the light."
             }
           },
           {
@@ -419,8 +419,8 @@
           "en": "Michelson interferometer"
         },
         "try": {
-          "hy": "Շարժի՛ր հայելին նուրբ պտուտակով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։",
-          "en": "Move the mirror with the fine screw: the rings come out of the middle or sink into it."
+          "hy": "Շարժի՛ր հայելին միկրոմետրով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։ Ստեղնաշարի սլաքներով օղակները շարժվում են մեկ առ մեկ։",
+          "en": "Move the mirror with the micrometer: the rings come out of the middle or sink into it. The arrow keys move them one by one."
         }
       },
       {
@@ -465,10 +465,6 @@
     "travel": {
       "hy": "Միկրոմետր",
       "en": "Micrometer"
-    },
-    "fine": {
-      "hy": "Նուրբ պտուտակ",
-      "en": "Fine screw"
     },
     "focal": {
       "hy": "Կիզակետային հեռավորություն",
@@ -598,8 +594,8 @@
       "en": "turning clockwise as you look into the beam"
     },
     "screenPicture": {
-      "hy": "Ինչ է ցույց տալիս էկրանը",
-      "en": "What the screen shows"
+      "hy": "Լույսը էկրանին՝ մոտիկից. պատկերի լայնությունը {width} է",
+      "en": "The light on the screen, close up: {width} wide"
     },
     "cameraPicture": {
       "hy": "Ինչ է տեսնում տեսախցիկը",
@@ -628,6 +624,45 @@
     "ofSent": {
       "hy": "ուղարկվածների {share}-ը",
       "en": "{share} of those sent"
+    }
+  },
+  "meeting": {
+    "_readme": "Two beams of one source that meet on a detector: two numbers and one sentence on its card.",
+    "path": {
+      "hy": "Ճանապարհների տարբերությունը",
+      "en": "Path difference"
+    },
+    "contrast": {
+      "hy": "Շերտերի կոնտրաստը",
+      "en": "Fringe contrast"
+    },
+    "bright": {
+      "hy": "Երկու ճառագայթները գալիս են նույն փուլով և ուժեղացնում են իրար՝ պայծառ կետ։ Օղակներ ստանալու համար ոսպնյակ դի՛ր լազերի առջև և ճանապարհներից մեկը երկարացրո՛ւ։",
+      "en": "The two beams arrive in step and add up: a bright spot. For rings, put a lens in front of the laser and make one path longer."
+    },
+    "dark": {
+      "hy": "Երկու ճառագայթները գալիս են հակառակ փուլերով և մարում են իրար, դրա համար այստեղ մութ է։ Լույսը դուրս է գալիս ճառագայթի բաժանիչի մյուս կողմից։",
+      "en": "The two beams arrive out of step and cancel each other, so it is dark here. The light leaves by the other side of the beam splitter."
+    },
+    "partly": {
+      "hy": "Երկու ճառագայթների փուլերը մասամբ են համընկնում, դրա համար լույսի միայն մի մասն է գալիս այստեղ։",
+      "en": "The two beams are only partly in step, so only part of the light comes here."
+    },
+    "fringes": {
+      "hy": "Երկու ճառագայթները տեղ-տեղ ուժեղացնում, տեղ-տեղ էլ մարում են իրար, այդ պատճառով երևում են պայծառ և մութ շերտեր։",
+      "en": "The two beams add up in some places and cancel in others: bright and dark fringes."
+    },
+    "tooFine": {
+      "hy": "Շերտերը չափազանց խիտ են և չեն երևում։ Ճանապարհները հավասարեցրո՛ւ և ճառագայթները դի՛ր իրար վրա։",
+      "en": "The fringes are too close together to see. Make the two paths more equal, and lay the two beams on top of each other."
+    },
+    "polarizations": {
+      "hy": "Շերտեր չկան. երկու ճառագայթների բևեռացումներն իրար ուղղահայաց են, իսկ այդպիսի լույսը չի ինտերֆերում։",
+      "en": "No fringes: the two beams are polarized at right angles to each other, and such light does not interfere."
+    },
+    "coherence": {
+      "hy": "Շերտեր չկան. այս լույսի համար ճանապարհները շատ են տարբերվում։ Հավասարեցրո՛ւ դրանք և ճառագայթները դի՛ր իրար վրա։",
+      "en": "No fringes: the two paths differ too much for this light. Make them equal, and lay the two beams on top of each other."
     }
   },
   "notes": {
