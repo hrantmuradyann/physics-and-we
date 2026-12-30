@@ -4,11 +4,13 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, area, onPick, onMove, onLetGo })
-//     → { setView(name), setTable(parts), updatePart(id, settings), movePart(id, place), showLight(light),
+//   createScene({ host, view, reducedMotion, label, area, onPick, onMove, onLetGo, onRemove })
+//     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings),
+//         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
 //         select(id, piece), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), SCREEN_CARD (models.js): for page.js's pictures
+//   nextId(kind, ids) (place.js): a new part's id, for page.js
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
 // - The scene is in metres: the table top is the plane y = 0, the table's
@@ -41,6 +43,14 @@
 //   (its footprint, measured from its model) puts it back. The arrows and
 //   [ ] do the same from the keyboard; Esc calls onLetGo(). movePart(id,
 //   place) moves a part from the page.
+// - Adding and removing (stage P9): addPart(part) and removePart(id) put
+//   one part (with its box and cable) on the table or take it off;
+//   freeSpot(kind) is the free hole nearest the view's middle where a new
+//   part of that kind fits, its box beside it ({ x, y, angle, box } or
+//   null); ghost(kind, pointer) shows a see-through one under the pointer
+//   (a tile dragged onto the board) and gives { place, free } (null off
+//   the board; ghost(null) hides it). Delete or Backspace on the canvas
+//   calls onRemove(id) for the chosen part.
 // - showLight({ segments, screens, meters }) draws the trace's beams
 //   (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
@@ -59,10 +69,12 @@ import { FINISHES } from "./finishes.js";
 import {
   createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, BEAM_HEIGHT, SCREEN_CARD, SATELLITES
 } from "./models.js";
-import { besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards } from "./place.js";
+import {
+  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
+} from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter } from "./light.js";
 
-export { paintScreen, paintCamera, SCREEN_CARD };
+export { paintScreen, paintCamera, SCREEN_CARD, nextId };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
 // beside it, as models.js's SATELLITES says; null for a part with no box.
@@ -163,6 +175,10 @@ export function createScene(options) {
   scene.add(table.group);
   const marker = makeMarker();
   scene.add(marker.group);
+  // A part being dragged in from the drawer: its model, see-through.
+  const ghostLook = new THREE.MeshBasicMaterial({ color: FINISHES.selection, transparent: true, opacity: 0.4, depthWrite: false });
+  let ghostPart = null;        // { kind, group }
+  const footprints = {};       // by kind: { part, box } (box null without one)
   const area = insideArea(options.area);
   const light = createLight();
   scene.add(light.group);
@@ -609,10 +625,16 @@ export function createScene(options) {
 
   // The keyboard, on the canvas with a part chosen: the arrows move it one
   // hole (Shift: 1 mm) along the table's x and y, [ and ] turn it 5°
-  // (counterclockwise, clockwise), Esc lets it go.
+  // (counterclockwise, clockwise), Esc lets it go, Delete or Backspace
+  // takes it off the table.
   function onKeyDown(event) {
     if (event.key === "Escape") {
       if (selected && options.onLetGo) options.onLetGo();
+      return;
+    }
+    if ((event.key === "Delete" || event.key === "Backspace") && selected && !drag) {
+      event.preventDefault();
+      if (options.onRemove) options.onRemove(selected);
       return;
     }
     if (!selected || glide || drag || !pieceGroup(selected, selectedPiece)) return;
@@ -743,36 +765,156 @@ export function createScene(options) {
     table.group.add(cable.mesh);
   }
 
+  // One part on the table, with its box and the cable between them.
+  function addPiece(part) {
+    const group = buildPart(part.kind, kit);
+    group.userData.kind = part.kind;
+    group.userData.footprint = measureFootprint(group, BASE_TOP);
+    group.traverse(function (object) { object.userData.partId = part.id; });
+    stand(group, part);
+    showSettings(group, part.kind, part.settings);
+    table.group.add(group);
+    table.byId[part.id] = group;
+    if (!part.box || !SATELLITES[part.kind]) return;
+    const boxGroup = buildBox(part.kind, kit);
+    boxGroup.userData.kind = part.kind;
+    boxGroup.userData.footprint = measureFootprint(boxGroup, 0);
+    boxGroup.traverse(function (object) {
+      object.userData.partId = part.id;
+      object.userData.piece = "box";
+    });
+    stand(boxGroup, part.box);
+    showSettings(boxGroup, part.kind, part.settings);
+    table.group.add(boxGroup);
+    table.boxById[part.id] = boxGroup;
+    table.cableById[part.id] = { mesh: null, side: firstSide(part.id) };
+    layCable(part.id);
+  }
+
   function setTable(parts) {
     if (destroyed) return;
     clearTable();
-    parts.forEach(function (part) {
-      const group = buildPart(part.kind, kit);
-      group.userData.kind = part.kind;
-      group.userData.footprint = measureFootprint(group, BASE_TOP);
-      group.traverse(function (object) { object.userData.partId = part.id; });
-      stand(group, part);
-      showSettings(group, part.kind, part.settings);
-      table.group.add(group);
-      table.byId[part.id] = group;
-      if (!part.box || !SATELLITES[part.kind]) return;
-      // Its box on the table, and the cable between them.
-      const boxGroup = buildBox(part.kind, kit);
-      boxGroup.userData.kind = part.kind;
-      boxGroup.userData.footprint = measureFootprint(boxGroup, 0);
-      boxGroup.traverse(function (object) {
-        object.userData.partId = part.id;
-        object.userData.piece = "box";
-      });
-      stand(boxGroup, part.box);
-      showSettings(boxGroup, part.kind, part.settings);
-      table.group.add(boxGroup);
-      table.boxById[part.id] = boxGroup;
-      table.cableById[part.id] = { mesh: null, side: firstSide(part.id) };
-      layCable(part.id);
-    });
+    parts.forEach(addPiece);
     light.show([]);
     select(selected, selectedPiece);
+  }
+
+  function addPart(part) {
+    if (destroyed || table.byId[part.id]) return;
+    addPiece(part);
+    requestRender();
+  }
+
+  // A part off the table: its model, box and cable, and its picture or display.
+  function removePart(id) {
+    if (destroyed || !table.byId[id]) return;
+    const cable = table.cableById[id];
+    [table.byId[id], table.boxById[id], cable && cable.mesh].forEach(function (thing) {
+      if (!thing) return;
+      table.group.remove(thing);
+      disposePart(thing);
+      ["picture", "screen"].forEach(function (key) {
+        const extra = thing.userData[key];
+        if (!extra) return;
+        extra.dispose();
+        table.extras = table.extras.filter(function (other) { return other !== extra; });
+      });
+    });
+    delete table.byId[id];
+    delete table.boxById[id];
+    delete table.cableById[id];
+    if (selected === id) select(null);
+    requestRender();
+  }
+
+  // ----- Where a new part may go (stage P9) -----
+
+  // A kind's footprints, its part's and its box's: from one on the table,
+  // or measured once from a model built for it.
+  function footprintsOf(kind) {
+    if (footprints[kind]) return footprints[kind];
+    const group = buildPart(kind, kit);
+    const prints = { part: measureFootprint(group, BASE_TOP), box: null };
+    disposePart(group);
+    if (SATELLITES[kind]) {
+      const boxGroup = buildBox(kind, kit);
+      prints.box = measureFootprint(boxGroup, 0);
+      disposePart(boxGroup);
+    }
+    footprints[kind] = prints;
+    return prints;
+  }
+
+  // A new part's place and its box's (beside it, inside the area).
+  function withBox(kind, place) {
+    const satellite = SATELLITES[kind];
+    const box = satellite ? clampToArea(besidePart(place, satellite.offset), area) : null;
+    return { x: place.x, y: place.y, angle: place.angle, box: box };
+  }
+
+  // Would a new part of this kind (and its box) stand clear of everything?
+  function fits(kind, place) {
+    const prints = footprintsOf(kind);
+    const spot = withBox(kind, place);
+    const mine = [Object.assign({ footprint: prints.part }, place)];
+    if (spot.box) mine.push(Object.assign({ footprint: prints.box }, spot.box));
+    if (mine.length === 2 && overlaps(mine[0], mine[1])) return false;
+    const others = [];
+    Object.keys(table.byId).forEach(function (id) {
+      [table.byId[id], table.boxById[id]].forEach(function (group) {
+        if (group) others.push(Object.assign(placeOf(group), { footprint: group.userData.footprint }));
+      });
+    });
+    return !mine.some(function (a) {
+      return others.some(function (b) { return overlaps(a, b); });
+    });
+  }
+
+  function freeSpot(kind) {
+    if (destroyed) return null;
+    const middle = (camera === orthographic ? topControls : angledControls).target;
+    const place = freeHoleNear({ x: middle.x, y: -middle.z }, TABLE.pitch, area, function (one) { return fits(kind, one); });
+    return place ? withBox(kind, place) : null;
+  }
+
+  function hideGhost() {
+    if (!ghostPart || !ghostPart.group.visible) return;
+    ghostPart.group.visible = false;
+    requestRender();
+  }
+
+  // A see-through part under the pointer (a tile dragged onto the board):
+  // red where it may go, grey where it would stand on another piece.
+  function ghost(kind, pointer) {
+    if (destroyed) return null;
+    const box = canvas.getBoundingClientRect();
+    const over = pointer && pointer.clientX >= box.left && pointer.clientX <= box.right &&
+      pointer.clientY >= box.top && pointer.clientY <= box.bottom;
+    const point = kind && over && !glide ? tablePointAt(pointer) : null;
+    if (!point) {
+      hideGhost();
+      return null;
+    }
+    if (!ghostPart || ghostPart.kind !== kind) {
+      if (ghostPart) {
+        scene.remove(ghostPart.group);
+        disposePart(ghostPart.group);
+      }
+      const group = buildPart(kind, kit);
+      group.traverse(function (object) {
+        if (object.isMesh) object.material = ghostLook;
+      });
+      ghostPart = { kind: kind, group: group };
+      scene.add(group);
+    }
+    const near = clampToArea({ x: point.x, y: point.y, angle: 0 }, area);
+    const place = { x: onHole(near.x, TABLE.pitch), y: onHole(near.y, TABLE.pitch), angle: 0 };
+    const free = fits(kind, place);
+    stand(ghostPart.group, place);
+    ghostPart.group.visible = true;
+    ghostLook.color.set(free ? FINISHES.selection : FINISHES.blocked);
+    requestRender();
+    return { place: withBox(kind, place), free: free };
   }
 
   function updatePart(id, settings) {
@@ -882,6 +1024,7 @@ export function createScene(options) {
     light.dispose();
     scene.remove(light.group);
     disposeKit(kit);
+    ghostLook.dispose();
     scene.traverse(function (object) {
       if (object.geometry) object.geometry.dispose();
       if (object.material) {
@@ -899,7 +1042,8 @@ export function createScene(options) {
   }
 
   return {
-    setView: setView, setTable: setTable, updatePart: updatePart, movePart: movePart, showLight: showLight,
+    setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
+    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight,
     select: select, destroy: destroy, canvas: canvas
   };
 }

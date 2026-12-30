@@ -149,3 +149,30 @@ test("a cable from a socket on a box's top rises out of it and lies across the b
     assert.ok(direction(last, points[points.length - 2])[1] > 0.6, "it leaves the socket upwards");
   }
 });
+
+test("a new part's id: its kind, or the first free number after it", async () => {
+  const { nextId } = await load();
+  assert.equal(nextId("mirror", ["laser", "lens"]), "mirror");
+  assert.equal(nextId("mirror", ["mirror"]), "mirror2");
+  assert.equal(nextId("mirror", ["mirror", "mirror2", "mirror4"]), "mirror3");
+});
+
+test("the free hole nearest the middle: the nearest one that fits, inside the area, or none", async () => {
+  const { freeHoleNear } = await load();
+  const area = { xMin: -0.1, xMax: 0.1, yMin: -0.05, yMax: 0.05 };
+  const everywhere = () => true;
+  const isAt = (place, x, y) => {
+    assertClose(place.x, x, 1e-12, "x", 1e-12);
+    assertClose(place.y, y, 1e-12, "y", 1e-12);
+    assert.equal(place.angle, 0);
+  };
+  isAt(freeHoleNear({ x: 0.03, y: 0.01 }, 0.025, area, everywhere), 0.0375, 0.0125);
+  // The nearest taken: the next nearest.
+  const notThere = (place) => !(Math.abs(place.x - 0.0375) < 1e-9 && Math.abs(place.y - 0.0125) < 1e-9);
+  const next = freeHoleNear({ x: 0.03, y: 0.01 }, 0.025, area, notThere);
+  assertClose(Math.hypot(next.x - 0.03, next.y - 0.01), Math.hypot(0.0125 - 0.03, 0.0125 - 0.01), 1e-12, "one hole further");
+  // Far outside: the nearest hole inside the area.
+  const edge = freeHoleNear({ x: 5, y: 5 }, 0.025, area, everywhere);
+  isAt(edge, 0.0875, 0.0375);
+  assert.equal(freeHoleNear({ x: 0, y: 0 }, 0.025, area, () => false), null);
+});

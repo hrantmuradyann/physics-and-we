@@ -84,6 +84,13 @@
 
 /* ----- The parts ----- */
 
+/* Under the parts' title: a click or a drag puts one on the table. */
+.playground-parts__hint {
+  margin: -0.4rem 0 0.8rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 .playground-parts__group + .playground-parts__group {
   margin-top: 0.9rem;
 }
@@ -126,6 +133,8 @@
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .playground-part:hover {
@@ -135,11 +144,6 @@
 .playground-part:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
-}
-
-.playground-part[aria-pressed="true"] {
-  border-color: var(--red);
-  box-shadow: inset 0 0 0 1px var(--red);
 }
 
 .playground-part__picture {
@@ -215,8 +219,55 @@
   transform: scaleY(0.55);
 }
 
-/* Under the table, in its bottom left corner: the notes on the light,
-   then the hint. */
+/* Under the eye: Undo and Clear the table (stage P9). */
+.playground-tools {
+  position: absolute;
+  top: 4.1rem;
+  right: 0.7rem;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.playground-tool {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--red);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.playground-tool:hover {
+  background-color: var(--ghost-bg-hover);
+}
+
+.playground-tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.playground-tool:disabled {
+  color: var(--muted);
+  background-color: var(--card-bg);
+  cursor: default;
+}
+
+/* While a tile is dragged onto the table: the grabbing hand everywhere
+   (over the canvas too, whose cursor the scene sets on the element). */
+.playground--carrying,
+.playground--carrying * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Under the table, in its bottom left corner: a message, the note on an
+   empty table, the notes on the light, then the hint. */
 .playground-view__foot {
   position: absolute;
   left: 0.8rem;
@@ -352,18 +403,34 @@
   outline-offset: 1px;
 }
 
-.playground-note__absent,
 .playground-note__warning {
   font-size: 0.84rem;
   margin: 0.5rem 0 0;
-  color: var(--muted);
-}
-
-.playground-note__warning {
   color: var(--red);
 }
 
-.playground-note__absent[hidden],
+/* The card's last line: the part off the table (stage P9). */
+.playground-note__remove {
+  margin-top: 0.7rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: transparent;
+  color: var(--red);
+  font: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.playground-note__remove:hover {
+  background-color: var(--ghost-bg-hover);
+}
+
+.playground-note__remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .playground-note__warning[hidden],
 .playground-note__controls[hidden],
 .playground-note__readouts[hidden],
