@@ -50,6 +50,10 @@
 
 /* ---------- Type ---------- */
 body.site {
+  /* Its natural height (style.css gives html and body 100%, min-height
+     keeps the footer down): a body one screen tall let the sticky header
+     scroll away after the first screen. */
+  height: auto;
   font-family: var(--font-site);
   font-size: 1.0625rem;              /* 17 px: the step every size below is set from */
   line-height: 1.65;

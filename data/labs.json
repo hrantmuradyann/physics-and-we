@@ -22,6 +22,15 @@
     ]
   },
 
+  "playground": {
+    "_readme": "THE OPTICS PLAYGROUND BANNER, under the laser's: only its title. It leads to ?view=playground (fixed in sections/labs.html). To hide it, empty \"items\" (\"items\": []). The Armenian was drafted 2026-12-30 and needs the owner's check.",
+    "items": [
+      {
+        "title": { "hy": "Օպտիկական խաղահրապարակ", "en": "Optics playground" }
+      }
+    ]
+  },
+
   "simulations": {
     "_readme": "THE LABS THAT RUN IN THE BROWSER. 'slug' is the address of the lab: it must match a file in js/labs/ and one in data/labs/ with the same name. An entry with no slug is simply not shown. See Instructions/LABS-GUIDE.md.",
 

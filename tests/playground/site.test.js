@@ -1,0 +1,143 @@
+// The optics playground's page files (stage P1, docs/playground-plan.md):
+// the route, the banner, the words, the scripts, the vendored three.js.
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+const ROOT = path.join(__dirname, "..", "..");
+const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
+const readJSON = (file) => JSON.parse(read(file));
+const noComments = (html) => html.replace(/<!--[\s\S]*?-->/g, "");
+
+function valueAt(source, key) {
+  return key.split(".").reduce((value, part) => (value == null ? undefined : value[part]), source);
+}
+
+test("data/site.json: the playground route is there, hidden, named in both languages", () => {
+  const entries = readJSON("data/site.json").nav.filter((entry) => entry.route === "playground");
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].hidden, true);
+  for (const lang of ["hy", "en"]) assert.ok(entries[0].label[lang].trim());
+});
+
+test("sections/labs.html: one banner leads to the playground, from a list in data/labs.json", () => {
+  const html = noComments(read("sections/labs.html"));
+  const links = html.match(/<a\b[^>]*data-goto="playground"[^>]*>/g) || [];
+  assert.equal(links.length, 1);
+  assert.match(links[0], /\shref="\?view=playground"/);
+  assert.match(html, /data-list="playground\.items"/);
+  const items = readJSON("data/labs.json").playground.items;
+  assert.equal(items.length, 1);
+  for (const lang of ["hy", "en"]) assert.ok(items[0].title[lang].trim());
+  assert.ok(fs.existsSync(path.join(ROOT, "images/playground-banner.svg")));
+});
+
+test("sections/playground.html: every word it asks for is in data/playground.json, in both languages", () => {
+  const html = noComments(read("sections/playground.html"));
+  const data = readJSON("data/playground.json");
+  // Keys outside the lists, and the keys inside each list's items.
+  const outside = html.replace(/<template>[\s\S]*?<\/template>/g, "");
+  const keys = Array.from(outside.matchAll(/data-text="([^"]+)"/g), (m) => m[1]);
+  assert.ok(keys.length > 5);
+  for (const key of keys) {
+    const value = valueAt(data, key);
+    for (const lang of ["hy", "en"]) assert.ok(value && String(value[lang] || "").trim(), key + "." + lang);
+  }
+  for (const group of data.parts.groups) {
+    for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
+    for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
+  }
+  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 22, "the plan's 19 rows, its detectors row being four parts");
+  for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
+  // The words page.js writes into the card.
+  for (const group of ["controls", "readouts"]) {
+    for (const [key, value] of Object.entries(data[group])) {
+      if (key === "_readme") continue;
+      for (const lang of ["hy", "en"]) assert.ok(value[lang] && value[lang].trim(), group + "." + key + "." + lang);
+    }
+  }
+  const page = read("js/playground/page.js");
+  for (const key of Array.from(page.matchAll(/word: "([^"]+)"/g), (m) => m[1])) assert.ok(data.controls[key], "controls." + key);
+  for (const key of Array.from(page.matchAll(/says\("([a-zA-Z]+)"\)/g), (m) => m[1])) assert.ok(data.readouts[key], "readouts." + key);
+  // What page.js needs.
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-inspect-absent", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\""]) {
+    assert.ok(html.includes(name), name);
+  }
+  assert.doesNotMatch(html, /\sstyle\s*=/i);
+  assert.doesNotMatch(html, /<script\b/i);
+});
+
+test("index.html: the stylesheet, the import map and page.js; three.js is not loaded up front", () => {
+  const html = noComments(read("index.html"));
+  assert.match(html, /<link rel="stylesheet" href="css\/playground\.css">/);
+  assert.ok(html.indexOf("css/playground.css") < html.indexOf("css/design.css"), "before design.css, which is linked last");
+  const map = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+  assert.ok(map, "an import map");
+  const imports = JSON.parse(map[1]).imports;
+  assert.equal(imports.three, "/vendor/three/three.module.js");
+  assert.equal(imports["three/addons/"], "/vendor/three/addons/");
+  assert.ok(html.indexOf("importmap") < html.indexOf("js/playground/page.js"));
+  assert.match(html, /<script src="js\/playground\/page\.js"><\/script>/);
+  assert.doesNotMatch(html, /<script[^>]*vendor\/three/);
+});
+
+test("index.html: the playground's engine, in ENGINE_FILES' order, after the laser's check.js and before page.js", () => {
+  const html = noComments(read("index.html"));
+  const { ENGINE_FILES } = require("./helpers.js");
+  const found = Array.from(html.matchAll(/<script src="js\/playground\/engine\/([^"]+)"><\/script>/g), (m) => m[1]);
+  assert.deepEqual(found, ENGINE_FILES);
+  assert.ok(html.indexOf("js/laser/engine/check.js") < html.indexOf("js/playground/engine/"));
+  assert.ok(html.lastIndexOf("js/playground/engine/") < html.indexOf("js/playground/page.js"));
+});
+
+test("vendor/three: the files listed in its README, with their sha256", () => {
+  const readme = read("vendor/three/README.md");
+  const listed = Array.from(readme.matchAll(/`([^`]+\.js)` ([0-9a-f]{64})/g));
+  assert.equal(listed.length, 4);
+  for (const [, file, sum] of listed) {
+    const bytes = fs.readFileSync(path.join(ROOT, "vendor/three", file));
+    assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"), sum, file);
+  }
+  assert.ok(fs.existsSync(path.join(ROOT, "vendor/three/LICENSE")));
+});
+
+test("css/playground.css: theme variables only, no colour written out", () => {
+  const css = read("css/playground.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/);
+  assert.doesNotMatch(css, /\b(rgba?|hsla?)\(/);
+});
+
+test("js/playground: page.js loads the scene only when the page is shown; colours only in finishes.js", () => {
+  const page = read("js/playground/page.js");
+  assert.match(page, /import\(SCENE_URL\)/);
+  // The one import() sits in loadModule, called from startScene, called on view:shown
+  // (and on a rebuild while the page is on screen), never on a hidden build.
+  assert.match(page, /if \(shown\) \{\s*pinBelowHeader\(current\.container\);\s*startScene\(current\)/);
+  const scene = read("js/playground/ui/scene.js");
+  assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
+  assert.match(scene, /renderer\.dispose\(\)/);
+  assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
+  assert.match(read("js/playground/ui/finishes.js"), /#[0-9a-fA-F]{6}/);
+});
+
+test("data/playground.json: every part has an id that js/playground/ui/models.js builds, and words in both languages", () => {
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data/playground.json"), "utf8"));
+  const models = fs.readFileSync(path.join(ROOT, "js/playground/ui/models.js"), "utf8");
+  const listed = models.match(/PART_IDS = Object\.freeze\(\[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+  const ids = [];
+  for (const group of data.parts.groups) {
+    for (const item of group.items) {
+      ids.push(item.id);
+      for (const key of ["name", "text"]) {
+        assert.ok(item[key] && item[key].hy && item[key].en, item.id + " has its " + key + " in hy and en");
+      }
+      assert.ok(new RegExp("\\n  " + item.id + ": function").test(models), item.id + " has a builder");
+    }
+  }
+  assert.deepEqual([...ids].sort(), [...listed].sort());
+  assert.equal(new Set(ids).size, ids.length, "no id twice");
+});

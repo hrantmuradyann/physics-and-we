@@ -43,6 +43,7 @@
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/labs.css">
   <link rel="stylesheet" href="css/laser.css">
+  <link rel="stylesheet" href="css/playground.css">
   <link rel="stylesheet" href="css/design.css">
 </head>
 
@@ -102,5 +103,24 @@
   <script src="js/laser-intro-draw.js"></script>
   <script src="js/laser-intro-steps.js"></script>
   <script src="js/laser-intro.js"></script>
+  <!-- The optics playground. First its physics (js/playground/engine/, in
+       the order of ENGINE_FILES in tests/playground/helpers.js; it uses the
+       laser's check.js above), then page.js. Its 3D library (vendor/three)
+       is a set of modules, downloaded only when the playground first comes
+       on screen; the import map tells the browser where "three" is. -->
+  <script src="js/playground/engine/complex.js"></script>
+  <script src="js/playground/engine/glass.js"></script>
+  <script src="js/playground/engine/gauss.js"></script>
+  <script src="js/playground/engine/polar.js"></script>
+  <script src="js/playground/engine/surfaces.js"></script>
+  <script src="js/playground/engine/sources.js"></script>
+  <script src="js/playground/engine/parts.js"></script>
+  <script src="js/playground/engine/trace.js"></script>
+  <script src="js/playground/engine/detect.js"></script>
+  <script src="js/playground/engine/setups.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three/addons/" } }
+  </script>
+  <script src="js/playground/page.js"></script>
 </body>
 </html>

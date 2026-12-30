@@ -1,0 +1,764 @@
+/* ============================================================================
+   THE OPTICS PLAYGROUND PAGE  (sections/playground.html, ?view=playground)
+
+   A plain script, loaded on every page like the others. It does nothing
+   heavy when the router builds the page in the background
+   ("section:ready"): only when the playground comes on screen
+   ("view:shown") does it download js/playground/ui/scene.js, and with it
+   three.js (vendor/three), once, and draw the table.
+
+   - The ready setups (data-playground-setup, their ids those of
+     OpticsEngine.setups) put their parts on the table; the first is on it
+     when the page opens. The table (each part's place and settings) lives
+     outside the build, so a language switch keeps it.
+   - A click on a part on the table, or on its tile in the drawer, chooses
+     it: the board's card shows its name and words (copied from the tile),
+     its settings (CONTROLS) and what reaches it (showReadouts), and the
+     part is ringed on the table. A second click or the × lets it go. A
+     tile of a part the setup does not have says so.
+   - Each change of a setting traces the table again (OpticsEngine.trace),
+     at most once a frame (schedule): the beams, each screen's picture
+     (detect.image, painted as an eye sees it), each meter's display and
+     the camera's picture.
+   - The eye button (data-playground-eye) switches between the top view
+     and the angled one; the hint under the table fits the view shown.
+   - Each build (a language switch makes a new one) first destroys the last
+     table, which frees its WebGL context.
+   - The drawer's tiles show a picture of each part, made once from its 3D
+     model (makePictures) and kept for later builds.
+   - If the 3D cannot start (no WebGL, or the files did not load), the
+     page says so (data-playground-status="failed").
+   ========================================================================== */
+
+(function (global) {
+  "use strict";
+
+  var ROUTE = "playground";
+  var SCENE_URL = "/js/playground/ui/scene.js";
+  var DEG = Math.PI / 180;
+  var MM = 1e-3;
+
+  // ----- Each part's settings on the card -----
+  // type: "switch" (a checkbox), "angle" (0–360°), "choice" (a dropdown of
+  // values), "range" (a slider, log or linear, its value rounded to
+  // `digits`). word: its name in data/playground.json's controls. page:
+  // kept by the page, not the engine (the stage's two screws, which add up
+  // to its travel; the camera's exposure). shape: shown only for that
+  // shape of the slit.
+  var FOCALS = [25, 30, 35, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 400, 500, 750, 1000];
+  var FOCAL_CHOICES = FOCALS.slice().reverse().map(function (f) { return -f * MM; })
+    .concat(FOCALS.map(function (f) { return f * MM; }));
+  var SWITCH_ON = [{ key: "on", type: "switch", word: "on" }];
+  var TURN = { key: "theta", type: "angle", word: "angle" };
+  var DESIGN = { key: "design", type: "choice", word: "design", values: [405e-9, 532e-9, 632.8e-9], unit: "nm" };
+  var CONTROLS = {
+    hene: SWITCH_ON,
+    green: SWITCH_ON,
+    violet: SWITCH_ON,
+    lamp: SWITCH_ON,
+    polarizer: [TURN],
+    halfWave: [TURN, DESIGN],
+    quarterWave: [TURN, DESIGN],
+    lens: [
+      { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "m" },
+      { key: "flip", type: "switch", word: "flip" }
+    ],
+    iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
+    slit: [
+      { key: "shape", type: "choice", word: "shape", values: ["slit", "pinhole"] },
+      { key: "width", type: "range", word: "width", min: 5e-6, max: 500e-6, log: true, unit: "m", digits: 3, shape: "slit" },
+      { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", shape: "pinhole" }
+    ],
+    nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }],
+    stageMirror: [
+      { key: "coarse", type: "range", word: "travel", min: 0, max: 12.7 * MM, steps: 1270, unit: "m", digits: 4, page: true },
+      { key: "fine", type: "range", word: "fine", min: 0, max: 1e-6, unit: "m", digits: 3, page: true }
+    ],
+    camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
+  };
+  var TRAVEL_MAX = 12.7 * MM;
+  var EXPOSURE = 1e-3;            // s: the camera's exposure when a setup puts it down
+  var SLIDER_STEPS = 1000;
+
+  // The detectors' pictures: the screen's card (its size from models.js,
+  // through scene.js) and the camera's sensor, 1440 × 1080 pixels of
+  // 3.45 µm seen through 192 × 144.
+  var SCREEN_PIXELS = { nx: 160, nz: 200 };
+  var CAMERA_GRID = { xMin: -2.484e-3, xMax: 2.484e-3, nx: 192, zMin: -1.863e-3, zMax: 1.863e-3, nz: 144 };
+  var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
+
+  var chosenView = "angled";      // survives rebuilds
+  var shown = false;              // the playground is the page on screen
+  var build = null;               // { container, data, scene, module, starting, onClick, onInput }
+  var sceneModule = null;         // a promise of the module, made once
+  var pictures = null;            // { id: data URL }, made once
+  var PICTURE_SIZE = 160;
+
+  var setupId = null;             // the setup on the table
+  var table = [];                 // its parts: { id, kind, x, y, angle, settings, page }
+  var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
+  var seen = null;                // the last trace and what the detectors saw
+  var pending = false;            // a trace waits for the next frame
+  var screenCanvases = {};        // each screen's picture, by part id (the scene's texture)
+
+  function engine() {
+    return global.OpticsEngine;
+  }
+
+  function format() {
+    return global.LaserUI && global.LaserUI.format;
+  }
+
+  function si(value, unit, digits) {
+    var f = format();
+    return f ? f.si(value, unit, digits || 3) : String(value) + " " + unit;
+  }
+
+  function reducedMotion() {
+    return !!(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function each(root, selector, action) {
+    Array.prototype.forEach.call(root.querySelectorAll(selector), action);
+  }
+
+  function closest(element, selector) {
+    return element && element.closest ? element.closest(selector) : null;
+  }
+
+  function word(current, path) {
+    var content = global.Content;
+    var site = global.Site;
+    if (!content || !current.data) return "";
+    return content.inLang(content.valueAt(current.data, path), site ? site.lang : "en");
+  }
+
+  function make(tag, className, text) {
+    var element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function status(container, which) {
+    each(container, "[data-playground-status]", function (element) {
+      element.hidden = element.getAttribute("data-playground-status") !== which;
+    });
+  }
+
+  function markButtons(container) {
+    var other = chosenView === "top" ? "angled" : "top";
+    each(container, "[data-playground-eye]", function (button) {
+      button.setAttribute("data-view", chosenView);
+    });
+    each(container, "[data-playground-eye-name]", function (name) {
+      name.hidden = name.getAttribute("data-playground-eye-name") !== other;
+      if (!name.hidden && name.parentNode) name.parentNode.setAttribute("title", name.textContent);
+    });
+    each(container, "[data-playground-hint]", function (hint) {
+      hint.hidden = hint.getAttribute("data-playground-hint") !== chosenView;
+    });
+  }
+
+  // ----- The table -----
+
+  function partById(id) {
+    for (var i = 0; i < table.length; i++) {
+      if (table[i].id === id) return table[i];
+    }
+    return null;
+  }
+
+  function firstOfKind(kind) {
+    for (var i = 0; i < table.length; i++) {
+      if (table[i].kind === kind) return table[i];
+    }
+    return null;
+  }
+
+  function isSource(kind) {
+    return engine().sources.KINDS.indexOf(kind) !== -1;
+  }
+
+  function loadSetup(id) {
+    var E = engine();
+    if (!E || !E.setups) return;
+    var setup = E.setups.byId(id) || E.setups.LIST[0];
+    setupId = setup.id;
+    table = setup.parts.map(function (part) {
+      var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
+      var page = {};
+      if (part.kind === "stageMirror") {
+        page.coarse = settings.travel;
+        page.fine = 0;
+      }
+      if (part.kind === "camera") page.exposure = EXPOSURE;
+      return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: page };
+    });
+    screenCanvases = {};
+    seen = null;
+    var first = setup.chosen ? partById(setup.chosen) : null;
+    chosen = first ? { kind: first.kind, id: first.id } : null;
+  }
+
+  function forEngine(part) {
+    return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: part.settings };
+  }
+
+  // ----- Tracing, at most once a frame -----
+
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    global.requestAnimationFrame(recompute);
+  }
+
+  function screenGrid(card) {
+    return {
+      xMin: -card.halfWidth, xMax: card.halfWidth, nx: SCREEN_PIXELS.nx,
+      zMin: card.bottom, zMax: card.top, nz: SCREEN_PIXELS.nz
+    };
+  }
+
+  function meterText(reading) {
+    var M = engine().detect.METER;
+    if (reading.underRange) return "< " + si(M.min, "W");
+    if (reading.overRange) return "> " + si(M.max, "W");
+    return si(reading.power, "W");
+  }
+
+  function recompute() {
+    pending = false;
+    var current = build;
+    if (!current || !current.scene || !current.module) return;
+    var E = engine();
+    try {
+      var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.BOUNDS });
+      var hitsOn = {};
+      result.hits.forEach(function (hit) {
+        if (!hitsOn[hit.partId]) hitsOn[hit.partId] = [];
+        hitsOn[hit.partId].push(hit);
+      });
+      var found = { result: result, images: {}, readings: {}, shots: {} };
+      var screens = [];
+      var meters = [];
+      table.forEach(function (part) {
+        var hits = hitsOn[part.id] || [];
+        if (part.kind === "screen") {
+          var image = E.detect.image({ hits: hits, grid: screenGrid(current.module.SCREEN_CARD) });
+          if (!screenCanvases[part.id]) screenCanvases[part.id] = document.createElement("canvas");
+          current.module.paintScreen(screenCanvases[part.id], image);
+          found.images[part.id] = image;
+          screens.push({ id: part.id, canvas: screenCanvases[part.id] });
+        } else if (part.kind === "meter") {
+          found.readings[part.id] = E.detect.meter({ hits: hits });
+          meters.push({ id: part.id, text: meterText(found.readings[part.id]) });
+        } else if (part.kind === "camera") {
+          found.shots[part.id] = E.detect.camera({ hits: hits, grid: CAMERA_GRID, exposure: part.page.exposure });
+        }
+      });
+      seen = found;
+      current.scene.showLight({ segments: result.segments, screens: screens, meters: meters });
+    } catch (error) {
+      if (global.console) global.console.error(error);
+      return;
+    }
+    showReadouts(current);
+    showBoardNotes(current);
+  }
+
+  // ----- What reaches the chosen part -----
+
+  var beamsByKind = {};
+  function sourceField(segment) {
+    var part = partById(segment.source);
+    if (!part) return null;
+    if (!beamsByKind[part.kind]) beamsByKind[part.kind] = engine().sources.beamsOf(part.kind);
+    var beam = beamsByKind[part.kind][segment.sample];
+    return beam ? beam.J : null;
+  }
+
+  // The light that comes to a part from elsewhere (not the pieces inside
+  // it, such as a cube's glass), or, for a source, the light it sends out.
+  function lightAt(part) {
+    var segments = seen.result.segments;
+    return segments.filter(function (segment) {
+      if (isSource(part.kind)) return segment.parent === -1 && segment.source === part.id;
+      if (segment.finish.partId !== part.id) return false;
+      return segment.parent === -1 || segments[segment.parent].finish.partId !== part.id;
+    });
+  }
+
+  function beamDiameter(segment, atEnd) {
+    var G = engine().gauss;
+    var q = atEnd ? segment.qEnd : segment.qStart;
+    var h = G.describe({ q: q.h, lam: segment.lam, m2: segment.m2.h, n: segment.n }).w;
+    var v = G.describe({ q: q.v, lam: segment.lam, m2: segment.m2.v, n: segment.n }).w;
+    return h + v;           // 2 × their mean
+  }
+
+  function polarizationText(current, pieces) {
+    var P = engine().polar;
+    var J = null;
+    pieces.forEach(function (segment) {
+      var field = sourceField(segment);
+      if (!field) return;
+      var one = P.transform(segment.jones, field);
+      if (!J) {
+        J = one;
+        return;
+      }
+      J = [0, 1].map(function (r) {
+        return [0, 1].map(function (c) {
+          return { re: J[r][c].re + one[r][c].re, im: J[r][c].im + one[r][c].im };
+        });
+      });
+    });
+    if (!J) return "";
+    var e = P.ellipse(J);
+    var says = function (key) { return word(current, "readouts." + key); };
+    if (e.degree < 0.1) return says("unpolarized");
+    var partly = e.degree < 0.9 ? says("partly") + ": " : "";
+    var chi = Math.abs(e.ellipticity) / DEG;
+    var azimuth = e.azimuth / DEG;
+    if (azimuth < 0) azimuth += 180;
+    var turning = says(e.ellipticity > 0 ? "counterclockwise" : "clockwise");
+    if (chi > 40) return partly + says("circular") + ", " + turning;
+    var axis = Math.round(azimuth) + "°";
+    if (azimuth < 3 || azimuth > 177) axis = says("horizontal");
+    else if (Math.abs(azimuth - 90) < 3) axis = says("vertical");
+    if (chi < 3) return partly + says("linear") + ", " + axis;
+    return partly + says("elliptical") + ", " + axis + ", " + turning;
+  }
+
+  function addRow(list, name, value) {
+    var row = make("div", "playground-note__row");
+    row.appendChild(make("dt", "", name));
+    row.appendChild(make("dd", "", value));
+    list.appendChild(row);
+  }
+
+  function showReadouts(current) {
+    var container = current.container;
+    var list = container.querySelector("[data-playground-readouts]");
+    var figure = container.querySelector("[data-playground-figure]");
+    var picture = container.querySelector("[data-playground-figure-canvas]");
+    var caption = container.querySelector("[data-playground-figure-caption]");
+    var over = container.querySelector("[data-playground-overexposed]");
+    if (!list) return;
+    while (list.firstChild) list.removeChild(list.firstChild);
+    if (figure) figure.hidden = true;
+    if (over) over.hidden = true;
+    var part = chosen && chosen.id ? partById(chosen.id) : null;
+    list.hidden = !part || !seen;
+    if (!part || !seen) return;
+    var says = function (key) { return word(current, "readouts." + key); };
+
+    var pieces = lightAt(part);
+    var total = 0;
+    var strongest = null;
+    pieces.forEach(function (segment) {
+      total += segment.power;
+      if (!strongest || segment.power > strongest.power) strongest = segment;
+    });
+    addRow(list, says(isSource(part.kind) ? "emitted" : "arriving"), total > 0 ? si(total, "W") : says("none"));
+    if (strongest) {
+      addRow(list, says("width"), si(beamDiameter(strongest, !isSource(part.kind)), "m"));
+      var polarization = polarizationText(current, pieces);
+      if (polarization) addRow(list, says("polarization"), polarization);
+    }
+
+    var reading = seen.readings[part.id];
+    if (reading) {
+      var text = si(reading.power, "W");
+      if (reading.underRange) text = says("under");
+      if (reading.overRange) text = says("over");
+      addRow(list, says("reading"), text);
+    }
+    var shot = seen.shots[part.id];
+    var image = seen.images[part.id];
+    if (shot) {
+      var top = 0;
+      shot.counts.forEach(function (count) { top = Math.max(top, count); });
+      addRow(list, says("brightest"), top + " / 1023");
+      if (over) over.hidden = shot.saturated === 0;
+    }
+    if ((shot || image) && figure && picture && current.module) {
+      if (shot) current.module.paintCamera(picture, shot);
+      else current.module.paintScreen(picture, image);
+      picture.setAttribute("data-kind", shot ? "camera" : "screen");
+      if (caption) caption.textContent = says(shot ? "cameraPicture" : "screenPicture");
+      figure.hidden = false;
+    }
+  }
+
+  function showBoardNotes(current) {
+    if (!seen) return;
+    var source = 0;
+    var leaving = 0;
+    var back = 0;
+    seen.result.segments.forEach(function (segment) {
+      if (segment.parent === -1) source += segment.power;
+      if (segment.finish.kind === "leaves") leaving += segment.power;
+      if (segment.finish.kind === "into-laser") back += segment.power;
+    });
+    each(current.container, "[data-playground-board-note]", function (note) {
+      var which = note.getAttribute("data-playground-board-note");
+      var amount = which === "leaves" ? leaving : back;
+      note.hidden = !(source > 0 && amount > NOTE_SHARE * source);
+    });
+  }
+
+  // ----- The chosen part's settings -----
+
+  function controlsFor(part) {
+    return (CONTROLS[part.kind] || []).filter(function (control) {
+      return !control.shape || control.shape === part.settings.shape;
+    });
+  }
+
+  function valueOf(part, control) {
+    return control.page ? part.page[control.key] : part.settings[control.key];
+  }
+
+  function valueText(current, control, value) {
+    if (control.type === "angle") return Math.round(value / DEG) + "°";
+    if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
+    if (control.unit === "od") return value.toFixed(1);
+    if (control.key === "shape") return word(current, "controls." + value);
+    return si(value, control.unit, control.digits || 3);
+  }
+
+  function toPosition(control, value) {
+    var steps = control.steps || SLIDER_STEPS;
+    var share = control.log
+      ? Math.log(value / control.min) / Math.log(control.max / control.min)
+      : (value - control.min) / (control.max - control.min);
+    return Math.round(steps * Math.min(1, Math.max(0, share)));
+  }
+
+  function fromPosition(control, position) {
+    var share = position / (control.steps || SLIDER_STEPS);
+    var value = control.log
+      ? control.min * Math.pow(control.max / control.min, share)
+      : control.min + (control.max - control.min) * share;
+    return value === 0 ? 0 : Number(value.toPrecision(control.digits || 3));
+  }
+
+  function showControls(current) {
+    var box = current.container.querySelector("[data-playground-controls]");
+    if (!box) return;
+    while (box.firstChild) box.removeChild(box.firstChild);
+    var part = chosen && chosen.id ? partById(chosen.id) : null;
+    var controls = part ? controlsFor(part) : [];
+    box.hidden = controls.length === 0;
+    controls.forEach(function (control) {
+      var id = "playground-setting-" + control.key;
+      var value = valueOf(part, control);
+      var row = make("div", "playground-control");
+      var label = make("label", "playground-control__name", word(current, "controls." + control.word));
+      label.setAttribute("for", id);
+      var input;
+      if (control.type === "switch") {
+        input = make("input", "playground-control__switch");
+        input.type = "checkbox";
+        input.checked = !!value;
+        row.className += " playground-control--switch";
+        row.appendChild(input);
+        row.appendChild(label);
+      } else if (control.type === "choice") {
+        input = make("select", "playground-control__choice");
+        control.values.forEach(function (option, i) {
+          var item = make("option", "", valueText(current, control, option));
+          item.value = String(i);
+          if (same(option, value)) item.selected = true;
+          input.appendChild(item);
+        });
+        row.appendChild(label);
+        row.appendChild(input);
+      } else {
+        input = make("input", "playground-control__slider");
+        input.type = "range";
+        input.min = "0";
+        if (control.type === "angle") {
+          input.max = "360";
+          input.value = String(Math.round(value / DEG));
+        } else {
+          input.max = String(control.steps || SLIDER_STEPS);
+          input.value = String(toPosition(control, value));
+        }
+        var shows = make("output", "playground-control__value", valueText(current, control, value));
+        shows.setAttribute("for", id);
+        row.appendChild(label);
+        row.appendChild(shows);
+        row.appendChild(input);
+        input.setAttribute("aria-valuetext", shows.textContent);
+      }
+      input.id = id;
+      input.setAttribute("data-playground-setting", control.key);
+      box.appendChild(row);
+    });
+  }
+
+  // A dropdown's value against the part's (a number from the engine may
+  // differ in its last bit: 632.8 × 1e-9).
+  function same(a, b) {
+    if (typeof a !== "number" || typeof b !== "number") return a === b;
+    return Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+  }
+
+  function readInput(control, input) {
+    if (control.type === "switch") return input.checked;
+    if (control.type === "choice") return control.values[Number(input.value)];
+    if (control.type === "angle") return Number(input.value) * DEG;
+    return fromPosition(control, Number(input.value));
+  }
+
+  function changeSetting(current, input) {
+    var key = input.getAttribute("data-playground-setting");
+    var part = chosen && chosen.id ? partById(chosen.id) : null;
+    if (!key || !part) return;
+    var control = null;
+    controlsFor(part).forEach(function (one) {
+      if (one.key === key) control = one;
+    });
+    if (!control) return;
+    var value = readInput(control, input);
+    if (control.page) {
+      part.page[key] = value;
+      if (part.kind === "stageMirror") {
+        part.settings = Object.assign({}, part.settings, { travel: Math.min(TRAVEL_MAX, part.page.coarse + part.page.fine) });
+      }
+    } else {
+      var change = {};
+      change[key] = value;
+      part.settings = Object.assign({}, part.settings, change);
+    }
+    var row = closest(input, ".playground-control");
+    var shows = row ? row.querySelector(".playground-control__value") : null;
+    if (shows) {
+      shows.textContent = valueText(current, control, value);
+      input.setAttribute("aria-valuetext", shows.textContent);
+    }
+    if (key === "shape") showControls(current);
+    if (current.scene) current.scene.updatePart(part.id, part.settings);
+    schedule();
+  }
+
+  // ----- Choosing -----
+
+  function tileFor(container, kind) {
+    var found = null;
+    each(container, "[data-playground-part]", function (tile) {
+      if (tile.getAttribute("data-id") === kind) found = tile;
+    });
+    return found;
+  }
+
+  function showPictures(container) {
+    if (!pictures) return;
+    each(container, "[data-playground-part]", function (tile) {
+      var picture = tile.querySelector("[data-playground-picture]");
+      var url = pictures[tile.getAttribute("data-id")];
+      if (!picture || !url) return;
+      picture.src = url;
+      picture.hidden = false;
+    });
+  }
+
+  // Fill the board's card from the chosen part (or hide it).
+  function showChosen(current) {
+    var container = current.container;
+    var tile = chosen ? tileFor(container, chosen.kind) : null;
+    if (!tile) chosen = null;
+    each(container, "[data-playground-part]", function (other) {
+      other.setAttribute("aria-pressed", other === tile ? "true" : "false");
+    });
+    each(container, "[data-playground-inspect]", function (box) { box.hidden = !tile; });
+    if (tile) {
+      var name = tile.querySelector(".playground-part__name");
+      var text = tile.querySelector("[data-playground-part-text]");
+      each(container, "[data-playground-inspect-name]", function (el) { el.textContent = name ? name.textContent : ""; });
+      each(container, "[data-playground-inspect-text]", function (el) { el.textContent = text ? text.textContent : ""; });
+    }
+    each(container, "[data-playground-inspect-absent]", function (el) { el.hidden = !chosen || !!chosen.id; });
+    showControls(current);
+    showReadouts(current);
+    if (current.scene) current.scene.select(chosen ? chosen.id : null);
+  }
+
+  // From the drawer: the first part of that kind on the table.
+  function chooseKind(current, kind) {
+    if (chosen && chosen.kind === kind) {
+      chosen = null;                  // a second click puts it back
+    } else {
+      var part = firstOfKind(kind);
+      chosen = { kind: kind, id: part ? part.id : null };
+    }
+    showChosen(current);
+  }
+
+  // From the table: that very part.
+  function choosePart(current, id) {
+    var part = partById(id);
+    chosen = !part || (chosen && chosen.id === id) ? null : { kind: part.kind, id: id };
+    showChosen(current);
+  }
+
+  function showSetups(current) {
+    each(current.container, "[data-playground-setup]", function (button) {
+      var on = button.getAttribute("data-id") === setupId;
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      if (!on) return;
+      var tryIt = button.querySelector("[data-playground-setup-try]");
+      each(current.container, "[data-playground-try]", function (line) {
+        line.textContent = tryIt ? tryIt.textContent : "";
+      });
+    });
+  }
+
+  function chooseSetup(current, id) {
+    loadSetup(id);
+    showSetups(current);
+    showChosen(current);
+    if (current.scene) {
+      current.scene.setTable(table);
+      current.scene.select(chosen ? chosen.id : null);
+    }
+    each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
+    schedule();
+  }
+
+  // ----- The 3D -----
+
+  function loadModule() {
+    if (!sceneModule) {
+      sceneModule = import(SCENE_URL).catch(function (error) {
+        sceneModule = null;           // the next visit tries again
+        throw error;
+      });
+    }
+    return sceneModule;
+  }
+
+  function startScene(current) {
+    if (current.scene || current.starting) return;
+    var host = current.container.querySelector("[data-playground-canvas]");
+    if (!host) return;                // the layout did not load: nothing to draw into
+    current.starting = true;
+    status(current.container, "loading");
+    loadModule().then(function (module) {
+      current.starting = false;
+      if (build !== current) return;  // rebuilt while loading: the new build starts its own
+      var alt = current.container.querySelector("[data-playground-alt]");
+      current.module = module;
+      current.scene = module.createScene({
+        host: host,
+        view: chosenView,
+        reducedMotion: reducedMotion(),
+        label: alt ? alt.textContent : "",
+        onPick: function (id) {
+          if (build === current && id) choosePart(current, id);
+        }
+      });
+      status(current.container, "none");
+      if (!pictures) {
+        var ids = [];
+        each(current.container, "[data-playground-part]", function (tile) {
+          ids.push(tile.getAttribute("data-id"));
+        });
+        try {
+          pictures = module.makePictures(ids, PICTURE_SIZE);
+        } catch (error) {
+          if (global.console) global.console.error(error);   // the names stay
+        }
+      }
+      showPictures(current.container);
+      current.scene.setTable(table);
+      showChosen(current);
+      schedule();
+    }).catch(function (error) {
+      current.starting = false;
+      if (build === current) status(current.container, "failed");
+      if (global.console) global.console.error(error);
+    });
+  }
+
+  // The board is pinned below the site's header as the page scrolls: the
+  // header's height (two or three rows, by language and width) is handed to
+  // css/playground.css as --playground-top.
+  function pinBelowHeader(container) {
+    var header = document.getElementById("site-header");
+    var height = header ? header.getBoundingClientRect().height : 0;
+    var sticky = header && global.getComputedStyle && global.getComputedStyle(header).position === "sticky";
+    container.style.setProperty("--playground-top", (sticky ? height : 0) + "px");
+  }
+
+  function onResize() {
+    if (build) pinBelowHeader(build.container);
+  }
+  global.addEventListener("resize", onResize);
+
+  function teardown() {
+    if (!build) return;
+    if (build.scene) build.scene.destroy();
+    build.container.removeEventListener("click", build.onClick);
+    build.container.removeEventListener("input", build.onInput);
+    build.container.removeEventListener("change", build.onInput);
+    build = null;
+  }
+
+  global.addEventListener("section:ready", function (event) {
+    if (!event.detail || event.detail.route !== ROUTE) return;
+    teardown();
+    if (!setupId) loadSetup(null);    // the first setup, the first time
+    var current = { container: event.detail.container, data: event.detail.data, scene: null, module: null, starting: false };
+    current.onClick = function (click) {
+      var setup = closest(click.target, "[data-playground-setup]");
+      if (setup) {
+        chooseSetup(current, setup.getAttribute("data-id"));
+        return;
+      }
+      var tile = closest(click.target, "[data-playground-part]");
+      if (tile) {
+        chooseKind(current, tile.getAttribute("data-id"));
+        return;
+      }
+      if (closest(click.target, "[data-playground-inspect-close]")) {
+        chosen = null;
+        showChosen(current);
+        return;
+      }
+      if (!closest(click.target, "[data-playground-eye]")) return;
+      chosenView = chosenView === "top" ? "angled" : "top";
+      markButtons(current.container);
+      if (current.scene) current.scene.setView(chosenView);
+    };
+    current.onInput = function (change) {
+      if (change.target && change.target.getAttribute && change.target.hasAttribute("data-playground-setting")) {
+        changeSetting(current, change.target);
+      }
+    };
+    current.container.addEventListener("click", current.onClick);
+    current.container.addEventListener("input", current.onInput);
+    current.container.addEventListener("change", current.onInput);
+    build = current;
+    markButtons(current.container);
+    showPictures(current.container);
+    showSetups(current);
+    showChosen(current);
+    if (shown) {
+      pinBelowHeader(current.container);
+      startScene(current);
+    }   // a language switch while the page is on screen
+  });
+
+  global.addEventListener("view:shown", function (event) {
+    if (!event.detail) return;
+    shown = event.detail.route === ROUTE;
+    if (shown && build) {
+      pinBelowHeader(build.container);
+      startScene(build);
+    }
+  });
+})(this);

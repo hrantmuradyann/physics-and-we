@@ -1,0 +1,542 @@
+/* ============================================================================
+   trace.js — follows the light from every source through the parts.
+
+   PART OF THE OPTICS PLAYGROUND'S ENGINE (stage P4; docs/playground-physics.md
+   §1, §3, §7). One call traces a whole table:
+
+     OpticsEngine.trace.run({
+       parts: [{ id: "laser", kind: "hene", x: 0, y: 0, angle: 0 },
+               { id: "card", kind: "screen", x: 0.5, y: 0, angle: 0 }],
+       bounds: { xMin: -0.6, xMax: 0.6, yMin: -0.45, yMax: 0.45 }
+     })
+     → { segments, hits, flags }
+
+   The table frame: x along the table, y across it (m), seen from above;
+   a part's angle (rad) turns its own u axis (parts.js) from x towards y.
+
+   Each SEGMENT is one straight piece of light, from start to end:
+     { source (the part's id), sample (the lamp's wavelength number, 0 for
+       a laser), lam, start, end, dir, length, medium ("air" or a glass), n,
+       power (W), qStart and qEnd { h, v } (the reduced beam parameters,
+       gauss.js), m2 { h, v }, factor { h, v } (the amplitude factors so far,
+       with the Gouy phase), jones (the path's Jones matrix so far), opl and
+       group (the phase and group paths so far, m), parent (the segment it
+       came from, −1 for a source), depth, aperture (the last hard aperture
+       it passed, or null), finish { kind, partId } }
+   finish.kind: "optic" (the light goes on as new segments), "stopped" (on
+   metal: a mount, a housing), "into-laser" (back into a laser's output),
+   "detected" (a screen, meter or camera), "absorbed" (the beam block),
+   "leaves" (off the table's bounds).
+
+   Each HIT is light arriving on a detector or the block, as it arrives:
+     { partId, detector, segment, point, offset (from the face's middle, m,
+       along the face), along (the face's direction, a unit vector),
+       cosIncidence, lam, source, sourceKind, sample, J0, power, qh, qv, m2,
+       factor, jones, opl, group, dir, aperture, abcd }
+   abcd { h, v }: the matrices from the last aperture to here (identity
+   without one), for the diffraction of stage P5. aperture: { partId, hole,
+   offset, centre (the hole's centre across the beam, along h), share,
+   radius, width, length, qh, qv, wh, wv, fh, fv (the beam as it arrived) }.
+
+   Limits (doc §7): at most 64 interactions on one path (flags.limited),
+   2000 segments in all (flags.truncated); light below 10⁻⁶ of its
+   source's power is not followed. flags.leavesTable and flags.intoLaser
+   (the ids of the lasers hit) are for the page's safety note.
+
+   What is simple on purpose:
+   - Thin parts (polarizer, wave plates, filter, apertures, detectors) are
+     planes; a beam passes them where its central ray crosses.
+   - An optic passes its whole beam if the central ray is inside its clear
+     aperture, and stops it on the mount if not; only the iris, slit and
+     pinhole clip a beam (1 − e^(−2a²/w²) and the like), after which it goes
+     on as the fitted Gaussian of doc §9, 1/w² + 1/w_fit².
+   - A grating's orders carry their efficiency but not the phase of the
+     grooves; a ghost is reflected off a flat face.
+
+   Tests: tests/playground/trace.test.js
+   ========================================================================== */
+(function (root) {
+  "use strict";
+
+  var O = root.OpticsEngine = root.OpticsEngine || {};
+  var C = O.complex;
+  var G = O.gauss;
+  var P = O.polar;
+  var S = O.surfaces;
+  var check = root.LaserEngine.check;
+
+  var MAX_DEPTH = 64;
+  var MAX_SEGMENTS = 2000;
+  var MIN_SHARE = 1e-6;
+  var NEAR_GRAZING = Math.PI / 2 - 1e-6;
+  var IDENTITY = [[1, 0], [0, 1]];
+
+  // ----- Small helpers -----
+
+  function dot(a, b) { return a.x * b.x + a.y * b.y; }
+  function minus(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
+
+  // A beam parameter with a new radius and the same wavefront (in air).
+  function narrowed(q, lam, m2, w) {
+    var seen = G.describe({ q: q, lam: lam, m2: m2, n: 1 });
+    var inverse = C.of(seen.curvature, m2 * lam / (Math.PI * w * w));
+    return C.div(C.of(1), inverse);
+  }
+
+  function clamp(angle) {
+    return Math.min(angle, NEAR_GRAZING);
+  }
+
+  // ----- The table -----
+
+  function readParts(where, parts) {
+    if (!Array.isArray(parts)) check.fail(where, "parts must be an array, got " + check.describe(parts) + ".");
+    var seen = {};
+    return parts.map(function (part, i) {
+      var label = where + " (parts[" + i + "])";
+      check.params(label, part, ["id", "kind", "x", "y", "angle", "settings"]);
+      if (typeof part.id !== "string" || !part.id) check.fail(label, "id must be a non-empty string.");
+      if (seen[part.id]) check.fail(label, "the id " + check.describe(part.id) + " is used twice.");
+      seen[part.id] = true;
+      var built = O.parts.build(part.settings === undefined
+        ? { kind: part.kind }
+        : { kind: part.kind, settings: part.settings });
+      var angle = check.finite(label, "angle", part.angle);
+      return {
+        id: part.id,
+        kind: part.kind,
+        built: built,
+        x: check.finite(label, "x", part.x),
+        y: check.finite(label, "y", part.y),
+        c: Math.cos(angle),
+        s: Math.sin(angle)
+      };
+    });
+  }
+
+  function toWorld(place, p) {
+    return { x: place.x + p.u * place.c - p.w * place.s, y: place.y + p.u * place.s + p.w * place.c };
+  }
+
+  function turnToWorld(place, v) {
+    return { x: v.u * place.c - v.w * place.s, y: v.u * place.s + v.w * place.c };
+  }
+
+  // Every face of every part, in the table's frame.
+  function placeFaces(placed) {
+    var faces = [];
+    placed.forEach(function (place) {
+      var axis = { x: place.c, y: place.s };
+      var across = { x: -place.s, y: place.c };
+      place.built.faces.forEach(function (face) {
+        var world = Object.assign({}, face, { part: place, axis: axis, across: across });
+        if (face.shape === "arc") {
+          world.centre = toWorld(place, face.centre);
+          var vertex = toWorld(place, face.vertex);
+          world.vertexDir = { x: (vertex.x - world.centre.x) / face.radius, y: (vertex.y - world.centre.y) / face.radius };
+        } else {
+          world.a = toWorld(place, face.a);
+          world.b = toWorld(place, face.b);
+          world.normal = turnToWorld(place, face.normal);
+          world.mid = { x: (world.a.x + world.b.x) / 2, y: (world.a.y + world.b.y) / 2 };
+          var length = Math.hypot(world.b.x - world.a.x, world.b.y - world.a.y);
+          world.along = { x: (world.b.x - world.a.x) / length, y: (world.b.y - world.a.y) / length };
+        }
+        faces.push(world);
+      });
+    });
+    return faces;
+  }
+
+  // The nearest face the ray origin + s·dir meets: { face, distance, point }.
+  function nearest(faces, origin, dir) {
+    var best = null;
+    faces.forEach(function (face) {
+      var found = null;
+      if (face.shape === "arc") {
+        var hits = S.hitCircle(origin, dir, face.centre, face.radius);
+        for (var i = 0; i < hits.length; i++) {
+          var h = hits[i];
+          var fromCentre = minus(h.point, face.centre);
+          var w = dot(minus(h.point, { x: face.part.x, y: face.part.y }), face.across);
+          if (dot(fromCentre, face.vertexDir) > 0 && Math.abs(w) <= face.half) {
+            found = h;
+            break;
+          }
+        }
+      } else {
+        found = S.hitSegment(origin, dir, face.a, face.b);
+      }
+      if (found && (!best || found.distance < best.distance)) {
+        best = { face: face, distance: found.distance, point: found.point };
+      }
+    });
+    return best;
+  }
+
+  // How far the ray goes before it leaves the bounds.
+  function toEdge(bounds, origin, dir) {
+    var far = Infinity;
+    if (dir.x > 0) far = Math.min(far, (bounds.xMax - origin.x) / dir.x);
+    if (dir.x < 0) far = Math.min(far, (bounds.xMin - origin.x) / dir.x);
+    if (dir.y > 0) far = Math.min(far, (bounds.yMax - origin.y) / dir.y);
+    if (dir.y < 0) far = Math.min(far, (bounds.yMin - origin.y) / dir.y);
+    return Math.max(0, far);
+  }
+
+  function readBounds(where, bounds) {
+    check.params(where + " (bounds)", bounds, ["xMin", "xMax", "yMin", "yMax"]);
+    ["xMin", "xMax", "yMin", "yMax"].forEach(function (key) { check.finite(where, key, bounds[key]); });
+    if (bounds.xMin >= bounds.xMax || bounds.yMin >= bounds.yMax) check.fail(where, "bounds must have min < max.");
+    return bounds;
+  }
+
+  // ----- The run -----
+
+  function run(params) {
+    var where = "OpticsEngine.trace.run";
+    check.params(where, params, ["parts", "bounds"]);
+    var placed = readParts(where, params.parts);
+    var bounds = readBounds(where, params.bounds);
+    var faces = placeFaces(placed);
+
+    var indexCache = {};
+    function index(medium, lam) {
+      if (medium === "air") return { n: 1, ng: 1 };
+      var key = medium + ":" + lam;
+      if (!indexCache[key]) {
+        indexCache[key] = {
+          n: O.glass.index({ glass: medium, lam: lam }),
+          ng: O.glass.groupIndex({ glass: medium, lam: lam })
+        };
+      }
+      return indexCache[key];
+    }
+
+    var segments = [];
+    var hits = [];
+    var flags = { leavesTable: false, intoLaser: [], truncated: false, limited: false };
+    var queue = [];
+
+    // The beams every source sends out.
+    placed.forEach(function (place) {
+      var emitter = place.built.emitter;
+      if (!emitter) return;
+      var beams = O.sources.beamsOf(place.kind);
+      var total = 0;
+      beams.forEach(function (b) { total += b.power; });
+      beams.forEach(function (b, sample) {
+        queue.push({
+          source: place.id, sourceKind: place.kind, sample: sample, lam: b.lam, J0: b.J, sourcePower: total,
+          origin: toWorld(place, emitter), dir: { x: place.c, y: place.s }, medium: "air",
+          qh: G.fromWaist({ w0: b.w0h, lam: b.lam, m2: b.m2h, distance: 0 }),
+          qv: G.fromWaist({ w0: b.w0v, lam: b.lam, m2: b.m2v, distance: 0 }),
+          m2h: b.m2h, m2v: b.m2v,
+          fh: C.of(1), fv: C.of(1),
+          jones: C.identity(), opl: 0, group: 0,
+          depth: 0, parent: -1, aperture: null, abcd: null
+        });
+      });
+    });
+
+    while (queue.length) {
+      if (segments.length >= MAX_SEGMENTS) {
+        flags.truncated = true;
+        break;
+      }
+      var beam = queue.shift();
+      var hit = nearest(faces, beam.origin, beam.dir);
+      var length = hit ? hit.distance : toEdge(bounds, beam.origin, beam.dir);
+      var medium = index(beam.medium, beam.lam);
+      var space = G.space({ length: length, n: medium.n });
+      var stepH = G.propagate(beam.qh, space);
+      var stepV = G.propagate(beam.qv, space);
+      var end = hit ? hit.point : { x: beam.origin.x + length * beam.dir.x, y: beam.origin.y + length * beam.dir.y };
+      var record = {
+        source: beam.source, sample: beam.sample, lam: beam.lam,
+        start: beam.origin, end: end, dir: beam.dir, length: length,
+        medium: beam.medium, n: medium.n,
+        power: P.power(P.transform(beam.jones, beam.J0)),
+        qStart: { h: beam.qh, v: beam.qv }, qEnd: { h: stepH.q, v: stepV.q },
+        m2: { h: beam.m2h, v: beam.m2v },
+        factor: { h: beam.fh, v: beam.fv },
+        jones: beam.jones, opl: beam.opl, group: beam.group,
+        parent: beam.parent, depth: beam.depth, aperture: beam.aperture,
+        finish: { kind: "leaves", partId: null }
+      };
+      var index_ = segments.length;
+      segments.push(record);
+      if (!hit) {
+        flags.leavesTable = true;
+        continue;
+      }
+      // The light as it arrives on the face.
+      var arrived = Object.assign({}, beam, {
+        origin: hit.point,
+        qh: stepH.q, qv: stepV.q,
+        fh: C.mul(beam.fh, stepH.factor), fv: C.mul(beam.fv, stepV.factor),
+        opl: beam.opl + medium.n * length,
+        group: beam.group + medium.ng * length,
+        abcd: beam.abcd ? { h: G.multiply(space, beam.abcd.h), v: G.multiply(space, beam.abcd.v) } : null,
+        parent: index_
+      });
+      record.finish = { kind: "optic", partId: hit.face.part.id };
+      var children = interact(arrived, hit, record, hits, flags, index);
+      children.forEach(function (child) {
+        child.depth = beam.depth + 1;
+        if (child.depth > MAX_DEPTH) {
+          flags.limited = true;
+          return;
+        }
+        var power = P.power(P.transform(child.jones, child.J0));
+        if (power < MIN_SHARE * child.sourcePower) return;
+        queue.push(child);
+      });
+      if (!children.length && record.finish.kind === "optic") record.finish.kind = "stopped";
+    }
+
+    return { segments: segments, hits: hits, flags: flags };
+  }
+
+  // ----- What each face does -----
+
+  // A new beam from the arrived one: a new direction, medium, beam
+  // parameters (through the face's matrices) and Jones matrix.
+  function onward(arrived, change) {
+    var child = Object.assign({}, arrived, change);
+    if (change.matrices) {
+      var h = G.propagate(arrived.qh, change.matrices.h);
+      var v = G.propagate(arrived.qv, change.matrices.v);
+      child.qh = h.q;
+      child.qv = v.q;
+      child.fh = C.mul(arrived.fh, h.factor);
+      child.fv = C.mul(arrived.fv, v.factor);
+      if (arrived.abcd) {
+        child.abcd = { h: G.multiply(change.matrices.h, arrived.abcd.h), v: G.multiply(change.matrices.v, arrived.abcd.v) };
+      }
+    }
+    if (change.through) child.jones = C.matMul(change.through, arrived.jones);
+    delete child.matrices;
+    delete child.through;
+    return child;
+  }
+
+  function scalar(k) {
+    return C.diag(C.of(k), C.of(k));
+  }
+
+  function interact(arrived, hit, record, hits, flags, index) {
+    var face = hit.face;
+    var dir = arrived.dir;
+    var lam = arrived.lam;
+    var id = face.part.id;
+
+    function finish(kind) {
+      record.finish = { kind: kind, partId: id };
+      return [];
+    }
+
+    function along() {
+      return dot(minus(hit.point, face.mid), face.along);
+    }
+
+    // The part's axis angle as this beam sees it: θ going along +u, 180° − θ
+    // coming from behind (h turns round with the beam; doc §0, G3).
+    function seen(theta) {
+      return dot(dir, face.axis) >= 0 ? theta : Math.PI - theta;
+    }
+
+    switch (face.type) {
+      case "stop":
+        if (face.laserFront && dot(dir, face.normal) < 0) {
+          if (flags.intoLaser.indexOf(id) === -1) flags.intoLaser.push(id);
+          return finish("into-laser");
+        }
+        return finish("stopped");
+
+      case "detector":
+      case "absorb": {
+        var normal = face.normal;
+        hits.push({
+          partId: id, detector: face.detector, segment: arrived.parent, point: hit.point,
+          offset: along(), along: face.along, cosIncidence: Math.abs(dot(dir, normal)),
+          lam: lam, source: arrived.source, sourceKind: arrived.sourceKind, sample: arrived.sample, J0: arrived.J0,
+          power: P.power(P.transform(arrived.jones, arrived.J0)),
+          qh: arrived.qh, qv: arrived.qv, m2: { h: arrived.m2h, v: arrived.m2v },
+          factor: { h: arrived.fh, v: arrived.fv }, jones: arrived.jones,
+          opl: arrived.opl, group: arrived.group, dir: dir,
+          aperture: arrived.aperture, abcd: arrived.abcd || { h: IDENTITY, v: IDENTITY }
+        });
+        return finish(face.type === "absorb" ? "absorbed" : "detected");
+      }
+
+      case "mirror":
+        if (dot(dir, face.normal) >= 0) return finish("stopped");     // its back: the mount
+        return [onward(arrived, { dir: S.reflect(dir, face.normal), through: P.mirror(face.refl) })];
+
+      case "polarizer": {
+        var pz = O.parts.polarizerAt(lam);
+        return [onward(arrived, { through: P.polarizer({ theta: seen(face.theta), tPass: pz.tPass, tBlock: pz.tBlock }) })];
+      }
+
+      case "waveplate":
+        return [onward(arrived, {
+          through: P.wavePlate({
+            theta: seen(face.theta),
+            retard: P.retardance({ lam: lam, design: face.design, kind: face.kind })
+          })
+        })];
+
+      case "filter": {
+        var front = Math.acos(Math.min(1, Math.abs(dot(dir, face.normal))));
+        var ghost = S.fresnel({ n1: 1, n2: index(face.glass, lam).n, theta: front });
+        return [
+          onward(arrived, { through: scalar(Math.sqrt(face.trans)) }),
+          onward(arrived, { dir: S.reflect(dir, face.normal), through: C.diag(ghost.rh, ghost.rv) })
+        ];
+      }
+
+      case "aperture":
+        return aperture(arrived, face, along(), finish);
+
+      case "grating":
+        return grating(arrived, hit, face, index);
+
+      default:
+        return refractive(arrived, hit, face, index);
+    }
+  }
+
+  // An iris, slit or pinhole: the share of the beam through it, and the
+  // beam that goes on (doc §9).
+  function aperture(arrived, face, offset, finish) {
+    var lam = arrived.lam;
+    var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
+    var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
+    var share;
+    var fitH;
+    var fitV;
+    if (face.hole === "slit") {
+      if (Math.abs(offset) > face.width / 2) return finish("stopped");
+      share = G.shareInSlit(face.width / 2, offset, wh) * G.shareInSlit(face.length / 2, 0, wv);
+      fitH = 0.505 * face.width;
+      fitV = 0.505 * face.length;
+    } else {
+      if (Math.abs(offset) > face.radius) return finish("stopped");
+      share = G.shareInHole(face.radius, offset, wh, wv);
+      fitH = 0.892 * face.radius;
+      fitV = fitH;
+    }
+    var newH = 1 / Math.sqrt(1 / (wh * wh) + 1 / (fitH * fitH));
+    var newV = 1 / Math.sqrt(1 / (wv * wv) + 1 / (fitV * fitV));
+    var child = onward(arrived, { through: scalar(Math.sqrt(share)) });
+    // The lamp's light (M² > 1) keeps its spread of angles through a hole:
+    // the hole cuts its width, not its divergence, so its M² falls with
+    // the width (a laser's M² stays 1, and the narrow beam spreads more).
+    child.m2h = Math.max(1, arrived.m2h * newH / wh);
+    child.m2v = Math.max(1, arrived.m2v * newV / wv);
+    child.qh = narrowed(arrived.qh, lam, child.m2h, newH);
+    child.qv = narrowed(arrived.qv, lam, child.m2v, newV);
+    child.aperture = {
+      partId: face.part.id, hole: face.hole, offset: offset, share: share,
+      radius: face.hole === "round" ? face.radius : null,
+      width: face.hole === "slit" ? face.width : null,
+      length: face.hole === "slit" ? face.length : null,
+      qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv,
+      // where the hole's centre is across the beam (along h), and the
+      // amplitude factors so far, for the diffraction (detect.js)
+      centre: -offset * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1),
+      fh: arrived.fh, fv: arrived.fv
+    };
+    child.abcd = { h: IDENTITY, v: IDENTITY };
+    return [child];
+  }
+
+  // Glass: refraction (coated, bare or a splitter's coating), the ghost
+  // or the split-off beam, and total internal reflection.
+  function refractive(arrived, hit, face, index) {
+    var dir = arrived.dir;
+    var lam = arrived.lam;
+    var normal;
+    var curvature = 0;
+    if (face.shape === "arc") {
+      var radial = minus(hit.point, face.centre);
+      normal = { x: face.outward * radial.x / face.radius, y: face.outward * radial.y / face.radius };
+      curvature = (dot(minus(face.centre, hit.point), dir) > 0 ? 1 : -1) / face.radius;
+    } else {
+      normal = face.normal;
+    }
+    var entering = dot(dir, normal) < 0;
+    var from = entering ? face.outside : face.inside;
+    var to = entering ? face.inside : face.outside;
+    var n1 = index(from, lam).n;
+    var n2 = index(to, lam).n;
+    var bent = S.refract(dir, normal, n1, n2);
+    var theta = clamp(bent.theta);
+    var fresnel = S.fresnel({ n1: n1, n2: n2, theta: theta });
+    var children = [];
+
+    if (!bent.tir) {
+      var through = null;
+      if (face.type === "bare" && !face.noLoss) through = C.diag(fresnel.th, fresnel.tv);
+      if (face.type === "split") {
+        through = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV }).transmit;
+      }
+      children.push(onward(arrived, {
+        dir: bent.dir,
+        medium: to,
+        matrices: G.surface({ n1: n1, n2: n2, curvature: curvature, theta: theta, thetaOut: clamp(bent.thetaOut) }),
+        through: through
+      }));
+    }
+
+    var back = null;
+    if (bent.tir || face.type === "bare") back = C.diag(fresnel.rh, fresnel.rv);
+    else if (face.type === "split") {
+      back = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV }).reflect;
+    }
+    if (back) children.push(onward(arrived, { dir: S.reflect(dir, normal), medium: from, through: back }));
+    return children;
+  }
+
+  // The grooved face of the transmission grating: one beam per order m
+  // that can leave, n2 sin θ_m = n1 sin θ + mλ/d along the face (doc §4).
+  function grating(arrived, hit, face, index) {
+    var dir = arrived.dir;
+    var lam = arrived.lam;
+    var normal = face.normal;
+    var entering = dot(dir, normal) < 0;
+    var from = entering ? face.outside : face.inside;
+    var to = entering ? face.inside : face.outside;
+    var n1 = index(from, lam).n;
+    var n2 = index(to, lam).n;
+    var onwardNormal = entering ? { x: -normal.x, y: -normal.y } : normal;
+    var tangent = { x: -normal.y, y: normal.x };
+    var sinIn = dot(dir, tangent);
+    var theta = clamp(Math.acos(Math.min(1, Math.abs(dot(dir, normal)))));
+    var children = [];
+    for (var m = -4; m <= 4; m++) {
+      var sinOut = (n1 * sinIn + m * lam / face.period) / n2;
+      if (Math.abs(sinOut) >= 1) continue;
+      var efficiency = O.parts.gratingEfficiency(lam, m);
+      if (efficiency < 1e-4) continue;
+      var cosOut = Math.sqrt(1 - sinOut * sinOut);
+      var child = onward(arrived, {
+        dir: { x: cosOut * onwardNormal.x + sinOut * tangent.x, y: cosOut * onwardNormal.y + sinOut * tangent.y },
+        medium: to,
+        matrices: G.anamorphic({ theta: theta, thetaOut: clamp(Math.asin(Math.abs(sinOut))) }),
+        through: scalar(Math.sqrt(efficiency))
+      });
+      child.order = m;
+      children.push(child);
+    }
+    return children;
+  }
+
+  O.trace = Object.freeze({
+    MAX_DEPTH: MAX_DEPTH,
+    MAX_SEGMENTS: MAX_SEGMENTS,
+    MIN_SHARE: MIN_SHARE,
+    run: run
+  });
+})(this);

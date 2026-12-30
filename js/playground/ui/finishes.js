@@ -1,0 +1,46 @@
+// The playground's physical finishes: the colours of real metal, paint and
+// glass, so they are written out here, in this one file (the one exception to
+// "never hard-code a colour" for js/playground/, like js/laser/ui/materials.js
+// for the laser). Everything else on the page takes the site's CSS variables.
+//
+// An ES module: js/playground/ui/scene.js and light.js import it. The
+// light's own colours come from its wavelength (LaserUI.materials.beam).
+
+export const FINISHES = Object.freeze({
+  steel: "#8f959c",          // the table's satin stainless top, a mid grey as in a real lab
+  steelStreakLight: "#b9bec4",
+  steelStreakDark: "#62686f",
+  holeDark: "#1b1d20",       // inside an M6 hole
+  holeRim: "#8d9399",        // the hole's countersunk rim
+  tableSide: "#1c1e21",      // the table's black painted sides
+  floor: "#3a3d42",
+  room: "#2a2d32",           // the dim lab around the table
+
+  // The parts (js/playground/ui/models.js)
+  anodized: "#1e1f22",       // black anodized aluminium
+  anodizedEdge: "#2c2e32",   // a machined edge or a second anodized piece
+  blackOxide: "#141416",     // cap screws, set screws
+  rubber: "#111113",         // cables
+  postSteel: "#c9ced3",      // stainless posts
+  silver: "#c4c7cb",         // micrometers, bezels
+  brass: "#b08d57",          // adjuster tips
+  laserBody: "#d8d9d4",      // a laser head's painted tube
+  lampBody: "#3a3f47",       // the lamp's housing
+  mirrorCoat: "#e6e8ea",     // protected silver
+  halfMirrorCoat: "#c9b7a0", // a 50:50 coating, faintly gold
+  glass: "#e8f2f4",          // clear glass, faintly green at its edges
+  polarizerGlass: "#4d4660", // a sheet polarizer, grey-violet
+  ndGlass: "#3d3f42",        // absorptive grey glass
+  quartz: "#eef4f8",
+  pbsCoat: "#a9c7d8",        // a polarizing cube's coated diagonal
+  grating: "#b9b6d6",        // a grating's faint rainbow sheen
+  foil: "#6f7378",           // the slit's blackened steel foil
+  card: "#f2f1ec",           // the viewing screen's white card
+  display: "#0e2a1e",        // the meter's dark display
+  displayText: "#9df2c0",    // its glowing digits
+  cameraDark: "#000000",     // an unlit camera pixel
+  sensor: "#3a3550",         // a sensor's face
+  aperture: "#050506",       // a dark opening
+  engraving: "#e8e8e8",      // white engraved scales
+  selection: "#d40000"       // the ring round the part chosen (the site's red)
+});

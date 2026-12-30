@@ -1,0 +1,132 @@
+# Optics playground: the plan
+
+The second lab: a realistic optical table where visitors build setups from real-looking parts. Physics: `docs/playground-physics.md`.
+
+## Decisions (owner, 2026-12-30)
+
+- 3D with three.js, vendored in `vendor/three/` (like KaTeX: no npm, no build step, a README with version and sha256), downloaded only when the playground first comes on screen.
+- One big view with a Top / Angled switch; the camera glides between them.
+- Looks first: page and table, then every part's model; then the physics engine; then light on the table.
+- Branch `feature/playground`. One commit per stage; never push without asking.
+- **Placing, dragging, turning and deleting parts is left out** until the owner asks for its own plan. Until then visitors load ready setups and change settings.
+
+Decided by me: name "Optics playground", hidden route `?view=playground`, reached from a second banner on the Labs page; a stainless optical table top 1200 × 900 mm with M6 holes on a 25 mm grid; beam height 100 mm; parts look like Thorlabs hardware, but no logo or brand name on the site.
+
+## The parts (19)
+
+Sources: HeNe 632.8 nm, green 532 nm, violet 405 nm, white lamp. Mirrors and splitters: mirror, mirror on a translation stage, plate splitter, cube splitter, polarizing cube. Polarization: polarizer, λ/2, λ/4. Lenses and apertures: lens (f from the catalogue list), iris, slit / pinhole, ND filter. Colour: prism, grating. Detectors: screen, power meter, camera, beam block. Each optic comes on its post, post holder and base. Numbers: physics doc §11.
+
+## Page layout
+
+```
+┌ page head: eyebrow · "Optics playground" · one-line lead ─────────────┐
+├──────────────┬─────────────────────────────────────┬──────────────────┤
+│ PARTS        │        [ Top | Angled ]             │ SELECTED PART    │
+│ by group     │        the table (three.js)         │ name, what it    │
+│              │                                     │ does, settings,  │
+│              │                                     │ readouts         │
+├──────────────┴─────────────────────────────────────┴──────────────────┤
+│ READY SETUPS: Malus's law · λ/2 + PBS · Beam expander · Michelson ·   │
+│ Prism spectrum · Grating orders · Single slit · Pinhole filter        │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+Three columns from 1100 px; below that the inspector drops under the view; under 640 px the parts are a sideways strip under the view. Words in `data/playground.json` (hy, en; the Armenian drafted and marked for the owner).
+
+## Files
+
+```
+sections/playground.html, data/playground.json, css/playground.css
+data/site.json                       + hidden route "playground"
+sections/labs.html, data/labs.json   + a second banner; images/playground-banner.svg
+vendor/three/                        three.module.min.js (+ three.core.min.js), OrbitControls, RoomEnvironment, LICENSE, README
+js/playground/engine/                physics, global OpticsEngine, the laser engine's rules (plain scripts, SI, frozen, no DOM/clock/random)
+  complex.js glass.js gauss.js polar.js surfaces.js sources.js parts.js trace.js detect.js
+js/playground/ui/                    drawing (three), no physics
+  finishes.js (physical colours: the one colour-literal exception) models.js scene.js beams.js inspector.js
+js/playground/page.js                section:ready / view:shown for "playground"; loads three once; builds, tears down
+tests/playground/*.test.js           Node runner, reusing tests/laser/helpers.js; tests/playground/mutations.js
+```
+
+Reused: `LaserEngine.check`, `constants`, `units`; `LaserUI.materials.beam` and `readable`; `LaserUI.format`; `Content.bind`; the router's `view:shown`; the mutation checker.
+
+Gotchas: WebGL contexts are limited (about 16 a page), so every rebuild disposes the renderer and calls `forceContextLoss()`; frames are drawn on demand only, with `data-running` as on the laser page.
+
+## Recipe
+
+Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first, mutation check, review, docs, one commit), with this file for the scope cards and `feature/playground` for the commit.
+
+## Traps written down in P0
+
+| # | Trap | Rule |
+|---|---|---|
+| G1 | Siegman's q uses e^(+iωt): the sign of Im(1/q) flips | Use the physics doc's e^(−iωt) form everywhere |
+| G2 | Books differ on the sign of r_p | r_h = Hecht's r_∥ with h = ẑ × k̂; test the normal and grazing limits |
+| G3 | A part passed from its back | its axis is seen at 180° − θ; test the λ/4 isolator |
+| G4 | "Left" and "right" circular differ between books | name the turning sense only |
+| G5 | Fresnel t on a power-normalised beam | use √(n′cos θ′/(n cos θ))·t |
+| G6 | Reflection as A = D = −1 | keep A = D = +1 (a false ±i otherwise) |
+| G7 | The first plan said the cube needs a compensator | the plate does; the cube is balanced |
+| G8 | λ/2 + PBS with vertical input | transmitted is sin²2θ, not cos²2θ |
+| G9 | λf/πw = 49.7 µm is a far-field estimate | exact 49.36 µm at 98.51 mm |
+| G10 | Grating K and the entrance ghost | count the face's Fresnel loss once |
+| G11 | Diode modules' divergence, polarization, linewidth not found | marked as assumptions |
+
+## Stages
+
+| Stage | What | What the owner sees |
+|---|---|---|
+| **P0** ✅ | this file and the physics doc | the physics, to read |
+| **P1** ✅ | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
+| P2 ✅ | `finishes.js`, `models.js`: all 22 parts (the 19 rows, the detectors four) in a showroom on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
+| P3 ✅ | engine core: complex, glass, gauss, polar, surfaces | tests only |
+| P4 ✅ | tracer and every part's optics | tests only |
+| P5 ✅ | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
+| P6 ✅ | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
+| later | placing parts (its own plan) | |
+
+## Status
+
+P0–P6 done (2026-12-30). Next: the owner's review of P6; then placing parts, in a plan of its own.
+
+P6 notes:
+- `engine/setups.js`: the eight ready setups and "Every part" (the P2 showroom, the sources off), each part on a hole of the 25 mm grid, `chosen` the part whose card opens; `tests/playground/setups.test.js` traces each one and checks what it is for (Malus, the λ/2's share between the cube's two meters, ×4, the Michelson's rings and one fringe per λ/2 of travel, the 31 colours in order on the screen, the grating's ±24 mm, the slit's 6.3 mm, the pinhole's 86 %). Its ids are those of `setups.items` in data/playground.json.
+- The engine is now in index.html (after js/laser/engine/check.js, in ENGINE_FILES' order, before page.js; site.test.js checks it).
+- `ui/light.js`: the beams are tubes at their true 1/e² width, never thinner than about a pixel (widened in the vertex shader by the camera's distance), with a 3 px glow round thin ones; the lamp's wavelengths that run together are one white beam until a prism or a grating parts them; a beam's strength goes with its power over its width on a log scale (haze seen side-on), so wide weak ghosts do not show; a spot where light stops; light leaving the table fades out. Screens: the image as an eye sees it (adapting to the brightest place, 4 decades, log), on both faces of the card (as on a thin translucent screen). The camera: grey counts. The meter's console shows its reading.
+- `models.js`: the moving pieces (`updatePart`): the stage's carriage, a rotation mount's ring and optic (with an index mark), the lens's shape from its focal length and its side, the iris's leaves, the slit or the pinhole. `SCREEN_CARD` is the card's size, shared with the picture.
+- `page.js`: the table lives outside the build (a language switch keeps it); a change of a setting traces it again at most once a frame. The card: the part's settings (switch, angle, design, focal length from the catalogue, flip, iris, slit or pinhole, OD, the stage's micrometer and fine screw, the camera's exposure) and what reaches it (power, width, polarization in words; the meter's reading; the screen's or the camera's picture, with an overexposed note). A tile of a part the setup does not have says so. Notes on the board when over 1 % of the light leaves the table or goes back into a laser. The setups are buttons at the top of the parts' column, with a line on what to try. On a phone the card is a strip along the board's bottom.
+- The engine's one change: the lamp keeps its divergence through a hole (its M² falls with its width) and is not diffracted (physics doc §9).
+- The Armenian of the new words (setups' "try" lines, controls, readouts, notes) is a draft, for the owner to check.
+
+P5 notes:
+- `detect.js`: `image({ hits, grid })` (the irradiance on a detector's face, one layer per source and wavelength sample; the screen's picture in P6 is drawn from it), `meter({ hits })`, `camera({ hits, grid, exposure })`, `coherence({ kind, delay })`. `table.js` was dropped: `trace.run` and `detect` are what P6 calls.
+- The face's X runs along its `along` direction (now on every hit); the page mirrors the picture when it is seen from the other side.
+- Diffraction by the midpoint rule with a points budget, and the sharp shadow where the integral would cost too much (physics doc §9). The meter's interference terms are closed-form overlaps, so fringes finer than any grid cannot alias into its reading.
+- The trace now records what P5 needs: the source's kind and the face's direction on each hit, and the hole's centre and the amplitude factors on each aperture. The shares of a beam through a hole moved from trace.js to gauss.js (`shareInSlit`, `shareInHole`), for the meter too.
+- The camera's pixels count the real 3.45 µm pixel's light whatever the grid's spacing, so P6 can show a coarser picture with true exposure.
+
+P4 notes:
+- `sources.js`, `parts.js`, `trace.js`. A part is built in its own frame (u along its axis, w to its left, from its post), as faces with a type; the tracer turns them onto the table and follows every source's beams breadth-first. One table, one call: `trace.run({ parts, bounds })`.
+- Simple on purpose: thin parts (polarizer, wave plates, filter, apertures, detectors) are planes with no thickness, so they add no phase or group path and ignore their tilt; an optic passes its whole beam if the central ray is inside its clear aperture and stops it on the mount if not, so only the iris, slit and pinhole clip a beam; a grating's orders keep their efficiency, not the grooves' phase across the face; the plate splitter has no wedge, so its back face's ghost is not made (it is AR-coated anyway).
+- The wave plate's common delay (the P3 note) is left out with its thickness: thin parts add no path. A visible effect needs a plate in one arm of an interferometer only, and then it is a constant shift of the fringes.
+- An equilateral prism meets the beam head on at about −30° (the doc's minimum deviation at 62.8° on the first face); unturned, the light hits the second face past the critical angle.
+- After a hard aperture the beam goes on as the doc's fitted Gaussian; each hit carries the aperture and the ABCD matrices from it to the detector, for P5's diffraction.
+
+P3 notes:
+- `js/playground/engine/` = `complex.js`, `glass.js`, `gauss.js`, `polar.js`, `surfaces.js`: plain scripts adding to the global `OpticsEngine`, the laser engine's rules (tests/playground/engine-rules.test.js; the forbidden-words checker now lives in tests/laser/helpers.js for both). They use `LaserEngine.check` for the functions that take physical values; the arithmetic the tracer calls in its inner loop (complex numbers, `gauss.propagate`/`multiply`, `polar.transform`/`power`/`stokes`/`ellipse`, the hit and direction functions) does not check its inputs.
+- Not in index.html yet: nothing on the page uses the engine before P6, which adds the `<script>` lines (after js/laser/engine/check.js).
+- A surface's or mirror's shape is passed as its curvature c = 1/R_s (0 for flat), so a flat face needs no infinite radius.
+- A wave plate's matrix is diag(1, e^(iΓ)) turned to its axis; its common delay goes into the phase path with the glass (P4).
+- The doc's TIR phase difference was 39.48°; the closed formula and the engine give 39.47° (fixed in the doc).
+- No mutation check for the playground (the owner: educational, keep it simple); the tests check the doc's §12 values directly.
+
+P2 notes: the drawer shows a picture of each part with its name under it (the owner's wish); the beamsplitter cubes sit in cage cubes (the owner's photo); the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner. After the owner's review the inspector column went: the board is bigger, pinned as the page scrolls, and the chosen part's name and words are a card in its corner (P6 put the settings and readouts in that card).
+
+P1 notes:
+- three.js 0.188 ships no minified build: `three.module.js` + `three.core.js` are about 430 KB gzipped, downloaded only when the playground first comes on screen.
+- The site is English-only at the moment (`SUPPORTED_LANGS` in `js/main.js`), so the language-switch rebuild was checked by firing `lang:changed`: one canvas after three rebuilds.
+- P1b (the owner's review, 2026-12-30): the page head removed; the Top/Angled switch is now an eye button on the view; the table is 10 × 6 m and fades into the room, so it looks endless; the holes are drawn in the shader, sharp at any zoom; no shine or reflections (matte steel, even light). The hint fits the view shown.
+
+## Verification (UI stages)
+
+`node --test` passes. In the browser: opens from the Labs banner and a direct URL; both views and the glide work; works at 375 px; no console errors; scrolling away stops rendering; two language switches leave one renderer; three is downloaded once; the laser lab and the other labs still work.

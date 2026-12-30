@@ -1,0 +1,136 @@
+<!--
+  ══════════════════════════════════════════════════════════════════════════
+  THE OPTICS PLAYGROUND — layout only.                 ?view=playground
+
+  The words are NOT here. They are in  data/playground.json .
+
+  The table is drawn in 3D by js/playground/ (page.js loads three.js from
+  vendor/three the first time this page comes on screen). The plan and the
+  physics: docs/playground-plan.md, docs/playground-physics.md.
+
+  This page is not in the menu. A banner on the Labs page leads here.
+
+  No page head (the owner's choice, 2026-12-30): the table comes first.
+
+  THE BLOCKS (css/playground.css places them):
+    parts     the ready setups (each puts its parts on the table), then the
+              parts, by group
+    view      the table, pinned beside the parts as the page scrolls, with
+              the eye button that switches its view, the chosen part's card
+              (its settings and what reaches it) and the notes on the light
+  ══════════════════════════════════════════════════════════════════════════
+-->
+
+<div class="playground">
+
+<section class="band playground-band">
+  <div class="container container--playground">
+    <!-- The page's name, for screen readers and the browser's outline
+         only: the owner wanted no page head above the table. -->
+    <h1 class="playground-hidden" data-text="page.title"></h1>
+    <div class="playground-stage">
+
+      <!-- The parts, by group: a picture of each, made from its own 3D
+           model by js/playground/page.js once the 3D has loaded. Each tile
+           is a button (data-playground-part, its id from the JSON as
+           data-id): the picture with the part's name under it. -->
+      <aside class="playground-parts" aria-labelledby="playground-parts-title">
+        <!-- Ready setups: a button each (data-playground-setup, its id from
+             the JSON, the same as js/playground/engine/setups.js); the one
+             on the table is aria-pressed, and its "try" line is copied
+             under the buttons (data-playground-try). -->
+        <div class="playground-setups">
+          <h2 class="playground-box__title" data-text="setups.title"></h2>
+          <ul class="playground-setups__list" data-list="setups.items">
+            <template>
+              <li class="playground-setups__item">
+                <button class="playground-setup" type="button" data-playground-setup data-route-id="id" aria-pressed="false">
+                  <span data-text="name"></span>
+                  <span data-playground-setup-try data-text="try" hidden></span>
+                </button>
+              </li>
+            </template>
+          </ul>
+          <p class="playground-setups__try" data-playground-try aria-live="polite"></p>
+        </div>
+
+        <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
+        <div class="playground-parts__groups" data-list="parts.groups">
+          <template>
+            <div class="playground-parts__group">
+              <h3 class="playground-parts__group-title" data-text="title"></h3>
+              <ul class="playground-parts__list" data-list="items">
+                <template>
+                  <li class="playground-parts__item">
+                    <button class="playground-part" type="button" data-playground-part data-route-id="id">
+                      <img class="playground-part__picture" alt="" data-playground-picture hidden>
+                      <span class="playground-part__name" data-text="name"></span>
+                      <span data-playground-part-text data-text="text" hidden></span>
+                    </button>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+        </div>
+      </aside>
+
+      <div class="playground-view">
+        <!-- js/playground/page.js puts the 3D canvas into
+             data-playground-canvas. The eye button (data-playground-eye)
+             switches between the top view and the angled one; its two
+             names (data-playground-eye-name) are for screen readers, the
+             one for the view it goes to is shown. Keep these names. -->
+        <div class="playground-view__canvas" data-playground-canvas>
+          <p class="playground-view__status" data-playground-status="loading" data-text="view.loading"></p>
+          <p class="playground-view__status" data-playground-status="failed" data-text="view.failed" hidden></p>
+          <span class="playground-view__alt" data-playground-alt data-text="view.alt" hidden></span>
+          <button class="playground-eye" type="button" data-playground-eye>
+            <svg class="playground-eye__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M1.5 12 C4.5 6.5 8 4.5 12 4.5 C16 4.5 19.5 6.5 22.5 12 C19.5 17.5 16 19.5 12 19.5 C8 19.5 4.5 17.5 1.5 12 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="12" cy="12" r="1.8" fill="currentColor"/>
+            </svg>
+            <span class="playground-eye__name" data-playground-eye-name="top" data-text="view.toTop"></span>
+            <span class="playground-eye__name" data-playground-eye-name="angled" data-text="view.toAngled" hidden></span>
+          </button>
+          <!-- The part chosen, in the drawer or on the table: its name and
+               what it does, on a small card in the board's corner (page.js
+               copies them from the chosen tile; the × lets it go), then its
+               settings (data-playground-controls) and what reaches it
+               (data-playground-readouts, a screen's or the camera's
+               picture in data-playground-figure), all made by page.js. -->
+          <div class="playground-note" data-playground-inspect aria-live="polite" hidden>
+            <button class="playground-note__close" type="button" data-playground-inspect-close>
+              <span aria-hidden="true">×</span>
+              <span class="playground-hidden" data-text="inspector.close"></span>
+            </button>
+            <h2 class="playground-note__name" data-playground-inspect-name></h2>
+            <p class="playground-note__text" data-playground-inspect-text></p>
+            <p class="playground-note__absent" data-playground-inspect-absent data-text="notes.notOnTable" hidden></p>
+            <div class="playground-note__controls" data-playground-controls hidden></div>
+            <dl class="playground-note__readouts" data-playground-readouts aria-live="polite" hidden></dl>
+            <p class="playground-note__warning" data-playground-overexposed data-text="notes.overexposed" hidden></p>
+            <figure class="playground-note__figure" data-playground-figure hidden>
+              <canvas class="playground-note__picture" data-playground-figure-canvas></canvas>
+              <figcaption class="playground-note__caption" data-playground-figure-caption></figcaption>
+            </figure>
+          </div>
+          <!-- Under the table: notes on the light (page.js shows one while
+               more than 1 % of the light leaves the table or goes back into
+               a laser) and the hint for the view shown. -->
+          <div class="playground-view__foot">
+            <p class="playground-view__note" data-playground-board-note="leaves" data-text="notes.leaves" hidden></p>
+            <p class="playground-view__note" data-playground-board-note="intoLaser" data-text="notes.intoLaser" hidden></p>
+            <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
+            <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+</div><!-- /.playground -->

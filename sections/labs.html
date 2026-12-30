@@ -52,6 +52,21 @@
       </template>
     </div>
 
+    <!-- The optics playground: a second banner, to ?view=playground
+         (js/playground/page.js). Like the laser's, a list of one
+         ("playground" → "items" in the JSON). -->
+    <div data-list="playground.items">
+      <template>
+        <a class="card card--link lab-feature reveal" href="?view=playground" data-goto="playground">
+          <h3 class="lab-feature__title" data-text="title"></h3>
+          <img class="lab-feature__art" src="images/playground-banner.svg" alt="" aria-hidden="true">
+          <span class="card__arrow">
+            <span data-ui="openLab"></span>
+          </span>
+        </a>
+      </template>
+    </div>
+
     <div class="grid grid--cards" data-list="simulations.items">
       <template>
         <a class="card card--link reveal" href="?view=lab" data-goto="lab" data-route-id="slug">

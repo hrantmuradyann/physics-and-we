@@ -1,0 +1,138 @@
+/* The ready setups (stage P6): each one traced, its light reaching its
+   detectors and showing what the setup is for. */
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { loadEngine, assertClose, DEG } = require("./helpers.js");
+
+const O = loadEngine();
+const S = O.setups;
+const G = O.gauss;
+
+function traced(setup, change) {
+  const parts = setup.parts.map((part) => {
+    const copy = Object.assign({}, part);
+    if (change && change[part.id]) copy.settings = Object.assign({}, part.settings || {}, change[part.id]);
+    return copy;
+  });
+  return O.trace.run({ parts: parts, bounds: S.BOUNDS });
+}
+
+function on(result, id) {
+  return result.hits.filter((hit) => hit.partId === id);
+}
+
+function width(hit) {
+  return G.describe({ q: hit.qh, lam: hit.lam, m2: hit.m2.h, n: 1 }).w;
+}
+
+test("every setup: real parts with ids of their own, its chosen part on the table, light on a detector", () => {
+  const words = require("../../data/playground.json").setups.items.map((item) => item.id);
+  assert.deepEqual([...S.LIST.map((setup) => setup.id)], words, "the same ids, in the same order, as data/playground.json");
+  for (const setup of S.LIST) {
+    const ids = setup.parts.map((part) => part.id);
+    assert.equal(new Set(ids).size, ids.length, setup.id + ": no id twice");
+    for (const part of setup.parts) assert.ok(O.parts.KINDS.includes(part.kind), part.kind);
+    if (setup.chosen) assert.ok(ids.includes(setup.chosen), setup.id + " chooses one of its parts");
+    const result = traced(setup);
+    assert.equal(result.flags.truncated, false, setup.id);
+    if (setup.id === "showroom") {
+      assert.equal(result.segments.length, 0, "the showroom's sources are off");
+      assert.deepEqual([...ids].sort(), [...O.parts.KINDS].sort(), "every part once");
+      continue;
+    }
+    assert.ok(result.hits.length > 0, setup.id + " lights a detector");
+    // Nothing but weak ghosts leaves the table.
+    let source = 0;
+    let leaving = 0;
+    result.segments.forEach((s) => {
+      if (s.parent === -1) source += s.power;
+      if (s.finish.kind === "leaves") leaving += s.power;
+    });
+    assert.ok(leaving < 0.06 * source, setup.id + ": " + (100 * leaving / source).toFixed(1) + " % leaves the table");
+  }
+  assert.throws(() => S.LIST.push({}), /not extensible/, "frozen");
+  assert.equal(S.byId("nope"), null);
+});
+
+test("Malus: the meter reads T·cos²(θ − 90°) of the HeNe; turned to 90° it passes the most", () => {
+  const setup = S.byId("malus");
+  const reading = (theta) => O.detect.meter({ hits: on(traced(setup, { polarizer: { theta: theta } }), "meter") }).power;
+  const tPass = O.parts.polarizerAt(632.8e-9).tPass;
+  assertClose(reading(60 * DEG), 5e-3 * tPass * Math.cos(30 * DEG) ** 2, 0.01);
+  assert.ok(reading(90 * DEG) > reading(60 * DEG) && reading(60 * DEG) > reading(0));
+});
+
+test("λ/2 + polarizing cube: the two meters share the light, 0.95 sin²2t straight on", () => {
+  const setup = S.byId("halfWavePbs");
+  for (const degrees of [0, 10, 22.5, 45]) {
+    const result = traced(setup, { halfWave: { theta: (90 + degrees) * DEG } });
+    const straight = O.detect.meter({ hits: on(result, "meter") }).power;
+    const turned = O.detect.meter({ hits: on(result, "meterTurned") }).power;
+    assertClose(straight + turned, 5e-3, 0.001, "the cube loses nothing");
+    const s2 = Math.sin(2 * degrees * DEG) ** 2;
+    assertClose(straight, 5e-3 * (0.95 * s2 + 0.0009 * (1 - s2)), 0.02, degrees + "°", 2e-5);
+  }
+});
+
+test("the beam expander: 4 times wider on the screen than the laser's beam", () => {
+  const [hit] = on(traced(S.byId("expander")), "card");
+  assertClose(width(hit) / 0.405e-3, 4, 0.06);
+});
+
+test("the Michelson: both arms on the screen, rings there, one fringe per λ/2 of travel at its middle", () => {
+  const setup = S.byId("michelson");
+  const result = traced(setup);
+  const hits = on(result, "card");
+  assert.equal(hits.length, 2);
+  const row = O.detect.image({ hits: hits, grid: { xMin: 0, xMax: 0.025, nx: 500, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
+  const values = row.layers[0].irradiance;
+  let rings = 0;
+  for (let i = 1; i < values.length - 1; i++) if (values[i] > values[i - 1] && values[i] >= values[i + 1]) rings++;
+  assert.ok(rings >= 3, rings + " bright rings");
+  const middle = (travel) => O.detect.image({
+    hits: on(traced(setup, { arm1: { travel: travel } }), "card"),
+    grid: { xMin: -1e-5, xMax: 1e-5, nx: 1, zMin: -1e-5, zMax: 1e-5, nz: 1 }
+  }).layers[0].irradiance[0];
+  assertClose(middle(5e-3 + 316.4e-9), middle(5e-3), 0.01, "λ/2 on: the same");
+  assert.ok(Math.abs(middle(5e-3 + 158.2e-9) - middle(5e-3)) > 0.3 * middle(5e-3), "λ/4 on: bright ↔ dark");
+});
+
+test("the prism spectrum: all 31 colours on the screen, violet farthest from red", () => {
+  const hits = on(traced(S.byId("prismSpectrum")), "card");
+  const main = {};
+  hits.forEach((hit) => { if (!main[hit.sample] || main[hit.sample].power < hit.power) main[hit.sample] = hit; });
+  assert.equal(Object.keys(main).length, 31);
+  const at = (sample) => main[sample].offset;
+  assert.ok(Math.abs(at(15)) < 0.012, "the middle of the spectrum near the screen's middle");
+  assert.ok(Math.abs(at(0) - at(30)) > 0.02, "spread over more than 2 cm");
+  assert.ok(at(0) < at(15) && at(15) < at(30), "in order");
+  assert.ok(width(main[15]) < 1e-3, "each colour a sharp image of the slit");
+});
+
+test("the grating: orders −1, 0 and +1 on the screen, ±24 mm apart, +1 the strongest", () => {
+  const hits = on(traced(S.byId("gratingOrders")), "card").sort((a, b) => a.offset - b.offset);
+  assert.equal(hits.length, 3);
+  assertClose(Math.abs(hits[0].offset), 0.15 * Math.tan(9.18 * DEG), 0.02);
+  assertClose(Math.abs(hits[2].offset), 0.15 * Math.tan(9.18 * DEG), 0.02);
+  const strongest = hits.reduce((a, b) => (a.power > b.power ? a : b));
+  assert.notEqual(strongest, hits[1], "the blazed order is not the middle one");
+});
+
+test("the single slit: its first dark fringe 6.3 mm from the middle", () => {
+  const hits = on(traced(S.byId("singleSlit")), "card");
+  const row = O.detect.image({ hits: hits, grid: { xMin: 0, xMax: 0.012, nx: 1200, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
+  const values = row.layers[0].irradiance;
+  let zero = -1;
+  for (let i = 1; i < values.length - 1; i++) if (values[i] <= values[i - 1] && values[i] < values[i + 1]) { zero = i; break; }
+  assertClose(row.xs[zero], 632.8e-9 * 1.0 / 100e-6, 0.01);
+});
+
+test("the pinhole filter: most of the light through, 4 times wider and parallel on the screen", () => {
+  const [hit] = on(traced(S.byId("pinholeFilter")), "card");
+  assert.ok(hit.power > 0.8 * 5e-3, "86 % through the 50 µm hole");
+  const seen = G.describe({ q: hit.qh, lam: hit.lam, m2: 1, n: 1 });
+  assert.ok(seen.w > 2e-3 && seen.w < 3e-3, "about 2.4 mm");
+  assert.ok(Math.abs(seen.curvature) < 0.2, "nearly parallel");
+});

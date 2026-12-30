@@ -1,0 +1,621 @@
+{
+  "_readme": "OPTICS PLAYGROUND PAGE TEXT (route playground, layout in sections/playground.html, drawn by js/playground/). Every word has hy and en. The Armenian was drafted on 2026-12-30 and still needs the owner's check.",
+  "page": {
+    "title": {
+      "hy": "Օպտիկական խաղահրապարակ",
+      "en": "Optics playground"
+    }
+  },
+  "view": {
+    "alt": {
+      "hy": "Օպտիկական սեղան՝ M6 անցքերով, վերևից կամ անկյան տակ",
+      "en": "An optical table with M6 holes, seen from the top or at an angle"
+    },
+    "hint": {
+      "hy": "Քաշի՛ր՝ պտտելու համար, անիվով՝ մոտեցնելու։",
+      "en": "Drag to turn, scroll or pinch to zoom."
+    },
+    "loading": {
+      "hy": "Սեղանը բեռնվում է…",
+      "en": "Loading the table…"
+    },
+    "failed": {
+      "hy": "Այս բրաուզերը չի կարողանում ցույց տալ եռաչափ պատկեր (WebGL)։",
+      "en": "This browser cannot show 3D pictures (WebGL)."
+    },
+    "toTop": {
+      "hy": "Նայել վերևից",
+      "en": "View from the top"
+    },
+    "toAngled": {
+      "hy": "Նայել կողքից",
+      "en": "View at an angle"
+    },
+    "hintTop": {
+      "hy": "Քաշի՛ր՝ սեղանը շարժելու համար, անիվով՝ մոտեցնելու։",
+      "en": "Drag to move along the table, scroll or pinch to zoom."
+    }
+  },
+  "parts": {
+    "title": {
+      "hy": "Մասեր",
+      "en": "Parts"
+    },
+    "groups": [
+      {
+        "title": {
+          "hy": "Լույսի աղբյուրներ",
+          "en": "Light sources"
+        },
+        "items": [
+          {
+            "id": "hene",
+            "name": {
+              "hy": "Հելիում-նեոնային լազեր, 633 նմ",
+              "en": "Helium-neon laser, 633 nm"
+            },
+            "text": {
+              "hy": "Կարմիր 5 մՎտ լազեր՝ շատ մաքուր, կլոր ճառագայթով, ուղղաձիգ բևեռացված։ Լաբորատորիայի դասական գործիքը։",
+              "en": "A red 5 mW laser with a very clean, round beam, polarized vertically. The lab's classic."
+            }
+          },
+          {
+            "id": "green",
+            "name": {
+              "hy": "Կանաչ լազեր, 532 նմ",
+              "en": "Green laser, 532 nm"
+            },
+            "text": {
+              "hy": "Փոքր 4,5 մՎտ մոդուլ․ բյուրեղը ինֆրակարմիր լույսը դարձնում է կանաչ։",
+              "en": "A small 4.5 mW module: a crystal turns infrared light into green."
+            }
+          },
+          {
+            "id": "violet",
+            "name": {
+              "hy": "Մանուշակագույն լազեր, 405 նմ",
+              "en": "Violet laser, 405 nm"
+            },
+            "text": {
+              "hy": "4,5 մՎտ դիոդային լազեր։ Նրա ճառագայթը ձվաձև է՝ մի ուղղությամբ ավելի լայն։",
+              "en": "A 4.5 mW diode laser. Its beam is oval, wider one way than the other."
+            }
+          },
+          {
+            "id": "lamp",
+            "name": {
+              "hy": "Սպիտակ լամպ",
+              "en": "White lamp"
+            },
+            "text": {
+              "hy": "Հալոգենային լամպ՝ առջևում ոսպնյակով․ բոլոր գույները միասին, առանց լազերային կարգի։",
+              "en": "A halogen lamp with a lens in front: every colour at once, and no laser order in it."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Հայելիներ և ճառագայթաբաժանիչներ",
+          "en": "Mirrors and beamsplitters"
+        },
+        "items": [
+          {
+            "id": "mirror",
+            "name": {
+              "hy": "Հայելի",
+              "en": "Mirror"
+            },
+            "text": {
+              "hy": "Անդրադարձնում է լույսի 99 %-ը։ Կրիչի երկու պտուտակը նրան նրբորեն թեքում են։",
+              "en": "Reflects 99 % of the light. Two knobs on its mount tilt it finely."
+            }
+          },
+          {
+            "id": "stageMirror",
+            "name": {
+              "hy": "Հայելի շարժվող հարթակի վրա",
+              "en": "Mirror on a translation stage"
+            },
+            "text": {
+              "hy": "Նույն հայելին հարթակի վրա․ միկրոմետրը այն տեղաշարժում է միլիմետրի հազարերորդականներով։",
+              "en": "The same mirror on a stage: the micrometer moves it by a few thousandths of a millimetre."
+            }
+          },
+          {
+            "id": "bsPlate",
+            "name": {
+              "hy": "Ճառագայթաբաժանիչ թիթեղ",
+              "en": "Beamsplitter plate"
+            },
+            "text": {
+              "hy": "Բարակ ապակե թիթեղ, որ լույսի կեսն անդրադարձնում է, կեսը՝ բաց թողնում։",
+              "en": "A thin glass plate that reflects half the light and lets half through."
+            }
+          },
+          {
+            "id": "bsCube",
+            "name": {
+              "hy": "Ճառագայթաբաժանիչ խորանարդ",
+              "en": "Beamsplitter cube"
+            },
+            "text": {
+              "hy": "Իրար սոսնձված երկու ապակե պրիզմա․ լույսի կեսը գնում է ուղիղ, կեսը թեքվում է 90°-ով։",
+              "en": "Two glass prisms glued together: half the light goes straight on, half turns by 90°."
+            }
+          },
+          {
+            "id": "pbs",
+            "name": {
+              "hy": "Բևեռացնող խորանարդ",
+              "en": "Polarizing beamsplitter cube"
+            },
+            "text": {
+              "hy": "Մի բևեռացումը բաց է թողնում, մյուսը թեքում է 90°-ով։",
+              "en": "Lets one polarization through and turns the other by 90°."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Բևեռացում",
+          "en": "Polarization"
+        },
+        "items": [
+          {
+            "id": "polarizer",
+            "name": {
+              "hy": "Բևեռացնող",
+              "en": "Polarizer"
+            },
+            "text": {
+              "hy": "Բաց է թողնում իր առանցքով բևեռացված լույսը․ պտտի՛ր այն և կտեսնես Մալյուսի օրենքը։",
+              "en": "Passes light polarized along its axis; turn it on its mount to see Malus's law."
+            }
+          },
+          {
+            "id": "halfWave",
+            "name": {
+              "hy": "Կիսաալիքային թիթեղ (λ/2)",
+              "en": "Half-wave plate (λ/2)"
+            },
+            "text": {
+              "hy": "Քվարցե թիթեղ, որ պտտում է բևեռացումը․ թիթեղը պտտես որևէ անկյունով, լույսը կպտտվի կրկնակի։",
+              "en": "A quartz plate that turns the polarization: turn the plate by an angle, the light turns by twice that."
+            }
+          },
+          {
+            "id": "quarterWave",
+            "name": {
+              "hy": "Քառորդալիքային թիթեղ (λ/4)",
+              "en": "Quarter-wave plate (λ/4)"
+            },
+            "text": {
+              "hy": "Քվարցե թիթեղ, որ ուղիղ բևեռացումը դարձնում է շրջանային, և հակառակը։",
+              "en": "A quartz plate that turns straight polarization into circular, and back."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Ոսպնյակներ և բացվածքներ",
+          "en": "Lenses and apertures"
+        },
+        "items": [
+          {
+            "id": "lens",
+            "name": {
+              "hy": "Ոսպնյակ",
+              "en": "Lens"
+            },
+            "text": {
+              "hy": "Ապակե ոսպնյակ, որ ճառագայթը կիզակետում կամ ցրում է։ Կիզակետային հեռավորությունը կարելի է ընտրել։",
+              "en": "A glass lens that focuses or spreads the beam. Its focal length can be chosen."
+            }
+          },
+          {
+            "id": "iris",
+            "name": {
+              "hy": "Դիաֆրագմա",
+              "en": "Iris"
+            },
+            "text": {
+              "hy": "Բարակ մետաղե թերթիկներից կլոր անցք՝ 1,4-ից 25 մմ տրամագծով։",
+              "en": "A round opening made of thin metal leaves, from 1.4 to 25 mm across."
+            }
+          },
+          {
+            "id": "slit",
+            "name": {
+              "hy": "Ճեղք և անցք",
+              "en": "Slit and pinhole"
+            },
+            "text": {
+              "hy": "Շատ նեղ ճեղք կամ փոքրիկ անցք․ նրանից հետո լույսը տարածվում է շերտերով և օղակներով։",
+              "en": "A very narrow slit or a tiny hole: the light spreads out behind it in fringes and rings."
+            }
+          },
+          {
+            "id": "nd",
+            "name": {
+              "hy": "Չեզոք զտիչ",
+              "en": "Neutral density filter"
+            },
+            "text": {
+              "hy": "Մոխրագույն ապակի, որ բոլոր գույները հավասարապես թուլացնում է՝ 10, 100, 1000 անգամ։",
+              "en": "Grey glass that dims every colour alike, by 10, 100, 1000 times."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Գույներ",
+          "en": "Colour"
+        },
+        "items": [
+          {
+            "id": "prism",
+            "name": {
+              "hy": "Պրիզմա",
+              "en": "Prism"
+            },
+            "text": {
+              "hy": "Խիտ ապակուց եռանկյուն, որ ամեն գույն թեքում է տարբեր անկյունով։",
+              "en": "A triangle of dense glass that bends each colour by a different angle."
+            }
+          },
+          {
+            "id": "grating",
+            "name": {
+              "hy": "Դիֆրակցիոն ցանց",
+              "en": "Diffraction grating"
+            },
+            "text": {
+              "hy": "Միլիմետրում 300 նուրբ ակոս․ լույսը դուրս է գալիս մի քանի ճառագայթով, ամեն գույն՝ իր անկյունով։",
+              "en": "300 fine grooves per millimetre: the light leaves in several beams, each colour at its own angle."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Դետեկտորներ",
+          "en": "Detectors"
+        },
+        "items": [
+          {
+            "id": "screen",
+            "name": {
+              "hy": "Էկրան",
+              "en": "Viewing screen"
+            },
+            "text": {
+              "hy": "Սպիտակ քարտ՝ տեսնելու, թե ուր է ընկնում ճառագայթը և ինչ տեսք ունի։",
+              "en": "A white card to see where the beam lands and what it looks like."
+            }
+          },
+          {
+            "id": "meter",
+            "name": {
+              "hy": "Հզորաչափ",
+              "en": "Power meter"
+            },
+            "text": {
+              "hy": "Լույսի սենսոր և նրա ցուցիչը․ ցույց է տալիս, թե քանի միլիվատ է հասնում։",
+              "en": "A light sensor and its display: it tells how many milliwatts reach it."
+            }
+          },
+          {
+            "id": "camera",
+            "name": {
+              "hy": "Տեսախցիկ",
+              "en": "Camera"
+            },
+            "text": {
+              "hy": "1,5 միլիոն պիքսելանոց սենսոր։ Լազերի ուղիղ ճառագայթը այն լցնում է․ նախ թուլացրո՛ւ լույսը։",
+              "en": "A sensor of 1.5 million pixels. A bare laser beam fills it: dim the light first."
+            }
+          },
+          {
+            "id": "block",
+            "name": {
+              "hy": "Ճառագայթի արգելակ",
+              "en": "Beam block"
+            },
+            "text": {
+              "hy": "Սև թիթեղ, որ ճառագայթն անվտանգ կանգնեցնում է։",
+              "en": "A black plate that stops the beam safely."
+            }
+          }
+        ]
+      }
+    ],
+    "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads.",
+    "choose": {
+      "hy": "Սեղմի՛ր մասի վրա",
+      "en": "Click a part"
+    }
+  },
+  "inspector": {
+    "close": {
+      "hy": "Փակել",
+      "en": "Close"
+    }
+  },
+  "setups": {
+    "title": {
+      "hy": "Պատրաստի փորձեր",
+      "en": "Ready setups"
+    },
+    "items": [
+      {
+        "id": "malus",
+        "name": {
+          "hy": "Մալյուսի օրենքը",
+          "en": "Malus's law"
+        },
+        "try": {
+          "hy": "Պտտի՛ր բևեռացուցիչը և հետևի՛ր հզորաչափին։",
+          "en": "Turn the polarizer and watch the meter."
+        }
+      },
+      {
+        "id": "halfWavePbs",
+        "name": {
+          "hy": "λ/2 և բևեռացնող խորանարդ",
+          "en": "λ/2 and a polarizing cube"
+        },
+        "try": {
+          "hy": "Պտտի՛ր λ/2 թիթեղը. լույսը մի հզորաչափից անցնում է մյուսին։",
+          "en": "Turn the λ/2 plate: the light moves from one meter to the other."
+        }
+      },
+      {
+        "id": "expander",
+        "name": {
+          "hy": "Ճառագայթի ընդարձակիչ",
+          "en": "Beam expander"
+        },
+        "try": {
+          "hy": "Ընտրի՛ր այլ երկրորդ ոսպնյակ. էկրանի վրա ճառագայթը լայնանում կամ նեղանում է։",
+          "en": "Choose another second lens: the beam on the screen grows or shrinks."
+        }
+      },
+      {
+        "id": "michelson",
+        "name": {
+          "hy": "Մայքելսոնի ինտերֆերաչափ",
+          "en": "Michelson interferometer"
+        },
+        "try": {
+          "hy": "Շարժի՛ր հայելին նուրբ պտուտակով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։",
+          "en": "Move the mirror with the fine screw: the rings come out of the middle or sink into it."
+        }
+      },
+      {
+        "id": "prismSpectrum",
+        "name": {
+          "hy": "Պրիզմայի սպեկտր",
+          "en": "Prism spectrum"
+        },
+        "try": {
+          "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
+          "en": "Make the slit narrower and the colours get sharper."
+        }
+      },
+      {
+        "id": "gratingOrders",
+        "name": {
+          "hy": "Ցանցի կարգերը",
+          "en": "Grating orders"
+        },
+        "try": {
+          "hy": "Ցանցը լույսը բաժանում է կարգերի, և մի կողմն ավելի պայծառ է։",
+          "en": "The grating splits the light into orders, one side brighter than the other."
+        }
+      },
+      {
+        "id": "singleSlit",
+        "name": {
+          "hy": "Մեկ ճեղք",
+          "en": "Single slit"
+        },
+        "try": {
+          "hy": "Նեղացրո՛ւ ճեղքը. էկրանի պատկերը լայնանում է։",
+          "en": "Make the slit narrower: the pattern on the screen spreads out."
+        }
+      },
+      {
+        "id": "pinholeFilter",
+        "name": {
+          "hy": "Անցքով զտիչ",
+          "en": "Pinhole filter"
+        },
+        "try": {
+          "hy": "Փորձի՛ր ավելի փոքր անցք և նայի՛ր էկրանի ճառագայթին։",
+          "en": "Try a smaller pinhole and watch the beam on the screen."
+        }
+      },
+      {
+        "id": "showroom",
+        "name": {
+          "hy": "Բոլոր մասերը",
+          "en": "Every part"
+        },
+        "try": {
+          "hy": "Բոլոր մասերը սեղանին, լույսերն անջատված։",
+          "en": "Every part on the table, the lights off."
+        }
+      }
+    ],
+    "_readme": "Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
+  },
+  "controls": {
+    "_readme": "The words of the chosen part's settings on the board's card (js/playground/page.js).",
+    "on": {
+      "hy": "Միացված է",
+      "en": "Switched on"
+    },
+    "angle": {
+      "hy": "Անկյուն",
+      "en": "Angle"
+    },
+    "design": {
+      "hy": "Նախատեսված ալիքի երկարություն",
+      "en": "Made for"
+    },
+    "travel": {
+      "hy": "Միկրոմետր",
+      "en": "Micrometer"
+    },
+    "fine": {
+      "hy": "Նուրբ պտուտակ",
+      "en": "Fine screw"
+    },
+    "focal": {
+      "hy": "Կիզակետային հեռավորություն",
+      "en": "Focal length"
+    },
+    "flip": {
+      "hy": "Շրջված է",
+      "en": "Turned round"
+    },
+    "diameter": {
+      "hy": "Տրամագիծ",
+      "en": "Diameter"
+    },
+    "shape": {
+      "hy": "Բացվածք",
+      "en": "Opening"
+    },
+    "slit": {
+      "hy": "Ճեղք",
+      "en": "Slit"
+    },
+    "pinhole": {
+      "hy": "Փոքր անցք",
+      "en": "Pinhole"
+    },
+    "width": {
+      "hy": "Ճեղքի լայնություն",
+      "en": "Slit width"
+    },
+    "pinholeSize": {
+      "hy": "Անցքի տրամագիծ",
+      "en": "Pinhole diameter"
+    },
+    "od": {
+      "hy": "Օպտիկական խտություն",
+      "en": "Optical density"
+    },
+    "exposure": {
+      "hy": "Լուսակայում",
+      "en": "Exposure"
+    }
+  },
+  "readouts": {
+    "_readme": "The numbers and words on the chosen part's card.",
+    "arriving": {
+      "hy": "Եկող լույսը",
+      "en": "Light arriving"
+    },
+    "emitted": {
+      "hy": "Ելքային լույսը",
+      "en": "Light out"
+    },
+    "width": {
+      "hy": "Ճառագայթի լայնությունը",
+      "en": "Beam width"
+    },
+    "polarization": {
+      "hy": "Բևեռացում",
+      "en": "Polarization"
+    },
+    "reading": {
+      "hy": "Հզորաչափը ցույց է տալիս",
+      "en": "The meter reads"
+    },
+    "brightest": {
+      "hy": "Ամենապայծառ պիքսելը",
+      "en": "Brightest pixel"
+    },
+    "none": {
+      "hy": "լույս չկա",
+      "en": "no light"
+    },
+    "under": {
+      "hy": "լույսը շատ քիչ է չափելու համար",
+      "en": "too little light to read"
+    },
+    "over": {
+      "hy": "չափման սահմանից դուրս է",
+      "en": "over its range"
+    },
+    "unpolarized": {
+      "hy": "չբևեռացված",
+      "en": "unpolarized"
+    },
+    "partly": {
+      "hy": "մասամբ բևեռացված",
+      "en": "partly polarized"
+    },
+    "vertical": {
+      "hy": "ուղղաձիգ",
+      "en": "vertical"
+    },
+    "horizontal": {
+      "hy": "հորիզոնական",
+      "en": "horizontal"
+    },
+    "linear": {
+      "hy": "գծային",
+      "en": "linear"
+    },
+    "circular": {
+      "hy": "շրջանային",
+      "en": "circular"
+    },
+    "elliptical": {
+      "hy": "էլիպսային",
+      "en": "elliptical"
+    },
+    "counterclockwise": {
+      "hy": "պտտվում է ժամսլաքի հակառակ ուղղությամբ, երբ նայում ես ճառագայթին",
+      "en": "turning counterclockwise as you look into the beam"
+    },
+    "clockwise": {
+      "hy": "պտտվում է ժամսլաքի ուղղությամբ, երբ նայում ես ճառագայթին",
+      "en": "turning clockwise as you look into the beam"
+    },
+    "screenPicture": {
+      "hy": "Ինչ է ցույց տալիս էկրանը",
+      "en": "What the screen shows"
+    },
+    "cameraPicture": {
+      "hy": "Ինչ է տեսնում տեսախցիկը",
+      "en": "What the camera sees"
+    }
+  },
+  "notes": {
+    "_readme": "Short notes on the board.",
+    "intoLaser": {
+      "hy": "Լույսի մի մասը վերադառնում է լազերի մեջ։",
+      "en": "Some light goes back into the laser."
+    },
+    "leaves": {
+      "hy": "Լույսը դուրս է գալիս սեղանից. իսկական լաբորատորիայում այն կանգնեցրո՛ւ ճառագայթի արգելակով։",
+      "en": "Light leaves the table: in a real lab, stop it with a beam block."
+    },
+    "overexposed": {
+      "hy": "Չափազանց պայծառ է. կրճատի՛ր լուսակայումը կամ ճառագայթի մեջ դի՛ր ND զտիչ։",
+      "en": "Too bright: shorten the exposure or put an ND filter in the beam."
+    },
+    "notOnTable": {
+      "hy": "Այս փորձում այս մասը սեղանին չէ։",
+      "en": "This part is not on the table in this setup."
+    }
+  }
+}
