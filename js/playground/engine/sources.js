@@ -20,9 +20,12 @@
    beam's own basis (h across, v up; polar.js).
 
    SOURCES also keeps each source's spectrum, for the coherence of stage P5:
-   the HeNe's three lines, the diode modules' Gaussian widths, and the lamp,
-   which interferes with nothing. The diode modules' widths, divergence and
-   polarization are not published: assumptions (doc §6).
+   a laser's lines, its modes `spacing` apart (Hz) with their power weights,
+   each `width` wide (a Gaussian's full width at half height, Hz), and the
+   lamp's band, which each of its samples stands for a slice of (`slice`,
+   m): its light stays in step for only about a thousandth of a millimetre. The green and violet lasers' modes
+   are those measured on two pointers of the same types (arXiv:2611.26878;
+   doc §6); their divergence and polarization are assumptions.
 
    Tests: tests/playground/trace.test.js (the beams), detect.test.js (the
    spectra's coherence)
@@ -38,31 +41,34 @@
   var PLANCK = 6.62607015e-34;          // J·s, exact (SI)
   var LIGHT = 299792458;                // m/s, exact (SI)
   var PHOTONS_A_SECOND = 2;
+  // Five modes, the middle ones strongest (binomial weights): the contrast
+  // comes back in sharp peaks, as in the measurement.
+  var FIVE_MODES = Object.freeze([1 / 16, 4 / 16, 6 / 16, 4 / 16, 1 / 16]);
 
   var SOURCES = Object.freeze({
     hene: Object.freeze({
       lam: 632.8 * nm, power: 5.0e-3,
       w0h: 0.405 * mm, w0v: 0.405 * mm,
       angle: 90 * DEG, ratio: 500,                       // vertical, 500:1
-      spectrum: Object.freeze({ kind: "lines", spacing: 435e6, weights: Object.freeze([0.25, 0.5, 0.25]) })
+      spectrum: Object.freeze({ kind: "lines", spacing: 435e6, width: 0, weights: Object.freeze([0.25, 0.5, 0.25]) })
     }),
     green: Object.freeze({
       lam: 532 * nm, power: 4.5e-3,
       w0h: 1.75 * mm, w0v: 1.75 * mm,                    // Ø3.5 mm
       angle: 90 * DEG, ratio: 100,
-      spectrum: Object.freeze({ kind: "gaussian", fwhm: 0.1 * nm })
+      spectrum: Object.freeze({ kind: "lines", spacing: 50.1e9, width: 1.07e9, weights: FIVE_MODES })
     }),
     violet: Object.freeze({
       lam: 405 * nm, power: 4.5e-3,
       w0h: 0.9 * mm, w0v: 1.9 * mm,                      // 1.8 × 3.8 mm, the long axis up
       angle: 0, ratio: 100,                              // along the short axis, h
-      spectrum: Object.freeze({ kind: "gaussian", fwhm: 1 * nm })
+      spectrum: Object.freeze({ kind: "lines", spacing: 198.7e9, width: 13.2e9, weights: FIVE_MODES })
     }),
     lamp: Object.freeze({
       lamFrom: 400 * nm, lamTo: 700 * nm, samples: 31,
       temperature: 2796, power: 4.3e-3,                  // 7.2 % of 60 mW falls in 400–700 nm
       w0: 12 * mm, divergence: 2.0 * DEG,                // Ø24 mm, 2° half angle: M² = θπW/λ
-      spectrum: Object.freeze({ kind: "incoherent" })
+      spectrum: Object.freeze({ kind: "band", slice: 10 * nm })
     }),
     // An ideal single-photon source behind a fibre collimator: one photon
     // at a time, horizontal (an assumption: the BB84 setup's half-wave
@@ -73,7 +79,8 @@
       power: PHOTONS_A_SECOND * PLANCK * LIGHT / (632.8 * nm),
       w0h: 0.5 * mm, w0v: 0.5 * mm,
       angle: 0, ratio: 1000,                             // horizontal, 1000:1
-      spectrum: Object.freeze({ kind: "gaussian", fwhm: 0.1 * nm })
+      // One line 1 GHz wide, about a quantum dot's: half contrast at 13 cm.
+      spectrum: Object.freeze({ kind: "lines", spacing: 0, width: 1e9, weights: Object.freeze([1]) })
     })
   });
 

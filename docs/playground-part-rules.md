@@ -2,7 +2,7 @@
 
 These rules decide whether the light on the table is right. The owner set them on 2026-12-31. They apply to every part on the table now and to **every part added later**. Before you add a part, read this file. When it's done, go through the checklist at the end and write its tests.
 
-The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The code is in `js/playground/engine/trace.js` (`interact`, `pastPart`, `throughOpening`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `reachOf`, `SIZES`).
+The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The code is in `js/playground/engine/trace.js` (`interact`, `outlineOf`, `pastPart`, `throughOpening`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `reachOf`, `SIZES`).
 
 ## 1. Light outside a part goes on past it
 
@@ -11,14 +11,19 @@ A beam can be wider than the part it meets. The part does not stop or bend the w
 The owner's words, first about a lens: "part of it should go through the lens, and part of it should go as it goes, like there is nothing on its road". Then: "should work for everything".
 
 How it works (`pastPart` in trace.js):
-- Every part except a light source has a **reach**: how far its faces go across its axis. `build()` in parts.js works it out from the faces (`reachOf`).
-- Seen along the beam, the part counts as a disc of that radius round its centre.
-- The share of the beam outside the disc is 1 − `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
+- Every part, light sources too, has a **reach**: how far its faces go across its axis. `build()` in parts.js works it out from the faces (`reachOf`).
+- Seen along the beam, the part counts as a disc of that radius round its centre. A light source's housing is long, so it counts as a tube (`tube`, its length): a disc from the front, a long rectangle from the side (`outlineOf` in trace.js).
+- The share of the beam outside that outline is 1 − `shareOnTube(reach, middle, cos θ, offset, wh, wv)`; for a disc this is `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
 - Nothing is added when less than 10⁻³ of the beam is outside the disc (`CLIP`).
+- The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part does not interfere with the light through it. Every share of a beam must be taken with its shadows: pass `arrived.shadows` to `shareInHole`, `shareInBox` or `shareOnTube` and divide by `arrived.lit`.
 
 For a new part, there is nothing extra to write, as long as its faces are its real size: the optic's faces and its metal outline (`body()`, rule 4). The reach comes from them.
 
-Light sources have no reach on purpose. A laser's housing is long, and a beam can meet it from the side. A new part that is long in the same way needs the same decision.
+At first light sources were left out of this rule, and a laser stopped a whole wide beam on its front (the owner found it the same day: "why light isnt passing? fix this sort of things"). No part is left out now. A new part that is long, as a laser is, gives its length as `tube` in `build()`.
+
+Two things use the same outline (`finish.outline` and `finish.share` on the segment):
+- The spot where light stops is drawn no bigger than the part (`spotOf` in light.js).
+- The board's notes ("Some light goes back into the laser") count only the light that fell on the part.
 
 ## 2. An optic acts only on the light that falls on its opening
 
@@ -97,11 +102,28 @@ The board draws no light under 10⁻⁴ of its source's power, and fades it in u
 - If light after a new part should look dark, check that the engine gives less than 10⁻⁴ there.
 - If it should show, check that it stays above that.
 
-## 9. The ready setups stay clean
+Light spread very wide also fades (`SPREAD` in light.js): the share of its own colour's power, divided by the beam's width. It is full from 1 per metre and gone at 0.1 per metre. So a cone fades out as it opens, and the last 0.4 % of a laser's light going round a housing does not show. Don't raise `FAINT` for this instead: the colours behind the prism are just as weak in watts, and they went out with it.
+
+## 9. Light that comes together adds as waves
+
+Interference works with every part, not only in the ready setups (the owner, 2026-12-31: "if distances are equal in michelson interferometer, or phases of light, interference should happen").
+- Two pieces of one source's light on the same way are one beam, added as waves (`detect.beams`). The board draws that sum, and the cards read it. Where the light cancels there is no beam, and the light is found at the other output.
+- On a detector they add point by point (`detect.image`), and its card says in words why the place is bright, dark or striped (`detect.meeting`; the words are `meeting` in data/playground.json).
+- They interfere as far as three things allow: their paths differ by less than the light stays in step (`sources.js`, each source's spectrum), their polarizations are not at right angles, and they lie on top of each other.
+
+What a new part needs, so that this stays right:
+- Its beams come from `onward()` or `reflected()` in trace.js, which carry the phase path, the group delay, the Jones matrix and the beam's width. A part that delays the light must add to both paths. A mirror face uses `reflected()`, which also swaps the beam's left and right.
+- Its Jones matrices keep the phases between its outputs. A lossless splitter's matrix must be unitary (§5 of the physics doc): otherwise light is made or lost where two beams meet.
+- A new light source gives its real spectrum in `SOURCES`, from a measurement if there is one.
+- **Test:** put it in one arm of an interferometer and check that the outputs still add up to the light that went in.
+
+## 10. The ready setups stay clean
 
 When a rule changes what a ready setup shows, fix the setup the way a lab would, not the rule.
 
 For example, the lamp's beam is about 14 mm wide at the slit in the prism setup. Some of it went round a 1-inch slit mount and washed white light over the spectrum. The fix was to give the slit a 2-inch mount (`size: 50.8e-3` in setups.js).
+
+In the Michelson, half of the light comes back to the laser through the spreading lens. With the lens 15 cm away, that light was 5 cm in radius at the laser and most of it went round it. The fix was to put the laser 2 cm behind the lens, where the light still falls on the laser's front.
 
 ## The parts now
 
@@ -109,7 +131,9 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 
 | Part | Reach | Opening (`clear`) | Size |
 |---|---|---|---|
-| HeNe, green, violet, lamp, single-photon source | none | none | — |
+| HeNe (tube 300 long) | 22.2 | none | — |
+| green, violet, single-photon source (tubes 73, 40, 45 long) | 12.7 | none | — |
+| lamp (tube 98 long) | 15.3 | none | — |
 | mirror | 19 | 12.7 | 10–75 |
 | mirror on a stage | 19 | 12.7 | — |
 | plate splitter | 19 | 12.7 (both faces) | 10–75 |
@@ -134,6 +158,7 @@ The numbers that decide it all:
 | `CLIP` | 10⁻³ | trace.js | a beam is cut, or light goes past, only above this share |
 | `MIN_SHARE` | 10⁻⁶ | trace.js | light under this share of its source is not traced |
 | `LEFT_OVER` | 10⁻⁴, 10⁻² | light.js | no light drawn below the first share of its source; full strength from the second |
+| `SPREAD` | 0.1, 1 per m | light.js | the same for the share of its own colour's power over the beam's width |
 | `LIP` | 0.5 mm | parts.js | how far the metal reaches past an optic's face |
 
 ## Simplified on purpose
@@ -142,7 +167,6 @@ The numbers that decide it all:
 - A beam whose middle misses a part passes it whole, even if the beam's edge overlaps the part.
 - A beam whose middle hits a part's metal stops there. Only its light outside the part's reach goes on.
 - A beam that is cut goes on as a fitted Gaussian, not with its true cut profile. A detector behind it still shows the diffraction from the hole, as it does behind an iris.
-- Light sources have no reach.
 - Everything is in one horizontal plane. The part's reach is also how far it goes up and down (a disc).
 
 ## Checklist for a new part
@@ -155,5 +179,6 @@ The numbers that decide it all:
    - a beam that fits: one beam on, uncut;
    - light sent along the part, edge on, stops;
    - if sized: a size past its maximum is refused.
-5. `node --test` passes. This includes "the part rules hold for every part" in `trace.test.js`, which checks every part on its own: a reach (none for a source), `clear` on every optic face light can meet from the air, and a 1-inch default size. It also includes the ready setups in `setups.test.js` (rule 9).
-6. Update physics doc §11, `CLAUDE.md` and the table above.
+5. `node --test` passes. This includes "the part rules hold for every part" in `trace.test.js`, which checks every part on its own: a reach, `clear` on every optic face light can meet from the air, and a 1-inch default size. "A wide beam goes on past every part, from every side" sends a wide beam at every part, turned six ways. It also includes the ready setups in `setups.test.js` (rule 10).
+6. In one arm of an interferometer, its light still adds up right (rule 9; `detect.test.js` has a Michelson and a Mach–Zehnder to copy).
+7. Update physics doc §11, `CLAUDE.md` and the table above.

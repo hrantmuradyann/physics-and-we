@@ -6,10 +6,11 @@
 // js/playground/page.js (the pictures).
 //
 //   const light = createLight();        // add light.group to the scene
-//   light.show(segments);               // OpticsEngine.trace.run(...).segments
+//   light.show(segments);               // the trace's segments, those that run together added
+//                                       // up as waves (OpticsEngine.detect.beams; page.js)
 //   light.setViewHeight(px);            // the canvas's height in CSS pixels
 //   light.dispose();
-//   paintScreen(canvas, image);         // OpticsEngine.detect.image(...): as an eye sees it
+//   paintScreen(canvas, image, dark);   // OpticsEngine.detect.image(...): as an eye sees it
 //   paintCamera(canvas, shot);          // OpticsEngine.detect.camera(...): grey counts
 //   paintMeter(canvas, text);           // the meter's display
 //
@@ -28,8 +29,13 @@
 //   its own source's power does not show at all, fading in up to
 //   LEFT_OVER.full: crossed polarizers pass 3.5 × 10⁻⁵ of a laser, and
 //   that must look dark (the owner, 2026-12-31), while the lamp's colours,
-//   each a 31st of it, keep their look.
-// - Light that lands on something it cannot pass makes a spot there.
+//   each a 31st of it, keep their look. Likewise SPREAD, for the share of
+//   what its source sent out at its own wavelength, over the beam's width:
+//   the last bit of a laser's light, spread wide (0.4 % of it going round a
+//   laser's housing), is too thin to see, and a spreading beam fades out as
+//   it widens, while each colour behind a prism still shows.
+// - Light that lands on something it cannot pass makes a spot there, no
+//   bigger than the part (the light outside it goes on past).
 // - Light leaving the table fades out over its last FADE metres.
 // - Everything is one geometry (two meshes: halo and core), rebuilt on
 //   each show(): a few hundred segments at most.
@@ -48,6 +54,7 @@ const FADE = 1.5;              // m: the light runs on to the table's far edge (
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
 const FAINT = 1e-5;            // W/m: and below this a beam does not show
 const LEFT_OVER = Object.freeze({ none: 1e-4, full: 1e-2 });   // shares of the source's power
+const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
@@ -85,13 +92,17 @@ function mixed(sum) {
   return sum.map(function (c) { return toDisplay(c / top); });
 }
 
-// From the power, the beam's true 1/e² radius r and the share of its
-// source's power it still carries.
-function strengthOf(power, r, share) {
-  const perWidth = power / (2 * Math.max(r, 1e-6));
-  const k = Math.log10(perWidth / FAINT) / Math.log10(BRIGHT / FAINT);
-  const left = Math.log10(share / LEFT_OVER.none) / Math.log10(LEFT_OVER.full / LEFT_OVER.none);
-  return 0.9 * Math.min(1, Math.max(0, k)) * Math.min(1, Math.max(0, left));
+// How strongly a piece (piecesOf) shows where its 1/e² radius is r.
+function strengthOf(piece, r) {
+  const width = 2 * Math.max(r, 1e-6);
+  return 0.9 * rise(piece.power / width, FAINT, BRIGHT) * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
+    rise(piece.ownShare / width, SPREAD.none, SPREAD.full);
+}
+
+// From 0 at `none` to 1 at `full`, on a log scale.
+function rise(value, none, full) {
+  const k = Math.log10(value / none) / Math.log10(full / none);
+  return Math.min(1, Math.max(0, k));
 }
 
 // ----- The beams' geometry -----
@@ -107,10 +118,15 @@ function piecesOf(segments) {
   const pieces = [];
   const byPlace = new Map();
   const round = function (v) { return Math.round(v / SAME_PLACE); };
-  // Each source's power: the sum of its first segments (the lamp's 31).
+  // Each source's power, the sum of its first segments (the lamp's 31), and
+  // the power of each of its wavelengths.
   const sourcePower = new Map();
+  const colourPower = new Map();
+  const colourKey = function (segment) { return segment.source + ":" + segment.sample; };
   segments.forEach(function (segment) {
-    if (segment.parent === -1) sourcePower.set(segment.source, (sourcePower.get(segment.source) || 0) + segment.power);
+    if (segment.parent !== -1) return;
+    sourcePower.set(segment.source, (sourcePower.get(segment.source) || 0) + segment.power);
+    colourPower.set(colourKey(segment), segment.power);
   });
   segments.forEach(function (segment) {
     if (!(segment.length > 0) || !(segment.power > 0)) return;
@@ -119,17 +135,19 @@ function piecesOf(segments) {
     const colour = colourOf(segment.lam);
     let piece = byPlace.get(key);
     if (!piece) {
-      piece = { segment: segment, power: 0, colour: [0, 0, 0] };
+      piece = { segment: segment, power: 0, colour: [0, 0, 0], sentOut: 0 };
       byPlace.set(key, piece);
       pieces.push(piece);
     }
     piece.power += segment.power;
+    piece.sentOut += colourPower.get(colourKey(segment)) || 0;
     for (let i = 0; i < 3; i += 1) piece.colour[i] += colour[i] * segment.power;
     if (segment.power > piece.segment.power) piece.segment = segment;
   });
   pieces.forEach(function (piece) {
     const total = sourcePower.get(piece.segment.source);
     piece.share = total > 0 ? piece.power / total : 1;
+    piece.ownShare = piece.sentOut > 0 ? piece.power / piece.sentOut : 1;
   });
   return pieces;
 }
@@ -140,6 +158,17 @@ function radiusAt(segment, q, m2, z) {
   const describe = window.OpticsEngine.gauss.describe;
   const n = segment.n;
   return describe({ q: { re: q.re + z / n, im: q.im }, lam: segment.lam, m2: m2, n: n }).w;
+}
+
+// The spot where a segment lands: { centre, r }, the biggest disc that is
+// both in the beam (radius `beam`, round its middle) and on the part as the
+// beam sees it (finish.outline); centre along h, across the beam (m).
+export function spotOf(beam, outline) {
+  if (!outline) return { centre: 0, r: beam };
+  const low = Math.max(-beam, outline.centre - outline.across);
+  const high = Math.min(beam, outline.centre + outline.across);
+  if (high <= low) return { centre: 0, r: 0 };
+  return { centre: (low + high) / 2, r: Math.min((high - low) / 2, outline.up) };
 }
 
 // The tube is round: the mean of the two axes.
@@ -185,7 +214,7 @@ function buildGeometry(pieces) {
       const z = length * k / SAMPLES;
       const centre = start.clone().addScaledVector(axis, z);
       const r = radii(segment, z);
-      const alpha = strengthOf(piece.power, r, piece.share);
+      const alpha = strengthOf(piece, r);
       for (let s = 0; s < SIDES; s += 1) {
         const angle = 2 * Math.PI * s / SIDES;
         vertex(centre, side, Math.cos(angle), Math.sin(angle), r, colour, alpha, z, from, to);
@@ -200,13 +229,19 @@ function buildGeometry(pieces) {
     }
     // A spot where it lands: a disc across the beam, at its width there.
     if (SPOT_KINDS.indexOf(segment.finish.kind) !== -1) {
-      const r = radii(segment, length) * SPOT_PIXELS;
-      const alpha = strengthOf(piece.power, r / SPOT_PIXELS, piece.share);
+      const width = radii(segment, length);
+      const spot = spotOf(width * SPOT_PIXELS, segment.finish.outline);
+      const r = spot.r;
+      const alpha = strengthOf(piece, width);
+      const spotAt = place({
+        x: segment.end.x - spot.centre * segment.dir.y,
+        y: segment.end.y + spot.centre * segment.dir.x
+      });
       const middle = position.length / 3;
-      vertex(end, side, 0, 0, 0, colour, alpha, 0, 1e9, 2e9);
+      vertex(spotAt, side, 0, 0, 0, colour, alpha, 0, 1e9, 2e9);
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         const angle = 2 * Math.PI * s / SPOT_SIDES;
-        vertex(end, side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, r, colour, alpha, 0, 1e9, 2e9);
+        vertex(spotAt, side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, r, colour, alpha, 0, 1e9, 2e9);
       }
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         index.push(middle, middle + 1 + s, middle + 1 + (s + 1) % SPOT_SIDES);
@@ -352,51 +387,109 @@ export function photonTexture(lam) {
 
 // ----- The detectors' pictures -----
 
-// How an eye sees a screen: it adapts to the brightest place (but not
-// below EYE_FLOOR W/m², a dim spot stays dim) and sees EYE_DECADES powers of
-// ten below it, on a log scale; the colour is the light's own, its
-// brightest places turning white.
-const EYE_FLOOR = 50;
-const EYE_DECADES = 4;
+// How an eye sees a screen. It adapts to the light there would be without
+// interference (image.brightest, but not below EYE_FLOOR, the room's own
+// light), so a place where the light cancels looks dark, and one where two
+// beams add up twice as bright. Its sense of brightness grows as the cube
+// root of the light (CIE's lightness). The colour is the light's own. The
+// picture is see-through, for the white card on the table; dark: true
+// paints it as in a dark room, its brightest places turning white, for the
+// close-up on the board's card. A laser's small bright spot on the white
+// card glares, so it is seen from across the table: glare.
+const EYE_FLOOR = 0.05;        // W/m²
+const EYE_FULL = 2;            // the brightest shown, in units of the light without interference
 
-export function paintScreen(canvas, image) {
+const GLARE = Object.freeze({ from: 0.3, spot: 14, radius: 9 });   // points of the picture; from: how bright
+
+function lightness(share) {
+  return share > 0.008856 ? 1.16 * Math.cbrt(share) - 0.16 : 9.033 * share;
+}
+
+export function paintScreen(canvas, image, dark) {
   const nx = image.xs.length;
   const nz = image.zs.length;
   if (canvas.width !== nx) canvas.width = nx;
   if (canvas.height !== nz) canvas.height = nz;
   const context = canvas.getContext("2d");
+  const night = dark ? hexToRgb(FINISHES.cameraDark) : null;
   const picture = context.createImageData(nx, nz);
+  const looks = new Float64Array(nx * nz);
   const total = new Float64Array(nx * nz);
   const sums = new Float64Array(3 * nx * nz);
   image.layers.forEach(function (layer) {
     const colour = colourOf(layer.lam);
-    layer.irradiance.forEach(function (value, i) {
+    // The last bit of a source's light does not show, as in its beam.
+    const shows = rise(layer.share, LEFT_OVER.none, LEFT_OVER.full);
+    if (shows === 0) return;
+    for (let i = 0; i < total.length; i += 1) {
+      const value = layer.irradiance[i] * shows;
       total[i] += value;
       sums[3 * i] += value * colour[0];
       sums[3 * i + 1] += value * colour[1];
       sums[3 * i + 2] += value * colour[2];
-    });
+    }
   });
-  let peak = 0;
-  total.forEach(function (value) { peak = Math.max(peak, value); });
-  const reference = Math.max(peak, EYE_FLOOR) * Math.pow(10, -EYE_DECADES);
-  const scale = Math.log10(1 + Math.pow(10, EYE_DECADES));
+  const full = EYE_FULL * Math.max(image.brightest, EYE_FLOOR);
   for (let j = 0; j < nz; j += 1) {
     const row = nz - 1 - j;               // the picture's top is the highest z
     for (let i = 0; i < nx; i += 1) {
       const k = j * nx + i;
       const out = 4 * (row * nx + i);
-      const seen = total[k] > 0 ? Math.log10(1 + total[k] / reference) / scale : 0;
-      if (seen <= 0) continue;
+      const seen = Math.min(1, lightness(total[k] / full));
+      looks[k] = seen;
+      if (seen <= 0 && !dark) continue;
       const colour = mixed([sums[3 * k], sums[3 * k + 1], sums[3 * k + 2]]);
       const white = Math.max(0, (seen - 0.85) / 0.15) * 0.6;
-      picture.data[out] = 255 * (colour[0] + (1 - colour[0]) * white);
-      picture.data[out + 1] = 255 * (colour[1] + (1 - colour[1]) * white);
-      picture.data[out + 2] = 255 * (colour[2] + (1 - colour[2]) * white);
-      picture.data[out + 3] = 255 * Math.min(1, seen);
+      for (let c = 0; c < 3; c += 1) {
+        picture.data[out + c] = 255 * (dark
+          ? night[c] * (1 - seen) + (colour[c] + (1 - colour[c]) * white) * seen
+          : colour[c]);
+      }
+      picture.data[out + 3] = dark ? 255 : 255 * seen;
     }
   }
   context.putImageData(picture, 0, 0);
+  if (!dark) glare(context, looks, sums, nx, nz);
+}
+
+// A soft glow behind each small bright spot: a run of lit columns (every
+// beam lies at the same height) less than GLARE.spot points wide and tall.
+function glare(context, looks, sums, nx, nz) {
+  let start = -1;
+  for (let i = 0; i <= nx; i += 1) {
+    let lit = false;
+    for (let j = 0; i < nx && j < nz; j += 1) lit = lit || looks[j * nx + i] > GLARE.from;
+    if (lit && start < 0) start = i;
+    if (lit || start < 0) continue;
+    // The run from column `start` to i − 1 has ended: its brightest point and height.
+    let best = start;
+    let low = nz;
+    let high = 0;
+    for (let j = 0; j < nz; j += 1) {
+      for (let c = start; c < i; c += 1) {
+        const k = j * nx + c;
+        if (looks[k] <= GLARE.from) continue;
+        low = Math.min(low, j);
+        high = Math.max(high, j);
+        if (looks[k] > looks[best]) best = k;
+      }
+    }
+    if (i - start < GLARE.spot && high - low < GLARE.spot) {
+      const x = (start + i) / 2;
+      const y = nz - (low + high + 1) / 2;
+      const colour = mixed([sums[3 * best], sums[3 * best + 1], sums[3 * best + 2]])
+        .map(function (c) { return Math.round(255 * c); }).join(",");
+      const glow = context.createRadialGradient(x, y, 0, x, y, GLARE.radius);
+      glow.addColorStop(0, "rgba(" + colour + "," + looks[best] + ")");
+      glow.addColorStop(0.4, "rgba(" + colour + "," + 0.8 * looks[best] + ")");
+      glow.addColorStop(1, "rgba(" + colour + ",0)");
+      context.globalCompositeOperation = "destination-over";
+      context.fillStyle = glow;
+      context.fillRect(x - GLARE.radius, y - GLARE.radius, 2 * GLARE.radius, 2 * GLARE.radius);
+      context.globalCompositeOperation = "source-over";
+    }
+    start = -1;
+  }
 }
 
 // A monochrome camera's picture: its 10-bit counts as greys.

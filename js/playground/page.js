@@ -66,9 +66,9 @@
   // type: "switch" (a checkbox), "angle" (0–360°), "choice" (a dropdown of
   // values), "range" (a slider, log or linear, its value rounded to
   // `digits`). word: its name in data/playground.json's controls. page:
-  // kept by the page, not the engine (the stage's two screws, which add up
-  // to its travel; the camera's exposure). shape: shown only for that
-  // shape of the slit.
+  // kept by the page, not the engine (the camera's exposure). places: how
+  // many decimals a length in cm shows. shape: shown only for that shape of
+  // the slit.
   var FOCALS = [25, 30, 35, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 400, 500, 750, 1000];
   var FOCAL_CHOICES = FOCALS.slice().reverse().map(function (f) { return -f * MM; })
     .concat(FOCALS.map(function (f) { return f * MM; }));
@@ -114,20 +114,23 @@
     ],
     nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }, SIZE],
     stageMirror: [
-      { key: "coarse", type: "range", word: "travel", min: 0, max: 12.7 * MM, steps: 1270, unit: "m", digits: 4, page: true },
-      { key: "fine", type: "range", word: "fine", min: 0, max: 1e-6, unit: "m", digits: 3, page: true }
+      // Steps of 0.1 µm: dragged it goes far, and the arrow keys move it by
+      // less than a wavelength, so the rings pass one by one.
+      { key: "travel", type: "range", word: "travel", min: 0, max: 12.7 * MM, steps: 127000, unit: "cm", places: 5, digits: 6 }
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
-  var TRAVEL_MAX = 12.7 * MM;
   var EXPOSURE = 1e-3;            // s: the camera's exposure when a setup puts it down
   var SLIDER_STEPS = 1000;
 
   // The detectors' pictures: the screen's card (its size from models.js,
   // through scene.js) and the camera's sensor, 1440 × 1080 pixels of
   // 3.45 µm seen through 192 × 144.
-  var SCREEN_PIXELS = { nx: 160, nz: 200 };
+  var SCREEN_PIXELS = { nx: 240, nz: 300 };
   var CAMERA_GRID = { xMin: -2.484e-3, xMax: 2.484e-3, nx: 192, zMin: -1.863e-3, zMax: 1.863e-3, nz: 144 };
+  var DARK = 1e-12;               // W: less than this, where beams cancel, is no light
+  var FAINT_FRINGES = 0.1;        // two beams less alike than this show no fringes
+  var MOST_FRINGES = 60;          // and more fringes than this across them are too fine to see
   var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
 
   // Where a setup puts a box (table frame, m and rad) when the place
@@ -244,12 +247,8 @@
   }
 
   // The values a part's card keeps besides the engine's settings.
-  function pageFor(kind, settings) {
+  function pageFor(kind) {
     var page = {};
-    if (kind === "stageMirror") {
-      page.coarse = settings.travel;
-      page.fine = 0;
-    }
     if (kind === "camera") page.exposure = EXPOSURE;
     return page;
   }
@@ -261,7 +260,7 @@
     setupId = setup.id;
     table = setup.parts.map(function (part) {
       var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
-      return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: pageFor(part.kind, settings) };
+      return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: pageFor(part.kind) };
     });
     screenCanvases = {};
     seen = null;
@@ -375,8 +374,12 @@
       if (!one || typeof one.id !== "string" || ids[one.id] || E.parts.KINDS.indexOf(one.kind) === -1) return false;
       if (!isNumber(one.x) || !isNumber(one.y) || !isNumber(one.angle)) return false;
       ids[one.id] = true;
-      var settings = Object.assign({}, E.parts.DEFAULTS[one.kind] || {}, one.settings || {});
-      var page = pageFor(one.kind, settings);
+      // A setting the part no longer has (an older visit's) is left out.
+      var settings = Object.assign({}, E.parts.DEFAULTS[one.kind] || {});
+      Object.keys(settings).forEach(function (key) {
+        if (one.settings && one.settings[key] !== undefined) settings[key] = one.settings[key];
+      });
+      var page = pageFor(one.kind);
       Object.keys(page).forEach(function (key) {
         if (one.page && isNumber(one.page[key])) page[key] = one.page[key];
       });
@@ -434,7 +437,7 @@
     var ids = table.map(function (part) { return part.id; });
     var part = {
       id: current.module.nextId(kind, ids), kind: kind, x: place.x, y: place.y, angle: place.angle,
-      settings: settings, page: pageFor(kind, settings), box: place.box
+      settings: settings, page: pageFor(kind), box: place.box
     };
     table.push(part);
     current.scene.addPart(part);
@@ -541,6 +544,28 @@
     };
   }
 
+  // The chosen screen's card shows its light close up, on a square of the
+  // screen: worked out once a trace.
+  function closeUpOf(current, part) {
+    if (!seen.closeUps[part.id]) {
+      var detect = engine().detect;
+      var hits = seen.hits[part.id] || [];
+      var half = current.module.SCREEN_CARD.halfWidth;
+      var face = detect.closeUp({ hits: hits, within: { xMin: -half, xMax: half, zMin: -half, zMax: half } });
+      var grid = Object.assign({ nx: SCREEN_PIXELS.nx, nz: SCREEN_PIXELS.nx }, face);
+      seen.closeUps[part.id] = { width: face.xMax - face.xMin, image: detect.image({ hits: hits, grid: grid }) };
+    }
+    return seen.closeUps[part.id];
+  }
+
+  // The trace's light as it is seen: pieces of one source that run
+  // together added up as waves, so where they cancel there is no beam.
+  function lightOf(result) {
+    return engine().detect.beams({ segments: result.segments }).map(function (beam) {
+      return Object.assign({}, result.segments[beam.index], { index: beam.index, power: beam.power, J: beam.J });
+    });
+  }
+
   function meterText(reading) {
     var M = engine().detect.METER;
     if (reading.underRange) return "< " + si(M.min, "W");
@@ -558,8 +583,9 @@
     var started = now();
     try {
       var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
+      var light = lightOf(result);
       if (quick && fullTime > QUICK_LIMIT) {
-        current.scene.showLight({ segments: result.segments });
+        current.scene.showLight({ segments: light });
         return;
       }
       var hitsOn = {};
@@ -567,7 +593,7 @@
         if (!hitsOn[hit.partId]) hitsOn[hit.partId] = [];
         hitsOn[hit.partId].push(hit);
       });
-      var found = { result: result, images: {}, readings: {}, shots: {}, counters: {} };
+      var found = { result: result, light: light, hits: hitsOn, images: {}, closeUps: {}, readings: {}, shots: {}, counters: {} };
       var screens = [];
       var meters = [];
       var counters = [];
@@ -596,13 +622,13 @@
         counts = { sent: {}, clicks: {} };
         countsAt += 1;
       }
-      current.scene.showLight({ segments: result.segments, screens: screens, meters: meters, counters: counters });
+      current.scene.showLight({ segments: light, screens: screens, meters: meters, counters: counters });
+      showReadouts(current);
       fullTime = now() - started;
     } catch (error) {
       if (global.console) global.console.error(error);
       return;
     }
-    showReadouts(current);
     showBoardNotes(current);
   }
 
@@ -667,14 +693,13 @@
       }), function (one) { return one.power; });
       if (hit) end = hit.segment;
     } else {
-      var ends = [];
-      segments.forEach(function (segment, i) {
-        if (segment.source !== sourceId || segment.finish.kind === "optic") return;
+      var ends = seen.light.filter(function (segment) {
+        if (segment.source !== sourceId || segment.finish.kind === "optic") return false;
         var on = segment.finish.partId ? partById(segment.finish.partId) : null;
-        if (segment.finish.kind === "detected" && on && on.kind === "photonDetector") return;
-        ends.push(i);
+        return !(segment.finish.kind === "detected" && on && on.kind === "photonDetector");
       });
-      end = pickWeighted(ends, function (i) { return segments[i].power; });
+      var last = pickWeighted(ends, function (segment) { return segment.power; });
+      if (last) end = last.index;
     }
     if (end === null) return null;
     var chain = [];
@@ -734,20 +759,11 @@
 
   // ----- What reaches the chosen part -----
 
-  var beamsByKind = {};
-  function sourceField(segment) {
-    var part = partById(segment.source);
-    if (!part) return null;
-    if (!beamsByKind[part.kind]) beamsByKind[part.kind] = engine().sources.beamsOf(part.kind);
-    var beam = beamsByKind[part.kind][segment.sample];
-    return beam ? beam.J : null;
-  }
-
   // The light that comes to a part from elsewhere (not the pieces inside
   // it, such as a cube's glass), or, for a source, the light it sends out.
   function lightAt(part) {
     var segments = seen.result.segments;
-    return segments.filter(function (segment) {
+    return seen.light.filter(function (segment) {
       if (isSource(part.kind)) return segment.parent === -1 && segment.source === part.id;
       if (segment.finish.partId !== part.id) return false;
       return segment.parent === -1 || segments[segment.parent].finish.partId !== part.id;
@@ -766,9 +782,7 @@
     var P = engine().polar;
     var J = null;
     pieces.forEach(function (segment) {
-      var field = sourceField(segment);
-      if (!field) return;
-      var one = P.transform(segment.jones, field);
+      var one = segment.J;
       if (!J) {
         J = one;
         return;
@@ -814,6 +828,7 @@
     while (list.firstChild) list.removeChild(list.firstChild);
     if (figure) figure.hidden = true;
     if (over) over.hidden = true;
+    each(container, "[data-playground-meeting]", function (line) { line.hidden = true; });
     var part = chosen && chosen.id ? partById(chosen.id) : null;
     list.hidden = !part || !seen;
     if (!part || !seen) return;
@@ -840,13 +855,13 @@
       addRow(list, says("clicks"), String(counts.clicks[part.id] || 0));
       addRow(list, says("sent"), String(sent));
       addRow(list, says("clickChance"), percent(chance));
-      if (total > 0) addRow(list, says("arriving"), si(total, "W"));
+      if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
     } else if (photonShare > 0 && total === 0) {
       addRow(list, says("photonsArriving"), says("ofSent").replace("{share}", percent(photonShare)));
     } else {
-      addRow(list, says(isSource(part.kind) ? "emitted" : "arriving"), total > 0 ? si(total, "W") : says("none"));
+      addRow(list, says(isSource(part.kind) ? "emitted" : "arriving"), total > DARK ? si(total, "W") : says("none"));
     }
-    if (strongest) {
+    if (strongest && (total > DARK || photonShare > 0)) {
       addRow(list, says("width"), si(beamDiameter(strongest, !isSource(part.kind)), "m"));
       var polarization = polarizationText(current, pieces);
       if (polarization) addRow(list, says("polarization"), polarization);
@@ -859,6 +874,7 @@
       if (reading.overRange) text = says("over");
       addRow(list, says("reading"), text);
     }
+    showMeeting(current, part, list);
     var shot = seen.shots[part.id];
     var image = seen.images[part.id];
     if (shot) {
@@ -869,11 +885,37 @@
     }
     if ((shot || image) && figure && picture && current.module) {
       if (shot) current.module.paintCamera(picture, shot);
-      else current.module.paintScreen(picture, image);
+      else current.module.paintScreen(picture, closeUpOf(current, part).image, true);
       picture.setAttribute("data-kind", shot ? "camera" : "screen");
-      if (caption) caption.textContent = says(shot ? "cameraPicture" : "screenPicture");
+      if (caption) {
+        caption.textContent = shot
+          ? says("cameraPicture")
+          : says("screenPicture").replace("{width}", centimetres(closeUpOf(current, part).width));
+      }
       figure.hidden = false;
     }
+  }
+
+  // Two beams of one source on a detector: their paths, the fringes'
+  // contrast, and in words why it is bright, dark or striped there.
+  function showMeeting(current, part, list) {
+    var hits = seen.hits[part.id] || [];
+    if (["screen", "meter", "camera", "photonDetector"].indexOf(part.kind) === -1 || hits.length < 2) return;
+    var meet = engine().detect.meeting({ hits: hits });
+    if (!meet) return;
+    addRow(list, word(current, "meeting.path"), meet.path < 1e-10 ? "0 m" : si(meet.path, "m"));
+    addRow(list, word(current, "meeting.contrast"), percent(meet.contrast));
+    var says = "partly";
+    if (meet.polarization < FAINT_FRINGES) says = "polarizations";
+    else if (meet.coherence < FAINT_FRINGES) says = "coherence";
+    else if (meet.fringes > MOST_FRINGES) says = "tooFine";
+    else if (meet.fringes >= 0.3) says = "fringes";
+    else if (meet.step > 0.7) says = "bright";
+    else if (meet.step < -0.7) says = "dark";
+    each(current.container, "[data-playground-meeting]", function (line) {
+      line.textContent = word(current, "meeting." + says);
+      line.hidden = false;
+    });
   }
 
   function showBoardNotes(current) {
@@ -882,10 +924,11 @@
     var ends = { leaves: "leaves", intoLaser: "into-laser", mirrorBack: "mirror-back" };
     var source = 0;
     var amounts = { leaves: 0, intoLaser: 0, mirrorBack: 0 };
-    seen.result.segments.forEach(function (segment) {
+    seen.light.forEach(function (segment) {
       if (segment.parent === -1) source += segment.power;
       Object.keys(ends).forEach(function (which) {
-        if (segment.finish.kind === ends[which]) amounts[which] += segment.power;
+        // Only the light that fell on the part, not what went on past it.
+        if (segment.finish.kind === ends[which]) amounts[which] += segment.power * segment.finish.share;
       });
     });
     each(current.container, "[data-playground-board-note]", function (note) {
@@ -935,18 +978,20 @@
     return size > widest ? Object.assign({}, settings, { size: widest }) : settings;
   }
 
+  // A length in cm, the owner's wish (2026-12-31): "10 cm", "−2.5 cm",
+  // "2.54 cm"; places: the decimals shown, 2 unless given.
+  function centimetres(value, places) {
+    var cm = Number((Math.abs(value) * 100).toFixed(places || 2));
+    return (value < 0 && cm > 0 ? "−" : "") + String(cm) + " cm";
+  }
+
   function valueText(current, control, value) {
     if (control.type === "angle") {
       var step = control.step || 1;
       return String(Math.round(value / DEG / step) * step) + "°";
     }
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
-    if (control.unit === "cm") {
-      // A focal length or a lens's size in cm, the owner's wish
-      // (2026-12-31): "10 cm", "−2.5 cm", "2.54 cm".
-      var cm = Math.round(Math.abs(value) * 10000) / 100;
-      return (value < 0 ? "−" : "") + String(cm) + " cm";
-    }
+    if (control.unit === "cm") return centimetres(value, control.places);
     if (control.unit === "od") return value.toFixed(1);
     if (control.key === "shape") return word(current, "controls." + value);
     return si(value, control.unit, control.digits || 3);
@@ -1154,9 +1199,6 @@
       if (current.scene) current.scene.movePart(part.id, { x: part.x, y: part.y, angle: part.angle });
     } else if (control.page) {
       part.page[key] = value;
-      if (part.kind === "stageMirror") {
-        part.settings = Object.assign({}, part.settings, { travel: Math.min(TRAVEL_MAX, part.page.coarse + part.page.fine) });
-      }
     } else {
       var change = {};
       change[key] = value;
@@ -1179,7 +1221,7 @@
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings);
     if (!control.table) settingChanged();
     else if (done) placed(current);
-    schedule();
+    schedule(!done);
   }
 
   // ----- Choosing -----

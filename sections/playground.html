@@ -123,10 +123,12 @@
           </div>
           <!-- The part chosen, in the drawer or on the table: its name and
                what it does, on a small card in the board's corner (page.js
-               copies them from the chosen tile; the × lets it go), then its
-               settings (data-playground-controls) and what reaches it
-               (data-playground-readouts, a screen's or the camera's
-               picture in data-playground-figure), all made by page.js. -->
+               copies them from the chosen tile; the × lets it go), a screen's
+               or the camera's picture (data-playground-figure) and, where
+               two beams meet, why it is bright, dark or striped there
+               (data-playground-meeting), then its settings
+               (data-playground-controls) and what reaches it
+               (data-playground-readouts), all made by page.js. -->
           <div class="playground-note" data-playground-inspect aria-live="polite" hidden>
             <button class="playground-note__close" type="button" data-playground-inspect-close>
               <span aria-hidden="true">×</span>
@@ -134,13 +136,14 @@
             </button>
             <h2 class="playground-note__name" data-playground-inspect-name></h2>
             <p class="playground-note__text" data-playground-inspect-text></p>
-            <div class="playground-note__controls" data-playground-controls hidden></div>
-            <dl class="playground-note__readouts" data-playground-readouts aria-live="polite" hidden></dl>
-            <p class="playground-note__warning" data-playground-overexposed data-text="notes.overexposed" hidden></p>
             <figure class="playground-note__figure" data-playground-figure hidden>
               <canvas class="playground-note__picture" data-playground-figure-canvas></canvas>
               <figcaption class="playground-note__caption" data-playground-figure-caption></figcaption>
             </figure>
+            <p class="playground-note__meeting" data-playground-meeting hidden></p>
+            <p class="playground-note__warning" data-playground-overexposed data-text="notes.overexposed" hidden></p>
+            <div class="playground-note__controls" data-playground-controls hidden></div>
+            <dl class="playground-note__readouts" data-playground-readouts aria-live="polite" hidden></dl>
             <button class="playground-note__remove" type="button" data-playground-remove data-text="inspector.remove"></button>
           </div>
           <!-- Under the table: a short message (the table full, a place

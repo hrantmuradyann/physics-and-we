@@ -55,7 +55,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     "the plan's 19 rows, its detectors row being four parts, and stage P10's photon source and detector");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
-  for (const group of ["controls", "readouts"]) {
+  for (const group of ["controls", "readouts", "meeting"]) {
     for (const [key, value] of Object.entries(data[group])) {
       if (key === "_readme") continue;
       for (const lang of ["hy", "en"]) assert.ok(value[lang] && value[lang].trim(), group + "." + key + "." + lang);
@@ -64,12 +64,16 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   const page = read("js/playground/page.js");
   for (const key of Array.from(page.matchAll(/word: "([^"]+)"/g), (m) => m[1])) assert.ok(data.controls[key], "controls." + key);
   for (const key of Array.from(page.matchAll(/says\("([a-zA-Z]+)"\)/g), (m) => m[1])) assert.ok(data.readouts[key], "readouts." + key);
+  const meetings = Array.from(page.matchAll(/says = "([a-zA-Z]+)"/g), (m) => m[1]);
+  assert.ok(meetings.length >= 7);
+  for (const key of meetings.concat("path", "contrast")) assert.ok(data.meeting[key], "meeting." + key);
+  assert.ok(data.readouts.screenPicture.hy.includes("{width}") && data.readouts.screenPicture.en.includes("{width}"));
   // The board's messages (stage P9).
   const messages = Array.from(page.matchAll(/say\([a-zA-Z.]+, "([a-zA-Z]+)"\)/g), (m) => m[1]);
   assert.ok(messages.length >= 3);
   for (const key of messages) for (const lang of ["hy", "en"]) assert.ok(data.notes[key] && data.notes[key][lang].trim(), "notes." + key + "." + lang);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);

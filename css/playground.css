@@ -595,6 +595,12 @@ html.playground-open #site-footer {
   color: var(--red);
 }
 
+/* Two beams that meet on a detector, in words (page.js showMeeting). */
+.playground-note__meeting {
+  font-size: 0.84rem;
+  margin: 0.5rem 0 0;
+}
+
 /* The card's last line: the part off the table (stage P9). */
 .playground-note__remove {
   margin-top: 0.7rem;
@@ -618,6 +624,7 @@ html.playground-open #site-footer {
 }
 
 .playground-note__warning[hidden],
+.playground-note__meeting[hidden],
 .playground-note__controls[hidden],
 .playground-note__readouts[hidden],
 .playground-note__figure[hidden] {
@@ -745,7 +752,7 @@ html.playground-open #site-footer {
   display: block;
   width: 100%;
   height: auto;
-  max-height: 14rem;
+  max-height: 18rem;
   object-fit: contain;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -829,5 +836,8 @@ html.playground-open #site-footer {
     left: 0.5rem;
     width: auto;
     max-height: 55%;
+  }
+  .playground-note__picture {
+    max-height: 9rem;
   }
 }

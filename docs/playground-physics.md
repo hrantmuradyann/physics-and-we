@@ -92,7 +92,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 ## 3. The beam
 
 - Each segment has an astigmatic Gaussian with q_h and q_v. Its principal axes are always h and v, because every tilt is in the horizontal plane.
-- **M² is used only for the lamp.** All three lasers are single-spatial-mode (HeNe TEM₀₀ > 95 %; the diode modules "single-spatial-mode output"), so M² = 1. The lamp is added as intensity only, so a coherent field with M² > 1 is never needed.
+- **M² is used only for the lamp.** All three lasers are single-spatial-mode (HeNe TEM₀₀ > 95 %; the diode modules "single-spatial-mode output"), so M² = 1. How the lamp's light (M² ≫ 1) interferes with itself is in §8.
 - ABCD law per axis: q̂₂ = (A q̂₁ + B)/(C q̂₁ + D). Matrices in reduced form:
   - free space or glass of length d: [[1, d/n], [0, 1]];
   - curved surface at normal incidence, n → n′: C = −(n′ − n)/R_s;
@@ -125,7 +125,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
   - K(λ) is set so η₁ matches the maker's measured first-order curve (≈ 0.42 at 405 nm, 0.74 at 532 nm, 0.66 at 633 nm). K includes the entrance face's Fresnel loss; the 4 % ghost of that face is traced, and what is left is not traced;
   - no polarization dependence (the maker calls it "relatively polarization-insensitive").
 - **Hard apertures** (iris, slit, pinhole): the power through a centred round hole of radius a is 1 − e^(−2a²/w²); off centre, a numerical integral (over the beam's own height ±6w when that is less than the hole: steps over the whole hole miss a narrow beam). The field behind is §9.
-- **A beam wider than a part** (the owner, 2026-12-31, first for a lens, then "for everything"; the rules for every part, now and later, with the checklist for a new one: `docs/playground-part-rules.md`): every part but a source reaches a distance R across its axis (its mount, cage or housing). Seen along the beam it counts as a disc of radius R round its centre: the share of the beam outside it, 1 − (the hole share for R at the beam's offset), goes on past the part with its beam unchanged. An optic with a clear opening of radius a (a lens's glass, a mirror, the plate splitter, a polarizer's or wave plate's window, the ND filter, the grating; a cube's or the prism's cage window) acts only on the middle: the opening is a disc facing along the part's axis (a cage's window: the side the light comes through), seen at θ an ellipse a·cos θ wide and a high, so its share is the round hole's with the beam's width and offset divided by cos θ, and the beam goes on fitted to it (§9; the detectors take it as a round hole of the same area, radius a√cos θ). The metal between stops the rest. Nothing changes when more than 1 − 10⁻³ of the beam is inside the opening. An aperture (iris, slit, pinhole) and a detector do their own sums for the middle; only the light outside them goes past.
+- **A beam wider than a part** (the owner, 2026-12-31, first for a lens, then "for everything"; the rules for every part, now and later, with the checklist for a new one: `docs/playground-part-rules.md`): every part reaches a distance R across its axis (its mount, cage or housing). Seen along the beam it counts as a disc of radius R round its centre (a source's housing, a tube of length L at an angle θ to the beam, as a rectangle L·sin θ wide between two round ends R·cos θ wide, 2R high): the share of the beam outside it, 1 − (the hole share for R at the beam's offset), goes on past the part with its beam unchanged. An optic with a clear opening of radius a (a lens's glass, a mirror, the plate splitter, a polarizer's or wave plate's window, the ND filter, the grating; a cube's or the prism's cage window) acts only on the middle: the opening is a disc facing along the part's axis (a cage's window: the side the light comes through), seen at θ an ellipse a·cos θ wide and a high, so its share is the round hole's with the beam's width and offset divided by cos θ, and the beam goes on fitted to it (§9; the detectors take it as a round hole of the same area, radius a√cos θ). The metal between stops the rest. Nothing changes when more than 1 − 10⁻³ of the beam is inside the opening. An aperture (iris, slit, pinhole) and a detector do their own sums for the middle; only the light outside them goes past.
 - **Sizes**: a round optic's diameter is set on its card, 1 inch by default (the owner's wish, 2026-12-31), its mount k = size/1 inch times as big: a lens 10–100 mm (its glass at most 0.99 of 2R_s, as its curved face is part of a sphere of radius R_s = |f|(n − 1); its ring 3.8 mm round the glass), a mirror, the plate splitter, the ND filter and the slit's mount 10–75 mm, the polarizer and wave plates 10–50 mm (a rotation mount is the widest for its optic, and the biggest must still stand on a post above the table).
 
 ## 5. Polarization
@@ -147,12 +147,12 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | Source | Model of | λ | Power | Beam | Polarization | Spectrum (coherence) |
 |---|---|---|---|---|---|---|
 | HeNe laser | HNL050LB | 632.8 nm | 5.0 mW | waist w₀ = 0.405 mm at the output (Ø0.81 mm, 1.0 mrad full: 2λ/(πw₀) = 0.995 mrad) | vertical, 500:1 | 3 lines 435 MHz apart (L = 0.345 m), weights ¼, ½, ¼ (assumed) |
-| Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | Gaussian, 0.1 nm FWHM (assumed): \|γ\| = ½ at 1.25 mm path difference |
-| Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | Gaussian, 1 nm FWHM (assumed): \|γ\| = ½ at 72 µm |
-| White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; no interference |
-| Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second (slowed down so each can be seen): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | Gaussian, 0.1 nm FWHM |
+| Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | 5 modes 50.1 GHz apart, each 1.07 GHz wide (measured on a DPSS pointer): fringes come back every 6.0 mm of path, their contrast ½ at 12.4 cm |
+| Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | 5 modes 198.7 GHz apart, each 13.2 GHz wide (measured on a diode pointer): back every 1.5 mm, ½ at 1.0 cm |
+| White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; each sample a slice 10 nm wide: \|γ\| = ½ at 1 µm |
+| Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second (slowed down so each can be seen): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one line 1 GHz wide (about a quantum dot's; assumed): ½ at 13 cm |
 
-Divergence, polarization and linewidth of the two diode modules are not on the maker's current page; those numbers are assumptions.
+Divergence and polarization of the two diode modules are not on the maker's current page; those numbers are assumptions. Their spectra are not published either. They are those of two laser pointers of the same types, measured in "Coherence Lengths of Laser Pointers" (arXiv:2611.26878, Fig. 6): the DPSS one (531 nm; mode spacing 50.10 GHz, coherence length 12.4 cm) and diode laser 1 (501 nm, an InGaN diode like the violet one; 198.7 GHz, 1.0 cm). The number of modes and their weights (binomial) are ours. Until 2026-12-31 the engine assumed smooth lines 0.1 and 1 nm wide, which gave no fringes beyond about a millimetre.
 
 The single-photon source is traced like a laser: its beam's power is its photons' energy a second, so it is far too faint for the screen, the camera or the meter. What its light does at each place is the chance that a photon gets there.
 
@@ -170,9 +170,13 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
   I = Σ_a tr(M_a J₀ M_a†)|u_a|² + 2 Re Σ_(a<b) tr(G_ab M_a J₀ M_b†)·u_a u_b*·γ(τ_ab)
 
-  with G_ab = diag(k̂_a·k̂_b, 1) (h vectors of two beams meet at their angle) and τ_ab the difference of group delays. Different sources, and every lamp beam, add as intensities.
+  with G_ab = diag(k̂_a·k̂_b, 1) (h vectors of two beams meet at their angle) and τ_ab the difference of group delays. Different sources, different samples of the lamp, and light on opposite sides of the face add as intensities.
 - **Temporal coherence** from the spectrum (Wiener–Khinchin): γ(τ) = Σ_l w_l e^(i2π(ν_l − ν₀)τ)·envelope_l(τ). The carrier comes from the phase path, the envelope from the group delay (right to first order in dispersion). For the HeNe this gives |γ| = cos²(πΔν·OPD/c): ½ at 17.2 cm, 0 at 34.5 cm, 1 again at 68.9 cm.
-- **Spatial coherence:** lasers are fully coherent. The lamp interferes with nothing (white-light fringes at zero path difference are left out).
+- **Spatial coherence:** lasers are fully coherent. The lamp's beam is in step with itself across only σ = w/√(M⁴ − 1) (a Gaussian Schell-model beam; about 5 µm), so two copies of it lying s apart interfere by e^(−s²/2σ²), and not at all when a mirror has turned one of them left to right (`swaps`).
+- **White light** therefore interferes only at equal arms: each 10 nm sample has fringes of its own, and together they wash out within a couple of micrometres of path. The interferometer must also be well lined up: 0.1 mrad of tilt is enough to lose them.
+- **Light on the same way** (`detect.beams`): two pieces of one source's light that run along the same line, after a beam splitter has brought them together, are one beam. Its coherency matrix is J = Σ_ab M_a J₀ M_b†·γ_ab·∫u_a u_b*, its power tr J. The page draws and reads these sums, so an output where the light cancels has no beam. A Michelson's or a Mach–Zehnder's outputs together hold all the light that went in, less what the parts absorb.
+- **Fringes finer than a picture's points** are averaged over each point's cell: the cross term gets sin(u)/u, 2u being the turn of its phase across the cell, along each axis. Without it, fine rings showed false patterns.
+- **Equal arms give no rings.** The two beams then have the same curvature, so the whole spot is evenly bright or dark. Rings need a path difference (and a lens, to curve the waves enough to see), straight stripes a tilt: λ/(2·tilt) apart. This holds for every mirror, on a stage or not.
 - A plate splitter makes one Michelson arm pass its glass three times and the other once, so white or short-coherence light needs a compensator plate. A cube is balanced: both arms cross 4 × 12.7 mm of glass.
 
 ## 9. Diffraction at hard apertures
@@ -192,9 +196,9 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
 ## 10. Detectors
 
-- **Screen** (white card): shows the irradiance as an eye would, brightness compressed (logarithmic), in the light's colours (the laser page's `materials.beam(λ)`).
+- **Screen** (white card): shows the irradiance as an eye would: brightness as CIE lightness (a cube root), against the brightest place there would be without interference, so a dark fringe or a dark output looks dark, in the light's colours (the laser page's `materials.beam(λ)`). Its card shows a square of it close up (`detect.closeUp`), 2 mm to 6 cm wide. Behind a prism or a grating each sample of the lamp is spread over the slice it stands for, half way to the samples beside it.
 - **Camera** (like CS165MU): 1440 × 1080 pixels of 3.45 µm (4.97 × 3.73 mm), 10-bit, full well 11 000 e⁻, exposure 0.040 ms – 26.8 s, no noise in the model. Electrons = energy on the pixel / hν × QE(λ); QE: 52.5 % (405 nm), 65.4 (450), 68.7 (500), 69.5 (550), 67.2 (600), 59.5 (650), 49.6 (700). It saturates: a bare 5 mW HeNe gives 1.8×10⁷ e⁻ on its centre pixel in 40 µs, 1700× full well, so it needs OD ≥ 3.3, as in the lab.
-- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral over the whole face (closed form: exact for the fringes, it ignores the disc's edge for them); behind an aperture the meter counts the fitted Gaussian.
+- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
 - Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
 - **Photon detector** (stage P10; an ideal single-photon counter): a Ø8 mm window. For a single-photon source, the chance that it clicks for one photon is the share of the source's light in the window, worked out like the meter's (interference included). A photon is not split: of all the detectors, at most one clicks for each photon, drawn at random by those chances (the page does that; the engine uses no random numbers); the rest are lost. Its lamp flashes at a click and stays lit while more than 1 pW of an ordinary source's light is in the window.
@@ -234,7 +238,9 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Grating 300 /mm, normal incidence, first order | 10.94° (632.8 nm), 9.18° (532), 6.98° (405) |
 | Slit 100 µm, 1 m, 632.8 nm | first zero at 6.33 mm |
 | Pinhole 50 µm | first dark ring at 1.22λ/D = 15.4 mrad |
-| Michelson | one fringe per λ/2 = 316.4 nm; lossless outputs add up to the input |
+| Michelson | one fringe per λ/2 = 316.4 nm; lossless outputs add up to the input; plain mirrors at equal arms 4.37 mW on the screen, one λ/4 further 0 |
+| Mach–Zehnder, equal arms | 4.37 mW out of one side, 0 out of the other; a λ/2 plate at 45° in one arm: 2.19 mW each |
+| A mirror tilted 1 mrad, 532 nm | stripes 0.266 mm apart |
 | Two beams crossing at α | fringe period λ/(2 sin(α/2)) (36.3 µm at 1°) |
 | Malus, λ/2, λ/4 | cos²; λ/2 at θ turns by 2θ; λ/4 at 45° on vertical: S₃ = +1; vertical through λ/2 turned t, then a PBS: transmitted sin²2t |
 | λ/4 at 45° + mirror + back | vertical comes back horizontal |
@@ -247,5 +253,5 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - Gaussians are paraxial about an exactly traced central ray.
 - Coated faces reflect nothing; mirrors have no s–p phase.
 - The grating's efficiencies are scalar and polarization-free.
-- The lamp gives no fringes and is traced only in 400–700 nm.
+- The lamp is traced only in 400–700 nm.
 - No noise, heating, nonlinear effects or feedback into a laser.

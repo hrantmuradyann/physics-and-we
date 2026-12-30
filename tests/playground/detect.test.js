@@ -4,7 +4,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { loadEngine, assertClose, plain, DEG } = require("./helpers.js");
 
 const O = loadEngine();
 const D = O.detect;
@@ -36,18 +36,28 @@ function firstMinimumAfter(row, start) {
   return -1;
 }
 
-test("coherence from each spectrum: the HeNe's three lines, the diodes' widths, the lamp's none", () => {
-  const hene = (path) => {
-    const gamma = D.coherence({ kind: "hene", delay: path / C });
+test("coherence from each spectrum: the HeNe's three lines, the pointers' modes, the lamp's micrometre", () => {
+  const contrast = (kind, path) => {
+    const gamma = D.coherence({ kind: kind, delay: path / C });
     return Math.hypot(gamma.re, gamma.im);
   };
+  const hene = (path) => contrast("hene", path);
   assertClose(hene(0), 1, 1e-12);
   assertClose(hene(0.172), 0.5, 0.01, "½ at 17.2 cm");
   assert.ok(hene(0.345) < 1e-4, "0 at 34.5 cm");
   assertClose(hene(0.689), 1, 1e-3, "1 again at 68.9 cm: twice the cavity");
-  assertClose(D.coherence({ kind: "green", delay: 1.25e-3 / C }).re, 0.5, 0.01, "green: ½ at 1.25 mm");
-  assertClose(D.coherence({ kind: "violet", delay: 72e-6 / C }).re, 0.5, 0.02, "violet: ½ at 72 µm");
-  assert.equal(D.coherence({ kind: "lamp", delay: 0 }).re, 0, "the lamp interferes with nothing");
+  // The pointers measured in arXiv:2611.26878: sharp peaks one mode spacing
+  // apart, their tops at half height at 12.4 cm (green) and 1.0 cm (violet).
+  const greenPeak = C / 50.1e9;
+  const violetPeak = C / 198.7e9;
+  assertClose(contrast("green", greenPeak), 1, 0.01, "green: back at 6 mm");
+  assert.ok(contrast("green", greenPeak / 2) < 1e-6, "and gone between its peaks");
+  assertClose(contrast("green", 21 * greenPeak), 0.49, 0.01, "½ at 12.6 cm");
+  assertClose(contrast("violet", 7 * violetPeak), 0.46, 0.02, "violet: ½ at 1.06 cm");
+  // White light: in step with itself only over about a micrometre.
+  assertClose(contrast("lamp", 0), 1, 1e-12);
+  assertClose(contrast("lamp", 1e-6), 0.486, 0.02);
+  assert.ok(contrast("lamp", 20e-6) < 0.05);
 });
 
 test("the image of a beam holds its power, on a straight and on a turned screen", () => {
@@ -100,16 +110,164 @@ function visibility(kind, travel, lam) {
   return { visibility: (most - least) / (most + least), most: most, least: least };
 }
 
-test("a Michelson: one fringe per λ/2 of travel, full contrast at equal arms, ½ for the green at 1.25 mm", () => {
+test("a Michelson: one fringe per λ/2 of travel, full contrast at equal arms, the green's peaks, white light", () => {
   const reading = (travel) => D.meter({ hits: on(michelson("hene", travel), "meter") }).power;
   assertClose(reading(316.4e-9), reading(0), 1e-3, "one fringe per λ/2");
   assert.ok(Math.abs(reading(158.2e-9) - reading(0)) > 1e-4, "half a fringe on, the meter reads another power");
   const even = visibility("hene", 0, 632.8e-9);
   assert.ok(even.visibility > 0.99, "full contrast: " + even.visibility);
   assertClose(even.most, 4 * 0.47 * 0.47 * 0.99 * 5e-3, 0.01, "bright: four times one arm");
-  assertClose(visibility("green", 0.625e-3, 532e-9).visibility, 0.5, 0.03, "green: ½ at 1.25 mm path difference");
+  assert.ok(visibility("green", 1.4959e-3, 532e-9).visibility < 0.01, "green: none half way between its peaks");
+  assert.ok(visibility("green", 2.9919e-3, 532e-9).visibility > 0.95, "and back at the next");
+  // White light interferes too, if the arms are equal to a micrometre.
   const lamp = (travel) => D.meter({ hits: on(michelson("lamp", travel), "meter") }).power;
-  assertClose(lamp(158.2e-9), lamp(0), 1e-5, "the lamp's light adds as irradiance: no fringes");
+  assert.ok(lamp(137e-9) < 0.1 * lamp(0), "a quarter of a wave on: nearly dark");
+  assertClose(lamp(100e-6), lamp(0) / 2, 0.02, "0.1 mm on: half the light, no fringes");
+  assertClose(lamp(100.137e-6), lamp(100e-6), 0.01);
+});
+
+// ----- Interference with ordinary parts (the owner, 2026-12-31) -----
+
+const HOLE = 0.025;
+const HENE = 632.8e-9;
+
+// A Michelson of plain mirrors on the table's holes: its laser, a lens or
+// not, a cube, two mirrors 6 holes away and a screen.
+function plainMichelson(change) {
+  const c = Object.assign({ kind: "hene", lens: false, longer: 0, tilt: 0, plate: false }, change);
+  const parts = [
+    laser(c.kind),
+    { id: "cube", kind: "bsCube", x: 0.2, y: 0, angle: 0 },
+    { id: "arm1", kind: "mirror", x: 0.2 + 6 * HOLE + c.longer, y: 0, angle: 180 * DEG + c.tilt },
+    { id: "arm2", kind: "mirror", x: 0.2, y: 6 * HOLE, angle: -90 * DEG },
+    { id: "card", kind: "screen", x: 0.2, y: -10 * HOLE, angle: -90 * DEG }
+  ];
+  if (c.lens) parts.push({ id: "lens", kind: "lens", x: 0.05, y: 0, angle: 0, settings: { focal: -0.025 } });
+  if (c.plate) parts.push({ id: "plate", kind: "quarterWave", x: 0.2, y: 3 * HOLE, angle: 90 * DEG, settings: { theta: 45 * DEG } });
+  return run(parts);
+}
+
+function cardOf(result, nx, half) {
+  const grid = { xMin: -half, xMax: half, nx: nx, zMin: -half, zMax: half, nz: nx };
+  const picture = D.image({ hits: on(result, "card"), grid: grid });
+  const values = Array.from(picture.layers[0].irradiance);
+  return {
+    picture: picture,
+    power: values.reduce((sum, value) => sum + value, 0) * (2 * half / nx) ** 2,
+    row: values.slice(nx * Math.floor(nx / 2), nx * (Math.floor(nx / 2) + 1)),
+    peak: values.reduce((top, value) => Math.max(top, value), 0)
+  };
+}
+
+function countPeaks(row) {
+  const top = Math.max(...row);
+  return row.filter((value, i) => i > 0 && value > row[i - 1] && value >= row[i + 1] && value > 0.02 * top).length;
+}
+
+test("plain mirrors, equal arms: all the light on the screen; λ/4 further, none, and no beam there", () => {
+  const all = 4 * 0.47 * 0.47 * 0.99 * 5e-3;
+  const ends = (result) => D.beams({ segments: result.segments })
+    .filter((beam) => result.segments[beam.index].finish.partId === "card")
+    .reduce((sum, beam) => sum + beam.power, 0);
+  for (const [longer, share] of [[0, 1], [HENE / 8, 0.5], [HENE / 4, 0]]) {
+    const result = plainMichelson({ longer: longer });
+    assertClose(cardOf(result, 200, 3e-3).power, share * all, 0.01, "the picture's power", 1e-9);
+    assertClose(ends(result), share * all, 0.01, "the beam's power", 1e-9);
+  }
+  const dark = cardOf(plainMichelson({ longer: HENE / 4 }), 200, 3e-3);
+  assert.ok(dark.peak < 1e-6 * dark.picture.brightest, "dark, next to the light there would be without interference");
+});
+
+test("rings with plain mirrors and a lens, one hole apart; a coarse picture blurs them, never garbles them", () => {
+  const result = plainMichelson({ lens: true, longer: HOLE });
+  const fine = cardOf(result, 1200, 0.03);
+  const rings = countPeaks(fine.row);
+  assert.ok(rings > 15 && rings < 45, "rings: " + rings);
+  assertClose(cardOf(result, 40, 0.03).power, fine.power, 0.02);
+  // Far from the middle the rings are finer than a coarse picture's cells:
+  // it shows their average, the plain sum of the two beams.
+  const coarse = D.image({ hits: on(result, "card"), grid: { xMin: 0.014, xMax: 0.018, nx: 2, zMin: 0.014, zMax: 0.018, nz: 2 } });
+  const alone = on(result, "card").map((hit) => D.image({ hits: [hit], grid: { xMin: 0.014, xMax: 0.018, nx: 2, zMin: 0.014, zMax: 0.018, nz: 2 } }).layers[0].irradiance[3]);
+  assertClose(coarse.layers[0].irradiance[3], alone[0] + alone[1], 0.05);
+});
+
+test("a mirror turned by a hair: straight stripes λ/(2·tilt) apart", () => {
+  const tilt = 1e-3;
+  const row = cardOf(plainMichelson({ kind: "green", tilt: tilt }), 1201, 3e-3).row;
+  const top = Math.max(...row);
+  const peaks = [];
+  row.forEach((value, i) => {
+    if (i > 0 && value > 0.1 * top && value > row[i - 1] && value >= row[i + 1]) peaks.push(i);
+  });
+  assert.ok(peaks.length >= 5, peaks.length + " stripes");
+  const apart = (peaks[peaks.length - 1] - peaks[0]) / (peaks.length - 1) * 6e-3 / 1201;
+  assertClose(apart, 532e-9 / (2 * tilt), 0.03);
+  assert.ok(countPeaks(cardOf(plainMichelson({ tilt: tilt }), 1201, 2e-3).row) >= 3, "the red laser's too");
+});
+
+test("polarizations at right angles do not interfere", () => {
+  const crossed = plainMichelson({ plate: true, lens: true, longer: HOLE });
+  assert.equal(countPeaks(cardOf(crossed, 1200, 0.03).row), 1, "one plain spot");
+  const meet = D.meeting({ hits: on(crossed, "card") });
+  assert.ok(meet.polarization < 0.01 && meet.contrast < 0.01);
+});
+
+test("a Mach–Zehnder: all the light out of one side; which way it went marked, half out of each", () => {
+  const side = 8 * HOLE;
+  const both = (extra) => {
+    const result = run([
+      laser(),
+      { id: "cube1", kind: "bsCube", x: 0.2, y: 0, angle: 0 },
+      { id: "mirror1", kind: "mirror", x: 0.2 + side, y: 0, angle: 135 * DEG },
+      { id: "mirror2", kind: "mirror", x: 0.2, y: side, angle: -45 * DEG },
+      { id: "cube2", kind: "bsCube", x: 0.2 + side, y: side, angle: 0 },
+      { id: "a", kind: "meter", x: 0.2 + 2 * side, y: side, angle: 0 },
+      { id: "b", kind: "meter", x: 0.2 + side, y: 2 * side, angle: 90 * DEG }
+    ].concat(extra));
+    return ["a", "b"].map((id) => D.meter({ hits: on(result, id) }).power);
+  };
+  const all = 4 * 0.47 * 0.47 * 0.99 * 5e-3;
+  const [a, b] = both([]);
+  assertClose(a, all, 0.01);
+  assert.ok(b < 1e-9, "the other side: " + b);
+  const marked = both([{ id: "half", kind: "halfWave", x: 0.3, y: 0, angle: 0, settings: { theta: 45 * DEG } }]);
+  assertClose(marked[0], all / 2, 0.02);
+  assertClose(marked[1], all / 2, 0.02);
+});
+
+test("a meeting in numbers: the paths, the contrast, in step or not", () => {
+  const equal = D.meeting({ hits: on(plainMichelson({}), "card") });
+  assertClose(equal.step, 1, 1e-3);
+  assertClose(equal.contrast, 1, 1e-3);
+  assertClose(D.meeting({ hits: on(plainMichelson({ longer: HENE / 4 }), "card") }).step, -1, 1e-3);
+  const longer = D.meeting({ hits: on(plainMichelson({ lens: true, longer: HOLE }), "card") });
+  assertClose(longer.path, 2 * HOLE, 1e-6);
+  assert.ok(longer.fringes > 5);
+  assert.equal(D.meeting({ hits: on(run([laser(), { id: "card", kind: "screen", x: 0.3, y: 0, angle: 0 }]), "card") }), null, "one beam meets nothing");
+});
+
+test("a close-up: round the light, on the face; the whole face for wide light", () => {
+  const within = { xMin: -0.03, xMax: 0.03, zMin: -0.03, zMax: 0.03 };
+  const near = D.closeUp({ hits: on(plainMichelson({}), "card"), within: within });
+  assertClose(near.xMax - near.xMin, 2e-3, 1e-9);
+  assertClose((near.xMax + near.xMin) / 2, 0, 1, "", 1e-4);
+  const lamp = run([{ id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 }, { id: "card", kind: "screen", x: 0.3, y: 0, angle: 0 }]);
+  assert.deepEqual(plain(D.closeUp({ hits: on(lamp, "card"), within: within })), within);
+});
+
+test("the prism's spectrum is one smooth band, not a row of the lamp's 31 samples", () => {
+  const setup = O.setups.byId("prismSpectrum");
+  const card = setup.parts.find((part) => part.kind === "screen");
+  const result = O.trace.run({ parts: plain(setup.parts), bounds: O.setups.LIGHT_BOUNDS });
+  const nx = 240;
+  const picture = D.image({ hits: on(result, card.id), grid: { xMin: -0.03, xMax: 0.03, nx: nx, zMin: -2.5e-4, zMax: 2.5e-4, nz: 1 } });
+  const row = [];
+  for (let i = 0; i < nx; i++) row.push(picture.layers.reduce((sum, layer) => sum + layer.irradiance[i], 0));
+  const top = Math.max(...row);
+  const bright = row.map((value, i) => (value > 0.3 * top ? i : -1)).filter((i) => i >= 0);
+  const between = row.slice(bright[0], bright[bright.length - 1] + 1);
+  assert.ok(between.length > 20, "a band " + between.length + " points wide");
+  assert.ok(Math.min(...between) > 0.25 * top, "with no dark gaps");
 });
 
 test("a 100 µm slit 1 m before the screen: the first zero at λL/b = 6.33 mm", () => {

@@ -504,9 +504,11 @@
       // A source's light starts just in front of its output face.
       emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null,
       // How far the part reaches across its axis (m): a beam wider than
-      // that goes on past it (trace.js). Not for a source, a long housing
-      // a beam can meet from the side.
-      reach: isSource ? null : reachOf(faces)
+      // that goes on past it (trace.js).
+      reach: reachOf(faces),
+      // A source's housing is a long tube, and a beam can meet it from the
+      // side: its length behind its output face (m). 0 for the other parts.
+      tube: isSource ? HOUSINGS[params.kind].length : 0
     };
   }
 
