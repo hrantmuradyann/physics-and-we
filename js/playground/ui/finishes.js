@@ -42,5 +42,13 @@ export const FINISHES = Object.freeze({
   sensor: "#3a3550",         // a sensor's face
   aperture: "#050506",       // a dark opening
   engraving: "#e8e8e8",      // white engraved scales
-  selection: "#d40000"       // the ring round the part chosen (the site's red)
+  fibre: "#e2762e",          // a fibre patch cable's orange jacket
+  supply: "#2a2c30",         // a source's box, dark painted steel
+  button: "#c6c9cd",         // its push button's light grey cap
+  powerOff: "#26302a",       // the button's ring, unlit
+  powerOn: "#3be070",        // lit green while the light is on
+  emissionOff: "#3a3020",    // the "light out" lamp, unlit
+  emissionOn: "#ffb11f",     // lit amber
+  selection: "#d40000",      // the ring round the part chosen (the site's red)
+  blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)
 });

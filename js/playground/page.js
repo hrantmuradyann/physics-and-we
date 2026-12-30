@@ -11,6 +11,12 @@
      OpticsEngine.setups) put their parts on the table; the first is on it
      when the page opens. The table (each part's place and settings) lives
      outside the build, so a language switch keeps it.
+   - A source and the power meter have a box on the table, joined by a
+     cable (part.box, its place beside the part; scene.js): a click on a
+     source's button turns its light on or off.
+   - A part or its box is moved by dragging it on the table, and turned by
+     the knob on its red ring or the card's "Turned" row (stage P8;
+     scene.js); the light is traced again as it moves (schedule(quick)).
    - A click on a part on the table, or on its tile in the drawer, chooses
      it: the board's card shows its name and words (copied from the tile),
      its settings (CONTROLS) and what reaches it (showReadouts), and the
@@ -50,6 +56,9 @@
     .concat(FOCALS.map(function (f) { return f * MM; }));
   var SWITCH_ON = [{ key: "on", type: "switch", word: "on" }];
   var TURN = { key: "theta", type: "angle", word: "angle" };
+  // Every part's last row: which way it points on the table (part.angle,
+  // stage P8), not one of its settings.
+  var TURNED = { key: "angle", type: "angle", word: "turned", table: true };
   var DESIGN = { key: "design", type: "choice", word: "design", values: [405e-9, 532e-9, 632.8e-9], unit: "nm" };
   var CONTROLS = {
     hene: SWITCH_ON,
@@ -87,6 +96,21 @@
   var CAMERA_GRID = { xMin: -2.484e-3, xMax: 2.484e-3, nx: 192, zMin: -1.863e-3, zMax: 1.863e-3, nz: 144 };
   var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
 
+  // Where a setup puts a box (table frame, m and rad) when the place
+  // beside its part (models.js SATELLITES' offset) would be in the way:
+  // the turned meter's console out of the straight beam, and the showroom's
+  // boxes clear of its rows.
+  var BOX_PLACES = {
+    halfWavePbs: { meterTurned: { x: -0.02, y: 0.22, angle: 0.8 } },
+    showroom: {
+      hene: { x: -0.56, y: 0.34, angle: -Math.PI / 2 },
+      green: { x: -0.13, y: 0.4, angle: 0 },
+      violet: { x: 0.12, y: 0.4, angle: 0 },
+      lamp: { x: 0.55, y: 0.4, angle: Math.PI },
+      meter: { x: 0.1, y: -0.5, angle: 0.5 }
+    }
+  };
+
   var chosenView = "angled";      // survives rebuilds
   var shown = false;              // the playground is the page on screen
   var build = null;               // { container, data, scene, module, starting, onClick, onInput }
@@ -95,10 +119,13 @@
   var PICTURE_SIZE = 160;
 
   var setupId = null;             // the setup on the table
-  var table = [];                 // its parts: { id, kind, x, y, angle, settings, page }
+  var table = [];                 // its parts: { id, kind, x, y, angle, settings, page, box }
   var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
   var seen = null;                // the last trace and what the detectors saw
   var pending = false;            // a trace waits for the next frame
+  var pendingQuick = false;       // ... during a drag (schedule)
+  var fullTime = 0;               // ms the last full trace and detectors took
+  var QUICK_LIMIT = 30;
   var screenCanvases = {};        // each screen's picture, by part id (the scene's texture)
 
   function engine() {
@@ -201,16 +228,50 @@
     chosen = first ? { kind: first.kind, id: first.id } : null;
   }
 
+  // A part with a box on the table (a source's supply, the meter's
+  // console) gets its place beside the part (box: { x, y, angle }), once
+  // the scene's module is here to say where.
+  function giveBoxes(module) {
+    var places = BOX_PLACES[setupId] || {};
+    table.forEach(function (part) {
+      if (part.box !== undefined) return;
+      part.box = module.defaultBox(part);
+      if (part.box && places[part.id]) part.box = Object.assign({}, places[part.id]);
+    });
+  }
+
+  // A click on a source's button on the table: its light on or off.
+  function pressPower(current, id) {
+    var part = partById(id);
+    if (!part || !isSource(part.kind)) return;
+    part.settings = Object.assign({}, part.settings, { on: part.settings.on === false });
+    current.scene.updatePart(part.id, part.settings);
+    if (chosen && chosen.id === id) showControls(current);
+    schedule();
+  }
+
   function forEngine(part) {
     return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: part.settings };
   }
 
   // ----- Tracing, at most once a frame -----
 
-  function schedule() {
-    if (pending) return;
+  // quick: a drag is moving a part, so the beams must follow every frame;
+  // the detectors' pictures, meters and readouts too only if the last full
+  // trace took under QUICK_LIMIT ms (the prism's lamp and the pinhole take
+  // longer: they are done at the drop).
+  function schedule(quick) {
+    if (pending) {
+      if (!quick) pendingQuick = false;
+      return;
+    }
     pending = true;
+    pendingQuick = !!quick;
     global.requestAnimationFrame(recompute);
+  }
+
+  function now() {
+    return global.performance ? global.performance.now() : 0;
   }
 
   function screenGrid(card) {
@@ -228,12 +289,19 @@
   }
 
   function recompute() {
+    var quick = pendingQuick;
     pending = false;
+    pendingQuick = false;
     var current = build;
     if (!current || !current.scene || !current.module) return;
     var E = engine();
+    var started = now();
     try {
       var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.BOUNDS });
+      if (quick && fullTime > QUICK_LIMIT) {
+        current.scene.showLight({ segments: result.segments });
+        return;
+      }
       var hitsOn = {};
       result.hits.forEach(function (hit) {
         if (!hitsOn[hit.partId]) hitsOn[hit.partId] = [];
@@ -259,6 +327,7 @@
       });
       seen = found;
       current.scene.showLight({ segments: result.segments, screens: screens, meters: meters });
+      fullTime = now() - started;
     } catch (error) {
       if (global.console) global.console.error(error);
       return;
@@ -414,10 +483,14 @@
   function controlsFor(part) {
     return (CONTROLS[part.kind] || []).filter(function (control) {
       return !control.shape || control.shape === part.settings.shape;
-    });
+    }).concat([TURNED]);
   }
 
   function valueOf(part, control) {
+    if (control.table) {
+      var turned = (part.angle || 0) % (2 * Math.PI);
+      return turned < 0 ? turned + 2 * Math.PI : turned;
+    }
     return control.page ? part.page[control.key] : part.settings[control.key];
   }
 
@@ -524,7 +597,10 @@
     });
     if (!control) return;
     var value = readInput(control, input);
-    if (control.page) {
+    if (control.table) {
+      part.angle = value;
+      if (current.scene) current.scene.movePart(part.id, { x: part.x, y: part.y, angle: part.angle });
+    } else if (control.page) {
       part.page[key] = value;
       if (part.kind === "stageMirror") {
         part.settings = Object.assign({}, part.settings, { travel: Math.min(TRAVEL_MAX, part.page.coarse + part.page.fine) });
@@ -541,7 +617,7 @@
       input.setAttribute("aria-valuetext", shows.textContent);
     }
     if (key === "shape") showControls(current);
-    if (current.scene) current.scene.updatePart(part.id, part.settings);
+    if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings);
     schedule();
   }
 
@@ -584,7 +660,7 @@
     each(container, "[data-playground-inspect-absent]", function (el) { el.hidden = !chosen || !!chosen.id; });
     showControls(current);
     showReadouts(current);
-    if (current.scene) current.scene.select(chosen ? chosen.id : null);
+    if (current.scene) current.scene.select(chosen ? chosen.id : null, chosen ? chosen.piece : null);
   }
 
   // From the drawer: the first part of that kind on the table.
@@ -598,11 +674,27 @@
     showChosen(current);
   }
 
-  // From the table: that very part.
-  function choosePart(current, id) {
+  // From the table: that very part, or its box (piece "box": the ring
+  // goes round the box, the card is the part's). A second click lets go.
+  function choosePart(current, id, piece) {
     var part = partById(id);
-    chosen = !part || (chosen && chosen.id === id) ? null : { kind: part.kind, id: id };
+    var which = piece === "box" ? "box" : "part";
+    var again = chosen && chosen.id === id && (chosen.piece || "part") === which;
+    chosen = !part || again ? null : { kind: part.kind, id: id, piece: which };
     showChosen(current);
+  }
+
+  // A part or its box moved (or turned) on the table: its new places, the
+  // light traced again (quickly while it moves).
+  function movedOnTable(current, id, places, done) {
+    var part = partById(id);
+    if (!part) return;
+    part.x = places.part.x;
+    part.y = places.part.y;
+    part.angle = places.part.angle;
+    if (places.box) part.box = places.box;
+    if (done && chosen && chosen.id === id) showControls(current);
+    schedule(!done);
   }
 
   function showSetups(current) {
@@ -622,8 +714,9 @@
     showSetups(current);
     showChosen(current);
     if (current.scene) {
+      giveBoxes(current.module);
       current.scene.setTable(table);
-      current.scene.select(chosen ? chosen.id : null);
+      current.scene.select(chosen ? chosen.id : null, chosen ? chosen.piece : null);
     }
     each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
     schedule();
@@ -657,8 +750,19 @@
         view: chosenView,
         reducedMotion: reducedMotion(),
         label: alt ? alt.textContent : "",
-        onPick: function (id) {
-          if (build === current && id) choosePart(current, id);
+        area: engine().setups.BOUNDS,
+        onPick: function (id, touched) {
+          if (build !== current || !id) return;
+          if (touched && touched.control === "power") pressPower(current, id);
+          else choosePart(current, id, touched && touched.piece);
+        },
+        onMove: function (id, places, done) {
+          if (build === current) movedOnTable(current, id, places, done);
+        },
+        onLetGo: function () {
+          if (build !== current) return;
+          chosen = null;
+          showChosen(current);
         }
       });
       status(current.container, "none");
@@ -674,6 +778,7 @@
         }
       }
       showPictures(current.container);
+      giveBoxes(module);
       current.scene.setTable(table);
       showChosen(current);
       schedule();

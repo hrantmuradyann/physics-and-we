@@ -9,6 +9,8 @@
 //   ...
 //   disposeKit(kit);                     // with the scene
 //   updatePart(group, "lens", { focal: -0.05, flip: true });   // a part's settings, seen (stage P6)
+//   const supply = buildBox("hene", kit);  // a part's box on the table (stage P7: SATELLITES)
+//   updatePart(supply, "hene", { on: false });                 // its button and lamp, dark
 //
 // Each group stands on the table: y = 0 is the table top, the optic's
 // centre is at (0, BEAM_HEIGHT, 0) and its beam runs along +x. Every
@@ -52,6 +54,9 @@ export function createKit() {
       color: colour, metalness: 0, roughness: 0.08, transparent: true, opacity: opacity, depthWrite: false
     });
   };
+  const lit = function (colour) {
+    return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 1.2, roughness: 0.4 });
+  };
   const scale = makeScaleTexture();
   return {
     anodized: standard(FINISHES.anodized, 0.35, 0.55),     // black anodized aluminium
@@ -79,6 +84,13 @@ export function createKit() {
     aperture: standard(FINISHES.aperture, 0, 1),           // a dark opening
     scale: new THREE.MeshStandardMaterial({ map: scale, metalness: 0.3, roughness: 0.6 }),
     mark: standard(FINISHES.engraving, 0, 0.6),            // a rotation mount's index
+    fibre: standard(FINISHES.fibre, 0, 0.7),               // the lamp's fibre, in its orange jacket
+    supply: standard(FINISHES.supply, 0.3, 0.55),          // a source's box
+    button: standard(FINISHES.button, 0, 0.5),             // its push button's cap
+    powerOff: standard(FINISHES.powerOff, 0.1, 0.4),
+    powerOn: lit(FINISHES.powerOn),                        // the button's ring, lit while the light is on
+    emissionOff: standard(FINISHES.emissionOff, 0.1, 0.4),
+    emissionOn: lit(FINISHES.emissionOn),                  // the "light out" lamp beside it
     textures: [scale]
   };
 }
@@ -259,7 +271,7 @@ const BUILDERS = {
     group.add(cylinderX(r + 0.0008, 0.02, kit.silver, -0.01, BEAM_HEIGHT, 0));          // the front bezel
     group.add(cylinderX(0.006, 0.004, kit.aperture, 0.001, BEAM_HEIGHT, 0));            // the exit hole
     group.add(cylinderX(r + 0.0008, 0.015, kit.anodized, -length + 0.0075, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.004, 0.06, kit.rubber, -length - 0.03, BEAM_HEIGHT, 0, 12));  // the cable
+    group.add(cylinderX(0.005, 0.015, kit.rubber, -length - 0.0075, BEAM_HEIGHT, 0, 16)); // the cable's strain relief
     for (const x of [-0.06, -0.24]) {
       // A V-clamp under the tube on its post.
       group.add(box(0.02, 0.012, 0.05, kit.anodized, x, BEAM_HEIGHT - r - 0.006, 0));
@@ -282,19 +294,12 @@ const BUILDERS = {
 
   lamp: function (kit) {
     const group = new THREE.Group();
-    // The lamp's housing on the table, the collimator tube out of its front.
-    group.add(box(0.13, 0.085, 0.08, kit.lampBody, -0.17, 0.0425, 0));
-    group.add(box(0.13, 0.004, 0.08, kit.anodizedEdge, -0.17, 0.087, 0));
-    for (let i = 0; i < 6; i += 1) group.add(box(0.004, 0.05, 0.081, kit.anodized, -0.215 + i * 0.016, 0.045, 0));
-    group.add(cylinderX(0.006, 0.008, kit.silver, -0.101, 0.07, 0));                    // the fibre port
+    // The collimator tube on its post, the fibre's connector at its back
+    // (the lamp's housing is its box on the table: SATELLITES).
     group.add(cylinderX(0.0153, 0.0976, kit.anodized, -0.0488, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.0158, 0.01, kit.anodizedEdge, -0.005, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.012, 0.002, kit.glass, 0.0005, BEAM_HEIGHT, 0));
-    // A short fibre from the port up into the tube's back.
-    const fibre = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.1, 0.07, 0), new THREE.Vector3(-0.11, 0.1, 0.03), new THREE.Vector3(-0.1, 0.1, 0)
-    ]);
-    group.add(mesh(new THREE.TubeGeometry(fibre, 20, 0.002, 8), kit.rubber));
+    group.add(cylinderX(0.0045, 0.008, kit.silver, -0.1016, BEAM_HEIGHT, 0, 16));
     const post = postAssembly(kit, BEAM_HEIGHT - 0.0153);
     post.position.x = -0.05;
     group.add(post);
@@ -448,24 +453,11 @@ const BUILDERS = {
 
   meter: function (kit) {
     const group = new THREE.Group();
-    // The sensor head on its post, its cable, and the console on the table.
+    // The sensor head on its post (its console is its box on the table: SATELLITES).
     group.add(cylinderX(0.0165, 0.012, kit.anodized, -0.006, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.0072, 0.001, kit.sensor, 0.0002, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.003, 0.006, kit.rubber, -0.015, BEAM_HEIGHT, 0, 12));        // the cable's strain relief
     group.add(box(0.02, 0.012, 0.016, kit.anodized, -0.016, BEAM_HEIGHT - 0.018, 0));
-    const cable = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.014, BEAM_HEIGHT, 0), new THREE.Vector3(-0.05, BEAM_HEIGHT - 0.02, 0.02),
-      new THREE.Vector3(-0.07, 0.03, 0.06), new THREE.Vector3(-0.09, 0.012, 0.09)
-    ]);
-    group.add(mesh(new THREE.TubeGeometry(cable, 30, 0.002, 8), kit.rubber));
-    const console = new THREE.Group();
-    console.add(box(0.09, 0.03, 0.16, kit.anodizedEdge, 0, 0.015, 0));
-    const display = box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.035);
-    console.add(display);
-    for (let i = 0; i < 4; i += 1) console.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.03));
-    console.position.set(-0.12, 0, 0.12);
-    console.rotation.y = 0.5;
-    group.add(console);
-    group.userData.handles = { display: display };
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.024));
     return group;
   },
@@ -499,8 +491,159 @@ function diodeModule(kit, length) {
   group.add(cylinderX(0.0055, length, kit.laserBody, length / 2 - 0.012, BEAM_HEIGHT, 0));
   group.add(cylinderX(INCH / 2 - 0.001, 0.012, kit.anodizedEdge, 0, BEAM_HEIGHT, 0));
   group.add(cylinderX(0.0025, 0.001, kit.aperture, length - 0.0115, BEAM_HEIGHT, 0));
-  group.add(cylinderX(0.002, 0.05, kit.rubber, -0.035, BEAM_HEIGHT, 0, 10));
+  group.add(cylinderX(0.003, 0.008, kit.rubber, -0.016, BEAM_HEIGHT, 0, 12));     // the cable's strain relief
   group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
+  return group;
+}
+
+// ----- The boxes on the table, each joined to its part by a cable -----
+//
+// A source's box with its on button (stage P7, the owner's wish: like the
+// meter's console), and the meter's console. Each stands on the table
+// (y = 0) in a frame of its own; all are lower
+// than the beam (at most 6 cm), so the light passes over them.
+//
+// SATELLITES[kind]:
+//   offset   its place beside its part, in the part's frame (x along the
+//            beam, y to its left, angle turned from the part's): where a
+//            new part or a setup puts it (place.js besidePart)
+//   part     where the cable leaves the part: a point (three's frame of
+//            the part's group, m) and the way it leaves
+//   box      where it goes into the box, in the box's frame: a socket on its top
+//   top      the box's height (m): the cable lies across it
+//   length   the cable's length (m), radius its thickness, jacket its kit material
+//   build    the box
+//
+// The button (and its ring and the lamp beside it) carries
+// userData.control = "power": a click on it turns the light on or off.
+
+function powerButton(kit, handles, x, top, z, radius) {
+  const ring = cylinderY(radius + 0.002, 0.0012, kit.powerOff, x, top, z, 32);
+  const cap = cylinderY(radius, 0.004, kit.button, x, top, z, 32);
+  ring.userData.control = "power";
+  cap.userData.control = "power";
+  handles.lights.push({ mesh: ring, on: kit.powerOn, off: kit.powerOff });
+  handles.cap = { mesh: cap, up: cap.position.y, down: cap.position.y - 0.0015 };
+  return [ring, cap];
+}
+
+function emissionLamp(kit, handles, x, top, z) {
+  const lamp = cylinderY(0.0035, 0.002, kit.emissionOff, x, top, z, 16);
+  handles.lights.push({ mesh: lamp, on: kit.emissionOn, off: kit.emissionOff });
+  return lamp;
+}
+
+// A cable's socket on a box's top (the cable leaves it upwards, then lies
+// across the box or falls to the table: it never goes through the box).
+const SOCKET_HEIGHT = 0.006;
+
+function socket(kit, x, top, z) {
+  return cylinderY(0.005, SOCKET_HEIGHT, kit.silver, x, top, z, 16);
+}
+
+// The HeNe's supply: a box with a key switch, the on button, the lamp.
+function heneSupply(kit) {
+  const group = new THREE.Group();
+  const handles = { lights: [] };
+  const top = 0.055;
+  group.add(box(0.15, top - 0.003, 0.1, kit.supply, 0, (top - 0.003) / 2, 0));
+  group.add(box(0.146, 0.003, 0.096, kit.anodizedEdge, 0, top - 0.0015, 0));
+  powerButton(kit, handles, 0.035, top, 0.018, 0.011).forEach(function (piece) { group.add(piece); });
+  group.add(emissionLamp(kit, handles, 0.035, top, -0.022));
+  group.add(cylinderY(0.007, 0.003, kit.silver, -0.02, top, 0.018, 24));          // the key switch
+  group.add(box(0.002, 0.012, 0.009, kit.silver, -0.02, top + 0.009, 0.018));     // its key
+  for (let i = 0; i < 5; i += 1) group.add(box(0.07, 0.003, 0.001, kit.aperture, -0.02, 0.015 + i * 0.007, 0.0505)); // vents
+  group.add(socket(kit, -0.058, top, -0.03));
+  group.userData.handles = handles;
+  return group;
+}
+
+// A laser module's small driver: the button and the lamp.
+function diodeDriver(kit) {
+  const group = new THREE.Group();
+  const handles = { lights: [] };
+  const top = 0.03;
+  group.add(box(0.07, top, 0.05, kit.supply, 0, top / 2, 0));
+  powerButton(kit, handles, 0.008, top, 0, 0.009).forEach(function (piece) { group.add(piece); });
+  group.add(emissionLamp(kit, handles, -0.02, top, 0));
+  group.add(socket(kit, 0.025, top, -0.016));
+  group.userData.handles = handles;
+  return group;
+}
+
+// The white lamp's housing: vents, the button, the fibre's port in front.
+function lampHousing(kit) {
+  const group = new THREE.Group();
+  const handles = { lights: [] };
+  const top = 0.06;
+  group.add(box(0.13, top - 0.004, 0.08, kit.lampBody, 0, (top - 0.004) / 2, 0));
+  group.add(box(0.13, 0.004, 0.08, kit.anodizedEdge, 0, top - 0.002, 0));
+  for (let i = 0; i < 6; i += 1) group.add(box(0.004, 0.035, 0.081, kit.anodized, -0.05 + i * 0.014, 0.026, 0));
+  powerButton(kit, handles, 0.012, top, 0.02, 0.01).forEach(function (piece) { group.add(piece); });
+  group.add(emissionLamp(kit, handles, 0.012, top, -0.02));
+  group.add(socket(kit, 0.048, top, 0));                                           // the fibre port
+  group.userData.handles = handles;
+  return group;
+}
+
+// The power meter's console: its display (handles.display, the reading
+// drawn on it by scene.js) and four keys.
+function meterConsole(kit) {
+  const group = new THREE.Group();
+  group.add(box(0.09, 0.03, 0.16, kit.anodizedEdge, 0, 0.015, 0));
+  const display = box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.035);
+  group.add(display);
+  for (let i = 0; i < 4; i += 1) group.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.03));
+  group.add(socket(kit, 0.03, 0.03, 0.065));
+  group.userData.handles = { display: display };
+  return group;
+}
+
+const UP = [0, 1, 0];
+const SOURCE_CABLE = { part: { at: [-0.02, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: { at: [0.025, 0.03 + SOCKET_HEIGHT, -0.016], dir: UP } };
+
+export const SATELLITES = Object.freeze({
+  hene: Object.freeze({
+    offset: { x: -0.15, y: -0.15, angle: 0 },
+    part: { at: [-0.315, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
+    box: { at: [-0.058, 0.055 + SOCKET_HEIGHT, -0.03], dir: UP }, top: 0.055,
+    length: 1.0, radius: 0.0035, jacket: "rubber", build: heneSupply
+  }),
+  green: Object.freeze({
+    offset: { x: -0.09, y: -0.08, angle: 0 },
+    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box, top: 0.03,
+    length: 0.6, radius: 0.002, jacket: "rubber", build: diodeDriver
+  }),
+  violet: Object.freeze({
+    offset: { x: -0.09, y: -0.08, angle: 0 },
+    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box, top: 0.03,
+    length: 0.6, radius: 0.002, jacket: "rubber", build: diodeDriver
+  }),
+  lamp: Object.freeze({
+    offset: { x: -0.2, y: -0.12, angle: 0 },
+    part: { at: [-0.1056, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
+    box: { at: [0.048, 0.06 + SOCKET_HEIGHT, 0], dir: UP }, top: 0.06,
+    length: 1.0, radius: 0.0015, jacket: "fibre", build: lampHousing
+  }),
+  meter: Object.freeze({
+    offset: { x: -0.12, y: -0.12, angle: 0.5 },
+    part: { at: [-0.018, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
+    box: { at: [0.03, 0.03 + SOCKET_HEIGHT, 0.065], dir: UP }, top: 0.03,
+    length: 1.2, radius: 0.002, jacket: "rubber", build: meterConsole
+  })
+});
+
+// A part's box, its meshes marked as the part's (userData.partId) and as
+// its box (userData.piece = "box").
+export function buildBox(id, kit) {
+  const satellite = SATELLITES[id];
+  if (!satellite) throw new Error("buildBox: " + id + " has no box");
+  const group = satellite.build(kit);
+  group.userData.partId = id;
+  group.userData.piece = "box";
+  group.traverse(function (object) {
+    object.userData.partId = id;
+  });
   return group;
 }
 
@@ -622,6 +765,12 @@ export function updatePart(group, kind, settings) {
   if (handles.slitLine) {
     handles.slitLine.visible = s.shape !== "pinhole";
     handles.pinholeDot.visible = s.shape === "pinhole";
+  }
+  if (handles.lights) {
+    // A source's box: lit and its button pressed in while the light is on.
+    const on = s.on !== false;
+    handles.lights.forEach(function (light) { light.mesh.material = on ? light.on : light.off; });
+    handles.cap.mesh.position.y = on ? handles.cap.down : handles.cap.up;
   }
 }
 
