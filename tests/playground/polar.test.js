@@ -43,8 +43,8 @@ test("a λ/2 plate at θ turns straight light by 2θ; a λ/4 at 45° makes verti
 
 test("vertical light, a λ/2 plate turned t from vertical, then a polarizing cube: transmitted sin²2t (G8)", () => {
   // The doc's cube: T_p 0.95, R_p 0.05, T_s 0.0009, R_s 0.9991 (h = p, v = s).
-  const cube = P.splitter({ reflH: 0.05, reflV: 0.9991, transH: 0.95, transV: 0.0009 });
-  const ideal = P.splitter({ reflH: 0, reflV: 1, transH: 1, transV: 0 });
+  const cube = P.splitter({ reflH: 0.05, reflV: 0.9991, transH: 0.95, transV: 0.0009, n1: 1.5, n2: 1.5 });
+  const ideal = P.splitter({ reflH: 0, reflV: 1, transH: 1, transV: 0, n1: 1.5, n2: 1.5 });
   for (const degrees of [0, 10, 22.5, 45]) {
     const half = P.wavePlate({ theta: (90 + degrees) * DEG, retard: Math.PI });
     const through = P.power(chain(VERTICAL(), half, ideal.transmit));
@@ -71,18 +71,22 @@ test("a mirror turns circular light the other way; two mirrors bring it back", (
 });
 
 test("a lossless splitter: whatever two beams come in, the two outputs carry all their power", () => {
-  // The two ports of a 50:50 plate, both beams vertical, with any phase between them.
-  const split = P.splitter({ reflH: 0.6, reflV: 0.4, transH: 0.4, transV: 0.6 });
-  const r = split.reflect[1][1];
-  const t = split.transmit[1][1];
-  for (const phase of [0, 0.7, Math.PI / 2, 2.5]) {
-    const a = C.of(0.8);
-    const b = C.scale(C.expi(phase), 0.6);
-    const out1 = C.add(C.mul(t, a), C.mul(r, b));
-    const out2 = C.add(C.mul(r, a), C.mul(t, b));
-    assertClose(C.abs2(out1) + C.abs2(out2), C.abs2(a) + C.abs2(b), 1e-12, "at phase " + phase);
+  // One beam comes in from each side, both vertical, with any phase between
+  // them: at a cube's coating (glass on both sides) and a plate's (air, glass).
+  const shares = { reflH: 0.6, reflV: 0.4, transH: 0.4, transV: 0.6 };
+  for (const [n1, n2] of [[1.5, 1.5], [1, 1.5]]) {
+    const front = P.splitter({ ...shares, n1: n1, n2: n2 });
+    const behind = P.splitter({ ...shares, n1: n2, n2: n1 });
+    const t = front.transmit[1][1];
+    for (const phase of [0, 0.7, Math.PI / 2, 2.5]) {
+      const a = C.of(0.8);
+      const b = C.scale(C.expi(phase), 0.6);
+      const out1 = C.add(C.mul(t, a), C.mul(behind.reflect[1][1], b));
+      const out2 = C.add(C.mul(front.reflect[1][1], a), C.mul(t, b));
+      assertClose(C.abs2(out1) + C.abs2(out2), C.abs2(a) + C.abs2(b), 1e-12, n1 + " to " + n2 + " at phase " + phase);
+    }
   }
-  assert.throws(() => P.splitter({ reflH: 0.6, reflV: 0.5, transH: 0.5, transV: 0.5 }), /at most 1/);
+  assert.throws(() => P.splitter({ reflH: 0.6, reflV: 0.5, transH: 0.5, transV: 0.5, n1: 1, n2: 1.5 }), /at most 1/);
 });
 
 test("sources: the HeNe's 500:1, the unpolarized lamp, a pure field", () => {

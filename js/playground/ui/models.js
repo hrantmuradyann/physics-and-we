@@ -237,19 +237,17 @@ function postAssembly(kit, top, holder) {
 // A kinematic mount holding a Ø1" optic, as real ones are (the engine's
 // parts.js KINEMATIC is its outline): the front plate (x from −9 mm to 0)
 // with the optic's face flush with its front at x = 0, where the light
-// meets it; a 2 mm gap; the fixed back plate (x from −19 to −11 mm), solid
-// for a mirror (backHole 0: full metal behind it) or with a hole for a
-// plate splitter's light; the two adjusting screws through it, their knobs
-// behind it, and the pivot ball in the gap. The post holds both plates
-// (MOUNT_POST: under their middle).
+// meets it; a 2 mm gap; the fixed back plate (x from −19 to −11 mm), solid,
+// as a mirror lets no light through; the two adjusting screws through it,
+// their knobs behind it, and the pivot ball in the gap. The post holds both
+// plates (MOUNT_POST: under their middle).
 const MOUNT_POST = -0.0095;
 
-function kinematicMount(kit, opticMaterial, opticThickness, y, backHole) {
+function kinematicMount(kit, opticMaterial, opticThickness, y) {
   const group = new THREE.Group();
   const half = 0.019;
   group.add(ringX(half, INCH / 2 + 0.0006, 0.009, kit.anodized, -0.0045, y, true));
-  if (backHole > 0) group.add(ringX(half, backHole, 0.008, kit.anodizedEdge, -0.015, y, true));
-  else group.add(box(0.008, 2 * half, 2 * half, kit.anodizedEdge, -0.015, y, 0));
+  group.add(box(0.008, 2 * half, 2 * half, kit.anodizedEdge, -0.015, y, 0));
   group.add(cylinderX(INCH / 2, opticThickness, opticMaterial, 0.0002 - opticThickness / 2, y, 0));
   for (const [dy, dz] of [[0.013, -0.013], [-0.013, 0.013]]) {
     group.add(cylinderX(0.0016, 0.014, kit.brass, -0.016, y + dy, dz, 12));
@@ -367,7 +365,7 @@ const BUILDERS = {
   },
 
   mirror: function (kit) {
-    const group = kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT, 0);
+    const group = kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT);
     const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
     post.position.x = MOUNT_POST;
     group.add(post);
@@ -391,17 +389,28 @@ const BUILDERS = {
     }
     // The mirror mount on a short post on the carriage.
     carriage.add(cylinderY(0.00635, BEAM_HEIGHT - 0.023 - top, kit.steel, MOUNT_POST, top, 0));
-    carriage.add(kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT, 0));
+    carriage.add(kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT));
     group.add(carriage);
     group.userData.handles = { carriage: carriage };
     return group;
   },
 
   bsPlate: function (kit) {
-    const group = kinematicMount(kit, kit.halfMirror, 0.005, BEAM_HEIGHT, INCH / 2);
-    const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
-    post.position.x = MOUNT_POST;
+    // The coated plate (its coating at x = 0, where the light meets it) in
+    // a ring no deeper than the glass, open on both sides: light crosses it
+    // at 45° without touching the metal (the engine's parts.js PLATE).
+    const group = new THREE.Group();
+    const middle = -0.0025;
+    const y = BEAM_HEIGHT;
+    group.add(ringX(0.0165, INCH / 2, 0.006, kit.anodized, middle, y));
+    group.add(ringX(0.0145, INCH / 2, 0.0004, kit.anodizedEdge, 0.0006, y));   // holds the glass in
+    group.add(cylinderX(INCH / 2, 0.005, kit.halfMirror, middle, y, 0));
+    group.add(cylinderY(0.0016, 0.004, kit.brass, middle, y + 0.0155, 0));     // its locking screw, on top
+    group.add(box(0.006, 0.008, 0.012, kit.anodized, middle, y - 0.019, 0));   // the boss on the post
+    const post = postAssembly(kit, y - 0.023);
+    post.position.x = middle;
     group.add(post);
+    group.userData.sameDepth = true;                                           // a wider plate is no thicker
     return group;
   },
 
@@ -973,12 +982,14 @@ export function updatePart(group, kind, settings) {
     // A round optic's size: its head (the optic and its mount) k times
     // its 1-inch size about the beam's height, so the light still meets
     // the optic's middle, and a new post up to the mount's bottom.
+    // sameDepth: wider, but no thicker.
     const k = s.size / INCH;
-    grow.head.scale.setScalar(k);
+    const depth = grow.sameDepth ? 1 : k;
+    grow.head.scale.set(depth, k, k);
     grow.head.position.set(0, BEAM_HEIGHT * (1 - k), 0);
     const top = BEAM_HEIGHT - k * (BEAM_HEIGHT - grow.top);
     const post = postAssembly(grow.kit, top, Math.min(0.05, top - 0.0135));
-    post.position.x = k * grow.x;
+    post.position.x = depth * grow.x;
     post.traverse(function (object) {
       if (group.userData.partId !== undefined) object.userData.partId = group.userData.partId;
     });
@@ -1032,7 +1043,10 @@ function growable(group, kit) {
     else head.add(child);
   });
   group.add(head);
-  group.userData.grow = { head: head, post: post, top: post.userData.top, x: post.position.x, size: INCH, kit: kit };
+  group.userData.grow = {
+    head: head, post: post, top: post.userData.top, x: post.position.x, size: INCH, kit: kit,
+    sameDepth: group.userData.sameDepth === true
+  };
 }
 
 export function buildPart(id, kit) {

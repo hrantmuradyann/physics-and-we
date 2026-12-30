@@ -244,6 +244,24 @@ test("the plate splitter at 45°: 60 % of the vertical HeNe turned, the rest thr
   assertClose(Math.abs(through.start.y), 1.57e-3, 3e-3, "the offset");
 });
 
+test("the plate splitter's thin ring lets light cross at 45° from all four ways, narrow or wide, at any size", () => {
+  // The owner's case (2026-12-31): the light ran through its mount's metal.
+  for (const size of [0.0254, 0.05, 0.075]) {
+    for (const degrees of [45, 135, 225, 315]) {
+      const plate = { id: "plate", kind: "bsPlate", x: 0.2, y: 0, angle: degrees * DEG, settings: { size: size } };
+      const wide = { id: "lens", kind: "lens", x: 0.12, y: 0, angle: 0, settings: { focal: -0.025 } };
+      for (const parts of [[hene(), plate], [hene(), wide, plate]]) {
+        const label = size + " m at " + degrees + "°, " + parts.length + " parts";
+        const out = run(parts).segments.filter((s) => s.medium === "air" && s.start.x > 0.19 && Math.abs(s.start.y) < 0.02 && !s.finish.partId);
+        const ways = new Set(out.map((s) => Math.round(s.dir.x) + "," + Math.round(s.dir.y)));
+        assert.equal(ways.size, 2, label + ": straight on and turned");
+        const power = out.reduce((sum, s) => sum + s.power, 0);
+        assertClose(power, HENE_MW, 0.03, label + ": nothing lost on the ring");
+      }
+    }
+  }
+});
+
 test("a Michelson with the cube: both arms reach the screen with R·T·0.99 each, balanced; the stage adds 2Δ", () => {
   function michelson(travel) {
     return run([

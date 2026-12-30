@@ -164,6 +164,44 @@ function countPeaks(row) {
   return row.filter((value, i) => i > 0 && value > row[i - 1] && value >= row[i + 1] && value > 0.02 * top).length;
 }
 
+test("a plate splitter loses half a wave between its sides, a cube does not: equal optical paths are dark or bright", () => {
+  // Light reflects from the plate's coating once from the air, once from the glass.
+  const plate = (longer) => run([
+    laser("hene"),
+    { id: "plate", kind: "bsPlate", x: 0.2, y: 0, angle: 135 * DEG },
+    { id: "arm1", kind: "mirror", x: 0.2 + 6 * HOLE + longer, y: 0, angle: 180 * DEG },
+    { id: "arm2", kind: "mirror", x: 0.2, y: 6 * HOLE, angle: -90 * DEG },
+    { id: "card", kind: "screen", x: 0.2, y: -10 * HOLE, angle: -90 * DEG }
+  ]);
+  const cases = [["plate", plate, -1], ["cube", (longer) => plainMichelson({ longer: longer }), 1]];
+  for (const [name, setup, sign] of cases) {
+    for (const longer of [0, HENE / 8, HENE / 3]) {
+      const hits = on(setup(longer), "card").sort((a, b) => b.power - a.power).slice(0, 2);
+      const waves = (hits[0].opl - hits[1].opl) / HENE;
+      assertClose(D.meeting({ hits: hits }).step, sign * Math.cos(2 * Math.PI * waves), 0, name + ", " + longer + " m longer", 0.01);
+    }
+  }
+});
+
+test("light that goes round the cube does not hide the rings from the card's words", () => {
+  // Mirrors 75 cm away: the spread beam is wider than the cube, and what
+  // goes round it is the strongest light on the screen.
+  const mirror = { size: 0.075 };
+  const hits = on(run([
+    laser("hene"),
+    { id: "lens", kind: "lens", x: 0.05, y: 0, angle: 0, settings: { focal: -0.025 } },
+    { id: "cube", kind: "bsCube", x: 0.175, y: 0, angle: 0 },
+    { id: "arm1", kind: "mirror", x: 0.175 + 30 * HOLE + 0.005, y: 0, angle: 180 * DEG, settings: mirror },
+    { id: "arm2", kind: "mirror", x: 0.175, y: 30 * HOLE, angle: -90 * DEG, settings: mirror },
+    { id: "card", kind: "screen", x: 0.175, y: -8 * HOLE, angle: 90 * DEG }
+  ]), "card");
+  const strongest = hits.slice().sort((a, b) => b.power - a.power)[0];
+  assert.ok(strongest.shadows.length > 0, "the strongest light went round the cube");
+  const met = D.meeting({ hits: hits });
+  assert.ok(met.contrast > 0.95, "the two beams through the cube interfere, contrast " + met.contrast);
+  assertClose(met.path, 0.01, 1e-6, "their path difference");
+});
+
 test("plain mirrors, equal arms: all the light on the screen; λ/4 further, none, and no beam there", () => {
   const all = 4 * 0.47 * 0.47 * 0.99 * 5e-3;
   const ends = (result) => D.beams({ segments: result.segments })

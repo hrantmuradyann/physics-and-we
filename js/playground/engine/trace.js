@@ -633,13 +633,15 @@
     var theta = clamp(bent.theta);
     var fresnel = S.fresnel({ n1: n1, n2: n2, theta: theta });
     var children = [];
+    var split = null;
+    if (face.type === "split") {
+      split = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV, n1: n1, n2: n2 });
+    }
 
     if (!bent.tir) {
       var through = null;
       if (face.type === "bare" && !face.noLoss) through = C.diag(fresnel.th, fresnel.tv);
-      if (face.type === "split") {
-        through = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV }).transmit;
-      }
+      if (split) through = split.transmit;
       children.push(onward(arrived, {
         dir: bent.dir,
         medium: to,
@@ -650,9 +652,7 @@
 
     var back = null;
     if (bent.tir || face.type === "bare") back = C.diag(fresnel.rh, fresnel.rv);
-    else if (face.type === "split") {
-      back = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV }).reflect;
-    }
+    else if (split) back = split.reflect;
     if (back) children.push(reflected(arrived, normal, { medium: from, through: back }));
     return children;
   }

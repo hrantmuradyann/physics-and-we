@@ -89,12 +89,18 @@
   }
 
   // A coated (lossless or lossy) splitter, power fractions per axis:
-  // reflected i·diag(√R_h, −√R_v), transmitted diag(√T_h, √T_v). With
-  // R + T = 1 each axis is unitary, so the two outputs of an interferometer
-  // add up to its input (docs/playground-physics.md §4).
+  // reflected s·diag(√R_h, −√R_v), transmitted diag(√T_h, √T_v). n1 is the
+  // index on the side the light comes from, n2 the one past the coating;
+  // they set the phase s of the reflection:
+  // - a cube, the same glass on both sides: s = i, a quarter wave from
+  //   either side;
+  // - a plate, glass on one side and air on the other: s = 1 from the air
+  //   (half a wave lost, as at a mirror), s = −1 from the glass (none).
+  // With R + T = 1 each axis is unitary either way, so the two outputs of an
+  // interferometer add up to its input (docs/playground-physics.md §4).
   function splitter(params) {
     var where = "OpticsEngine.polar.splitter";
-    check.params(where, params, ["reflH", "reflV", "transH", "transV"]);
+    check.params(where, params, ["reflH", "reflV", "transH", "transV", "n1", "n2"]);
     var reflH = check.between(where, "reflH", params.reflH, 0, 1);
     var reflV = check.between(where, "reflV", params.reflV, 0, 1);
     var transH = check.between(where, "transH", params.transH, 0, 1);
@@ -102,9 +108,13 @@
     if (reflH + transH > 1 + 1e-12 || reflV + transV > 1 + 1e-12) {
       check.fail(where, "a splitter cannot send out more than comes in: R + T must be at most 1 for each axis.");
     }
-    var i = C.of(0, 1);
+    var n1 = check.positive(where, "n1", params.n1);
+    var n2 = check.positive(where, "n2", params.n2);
+    var phase = C.of(0, 1);
+    if (n1 < n2) phase = C.of(1);
+    if (n1 > n2) phase = C.of(-1);
     return {
-      reflect: C.diag(C.scale(i, Math.sqrt(reflH)), C.scale(i, -Math.sqrt(reflV))),
+      reflect: C.diag(C.scale(phase, Math.sqrt(reflH)), C.scale(phase, -Math.sqrt(reflV))),
       transmit: C.diag(C.of(Math.sqrt(transH)), C.of(Math.sqrt(transV)))
     };
   }
