@@ -1,11 +1,13 @@
-// The optics playground's 3D table (stages P1, P1b; docs/playground-plan.md).
+// The optics playground's 3D table (stages P1, P1b, P2, P6; docs/playground-plan.md).
 //
 // An ES module, imported by js/playground/page.js only when the playground
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, onPick }) → { setView(name), select(id), destroy(), canvas }
+//   createScene({ host, view, reducedMotion, label, onPick })
+//     → { setView(name), setTable(parts), updatePart(id, settings), showLight(light), select(id), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
+//   paintScreen, paintCamera (light.js), SCREEN_CARD (models.js): for page.js's pictures
 //
 // - The scene is in metres: the table top is the plane y = 0, the table's
 //   x along three's x, its y along three's −z. Optics will sit 0.1 m up.
@@ -18,9 +20,15 @@
 //   choice, 2026-12-30).
 // - Two views: "top" (an orthographic camera straight down) and "angled"
 //   (a perspective camera 15–75° above the table, turned by dragging).
-// - Every part stands on the table in a showroom (stage P2): a row per
-//   group, each post on a hole. A click on one (no drag) calls onPick(id);
-//   select(id) rings the chosen one in red.
+// - setTable(parts) puts a setup's parts on the table (stage P6; the
+//   parts as OpticsEngine.trace.run takes them: { id, kind, x, y, angle,
+//   settings }, in the table's frame); updatePart(id, settings) shows a
+//   change of settings on its model. A click on a part (no drag) calls
+//   onPick(id); select(id) rings the chosen one in red.
+// - showLight({ segments, screens, meters }) draws the trace's beams
+//   (light.js), each screen's picture on its card ({ id, canvas }: on
+//   both faces, as on a thin translucent screen, so it shows from either
+//   side) and each meter's reading on its display ({ id, text }).
 //   Between them the camera glides (at once for reduced motion).
 // - Frames are drawn on demand only: after a drag, a zoom, a resize or
 //   during a glide. The canvas carries data-running="true" only while a
@@ -32,7 +40,10 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
-import { createKit, disposeKit, buildPart, disposePart, BEAM_HEIGHT } from "./models.js";
+import { createKit, disposeKit, buildPart, disposePart, updatePart as showSettings, BEAM_HEIGHT, SCREEN_CARD } from "./models.js";
+import { createLight, paintScreen, paintCamera, paintMeter } from "./light.js";
+
+export { paintScreen, paintCamera, SCREEN_CARD };
 
 // A stainless optical table top: M6 holes on a 25 mm grid, the first row
 // 12.5 mm from the edge. Its half length and half width are whole numbers
@@ -114,10 +125,13 @@ export function createScene(options) {
   scene.add(makeTable(brush));
 
   const kit = createKit();
-  const showroom = makeShowroom(kit);
-  scene.add(showroom.group);
+  let table = { group: new THREE.Group(), byId: {}, extras: [] };
+  scene.add(table.group);
   const ring = makeSelectionRing();
   scene.add(ring);
+  const light = createLight();
+  scene.add(light.group);
+  let selected = null;
 
   // ----- Cameras and controls -----
 
@@ -207,6 +221,7 @@ export function createScene(options) {
     width = w;
     height = h;
     renderer.setSize(w, h, false);
+    light.setViewHeight(h);
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     fitOrthographic();
@@ -361,7 +376,7 @@ export function createScene(options) {
       -((event.clientY - box.top) / box.height) * 2 + 1
     );
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(showroom.group, true);
+    const hits = raycaster.intersectObject(table.group, true);
     if (hits.length) options.onPick(hits[0].object.userData.partId);
   }
 
@@ -369,9 +384,121 @@ export function createScene(options) {
   canvas.addEventListener("pointerup", onPointerUp);
 
   function select(id) {
-    const part = showroom.byId[id];
+    selected = id || null;
+    const part = selected ? table.byId[selected] : null;
     ring.visible = !!part;
     if (part) ring.position.set(part.position.x, 0.0005, part.position.z);
+    requestRender();
+  }
+
+  // ----- The parts on the table -----
+
+  // Each part's own pictures and displays (textures, materials, planes),
+  // freed with the table.
+  function clearTable() {
+    scene.remove(table.group);
+    disposePart(table.group);
+    table.extras.forEach(function (thing) { thing.dispose(); });
+    table = { group: new THREE.Group(), byId: {}, extras: [] };
+    scene.add(table.group);
+  }
+
+  function setTable(parts) {
+    if (destroyed) return;
+    clearTable();
+    parts.forEach(function (part) {
+      const group = buildPart(part.kind, kit);
+      group.position.set(part.x, 0, -part.y);
+      group.rotation.y = part.angle || 0;
+      group.userData.kind = part.kind;
+      group.traverse(function (object) { object.userData.partId = part.id; });
+      showSettings(group, part.kind, part.settings);
+      table.group.add(group);
+      table.byId[part.id] = group;
+    });
+    light.show([]);
+    select(selected);
+  }
+
+  function updatePart(id, settings) {
+    const group = table.byId[id];
+    if (!group) return;
+    showSettings(group, group.userData.kind, settings);
+    requestRender();
+  }
+
+  // A screen's picture: a quad over each face of its card, its texture
+  // the page's canvas. Made once per screen.
+  function screenPicture(group, canvas) {
+    let picture = group.userData.picture;
+    if (picture && picture.canvas === canvas) {
+      picture.texture.needsUpdate = true;
+      return;
+    }
+    if (picture) {
+      group.remove(picture.mesh);
+      picture.dispose();
+    }
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const look = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    // The face's X runs along w (the model's −z), Z up; a hair off the card.
+    const x = SCREEN_CARD.halfThickness + 0.0002;
+    const w = SCREEN_CARD.halfWidth;
+    const bottom = BEAM_HEIGHT + SCREEN_CARD.bottom;
+    const top = BEAM_HEIGHT + SCREEN_CARD.top;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute([
+      -x, bottom, w, -x, bottom, -w, -x, top, -w, -x, top, w,
+      x, bottom, w, x, bottom, -w, x, top, -w, x, top, w
+    ], 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
+    geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    const meshPicture = new THREE.Mesh(geometry, look);
+    meshPicture.renderOrder = 5;
+    picture = {
+      canvas: canvas, mesh: meshPicture, texture: texture,
+      dispose: function () { texture.dispose(); look.dispose(); geometry.dispose(); }
+    };
+    group.userData.picture = picture;
+    group.add(meshPicture);
+    table.extras.push(picture);
+  }
+
+  // A meter's display: its own material with the reading drawn on it.
+  function meterDisplay(group, text) {
+    const display = group.userData.handles && group.userData.handles.display;
+    if (!display) return;
+    let screen = group.userData.screen;
+    if (!screen) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 220;
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const look = new THREE.MeshBasicMaterial({ map: texture });
+      display.material = look;
+      screen = { canvas: canvas, texture: texture, text: null, dispose: function () { texture.dispose(); look.dispose(); } };
+      group.userData.screen = screen;
+      table.extras.push(screen);
+    }
+    if (screen.text === text) return;
+    screen.text = text;
+    paintMeter(screen.canvas, text);
+    screen.texture.needsUpdate = true;
+  }
+
+  function showLight(seen) {
+    if (destroyed) return;
+    light.show(seen.segments || []);
+    (seen.screens || []).forEach(function (one) {
+      const group = table.byId[one.id];
+      if (group) screenPicture(group, one.canvas);
+    });
+    (seen.meters || []).forEach(function (one) {
+      const group = table.byId[one.id];
+      if (group) meterDisplay(group, one.text);
+    });
     requestRender();
   }
 
@@ -392,9 +519,10 @@ export function createScene(options) {
     canvas.removeEventListener("pointerup", onPointerUp);
     angledControls.dispose();
     topControls.dispose();
-    disposePart(showroom.group);
+    clearTable();
+    light.dispose();
+    scene.remove(light.group);
     disposeKit(kit);
-    scene.remove(showroom.group);
     scene.traverse(function (object) {
       if (object.geometry) object.geometry.dispose();
       if (object.material) {
@@ -411,43 +539,10 @@ export function createScene(options) {
     live -= 1;
   }
 
-  return { setView: setView, select: select, destroy: destroy, canvas: canvas };
-}
-
-// ----- The showroom: every part on the table -----
-
-// A row per group, front to back; the beam of every part runs to the
-// right, each turned a little towards the angled camera so its face shows.
-const ROWS = [
-  ["hene", "green", "violet", "lamp"],
-  ["mirror", "stageMirror", "bsPlate", "bsCube", "pbs"],
-  ["polarizer", "halfWave", "quarterWave", "lens", "iris", "slit", "nd"],
-  ["prism", "grating", "screen", "meter", "camera", "block"]
-];
-const ROW_DEPTH = 0.2;          // m between rows
-const FACE_TURN = -0.9;         // rad: the face (+x) turned towards the viewer
-
-// The nearest hole to a distance from the table's middle.
-function onHole(distance) {
-  return (Math.round(distance / TABLE.pitch - 0.5) + 0.5) * TABLE.pitch;
-}
-
-function makeShowroom(kit) {
-  const group = new THREE.Group();
-  const byId = {};
-  ROWS.forEach(function (row, r) {
-    const z = onHole((r - (ROWS.length - 1) / 2) * ROW_DEPTH + 0.04);
-    const gap = row.length > 5 ? 0.17 : 0.24;
-    row.forEach(function (id, i) {
-      const part = buildPart(id, kit);
-      const x = onHole((i - (row.length - 1) / 2) * gap + (r === 0 ? 0.08 : 0));
-      part.position.set(x, 0, z);
-      part.rotation.y = FACE_TURN;
-      group.add(part);
-      byId[id] = part;
-    });
-  });
-  return { group: group, byId: byId };
+  return {
+    setView: setView, setTable: setTable, updatePart: updatePart, showLight: showLight,
+    select: select, destroy: destroy, canvas: canvas
+  };
 }
 
 function makeSelectionRing() {
@@ -464,6 +559,8 @@ function makeSelectionRing() {
 
 // One small picture of each part, seen from the front and a little above,
 // on a clear background. Made with one renderer of its own, freed at once.
+const PICTURE_TURN = -0.9;      // rad: the part turned so its face and side both show
+
 export function makePictures(ids, size) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
@@ -487,7 +584,7 @@ export function makePictures(ids, size) {
   try {
     ids.forEach(function (id) {
       const part = buildPart(id, kit);
-      part.rotation.y = FACE_TURN;
+      part.rotation.y = PICTURE_TURN;
       scene.add(part);
       // Framed on the optic and its mount: the post and base below are
       // the same on every part, so only their top shows.

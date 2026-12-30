@@ -13,10 +13,11 @@
   No page head (the owner's choice, 2026-12-30): the table comes first.
 
   THE BLOCKS (css/playground.css places them):
-    parts     the parts, by group
+    parts     the ready setups (each puts its parts on the table), then the
+              parts, by group
     view      the table, pinned beside the parts as the page scrolls, with
-              the eye button that switches its view and the chosen part's card
-    setups    ready experiments, under the two
+              the eye button that switches its view, the chosen part's card
+              (its settings and what reaches it) and the notes on the light
   ══════════════════════════════════════════════════════════════════════════
 -->
 
@@ -34,6 +35,25 @@
            is a button (data-playground-part, its id from the JSON as
            data-id): the picture with the part's name under it. -->
       <aside class="playground-parts" aria-labelledby="playground-parts-title">
+        <!-- Ready setups: a button each (data-playground-setup, its id from
+             the JSON, the same as js/playground/engine/setups.js); the one
+             on the table is aria-pressed, and its "try" line is copied
+             under the buttons (data-playground-try). -->
+        <div class="playground-setups">
+          <h2 class="playground-box__title" data-text="setups.title"></h2>
+          <ul class="playground-setups__list" data-list="setups.items">
+            <template>
+              <li class="playground-setups__item">
+                <button class="playground-setup" type="button" data-playground-setup data-route-id="id" aria-pressed="false">
+                  <span data-text="name"></span>
+                  <span data-playground-setup-try data-text="try" hidden></span>
+                </button>
+              </li>
+            </template>
+          </ul>
+          <p class="playground-setups__try" data-playground-try aria-live="polite"></p>
+        </div>
+
         <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
         <div class="playground-parts__groups" data-list="parts.groups">
           <template>
@@ -75,8 +95,11 @@
             <span class="playground-eye__name" data-playground-eye-name="angled" data-text="view.toAngled" hidden></span>
           </button>
           <!-- The part chosen, in the drawer or on the table: its name and
-               what it does, on a small card in the board's corner. page.js
-               copies them from the chosen tile; the × lets it go. -->
+               what it does, on a small card in the board's corner (page.js
+               copies them from the chosen tile; the × lets it go), then its
+               settings (data-playground-controls) and what reaches it
+               (data-playground-readouts, a screen's or the camera's
+               picture in data-playground-figure), all made by page.js. -->
           <div class="playground-note" data-playground-inspect aria-live="polite" hidden>
             <button class="playground-note__close" type="button" data-playground-inspect-close>
               <span aria-hidden="true">×</span>
@@ -84,23 +107,29 @@
             </button>
             <h2 class="playground-note__name" data-playground-inspect-name></h2>
             <p class="playground-note__text" data-playground-inspect-text></p>
+            <p class="playground-note__absent" data-playground-inspect-absent data-text="notes.notOnTable" hidden></p>
+            <div class="playground-note__controls" data-playground-controls hidden></div>
+            <dl class="playground-note__readouts" data-playground-readouts aria-live="polite" hidden></dl>
+            <p class="playground-note__warning" data-playground-overexposed data-text="notes.overexposed" hidden></p>
+            <figure class="playground-note__figure" data-playground-figure hidden>
+              <canvas class="playground-note__picture" data-playground-figure-canvas></canvas>
+              <figcaption class="playground-note__caption" data-playground-figure-caption></figcaption>
+            </figure>
           </div>
-          <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
-          <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
+          <!-- Under the table: notes on the light (page.js shows one while
+               more than 1 % of the light leaves the table or goes back into
+               a laser) and the hint for the view shown. -->
+          <div class="playground-view__foot">
+            <p class="playground-view__note" data-playground-board-note="leaves" data-text="notes.leaves" hidden></p>
+            <p class="playground-view__note" data-playground-board-note="intoLaser" data-text="notes.intoLaser" hidden></p>
+            <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
+            <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
+          </div>
         </div>
       </div>
 
     </div>
 
-    <!-- Ready experiments: each will set the table up (stage P6). -->
-    <div class="playground-setups">
-      <h2 class="playground-box__title"><span data-text="setups.title"></span> <span class="playground-setups__note" data-text="setups.note"></span></h2>
-      <ul class="playground-setups__list" data-list="setups.items">
-        <template>
-          <li class="playground-setups__item" data-text="name"></li>
-        </template>
-      </ul>
-    </div>
   </div>
 </section>
 

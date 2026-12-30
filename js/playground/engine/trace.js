@@ -430,8 +430,13 @@
     var newH = 1 / Math.sqrt(1 / (wh * wh) + 1 / (fitH * fitH));
     var newV = 1 / Math.sqrt(1 / (wv * wv) + 1 / (fitV * fitV));
     var child = onward(arrived, { through: scalar(Math.sqrt(share)) });
-    child.qh = narrowed(arrived.qh, lam, arrived.m2h, newH);
-    child.qv = narrowed(arrived.qv, lam, arrived.m2v, newV);
+    // The lamp's light (M² > 1) keeps its spread of angles through a hole:
+    // the hole cuts its width, not its divergence, so its M² falls with
+    // the width (a laser's M² stays 1, and the narrow beam spreads more).
+    child.m2h = Math.max(1, arrived.m2h * newH / wh);
+    child.m2v = Math.max(1, arrived.m2v * newV / wv);
+    child.qh = narrowed(arrived.qh, lam, child.m2h, newH);
+    child.qv = narrowed(arrived.qv, lam, child.m2v, newV);
     child.aperture = {
       partId: face.part.id, hole: face.hole, offset: offset, share: share,
       radius: face.hole === "round" ? face.radius : null,

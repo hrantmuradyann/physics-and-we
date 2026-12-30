@@ -82,12 +82,21 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | P3 ✅ | engine core: complex, glass, gauss, polar, surfaces | tests only |
 | P4 ✅ | tracer and every part's optics | tests only |
 | P5 ✅ | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
-| P6 | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
+| P6 ✅ | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
 | later | placing parts (its own plan) | |
 
 ## Status
 
-P0–P5 done (2026-12-30). Next: P6, light on the table.
+P0–P6 done (2026-12-30). Next: the owner's review of P6; then placing parts, in a plan of its own.
+
+P6 notes:
+- `engine/setups.js`: the eight ready setups and "Every part" (the P2 showroom, the sources off), each part on a hole of the 25 mm grid, `chosen` the part whose card opens; `tests/playground/setups.test.js` traces each one and checks what it is for (Malus, the λ/2's share between the cube's two meters, ×4, the Michelson's rings and one fringe per λ/2 of travel, the 31 colours in order on the screen, the grating's ±24 mm, the slit's 6.3 mm, the pinhole's 86 %). Its ids are those of `setups.items` in data/playground.json.
+- The engine is now in index.html (after js/laser/engine/check.js, in ENGINE_FILES' order, before page.js; site.test.js checks it).
+- `ui/light.js`: the beams are tubes at their true 1/e² width, never thinner than about a pixel (widened in the vertex shader by the camera's distance), with a 3 px glow round thin ones; the lamp's wavelengths that run together are one white beam until a prism or a grating parts them; a beam's strength goes with its power over its width on a log scale (haze seen side-on), so wide weak ghosts do not show; a spot where light stops; light leaving the table fades out. Screens: the image as an eye sees it (adapting to the brightest place, 4 decades, log), on both faces of the card (as on a thin translucent screen). The camera: grey counts. The meter's console shows its reading.
+- `models.js`: the moving pieces (`updatePart`): the stage's carriage, a rotation mount's ring and optic (with an index mark), the lens's shape from its focal length and its side, the iris's leaves, the slit or the pinhole. `SCREEN_CARD` is the card's size, shared with the picture.
+- `page.js`: the table lives outside the build (a language switch keeps it); a change of a setting traces it again at most once a frame. The card: the part's settings (switch, angle, design, focal length from the catalogue, flip, iris, slit or pinhole, OD, the stage's micrometer and fine screw, the camera's exposure) and what reaches it (power, width, polarization in words; the meter's reading; the screen's or the camera's picture, with an overexposed note). A tile of a part the setup does not have says so. Notes on the board when over 1 % of the light leaves the table or goes back into a laser. The setups are buttons at the top of the parts' column, with a line on what to try. On a phone the card is a strip along the board's bottom.
+- The engine's one change: the lamp keeps its divergence through a hole (its M² falls with its width) and is not diffracted (physics doc §9).
+- The Armenian of the new words (setups' "try" lines, controls, readouts, notes) is a draft, for the owner to check.
 
 P5 notes:
 - `detect.js`: `image({ hits, grid })` (the irradiance on a detector's face, one layer per source and wavelength sample; the screen's picture in P6 is drawn from it), `meter({ hits })`, `camera({ hits, grid, exposure })`, `coherence({ kind, delay })`. `table.js` was dropped: `trace.run` and `detect` are what P6 calls.
@@ -111,7 +120,7 @@ P3 notes:
 - The doc's TIR phase difference was 39.48°; the closed formula and the engine give 39.47° (fixed in the doc).
 - No mutation check for the playground (the owner: educational, keep it simple); the tests check the doc's §12 values directly.
 
-P2 notes: the drawer shows a picture of each part with its name under it (the owner's wish); the beamsplitter cubes sit in cage cubes (the owner's photo); the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner. After the owner's review the inspector column went: the board is bigger, pinned as the page scrolls, and the chosen part's name and words are a card in its corner (P6's settings and readouts will need a place: that card, or a panel that opens over the board).
+P2 notes: the drawer shows a picture of each part with its name under it (the owner's wish); the beamsplitter cubes sit in cage cubes (the owner's photo); the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner. After the owner's review the inspector column went: the board is bigger, pinned as the page scrolls, and the chosen part's name and words are a card in its corner (P6 put the settings and readouts in that card).
 
 P1 notes:
 - three.js 0.188 ships no minified build: `three.module.js` + `three.core.js` are about 430 KB gzipped, downloaded only when the playground first comes on screen.

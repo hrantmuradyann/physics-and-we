@@ -52,9 +52,19 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
   assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 22, "the plan's 19 rows, its detectors row being four parts");
-  for (const item of data.setups.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
+  for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
+  // The words page.js writes into the card.
+  for (const group of ["controls", "readouts"]) {
+    for (const [key, value] of Object.entries(data[group])) {
+      if (key === "_readme") continue;
+      for (const lang of ["hy", "en"]) assert.ok(value[lang] && value[lang].trim(), group + "." + key + "." + lang);
+    }
+  }
+  const page = read("js/playground/page.js");
+  for (const key of Array.from(page.matchAll(/word: "([^"]+)"/g), (m) => m[1])) assert.ok(data.controls[key], "controls." + key);
+  for (const key of Array.from(page.matchAll(/says\("([a-zA-Z]+)"\)/g), (m) => m[1])) assert.ok(data.readouts[key], "readouts." + key);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-inspect-absent", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\""]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -73,6 +83,15 @@ test("index.html: the stylesheet, the import map and page.js; three.js is not lo
   assert.ok(html.indexOf("importmap") < html.indexOf("js/playground/page.js"));
   assert.match(html, /<script src="js\/playground\/page\.js"><\/script>/);
   assert.doesNotMatch(html, /<script[^>]*vendor\/three/);
+});
+
+test("index.html: the playground's engine, in ENGINE_FILES' order, after the laser's check.js and before page.js", () => {
+  const html = noComments(read("index.html"));
+  const { ENGINE_FILES } = require("./helpers.js");
+  const found = Array.from(html.matchAll(/<script src="js\/playground\/engine\/([^"]+)"><\/script>/g), (m) => m[1]);
+  assert.deepEqual(found, ENGINE_FILES);
+  assert.ok(html.indexOf("js/laser/engine/check.js") < html.indexOf("js/playground/engine/"));
+  assert.ok(html.lastIndexOf("js/playground/engine/") < html.indexOf("js/playground/page.js"));
 });
 
 test("vendor/three: the files listed in its README, with their sha256", () => {

@@ -28,7 +28,7 @@ test("each file is a plain script that adds to OpticsEngine, and touches no page
 test("the engine adds one global, OpticsEngine (next to check.js's LaserEngine), and its parts are frozen", () => {
   const { engine, sandbox } = loadEngineWithSandbox();
   assert.deepEqual(Object.keys(sandbox).sort(), ["LaserEngine", "OpticsEngine"]);
-  for (const name of ["complex", "glass", "gauss", "polar", "surfaces", "sources", "parts", "trace", "detect"]) {
+  for (const name of ["complex", "glass", "gauss", "polar", "surfaces", "sources", "parts", "trace", "detect", "setups"]) {
     assert.ok(engine[name], name + " is there");
     assert.ok(Object.isFrozen(engine[name]), name + " is frozen");
   }

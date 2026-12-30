@@ -8,6 +8,7 @@
 //   const group = buildPart("mirror", kit);
 //   ...
 //   disposeKit(kit);                     // with the scene
+//   updatePart(group, "lens", { focal: -0.05, flip: true });   // a part's settings, seen (stage P6)
 //
 // Each group stands on the table: y = 0 is the table top, the optic's
 // centre is at (0, BEAM_HEIGHT, 0) and its beam runs along +x. Every
@@ -29,6 +30,16 @@ export const PART_IDS = Object.freeze([
 ]);
 
 const INCH = 0.0254;
+
+// The viewing screen's white card, in the part's frame (m): across the
+// beam ±halfWidth (the engine's screen face, parts.js), from bottom to top
+// about the beam height, halfThickness either side of x = 0. The page
+// draws the light's picture over exactly this (scene.js).
+export const SCREEN_CARD = Object.freeze({ halfWidth: 0.03, bottom: -0.0325, top: 0.0425, halfThickness: 0.00075 });
+
+// N-BK7 at 587.6 nm, as js/playground/engine/parts.js makes its lenses:
+// R = |f|(n − 1).
+const LENS_INDEX = 1.5168;
 
 // ----- Materials -----
 
@@ -67,6 +78,7 @@ export function createKit() {
     sensor: standard(FINISHES.sensor, 0.4, 0.3),
     aperture: standard(FINISHES.aperture, 0, 1),           // a dark opening
     scale: new THREE.MeshStandardMaterial({ map: scale, metalness: 0.3, roughness: 0.6 }),
+    mark: standard(FINISHES.engraving, 0, 0.6),            // a rotation mount's index
     textures: [scale]
   };
 }
@@ -215,13 +227,21 @@ function ringMount(kit, y) {
 }
 
 // A rotation mount with its engraved 360° scale.
+// Its inner part turns about the beam (handles.turning, rotation.x = the
+// part's angle θ, from h towards v): the scale, the optic and a bright
+// mark on the ring where the optic's axis is (at the top for θ = 90°).
 function rotationMount(kit, y) {
   const group = new THREE.Group();
   group.add(ringX(0.027, INCH / 2 - 0.001, 0.012, kit.anodized, 0, y));
+  const turning = new THREE.Group();
+  turning.position.y = y;
   const face = mesh(new THREE.RingGeometry(INCH / 2, 0.027, 64), kit.scale);
   face.rotation.y = Math.PI / 2;
-  face.position.set(0.0061, y, 0);
-  group.add(face);
+  face.position.set(0.0061, 0, 0);
+  turning.add(face);
+  turning.add(box(0.0008, 0.0012, 0.006, kit.mark, 0.0066, 0, -0.022));
+  group.add(turning);
+  group.userData.handles = { turning: turning };
   group.add(ringX(0.022, INCH / 2, 0.006, kit.anodizedEdge, 0.009, y));            // the turning ring
   group.add(cylinderZ(0.0018, 0.008, kit.blackOxide, 0.009, y + 0.025, 0, 12));    // its locking screw
   group.add(box(0.012, 0.01, 0.014, kit.anodized, 0, y - 0.03, 0));
@@ -290,18 +310,23 @@ const BUILDERS = {
   stageMirror: function (kit) {
     const group = new THREE.Group();
     // A translation stage on the table: base, carriage, micrometer at its side.
+    // The carriage, the post and the mirror move with the micrometer
+    // (handles.carriage, position.x = −travel: away from the light).
     const top = 0.026;
+    const carriage = new THREE.Group();
     group.add(box(0.061, 0.013, 0.061, kit.anodized, 0, 0.0065, 0));
-    group.add(box(0.061, 0.012, 0.055, kit.anodizedEdge, 0, 0.019, 0));
+    carriage.add(box(0.061, 0.012, 0.055, kit.anodizedEdge, 0, 0.019, 0));
     group.add(cylinderX(0.005, 0.03, kit.silver, -0.046, 0.013, 0));
     group.add(cylinderX(0.008, 0.025, kit.silver, -0.074, 0.013, 0));
     group.add(knobX(0.0075, 0.012, kit.anodized, -0.093, 0.013, 0));
     for (const [x, z] of [[-0.02, -0.02], [0.02, 0.02], [-0.02, 0.02], [0.02, -0.02]]) {
-      group.add(cylinderY(0.0025, 0.002, kit.blackOxide, x, top - 0.001, z));
+      carriage.add(cylinderY(0.0025, 0.002, kit.blackOxide, x, top - 0.001, z));
     }
     // The mirror mount on a short post on the carriage.
-    group.add(cylinderY(0.00635, BEAM_HEIGHT - 0.019 - top, kit.steel, 0, top, 0));
-    group.add(kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT));
+    carriage.add(cylinderY(0.00635, BEAM_HEIGHT - 0.019 - top, kit.steel, 0, top, 0));
+    carriage.add(kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT));
+    group.add(carriage);
+    group.userData.handles = { carriage: carriage };
     return group;
   },
 
@@ -333,29 +358,22 @@ const BUILDERS = {
 
   lens: function (kit) {
     const group = ringMount(kit, BEAM_HEIGHT);
-    // A plano-convex lens: flat at the back, bulging towards the beam.
-    const points = [];
-    const radius = INCH / 2 - 0.001;
-    const bulge = 0.004;
-    for (let i = 0; i <= 16; i += 1) {
-      const r = radius * i / 16;
-      points.push(new THREE.Vector2(r, bulge * (1 - (r / radius) * (r / radius)) + 0.001));
-    }
-    points.push(new THREE.Vector2(radius, -0.001));
-    points.push(new THREE.Vector2(0, -0.001));
-    const geometry = new THREE.LatheGeometry(points, 48);
-    geometry.rotateZ(-Math.PI / 2);         // its axis along x, the bulge towards +x
-    const lens = mesh(geometry, kit.glass);
+    const lens = mesh(lensGeometry(0.1), kit.glass);
     lens.position.set(0, BEAM_HEIGHT, 0);
+    lens.rotation.y = Math.PI;               // the curved face towards the light (−x)
+    lens.userData.focal = 0.1;
     group.add(lens);
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
+    group.userData.handles = { lens: lens };
     return group;
   },
 
   iris: function (kit) {
     const group = new THREE.Group();
     group.add(ringX(0.02185, 0.0125, 0.0066, kit.anodized, 0, BEAM_HEIGHT));
-    group.add(ringX(0.0125, 0.004, 0.002, kit.blackOxide, 0.001, BEAM_HEIGHT));        // the leaves
+    const leaves = ringX(0.0125, 0.004, 0.002, kit.blackOxide, 0.001, BEAM_HEIGHT);   // the leaves
+    group.add(leaves);
+    group.userData.handles = { leaves: leaves };
     // The lever that opens and closes it.
     const lever = box(0.003, 0.012, 0.003, kit.anodizedEdge, 0.004, BEAM_HEIGHT + 0.026, 0);
     lever.rotation.x = 0.5;
@@ -369,7 +387,12 @@ const BUILDERS = {
   slit: function (kit) {
     const group = ringMount(kit, BEAM_HEIGHT);
     group.add(cylinderX(INCH / 2 - 0.001, 0.0005, kit.foil, 0.0005, BEAM_HEIGHT, 0));
-    group.add(box(0.0008, 0.006, 0.0006, kit.card, 0.0012, BEAM_HEIGHT, 0));            // the slit, seen as a light line
+    const line = box(0.0008, 0.006, 0.0006, kit.card, 0.0012, BEAM_HEIGHT, 0);          // the slit, seen as a light line
+    const dot = cylinderX(0.0005, 0.0008, kit.card, 0.0012, BEAM_HEIGHT, 0, 16);       // or the pinhole
+    dot.visible = false;
+    group.add(line);
+    group.add(dot);
+    group.userData.handles = { slitLine: line, pinholeDot: dot };
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
     return group;
   },
@@ -415,7 +438,8 @@ const BUILDERS = {
   screen: function (kit) {
     const group = new THREE.Group();
     // A white card held in a clamp on its post.
-    group.add(box(0.0015, 0.075, 0.06, kit.card, 0, BEAM_HEIGHT + 0.005, 0));
+    group.add(box(2 * SCREEN_CARD.halfThickness, SCREEN_CARD.top - SCREEN_CARD.bottom, 2 * SCREEN_CARD.halfWidth, kit.card,
+      0, BEAM_HEIGHT + (SCREEN_CARD.top + SCREEN_CARD.bottom) / 2, 0));
     group.add(box(0.008, 0.012, 0.03, kit.anodized, 0, BEAM_HEIGHT - 0.035, 0));
     group.add(cylinderZ(0.002, 0.012, kit.blackOxide, 0, BEAM_HEIGHT - 0.035, 0.021, 12));
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.041));
@@ -435,11 +459,13 @@ const BUILDERS = {
     group.add(mesh(new THREE.TubeGeometry(cable, 30, 0.002, 8), kit.rubber));
     const console = new THREE.Group();
     console.add(box(0.09, 0.03, 0.16, kit.anodizedEdge, 0, 0.015, 0));
-    console.add(box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.035));
+    const display = box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.035);
+    console.add(display);
     for (let i = 0; i < 4; i += 1) console.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.03));
     console.position.set(-0.12, 0, 0.12);
     console.rotation.y = 0.5;
     group.add(console);
+    group.userData.handles = { display: display };
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.024));
     return group;
   },
@@ -542,9 +568,61 @@ function cube(kit, coat) {
 // A polarizer or wave plate in a rotation mount on its post.
 function rotationOptic(kit, material) {
   const group = rotationMount(kit, BEAM_HEIGHT);
-  group.add(cylinderX(INCH / 2 - 0.001, 0.003, material, 0.004, BEAM_HEIGHT, 0));
+  group.userData.handles.turning.add(cylinderX(INCH / 2 - 0.001, 0.003, material, 0.004, 0, 0));
   group.add(postAssembly(kit, BEAM_HEIGHT - 0.035));
   return group;
+}
+
+// A plano-convex (focal > 0) or plano-concave lens of Ø1" N-BK7, its
+// axis along x, its curved face towards +x (the mesh is turned to face
+// the light), the glass centred on x = 0.
+function lensGeometry(focal) {
+  const a = INCH / 2 - 0.001;
+  const radius = Math.max(Math.abs(focal) * (LENS_INDEX - 1), a + 1e-4);
+  const sag = function (r) { return radius - Math.sqrt(radius * radius - r * r); };
+  const steps = 20;
+  const convex = focal > 0;
+  const middle = convex ? 0.0018 + sag(a) : 0.002;      // as thick in the middle as parts.js's lens
+  const back = -middle / 2;
+  const points = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const r = a * i / steps;
+    const front = convex ? back + middle - sag(r) : back + middle + sag(r);
+    points.push(new THREE.Vector2(r, front));
+  }
+  points.push(new THREE.Vector2(a, back));
+  points.push(new THREE.Vector2(0, back));
+  const geometry = new THREE.LatheGeometry(points, 48);
+  geometry.rotateZ(-Math.PI / 2);         // the lathe's axis (y) along x
+  return geometry;
+}
+
+// Show a part's settings on its model: the stage's travel, a rotation
+// mount's angle, the lens's shape and side, the iris's opening, a slit or
+// a pinhole. Settings the model does not show are ignored.
+export function updatePart(group, kind, settings) {
+  const handles = group.userData.handles || {};
+  const s = settings || {};
+  if (handles.carriage) handles.carriage.position.x = -(s.travel || 0);
+  if (handles.turning) handles.turning.rotation.x = s.theta || 0;
+  if (handles.lens && typeof s.focal === "number") {
+    if (handles.lens.userData.focal !== s.focal) {
+      handles.lens.geometry.dispose();
+      handles.lens.geometry = lensGeometry(s.focal);
+      handles.lens.userData.focal = s.focal;
+    }
+    handles.lens.rotation.y = s.flip ? 0 : Math.PI;
+  }
+  if (handles.leaves && typeof s.diameter === "number" && handles.leaves.userData.diameter !== s.diameter) {
+    const fresh = ringX(0.0125, Math.max(0.0007, s.diameter / 2), 0.002, handles.leaves.material, 0.001, 0);
+    handles.leaves.geometry.dispose();
+    handles.leaves.geometry = fresh.geometry;
+    handles.leaves.userData.diameter = s.diameter;
+  }
+  if (handles.slitLine) {
+    handles.slitLine.visible = s.shape !== "pinhole";
+    handles.pinholeDot.visible = s.shape === "pinhole";
+  }
 }
 
 export function buildPart(id, kit) {

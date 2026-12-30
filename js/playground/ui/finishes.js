@@ -3,7 +3,8 @@
 // "never hard-code a colour" for js/playground/, like js/laser/ui/materials.js
 // for the laser). Everything else on the page takes the site's CSS variables.
 //
-// An ES module: js/playground/ui/scene.js imports it.
+// An ES module: js/playground/ui/scene.js and light.js import it. The
+// light's own colours come from its wavelength (LaserUI.materials.beam).
 
 export const FINISHES = Object.freeze({
   steel: "#8f959c",          // the table's satin stainless top, a mid grey as in a real lab
@@ -36,6 +37,8 @@ export const FINISHES = Object.freeze({
   foil: "#6f7378",           // the slit's blackened steel foil
   card: "#f2f1ec",           // the viewing screen's white card
   display: "#0e2a1e",        // the meter's dark display
+  displayText: "#9df2c0",    // its glowing digits
+  cameraDark: "#000000",     // an unlit camera pixel
   sensor: "#3a3550",         // a sensor's face
   aperture: "#050506",       // a dark opening
   engraving: "#e8e8e8",      // white engraved scales
