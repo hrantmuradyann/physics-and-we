@@ -217,14 +217,17 @@ function knobX(radius, length, material, x, y, z) {
 
 // A base with its slot and cap screw, a post holder with its thumbscrew,
 // and a stainless post up to `top` (m above the table).
-function postAssembly(kit, top) {
+function postAssembly(kit, top, holder) {
   const group = new THREE.Group();
   const baseHeight = 0.0095;
+  const holderHeight = holder || 0.05;      // shorter under a big lens's ring
   group.add(box(0.075, baseHeight, INCH, kit.anodized, 0, baseHeight / 2, 0));
   group.add(box(0.05, 0.002, 0.0066, kit.aperture, 0, baseHeight + 0.0005, 0));           // the slot
   group.add(cylinderY(0.0045, 0.0045, kit.blackOxide, 0.02, baseHeight, 0));            // its cap screw
-  const holderTop = baseHeight + 0.05;
-  group.add(cylinderY(0.0095, 0.05, kit.anodized, 0, baseHeight, 0));
+  const holderTop = baseHeight + holderHeight;
+  group.userData.post = true;               // a round optic's head grows above it (GROWS)
+  group.userData.top = top;
+  group.add(cylinderY(0.0095, holderHeight, kit.anodized, 0, baseHeight, 0));
   group.add(cylinderZ(0.002, 0.012, kit.blackOxide, 0, holderTop - 0.012, 0.0145));     // thumbscrew
   group.add(cylinderZ(0.0055, 0.006, kit.anodizedEdge, 0, holderTop - 0.012, 0.0225, 16));
   group.add(cylinderY(0.00635, Math.max(0.001, top - holderTop + 0.03), kit.steel, 0, holderTop - 0.03, 0));
@@ -423,14 +426,11 @@ const BUILDERS = {
   },
 
   lens: function (kit) {
-    const group = ringMount(kit, BEAM_HEIGHT);
-    const lens = mesh(lensGeometry(0.1), kit.glass);
-    lens.position.set(0, BEAM_HEIGHT, 0);
-    lens.rotation.y = Math.PI;               // the curved face towards the light (−x)
-    lens.userData.focal = 0.1;
-    group.add(lens);
-    group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
-    group.userData.handles = { lens: lens };
+    const group = new THREE.Group();
+    const settings = { focal: 0.1, size: INCH, flip: false };
+    const assembly = lensAssembly(kit, settings);
+    group.add(assembly);
+    group.userData.handles = { lens: assembly, kit: kit };
     return group;
   },
 
@@ -836,28 +836,63 @@ function rotationOptic(kit, material) {
   return group;
 }
 
-// A plano-convex (focal > 0) or plano-concave lens of Ø1" N-BK7, its
-// axis along x, its curved face towards +x (the mesh is turned to face
-// the light), the glass centred on x = 0.
-function lensGeometry(focal) {
-  const a = INCH / 2 - 0.001;
+// A plano-convex (focal > 0) or plano-concave lens of N-BK7, `size`
+// wide, as parts.js makes it: its axis along x, its curved face towards
+// +x (the mesh is turned to face the light), the glass centred on x = 0.
+// Also, in the frame of the lens facing the light (curved face at −x),
+// where the middle of its rim is (`rim`, held in the ring) and its flat
+// face (`flat`).
+function lensShape(focal, size) {
+  const a = size / 2;                     // the engine's glass radius
+  const glassRadius = a - 0.001;          // drawn inside the ring's lip
   const radius = Math.max(Math.abs(focal) * (LENS_INDEX - 1), a + 1e-4);
   const sag = function (r) { return radius - Math.sqrt(radius * radius - r * r); };
-  const steps = 20;
+  const steps = 24;
   const convex = focal > 0;
   const middle = convex ? 0.0018 + sag(a) : 0.002;      // as thick in the middle as parts.js's lens
   const back = -middle / 2;
   const points = [];
   for (let i = 0; i <= steps; i += 1) {
-    const r = a * i / steps;
+    const r = glassRadius * i / steps;
     const front = convex ? back + middle - sag(r) : back + middle + sag(r);
     points.push(new THREE.Vector2(r, front));
   }
-  points.push(new THREE.Vector2(a, back));
+  points.push(new THREE.Vector2(glassRadius, back));
   points.push(new THREE.Vector2(0, back));
-  const geometry = new THREE.LatheGeometry(points, 48);
+  const geometry = new THREE.LatheGeometry(points, 64);
   geometry.rotateZ(-Math.PI / 2);         // the lathe's axis (y) along x
-  return geometry;
+  return { geometry: geometry, rim: convex ? sag(a) / 2 : -sag(a) / 2, flat: middle / 2 };
+}
+
+// A lens on its post (its size the owner's wish, 2026-12-31): the glass,
+// a ring LENS_RING wide round its rim (parts.js LENS.ring, so the engine's
+// metal is where it is drawn), the retaining ring on its flat side, and a
+// boss from the ring down to the post at x = 0; turned round, all of it
+// the other way along x.
+const LENS_RING = 0.0038;
+
+function lensAssembly(kit, s) {
+  const group = new THREE.Group();
+  const y = BEAM_HEIGHT;
+  const a = s.size / 2;
+  const outer = a + LENS_RING;
+  const side = s.flip ? -1 : 1;
+  const shape = lensShape(s.focal, s.size);
+  const lens = mesh(shape.geometry, kit.glass);
+  lens.position.set(0, y, 0);
+  lens.rotation.y = s.flip ? 0 : Math.PI;     // the curved face towards the light (−x), or turned round
+  group.add(lens);
+  const rimX = side * shape.rim;
+  group.add(ringX(outer, a - 0.001, 0.008, kit.anodized, rimX, y));
+  const lipX = side * Math.max(shape.rim + 0.004, shape.flat + 0.002);
+  group.add(ringX(a - 0.0005, a - 0.0025, 0.002, kit.anodizedEdge, lipX, y));
+  const left = Math.min(0, rimX) - 0.004;
+  const right = Math.max(0, rimX) + 0.004;
+  group.add(box(right - left, 0.008, 0.012, kit.anodized, (left + right) / 2, y - outer - 0.0025, 0));
+  const top = y - outer - 0.0065;
+  group.add(postAssembly(kit, top, Math.min(0.05, top - 0.0135)));
+  group.userData.key = [s.focal, s.size, s.flip].join(" ");
+  return group;
 }
 
 // The iris's blades: twelve thin steel strips, each with its inner edge
@@ -903,20 +938,61 @@ function openIris(group, diameter) {
 }
 
 // Show a part's settings on its model: the stage's travel, a rotation
-// mount's angle, the lens's shape and side, the iris's opening, a slit or
-// a pinhole. Settings the model does not show are ignored.
+// mount's angle, the lens's shape, size and side, a round optic's size,
+// the iris's opening, a slit or a pinhole. Settings the model does not
+// show are ignored. True when the model's size changed, so the scene
+// measures its footprint again.
 export function updatePart(group, kind, settings) {
   const handles = group.userData.handles || {};
   const s = settings || {};
   if (handles.carriage) handles.carriage.position.x = -(s.travel || 0);
   if (handles.turning) handles.turning.rotation.x = s.theta || 0;
+  let reshaped = false;
   if (handles.lens && typeof s.focal === "number") {
-    if (handles.lens.userData.focal !== s.focal) {
-      handles.lens.geometry.dispose();
-      handles.lens.geometry = lensGeometry(s.focal);
-      handles.lens.userData.focal = s.focal;
+    // A new focal length, size or side: the lens and its mount made again
+    // (its meshes keep the part's id, so a click still finds it).
+    const wanted = {
+      focal: s.focal,
+      size: typeof s.size === "number" ? s.size : INCH,
+      flip: !!s.flip
+    };
+    if (handles.lens.userData.key !== [wanted.focal, wanted.size, wanted.flip].join(" ")) {
+      const fresh = lensAssembly(handles.kit, wanted);
+      fresh.traverse(function (object) {
+        if (group.userData.partId !== undefined) object.userData.partId = group.userData.partId;
+      });
+      group.remove(handles.lens);
+      disposePart(handles.lens);
+      group.add(fresh);
+      handles.lens = fresh;
+      reshaped = true;
     }
-    handles.lens.rotation.y = s.flip ? 0 : Math.PI;
+  }
+  const grow = group.userData.grow;
+  if (grow && typeof s.size === "number" && s.size !== grow.size) {
+    // A round optic's size: its head (the optic and its mount) k times
+    // its 1-inch size about the beam's height, so the light still meets
+    // the optic's middle, and a new post up to the mount's bottom.
+    const k = s.size / INCH;
+    grow.head.scale.setScalar(k);
+    grow.head.position.set(0, BEAM_HEIGHT * (1 - k), 0);
+    const top = BEAM_HEIGHT - k * (BEAM_HEIGHT - grow.top);
+    const post = postAssembly(grow.kit, top, Math.min(0.05, top - 0.0135));
+    post.position.x = k * grow.x;
+    post.traverse(function (object) {
+      if (group.userData.partId !== undefined) object.userData.partId = group.userData.partId;
+    });
+    group.remove(grow.post);
+    disposePart(grow.post);
+    group.add(post);
+    grow.post = post;
+    grow.size = s.size;
+    // The slit and the pinhole keep their own size.
+    if (handles.slitLine) {
+      handles.slitLine.scale.setScalar(1 / k);
+      handles.pinholeDot.scale.setScalar(1 / k);
+    }
+    reshaped = true;
   }
   if (handles.iris && typeof s.diameter === "number" && handles.iris.userData.diameter !== s.diameter) {
     openIris(handles.iris, s.diameter);
@@ -931,6 +1007,7 @@ export function updatePart(group, kind, settings) {
     handles.lights.forEach(function (light) { light.mesh.material = on ? light.on : light.off; });
     handles.cap.mesh.position.y = on ? handles.cap.down : handles.cap.up;
   }
+  return reshaped;
 }
 
 // The photon detector's lamp (stage P10): lit (a click, or ordinary
@@ -942,10 +1019,27 @@ export function lightBulb(group, lit) {
   bulb.glow.visible = lit;
 }
 
+// The round optics whose size can be set (the engine's parts.js SIZES,
+// but the lens, which makes its own ring): their head, everything but the
+// post, goes in a group of its own that updatePart scales.
+const GROWS = ["mirror", "bsPlate", "polarizer", "halfWave", "quarterWave", "nd", "slit"];
+
+function growable(group, kit) {
+  const head = new THREE.Group();
+  let post = null;
+  group.children.slice().forEach(function (child) {
+    if (child.userData.post) post = child;
+    else head.add(child);
+  });
+  group.add(head);
+  group.userData.grow = { head: head, post: post, top: post.userData.top, x: post.position.x, size: INCH, kit: kit };
+}
+
 export function buildPart(id, kit) {
   const builder = BUILDERS[id];
   if (!builder) throw new Error("buildPart: no part called " + id);
   const group = builder(kit);
+  if (GROWS.indexOf(id) !== -1) growable(group, kit);
   group.userData.partId = id;
   group.traverse(function (object) {
     object.userData.partId = id;

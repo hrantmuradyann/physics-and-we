@@ -106,7 +106,10 @@ export const TABLE = Object.freeze({
 
 // The part of the table a visitor works on: what the views frame, and how
 // far a pan may take the middle of the view.
-const WORK = Object.freeze({ length: 1.5, width: 1.1, roamX: 1.6, roamZ: 0.7 });
+// The first view's work area, and how far the view's middle may go: over
+// the whole table, where parts may stand (the owner: anywhere), short of
+// its edge.
+const WORK = Object.freeze({ length: 1.5, width: 1.1, roamX: 4.4, roamZ: 2.4 });
 
 const ANGLED = Object.freeze({
   fov: 35,
@@ -340,8 +343,8 @@ export function createScene(options) {
     return flashing;
   }
 
-  // A pan stops before the table's far parts: the middle of the view stays
-  // within WORK.roam of the middle, so the edge is never in sight.
+  // A pan stops short of the table's edge: the middle of the view stays
+  // within WORK.roam of the middle.
   function keepOnTable(controls, cam) {
     const t = controls.target;
     const x = THREE.MathUtils.clamp(t.x, -WORK.roamX, WORK.roamX);
@@ -945,11 +948,10 @@ export function createScene(options) {
   function addPiece(part) {
     const group = buildPart(part.kind, kit);
     group.userData.kind = part.kind;
-    group.userData.footprint = measureFootprint(group, BASE_TOP);
-    group.userData.outline = measureFootprint(group, 0);       // the whole part, its bases too: the red outline
     group.traverse(function (object) { object.userData.partId = part.id; });
-    stand(group, part);
     showSettings(group, part.kind, part.settings);
+    measurePart(group);
+    stand(group, part);
     table.group.add(group);
     table.byId[part.id] = group;
     if (!part.box || !SATELLITES[part.kind]) return;
@@ -1109,7 +1111,10 @@ export function createScene(options) {
   function updatePart(id, settings) {
     const group = table.byId[id];
     if (!group) return;
-    showSettings(group, group.userData.kind, settings);
+    if (showSettings(group, group.userData.kind, settings)) {
+      measurePart(group);
+      showMarker();             // the red outline round its new size
+    }
     if (table.boxById[id]) {
       showSettings(table.boxById[id], group.userData.kind, settings);
       table.boxById[id].userData.on = !(settings && settings.on === false);
@@ -1296,8 +1301,8 @@ function outlineGeometry(cx, cy, hx, hy, width) {
   return new THREE.ShapeGeometry(shape, 24).rotateX(-Math.PI / 2);
 }
 
-// The area a piece may be put in: the traced area (the engine's
-// setups.BOUNDS, from the page), less a margin.
+// The area a piece may be put in: the whole table top (the engine's
+// setups.LIGHT_BOUNDS, from the page), less a margin.
 function insideArea(bounds) {
   const b = bounds || { xMin: -WORK.length / 2, xMax: WORK.length / 2, yMin: -WORK.width / 2, yMax: WORK.width / 2 };
   return { xMin: b.xMin + AREA_MARGIN, xMax: b.xMax - AREA_MARGIN, yMin: b.yMin + AREA_MARGIN, yMax: b.yMax - AREA_MARGIN };
@@ -1309,6 +1314,24 @@ function insideArea(bounds) {
 // their bases' length, as posts on the holes do), a box's whole body; less
 // a millimetre, so pieces may touch.
 const BASE_TOP = 0.015;
+
+// A part's footprint (what it stands on, for the overlaps) and outline
+// (all of it, for the red ring), in its own frame: measured where it
+// stands, with its place taken off for a moment.
+function measurePart(group) {
+  const position = group.position.clone();
+  const turn = group.rotation.y;
+  const parent = group.parent;
+  if (parent) parent.remove(group);
+  group.position.set(0, 0, 0);
+  group.rotation.y = 0;
+  group.userData.footprint = measureFootprint(group, BASE_TOP);
+  group.userData.outline = measureFootprint(group, 0);
+  group.position.copy(position);
+  group.rotation.y = turn;
+  if (parent) parent.add(group);
+  group.updateMatrixWorld(true);
+}
 
 function measureFootprint(group, above) {
   group.updateMatrixWorld(true);

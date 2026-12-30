@@ -84,26 +84,35 @@
   // stage P8), not one of its settings.
   var TURNED = { key: "angle", type: "angle", word: "turned", table: true, marks: 45 };
   var DESIGN = { key: "design", type: "choice", word: "design", values: [405e-9, 532e-9, 632.8e-9], unit: "nm" };
+  // A round optic's size, its diameter in cm, in 0.1 mm steps; its range
+  // is the engine's (parts.js SIZES, filled in by controlsFor). The
+  // owner's wish, 2026-12-31: every round part as big as the beam needs.
+  var SIZE = { key: "size", type: "range", word: "diameter", unit: "cm", digits: 3, sized: true };
+  var SIZE_STEP = 0.1 * MM;
   var CONTROLS = {
     hene: SWITCH_ON,
     green: SWITCH_ON,
     violet: SWITCH_ON,
     lamp: SWITCH_ON,
     photonSource: SWITCH_ON,
-    polarizer: [TURN],
-    halfWave: [TURN_PLATE, DESIGN],
-    quarterWave: [TURN_PLATE, DESIGN],
+    mirror: [SIZE],
+    bsPlate: [SIZE],
+    polarizer: [TURN, SIZE],
+    halfWave: [TURN_PLATE, DESIGN, SIZE],
+    quarterWave: [TURN_PLATE, DESIGN, SIZE],
     lens: [
       { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
+      SIZE,                       // never wider than its focal length allows (fitLens)
       { key: "flip", type: "switch", word: "flip" }
     ],
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
       { key: "shape", type: "choice", word: "shape", values: ["slit", "pinhole"] },
       { key: "width", type: "range", word: "width", min: 5e-6, max: 500e-6, log: true, unit: "m", digits: 3, shape: "slit" },
-      { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", shape: "pinhole" }
+      { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", shape: "pinhole" },
+      SIZE
     ],
-    nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }],
+    nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }, SIZE],
     stageMirror: [
       { key: "coarse", type: "range", word: "travel", min: 0, max: 12.7 * MM, steps: 1270, unit: "m", digits: 4, page: true },
       { key: "fine", type: "range", word: "fine", min: 0, max: 1e-6, unit: "m", digits: 3, page: true }
@@ -890,6 +899,12 @@
   function controlsFor(part) {
     return (CONTROLS[part.kind] || []).filter(function (control) {
       return !control.shape || control.shape === part.settings.shape;
+    }).map(function (control) {
+      if (!control.sized) return control;
+      var range = engine().parts.SIZES[part.kind];
+      return Object.assign({}, control, {
+        min: range.min, max: range.max, steps: Math.round((range.max - range.min) / SIZE_STEP)
+      });
     }).concat([TURNED]);
   }
 
@@ -904,7 +919,20 @@
       var turned = ((boxChosen(part) ? part.box.angle : part.angle) || 0) % (2 * Math.PI);
       return turned < 0 ? turned + 2 * Math.PI : turned;
     }
-    return control.page ? part.page[control.key] : part.settings[control.key];
+    if (control.page) return part.page[control.key];
+    var value = part.settings[control.key];
+    // A setting a setup or a kept table leaves out has its default.
+    return value === undefined ? (engine().parts.DEFAULTS[part.kind] || {})[control.key] : value;
+  }
+
+  // A lens no wider than its focal length allows (parts.js lensMaxDiameter):
+  // a shorter focal length narrows it, and its slider stops there. Cut to
+  // 0.1 mm below the limit, so the engine takes it.
+  function fitLens(settings) {
+    var parts = engine().parts;
+    var widest = Math.floor(parts.lensMaxDiameter(settings.focal) * 1e4) / 1e4;
+    var size = settings.size === undefined ? parts.DEFAULTS.lens.size : settings.size;
+    return size > widest ? Object.assign({}, settings, { size: widest }) : settings;
   }
 
   function valueText(current, control, value) {
@@ -914,8 +942,9 @@
     }
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
     if (control.unit === "cm") {
-      // A focal length in cm, the owner's wish (2026-12-31): "10 cm", "−2.5 cm".
-      var cm = Math.round(Math.abs(value) * 1000) / 10;
+      // A focal length or a lens's size in cm, the owner's wish
+      // (2026-12-31): "10 cm", "−2.5 cm", "2.54 cm".
+      var cm = Math.round(Math.abs(value) * 10000) / 100;
       return (value < 0 ? "−" : "") + String(cm) + " cm";
     }
     if (control.unit === "od") return value.toFixed(1);
@@ -1132,6 +1161,13 @@
       var change = {};
       change[key] = value;
       part.settings = Object.assign({}, part.settings, change);
+      if (part.kind === "lens") {
+        part.settings = fitLens(part.settings);
+        if (key === "size" && part.settings.size !== value) {
+          value = part.settings.size;
+          input.value = String(toPosition(control, value));
+        }
+      }
     }
     var row = closest(input, ".playground-control");
     var shows = row ? row.querySelector(".playground-control__value") : null;
@@ -1139,7 +1175,7 @@
       shows.textContent = valueText(current, control, value);
       input.setAttribute("aria-valuetext", shows.textContent);
     }
-    if (key === "shape") showControls(current);
+    if (key === "shape" || (part.kind === "lens" && key === "focal")) showControls(current);
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings);
     if (!control.table) settingChanged();
     else if (done) placed(current);
@@ -1267,7 +1303,7 @@
         reducedMotion: reducedMotion(),
         label: alt ? alt.textContent : "",
         powerLabel: turnOn ? turnOn.textContent : "",
-        area: engine().setups.BOUNDS,
+        area: engine().setups.LIGHT_BOUNDS,   // parts go anywhere on the table (the owner, 2026-12-31)
         onPick: function (id, touched) {
           if (build !== current || !id) return;
           if (touched && touched.control === "power") pressPower(current, id);

@@ -355,3 +355,156 @@ test("bad tables are refused, naming the part", () => {
   assert.throws(() => O.trace.run({ parts: [], bounds: { xMin: 1, xMax: 0, yMin: 0, yMax: 1 } }), /min < max/);
   assert.throws(() => run([hene({ x: NaN })]), /parts\[0\]\): x must be/);
 });
+
+// The owner's case (2026-12-31): a −25 mm lens spreads the HeNe, and 1.4 m
+// on the beam is wider than a second lens. Its middle goes through that
+// lens, the light outside the mount goes on past it, the ring between stops.
+test("a beam wider than a lens: the middle through it, the outside past it unchanged, the mount's ring stopped", () => {
+  const parts = [
+    hene({ x: -0.9 }),
+    { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.025 } },
+    { id: "lens", kind: "lens", x: 0.6, y: 0, angle: 0, settings: { focal: 0.1 } }
+  ];
+  const result = run(parts);
+  const into = result.segments.findIndex((s) => s.finish.partId === "lens" && s.medium === "air");
+  const arriving = result.segments[into];
+  const w = width(arriving.qEnd.h, arriving.lam);
+  assert.ok(w > 12.7e-3, "wider than the glass: " + (w * 1e3).toFixed(1) + " mm");
+  const children = result.segments.filter((s) => s.parent === into);
+  const glass = children.filter((s) => s.medium === "nbk7");
+  const past = children.filter((s) => s.medium === "air");
+  assert.equal(glass.length, 1, "the middle into the glass");
+  assert.equal(past.length, 1, "and one beam past the lens");
+  const shareIn = G.shareInHole(12.7e-3, 0, w, width(arriving.qEnd.v, arriving.lam));
+  const shareOut = 1 - G.shareInHole(16.5e-3, 0, w, width(arriving.qEnd.v, arriving.lam));
+  assertClose(glass[0].power, arriving.power * shareIn, 1e-6, "through the glass: the share inside its radius");
+  assertClose(past[0].power, arriving.power * shareOut, 1e-6, "past it: the share outside the mount");
+  assert.ok(glass[0].power + past[0].power < 0.99 * arriving.power, "the mount's ring stops the rest");
+  // Past the lens: the same direction and the same beam, as if nothing were there.
+  assertClose(past[0].dir.x, arriving.dir.x, 1e-12, "dir x", 1e-12);
+  assertClose(past[0].dir.y, arriving.dir.y, 1e-12, "dir y", 1e-12);
+  assertClose(past[0].qStart.h.re, arriving.qEnd.h.re, 1e-12);
+  assertClose(past[0].qStart.h.im, arriving.qEnd.h.im, 1e-12);
+  assert.equal(past[0].finish.kind, "leaves", "it passes the lens's glass and mount, out to the table's edge");
+  // The light through the glass is cut to the glass: narrower than it came.
+  assert.ok(width(glass[0].qStart.h, glass[0].lam) < 12.7e-3);
+
+  // A beam that fits (no spreading lens) goes through whole: nothing past.
+  const fits = run([hene({ x: -0.9 }), parts[2]]);
+  const intoFit = fits.segments.findIndex((s) => s.finish.partId === "lens" && s.medium === "air");
+  assert.equal(JSON.stringify(fits.segments.filter((s) => s.parent === intoFit).map((s) => s.medium)), '["nbk7"]');
+});
+
+test("the lens's diameter: a 2-inch lens takes the beam a 1-inch one splits; no wider than its curved face allows", () => {
+  const parts = (diameter) => [
+    hene({ x: -0.9 }),
+    { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.025 } },
+    { id: "lens", kind: "lens", x: -0.1, y: 0, angle: 0, settings: { focal: 0.2, size: diameter } }
+  ];
+  const childrenOf = (result) => {
+    const into = result.segments.findIndex((s) => s.finish.partId === "lens" && s.medium === "air");
+    return result.segments.filter((s) => s.parent === into).map((s) => s.medium);
+  };
+  assert.equal(JSON.stringify(childrenOf(run(parts(25.4e-3)))), '["nbk7","air"]', "1 inch: split");
+  assert.equal(JSON.stringify(childrenOf(run(parts(50.8e-3)))), '["nbk7"]', "2 inches: all through the glass");
+  // The default is 1 inch; the mount grows with the glass, so a beam just
+  // outside a small lens's ring passes, and stops on a bigger lens's ring.
+  assert.equal(O.parts.DEFAULTS.lens.size, 25.4e-3);
+  const beside = (diameter) => run([
+    hene({ x: -0.5, y: 0.02 }),
+    { id: "lens", kind: "lens", x: 0, y: 0, angle: 0, settings: { focal: 0.2, size: diameter } }
+  ]).segments[0].finish.kind;
+  assert.equal(beside(25.4e-3), "leaves", "20 mm off axis: past a 1-inch lens's ring");
+  assert.equal(beside(34e-3), "stopped", "on a 34 mm lens's ring (17 to 20.8 mm)");
+  assert.equal(beside(50.8e-3), "optic", "through a 2-inch lens");
+  // R_s = |f|(n − 1): a 25 mm lens is at most 25.6 mm wide, a 1 m one 100 mm.
+  const n = O.glass.index({ glass: "nbk7", lam: 587.6e-9 });
+  assertClose(O.parts.lensMaxDiameter(0.025), 2 * 0.99 * 0.025 * (n - 1), 1e-12);
+  assertClose(O.parts.lensMaxDiameter(-0.025), O.parts.lensMaxDiameter(0.025), 1e-12);
+  assert.equal(O.parts.lensMaxDiameter(1), 0.1);
+  assert.throws(() => O.parts.build({ kind: "lens", settings: { focal: 0.025, size: 30e-3 } }), /size/);
+  assert.throws(() => O.parts.build({ kind: "lens", settings: { focal: 0.1, size: 5e-3 } }), /size/);
+  // A big short lens's outline holds all its glass (a thick dome).
+  const dome = O.parts.build({ kind: "lens", settings: { focal: 0.1, size: 0.1 } });
+  const stops = dome.faces.filter((f) => f.type === "stop");
+  const glass = dome.faces.filter((f) => f.type === "refract");
+  const us = (faces) => faces.flatMap((f) => f.shape === "arc" ? [f.vertex.u] : [f.a.u, f.b.u]);
+  assert.ok(Math.min(...us(stops)) < Math.min(...us(glass)) && Math.max(...us(stops)) > Math.max(...us(glass)));
+});
+
+// "Should work for everything" (the owner, 2026-12-31): a beam wider than
+// any part goes on past it, and an optic acts on its middle only.
+test("a beam wider than any part: a 45° mirror reflects the middle and the rest goes straight on; a bigger mirror takes it all", () => {
+  const spread = [
+    hene({ x: -0.9 }),
+    { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.025 } }
+  ];
+  const onto = (part) => {
+    const result = run(spread.concat([part]));
+    const into = result.segments.findIndex((s) => s.finish.partId === part.id && s.parent >= 0 && s.medium === "air");
+    return { arriving: result.segments[into], children: result.segments.filter((s) => s.parent === into) };
+  };
+  const mirror = (size) => ({ id: "mirror", kind: "mirror", x: -0.1, y: 0, angle: 135 * DEG, settings: { size: size } });
+  const small = onto(mirror(25.4e-3));
+  const wh = width(small.arriving.qEnd.h, small.arriving.lam);
+  const wv = width(small.arriving.qEnd.v, small.arriving.lam);
+  assert.ok(wh > 10e-3, "about 11.6 mm wide");
+  assert.equal(small.children.length, 2);
+  const [turned, past] = small.children;
+  assertClose(turned.dir.y, 1, 1e-9, "the middle turned by 90°");
+  assertClose(turned.power, small.arriving.power * 0.99 * G.shareInHole(12.7e-3, 0, wh / Math.SQRT1_2, wv), 1e-6,
+    "the mirror's disc, seen at 45°: an ellipse 9 mm wide");
+  assertClose(past.dir.x, 1, 1e-12, "the rest straight on");
+  assertClose(past.power, small.arriving.power * (1 - G.shareInHole(19e-3, 0, wh, wv)), 1e-6, "outside the 38 mm mount");
+  assert.equal(past.finish.kind, "leaves");
+  const big = onto(mirror(75e-3));
+  assert.equal(big.children.length, 1, "a 75 mm mirror reflects it all");
+  assertClose(big.children[0].power, big.arriving.power * 0.99, 1e-3);
+  assert.throws(() => run([mirror(80e-3)]), /size/);
+});
+
+test("a beam wider than a polarizer or a screen: the polarizer's window cuts the middle, the light outside both goes past", () => {
+  const result = run([
+    hene({ x: -0.9 }),
+    { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.025 } },
+    { id: "pol", kind: "polarizer", x: 0.6, y: 0, angle: 0, settings: { theta: 90 * DEG } },
+    { id: "card", kind: "screen", x: 0.95, y: 0, angle: 0 }
+  ]);
+  const into = result.segments.findIndex((s) => s.finish.partId === "pol");
+  const arriving = result.segments[into];
+  const wh = width(arriving.qEnd.h, arriving.lam);
+  const wv = width(arriving.qEnd.v, arriving.lam);
+  assert.ok(wh > 20e-3, "about 23 mm wide");
+  const children = result.segments.filter((s) => s.parent === into);
+  assert.equal(children.length, 2, "through the window, and past the mount");
+  assert.ok(children[0].power < arriving.power * G.shareInHole(11e-3, 0, wh, wv), "at most the 22 mm window's share");
+  assert.ok(width(children[0].qStart.h, children[0].lam) < 11e-3, "narrowed to it");
+  assertClose(children[1].power, arriving.power * (1 - G.shareInHole(27e-3, 0, wh, wv)), 1e-6, "outside the 54 mm mount");
+  // Both reach the screen; the light past the polarizer is wider than the
+  // 60 mm card, so some of it goes on past the screen too.
+  const onCard = hitOn(result, "card");
+  assert.equal(onCard.length, 2);
+  const pastCard = result.segments.filter((s) => onCard.some((h) => s.parent === h.segment));
+  assert.equal(pastCard.length, 1);
+  assert.equal(pastCard[0].finish.kind, "leaves");
+});
+
+// docs/playground-part-rules.md, rules 1, 2 and 5, for every part there is
+// and every part added later: one that misses its reach or an opening
+// fails here.
+test("the part rules hold for every part: a reach (not a source), an opening on every optic face light meets from the air, 1 inch by default", () => {
+  const OPTIC = ["mirror", "polarizer", "waveplate", "filter"];
+  const GLASS = ["refract", "bare", "split", "grating"];
+  for (const kind of O.parts.KINDS) {
+    const built = O.parts.build({ kind });
+    const source = O.sources.KINDS.includes(kind);
+    if (source) assert.equal(built.reach, null, kind + ": a source has no reach");
+    else assert.ok(built.reach > 0, kind + ": a reach");
+    built.faces.forEach((face, i) => {
+      const fromAir = OPTIC.includes(face.type) || (GLASS.includes(face.type) && (face.inside === "air" || face.outside === "air"));
+      if (fromAir) assert.ok(face.clear > 0, kind + " face " + i + " (" + face.type + "): an opening, clear");
+      if (face.clear) assert.ok(face.clear < built.reach, kind + ": the opening inside the part");
+    });
+    if (O.parts.SIZES[kind]) assert.equal(O.parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
+  }
+});

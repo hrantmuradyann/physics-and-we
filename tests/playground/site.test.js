@@ -168,3 +168,25 @@ test("no footer under the playground: hidden while it is on screen, back on ever
   assert.match(page, /shown = event\.detail\.route === ROUTE;\s*showFooter\(!shown\);/, "set on every view:shown, whatever the route");
   assert.doesNotMatch(page, /fitBoard|--playground-height/, "nothing comes up under the board to fit it to");
 });
+
+test("every round optic has a size slider on its card, its range the engine's; a lens no wider than its focal length allows", () => {
+  const { loadEngine } = require("./helpers.js");
+  const parts = loadEngine().parts;
+  const page = read("js/playground/page.js");
+  assert.match(page, /var SIZE = \{ key: "size", type: "range", word: "diameter", unit: "cm", digits: 3, sized: true \};/);
+  assert.match(page, /var range = engine\(\)\.parts\.SIZES\[part\.kind\];/, "the range from the engine");
+  for (const kind of Object.keys(parts.SIZES)) {
+    // The kind's entry in CONTROLS: one line, or up to its closing "    ]".
+    const start = page.indexOf("\n    " + kind + ": [");
+    assert.ok(start > 0, kind + " in CONTROLS");
+    const lineEnd = page.indexOf("\n", start + 1);
+    const block = page.slice(start, page.slice(start, lineEnd).trim().endsWith("[") ? page.indexOf("\n    ]", start) : lineEnd);
+    assert.match(block, /\bSIZE\b/, kind + " has the size row");
+    assert.equal(parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
+  }
+  // Their models grow with them: the lens makes its own ring, the others scale (models.js GROWS).
+  const grows = read("js/playground/ui/models.js").match(/const GROWS = \[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+  assert.deepEqual(grows.concat(["lens"]).sort(), Object.keys(parts.SIZES).sort());
+  assert.match(page, /part\.settings = fitLens\(part\.settings\)/, "every lens change goes through fitLens");
+  assert.match(page, /lensMaxDiameter\(settings\.focal\)/);
+});

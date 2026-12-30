@@ -72,12 +72,14 @@
       // The lens images the lit slit on the screen, 2f to 2f; the prism,
       // turned so every colour gets out, spreads the images into a spectrum.
       // The screen stands where the 550 nm image is sharp, moved 9 mm along
-      // itself so the spectrum is in its middle.
+      // itself so the spectrum is in its middle. The slit is in a 2-inch
+      // mount: the lamp's beam is about 14 mm wide there, and some of it
+      // went round a 1-inch one and washed over the spectrum.
       id: "prismSpectrum",
       chosen: "slit",
       parts: [
         part("lamp", "lamp", hole(-14), AXIS),
-        part("slit", "slit", hole(-12), AXIS, 0, { width: 500e-6 }),
+        part("slit", "slit", hole(-12), AXIS, 0, { width: 500e-6, size: 50.8e-3 }),
         part("lens", "lens", hole(-4), AXIS, 0, { focal: 0.1 }),
         part("prism", "prism", hole(-2), AXIS - 0.006, -36 * DEG),
         part("card", "screen", 0.0404, -0.1886, -67.34 * DEG)

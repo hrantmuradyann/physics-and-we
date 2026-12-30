@@ -191,13 +191,24 @@
   function shareInHole(a, offset, wh, wv) {
     var steps = 64;
     var total = 0;
+    var up = function (y) { return Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv)); };
+    var tall = 6 * wv;
+    if (tall < a) {
+      // A beam far lower than the hole (a laser in a lens's 25 mm): only
+      // its own height, ±6 wv, holds light; steps over the whole hole
+      // would miss it (they gave 0.74 for a 0.4 mm beam in 12.7 mm).
+      for (var k = 0; k < steps; k++) {
+        var yk = -tall + 2 * tall * (k + 0.5) / steps;
+        total += up(yk) * shareInSlit(Math.sqrt(a * a - yk * yk), offset, wh) * 2 * tall / steps;
+      }
+      return Math.min(1, total);
+    }
     for (var i = 0; i < steps; i++) {
       var phi = -Math.PI / 2 + Math.PI * (i + 0.5) / steps;
       var y = a * Math.sin(phi);
       var dy = a * Math.cos(phi) * Math.PI / steps;
       var across = Math.sqrt(Math.max(0, a * a - y * y));
-      var up = Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv));
-      total += up * shareInSlit(across, offset, wh) * dy;
+      total += up(y) * shareInSlit(across, offset, wh) * dy;
     }
     return Math.min(1, total);
   }

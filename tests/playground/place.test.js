@@ -176,3 +176,27 @@ test("the free hole nearest the middle: the nearest one that fits, inside the ar
   isAt(edge, 0.0875, 0.0375);
   assert.equal(freeHoleNear({ x: 0, y: 0 }, 0.025, area, () => false), null);
 });
+
+test("the free hole on the whole 10 × 6 m table: the same nearest hole as looking at every one, found quickly", async () => {
+  const { freeHoleNear } = await load();
+  const area = { xMin: -4.97, xMax: 4.97, yMin: -2.97, yMax: 2.97 };
+  const centre = { x: 1.23, y: -0.41 };
+  // Taken: everything within 0.3 m of the centre (a crowded middle).
+  const fits = (place) => Math.hypot(place.x - centre.x, place.y - centre.y) > 0.3;
+  const started = Date.now();
+  const found = freeHoleNear(centre, 0.025, area, fits);
+  assert.ok(Date.now() - started < 200, "quick");
+  let best = null;
+  for (let i = -199; i <= 198; i += 1) {
+    for (let j = -119; j <= 118; j += 1) {
+      const place = { x: (i + 0.5) * 0.025, y: (j + 0.5) * 0.025 };
+      if (place.x < area.xMin || place.x > area.xMax || place.y < area.yMin || place.y > area.yMax || !fits(place)) continue;
+      const d = Math.hypot(place.x - centre.x, place.y - centre.y);
+      if (!best || d < best.d) best = { d: d };
+    }
+  }
+  assertClose(Math.hypot(found.x - centre.x, found.y - centre.y), best.d, 1e-12, "as near as the nearest", 1e-12);
+  // A far corner of the table is in reach too.
+  const corner = freeHoleNear({ x: 4.9, y: 2.9 }, 0.025, area, () => true);
+  assert.ok(corner.x > 4.8 && corner.y > 2.8);
+});
