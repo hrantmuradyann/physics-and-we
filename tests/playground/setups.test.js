@@ -1,5 +1,7 @@
 /* The ready setups (stage P6): each one traced, its light reaching its
-   detectors and showing what the setup is for. */
+   detectors and showing what the setup is for. Five tables that were ready
+   setups until the owner kept four (2026-12-31) are written here, so their
+   physics stays checked. */
 "use strict";
 
 const test = require("node:test");
@@ -19,6 +21,48 @@ function traced(setup, change) {
   return O.trace.run({ parts: parts, bounds: S.BOUNDS });
 }
 
+const hole = S.hole;
+const AXIS = hole(0);
+const part = (id, kind, x, y, angle, settings) => ({ id, kind, x, y, angle: angle || 0, settings: settings || {} });
+const TABLES = {
+  // A λ/2 plate turns the polarization; the cube passes h, reflects v.
+  halfWavePbs: { parts: [
+    part("laser", "hene", hole(-14), AXIS),
+    part("halfWave", "halfWave", hole(-6), AXIS, 0, { theta: 100 * DEG }),
+    part("pbs", "pbs", hole(4), AXIS),
+    part("meter", "meter", hole(14), AXIS),
+    part("meterTurned", "meter", hole(4), hole(10), 90 * DEG)
+  ] },
+  // Two lenses f₁ + f₂ apart: the beam leaves f₂/f₁ = 4 times wider.
+  expander: { parts: [
+    part("laser", "hene", hole(-14), AXIS),
+    part("lens1", "lens", hole(-10), AXIS, 0, { focal: 0.05 }),
+    part("lens2", "lens", hole(0), AXIS, 0, { focal: 0.2 }),
+    part("card", "screen", hole(16), AXIS)
+  ] },
+  // 300 lines/mm: the green's first orders at ±9.18°, 24 mm aside.
+  gratingOrders: { parts: [
+    part("laser", "green", hole(-8), AXIS),
+    part("grating", "grating", hole(0), AXIS),
+    part("card", "screen", hole(6), AXIS)
+  ] },
+  // A 100 µm slit 1 m before the screen: dark fringes λL/b = 6.3 mm apart.
+  singleSlit: { parts: [
+    part("laser", "hene", hole(-21), AXIS),
+    part("slit", "slit", hole(-19), AXIS, 0, { width: 100e-6 }),
+    part("card", "screen", hole(21), AXIS)
+  ] },
+  // A pinhole at the 50 mm lens's focus passes the middle of the beam; the
+  // 200 mm lens makes it parallel, 4 times wider.
+  pinholeFilter: { parts: [
+    part("laser", "hene", hole(-14), AXIS),
+    part("lens1", "lens", hole(-10), AXIS, 0, { focal: 0.05 }),
+    part("pinhole", "slit", hole(-8), AXIS, 0, { shape: "pinhole", diameter: 50e-6 }),
+    part("lens2", "lens", hole(0), AXIS, 0, { focal: 0.2 }),
+    part("card", "screen", hole(14), AXIS)
+  ] }
+};
+
 function on(result, id) {
   return result.hits.filter((hit) => hit.partId === id);
 }
@@ -37,11 +81,6 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     if (setup.chosen) assert.ok(ids.includes(setup.chosen), setup.id + " chooses one of its parts");
     const result = traced(setup);
     assert.equal(result.flags.truncated, false, setup.id);
-    if (setup.id === "showroom") {
-      assert.equal(result.segments.length, 0, "the showroom's sources are off");
-      assert.deepEqual([...ids].sort(), [...O.parts.KINDS].sort(), "every part once");
-      continue;
-    }
     assert.ok(result.hits.length > 0, setup.id + " lights a detector");
     // Nothing but weak ghosts leaves the table.
     let source = 0;
@@ -52,6 +91,7 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     });
     assert.ok(leaving < 0.06 * source, setup.id + ": " + (100 * leaving / source).toFixed(1) + " % leaves the table");
   }
+  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "bb84"], "the owner's four");
   assert.throws(() => S.LIST.push({}), /not extensible/, "frozen");
   assert.equal(S.byId("nope"), null);
 });
@@ -65,7 +105,7 @@ test("Malus: the meter reads T·cos²(θ − 90°) of the HeNe; turned to 90° i
 });
 
 test("λ/2 + polarizing cube: the two meters share the light, 0.95 sin²2t straight on", () => {
-  const setup = S.byId("halfWavePbs");
+  const setup = TABLES.halfWavePbs;
   for (const degrees of [0, 10, 22.5, 45]) {
     const result = traced(setup, { halfWave: { theta: (90 + degrees) * DEG } });
     const straight = O.detect.meter({ hits: on(result, "meter") }).power;
@@ -77,7 +117,7 @@ test("λ/2 + polarizing cube: the two meters share the light, 0.95 sin²2t strai
 });
 
 test("the beam expander: 4 times wider on the screen than the laser's beam", () => {
-  const [hit] = on(traced(S.byId("expander")), "card");
+  const [hit] = on(traced(TABLES.expander), "card");
   assertClose(width(hit) / 0.405e-3, 4, 0.06);
 });
 
@@ -112,7 +152,7 @@ test("the prism spectrum: all 31 colours on the screen, violet farthest from red
 });
 
 test("the grating: orders −1, 0 and +1 on the screen, ±24 mm apart, +1 the strongest", () => {
-  const hits = on(traced(S.byId("gratingOrders")), "card").sort((a, b) => a.offset - b.offset);
+  const hits = on(traced(TABLES.gratingOrders), "card").sort((a, b) => a.offset - b.offset);
   assert.equal(hits.length, 3);
   assertClose(Math.abs(hits[0].offset), 0.15 * Math.tan(9.18 * DEG), 0.02);
   assertClose(Math.abs(hits[2].offset), 0.15 * Math.tan(9.18 * DEG), 0.02);
@@ -121,7 +161,7 @@ test("the grating: orders −1, 0 and +1 on the screen, ±24 mm apart, +1 the st
 });
 
 test("the single slit: its first dark fringe 6.3 mm from the middle", () => {
-  const hits = on(traced(S.byId("singleSlit")), "card");
+  const hits = on(traced(TABLES.singleSlit), "card");
   const row = O.detect.image({ hits: hits, grid: { xMin: 0, xMax: 0.012, nx: 1200, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
   const values = row.layers[0].irradiance;
   let zero = -1;
@@ -130,7 +170,7 @@ test("the single slit: its first dark fringe 6.3 mm from the middle", () => {
 });
 
 test("the pinhole filter: most of the light through, 4 times wider and parallel on the screen", () => {
-  const [hit] = on(traced(S.byId("pinholeFilter")), "card");
+  const [hit] = on(traced(TABLES.pinholeFilter), "card");
   assert.ok(hit.power > 0.8 * 5e-3, "86 % through the 50 µm hole");
   const seen = G.describe({ q: hit.qh, lam: hit.lam, m2: 1, n: 1 });
   assert.ok(seen.w > 2e-3 && seen.w < 3e-3, "about 2.4 mm");
@@ -175,4 +215,27 @@ test("the light runs to the table top's edge: LIGHT_BOUNDS, used by the page, th
   const table = read("js/playground/ui/scene.js").match(/export const TABLE = Object\.freeze\(\{\s*length: ([\d.]+),\s*width: ([\d.]+)/);
   assert.equal(Number(table[1]), L.xMax - L.xMin, "as long as the table top");
   assert.equal(Number(table[2]), L.yMax - L.yMin, "as wide as the table top");
+});
+
+// The owner (2026-12-31): two crossed polarizers must look dark. The
+// engine passes tPass·tBlock of the light, as real ones do; light.js draws
+// nothing under LEFT_OVER.none of a source's power.
+test("crossed polarizers: less light through than the board draws, Malus's 60° well above it", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const light = fs.readFileSync(path.join(__dirname, "..", "..", "js/playground/ui/light.js"), "utf8");
+  const none = Number(/LEFT_OVER = Object\.freeze\(\{ none: ([\de.-]+), full: ([\de.-]+) \}\)/.exec(light)[1]);
+  const through = (a, b) => {
+    const result = O.trace.run({ parts: [
+      part("laser", "hene", hole(-14), AXIS),
+      part("p1", "polarizer", hole(-4), AXIS, 0, { theta: a * DEG }),
+      part("p2", "polarizer", hole(4), AXIS, 0, { theta: b * DEG })
+    ], bounds: S.LIGHT_BOUNDS });
+    const last = result.segments.filter((s) => s.finish.kind === "leaves");
+    return last.reduce((sum, s) => sum + s.power, 0) / 5e-3;
+  };
+  for (const [a, b] of [[0, 90], [90, 0], [45, 135], [30, 120]]) {
+    assert.ok(through(a, b) < 0.5 * none, a + "° and " + b + "°: " + through(a, b).toExponential(1) + " of the laser");
+  }
+  assert.ok(through(90, 60) > 100 * none, "Malus at 30° between them shows");
 });

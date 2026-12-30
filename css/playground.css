@@ -16,9 +16,17 @@
   max-width: 1480px;
 }
 
-/* No page head (the owner's choice): the table starts near the menu. */
+/* No page head (the owner's choice): the table starts near the menu.
+   And no footer under it (the owner, 2026-12-31; js/playground/page.js
+   puts the class on <html> while this page is on screen): on a wide screen
+   the stage fills exactly the screen below the header, so nothing scrolls. */
 .playground-band {
   padding-top: 1.2rem;
+  padding-bottom: 1.2rem;
+}
+
+html.playground-open #site-footer {
+  display: none;
 }
 
 /* The page's name, for screen readers only. */
@@ -35,11 +43,12 @@
   border: 0;
 }
 
-/* The parts on the left, the board beside them. The board is pinned
-   below the site's header (--playground-top, measured by
-   js/playground/page.js) and fills the rest of the screen's height, so it
-   stays in sight while the parts scroll. On a phone it is pinned at the
-   top, half the screen high, above the parts. */
+/* The parts on the left, the board beside them. On a wide screen the
+   stage is exactly a screen high below the site's header (--playground-top,
+   measured by js/playground/page.js) and the parts scroll inside their own
+   column, so a search or a long list never changes the page's height and
+   the board never moves (the owner: "dead pinned"). On a phone the board
+   is pinned at the top, half the screen high, above the parts. */
 .playground-stage {
   display: grid;
   gap: 1.2rem;
@@ -54,9 +63,14 @@
   .playground-stage {
     grid-template-columns: 15rem 1fr;
     grid-template-areas: "parts view";
-    /* At least a screen high, so the board's height (made shorter by
-       page.js as the footer comes up) never changes where the stage ends. */
-    min-height: calc(100vh - var(--playground-top, 0px) - 1.2rem);
+    grid-template-rows: minmax(0, 1fr);
+    height: calc(100vh - var(--playground-top, 0px) - 2.4rem);
+  }
+
+  .playground-parts {
+    align-self: stretch;
+    overflow-y: auto;
+    overscroll-behavior: contain;   /* its end does not scroll the page on */
   }
 }
 
@@ -131,6 +145,19 @@
   outline: 2px solid var(--red);
   outline-offset: 1px;
   border-color: var(--red);
+}
+
+/* On a wide screen the search box stays at the top of the parts' column
+   while the parts scroll under it. */
+@media (min-width: 640px) {
+  .playground-search {
+    position: sticky;
+    top: -1rem;                     /* the column's top padding */
+    z-index: 1;
+    margin: 0 -0.2rem 0.5rem;
+    padding: 0.4rem 0.2rem;
+    background-color: var(--card-bg);
+  }
 }
 
 .playground-parts__none {
@@ -377,11 +404,12 @@
 }
 
 /* Under the table, in its bottom left corner: a message, the note on an
-   empty table, the notes on the light, then the hint. */
+   empty table, the notes on the light, then the hint (clear of the holes'
+   distance in the bottom right corner). */
 .playground-view__foot {
   position: absolute;
   left: 0.8rem;
-  right: 4rem;
+  right: 9.5rem;
   bottom: 0.6rem;
   z-index: 1;
   display: flex;
@@ -418,11 +446,58 @@
   display: none;
 }
 
+/* The distance between two holes, in the bottom right corner. */
+.playground-view__scale {
+  position: absolute;
+  right: 0.8rem;
+  bottom: 0.6rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.2rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  background-color: var(--card-bg);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.playground-view__scale-icon {
+  width: 1.75rem;
+  height: 0.625rem;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.playground-view__scale-icon path {
+  fill: none;
+}
+
+/* On a phone the board is narrow: the holes' distance goes to the top left
+   corner (the chosen part's card is a strip along the bottom there), and
+   the foot has the width back. */
+@media (max-width: 639px) {
+  .playground-view__scale {
+    top: 0.6rem;
+    bottom: auto;
+    left: 0.8rem;
+    right: auto;
+  }
+
+  .playground-view__foot {
+    right: 4rem;
+  }
+}
+
 .playground-view__canvas {
   position: relative;
-  /* --playground-height: shorter while the footer is in sight (page.js) */
-  height: var(--playground-height, calc(100vh - var(--playground-top, 0px) - 1.2rem));
-  min-height: min(420px, var(--playground-height, 420px));
+  height: calc(100vh - var(--playground-top, 0px) - 2.4rem);   /* the stage's height */
+  min-height: 420px;
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;

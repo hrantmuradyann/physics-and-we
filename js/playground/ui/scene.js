@@ -390,7 +390,15 @@ export function createScene(options) {
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     fitOrthographic();
-    requestRender();
+    // Drawn at once, not on the next frame: a resized canvas is blank, and
+    // the observer runs after layout but before the page is painted, so the
+    // board never shows empty (it flickered as the footer came up and
+    // page.js's fitBoard made it shorter on each scroll).
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    step();
   }
 
   const watcher = new ResizeObserver(resize);
@@ -857,9 +865,10 @@ export function createScene(options) {
   }
 
   // A part put somewhere by the page (the card's "Turned" row).
-  function movePart(id, place) {
+  // piece "box": the part's box (turned from the card while it is chosen).
+  function movePart(id, place, piece) {
     if (destroyed || !table.byId[id]) return;
-    moveTo(id, "part", place);
+    moveTo(id, piece === "box" ? "box" : "part", place);
     requestRender();
   }
 
@@ -1152,13 +1161,19 @@ export function createScene(options) {
     if (!display) return;
     let screen = group.userData.screen;
     if (!screen) {
+      // Drawn large (1024 × 880, the display's 7 × 6 cm) and filtered
+      // for slanted views, so the reading stays sharp close up.
       const canvas = document.createElement("canvas");
-      canvas.width = 256;
-      canvas.height = 220;
+      canvas.width = 1024;
+      canvas.height = 880;
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
       const look = new THREE.MeshBasicMaterial({ map: texture });
-      display.material = look;
+      // The reading on the top face only (a box's faces: +x, −x, +y, −y,
+      // +z, −z); its thin sides keep the display's plain glass.
+      const plain = display.material;
+      display.material = [plain, plain, look, plain, plain, plain];
       screen = { canvas: canvas, texture: texture, text: null, dispose: function () { texture.dispose(); look.dispose(); } };
       group.userData.screen = screen;
       table.extras.push(screen);

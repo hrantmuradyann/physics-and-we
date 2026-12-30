@@ -94,7 +94,7 @@
     halfWave: [TURN_PLATE, DESIGN],
     quarterWave: [TURN_PLATE, DESIGN],
     lens: [
-      { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "m" },
+      { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
       { key: "flip", type: "switch", word: "flip" }
     ],
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
@@ -122,20 +122,9 @@
   var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
 
   // Where a setup puts a box (table frame, m and rad) when the place
-  // beside its part (models.js SATELLITES' offset) would be in the way:
-  // the turned meter's console out of the straight beam, and the showroom's
-  // boxes clear of its rows.
-  var BOX_PLACES = {
-    halfWavePbs: { meterTurned: { x: -0.02, y: 0.22, angle: 0.8 } },
-    showroom: {
-      hene: { x: -0.66, y: 0.3, angle: -Math.PI / 2 },
-      green: { x: -0.25, y: 0.4, angle: 0 },
-      violet: { x: 0.0, y: 0.4, angle: 0 },
-      lamp: { x: 0.43, y: 0.4, angle: Math.PI },
-      photonSource: { x: 0.63, y: 0.45, angle: 0 },
-      meter: { x: 0.12, y: -0.5, angle: 0.5 }
-    }
-  };
+  // beside its part (models.js SATELLITES' offset) would be in the way.
+  // None needs it now; kept for a setup that will.
+  var BOX_PLACES = {};
 
   var chosenView = "angled";      // survives rebuilds
   var shown = false;              // the playground is the page on screen
@@ -172,7 +161,6 @@
   var chanceKey = "";             // the chances they were counted with
   var sliding = null;             // the slider a pointer is dragging (it snaps to its marks)
   var searchText = "";            // typed in the parts' search box (kept across rebuilds)
-  var fitWaiting = false;         // a fitBoard is asked for the next frame
 
   function engine() {
     return global.OpticsEngine;
@@ -905,9 +893,15 @@
     }).concat([TURNED]);
   }
 
+  // Is the chosen piece this part's box (the meter's console, a source's
+  // supply)? Then "Turned on the table" turns the box, not the part.
+  function boxChosen(part) {
+    return !!(chosen && chosen.id === part.id && chosen.piece === "box" && part.box);
+  }
+
   function valueOf(part, control) {
     if (control.table) {
-      var turned = (part.angle || 0) % (2 * Math.PI);
+      var turned = ((boxChosen(part) ? part.box.angle : part.angle) || 0) % (2 * Math.PI);
       return turned < 0 ? turned + 2 * Math.PI : turned;
     }
     return control.page ? part.page[control.key] : part.settings[control.key];
@@ -919,6 +913,11 @@
       return String(Math.round(value / DEG / step) * step) + "°";
     }
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
+    if (control.unit === "cm") {
+      // A focal length in cm, the owner's wish (2026-12-31): "10 cm", "−2.5 cm".
+      var cm = Math.round(Math.abs(value) * 1000) / 10;
+      return (value < 0 ? "−" : "") + String(cm) + " cm";
+    }
     if (control.unit === "od") return value.toFixed(1);
     if (control.key === "shape") return word(current, "controls." + value);
     return si(value, control.unit, control.digits || 3);
@@ -1118,7 +1117,10 @@
     if (!control) return;
     snapToMark(part, input);
     var value = readInput(control, input);
-    if (control.table) {
+    if (control.table && boxChosen(part)) {
+      part.box = Object.assign({}, part.box, { angle: value });
+      if (current.scene) current.scene.movePart(part.id, part.box, "box");
+    } else if (control.table) {
       part.angle = value;
       if (current.scene) current.scene.movePart(part.id, { x: part.x, y: part.y, angle: part.angle });
     } else if (control.page) {
@@ -1321,41 +1323,20 @@
     container.style.setProperty("--playground-top", (sticky ? height : 0) + "px");
   }
 
-  // On a wide screen the board is pinned below the header, a screen high.
-  // When the page's end (the footer) comes up, the board gets shorter
-  // instead of sliding up under the header, so all of it stays in sight.
-  // (The stage is at least a screen high, css/playground.css, so its end
-  // does not move with the board's height.) On a phone it scrolls away.
-  function fitBoard(container) {
-    var stage = container.querySelector(".playground-stage");
-    if (!stage || global.innerWidth < 640) {
-      container.style.removeProperty("--playground-height");
-      return;
-    }
-    var rem = parseFloat(global.getComputedStyle(document.documentElement).fontSize) || 16;
-    var top = parseFloat(container.style.getPropertyValue("--playground-top")) || 0;
-    var full = global.innerHeight - top - 1.2 * rem;
-    var room = stage.getBoundingClientRect().bottom - (top + 0.6 * rem);
-    if (room >= full) container.style.removeProperty("--playground-height");
-    else container.style.setProperty("--playground-height", Math.max(Math.round(room), 200) + "px");
-  }
-
-  function onScroll() {
-    if (!build || !shown || fitWaiting) return;
-    fitWaiting = true;
-    requestAnimationFrame(function () {
-      fitWaiting = false;
-      if (build) fitBoard(build.container);
-    });
+  // No footer under the playground (the owner, 2026-12-31): on a wide
+  // screen the stage is exactly the screen below the header and the parts
+  // scroll in their own column (css/playground.css), so nothing ever
+  // scrolls and the board never moves. The class on <html> hides the
+  // site's footer while this page is on screen.
+  function showFooter(show) {
+    document.documentElement.classList.toggle("playground-open", !show);
   }
 
   function onResize() {
     if (!build) return;
     pinBelowHeader(build.container);
-    fitBoard(build.container);
   }
   global.addEventListener("resize", onResize);
-  global.addEventListener("scroll", onScroll, { passive: true });
   global.addEventListener("pointerup", function () { sliding = null; });
   global.addEventListener("pointercancel", function () { sliding = null; });
 
@@ -1458,7 +1439,6 @@
     setUpSearch(current);
     if (shown) {
       pinBelowHeader(current.container);
-      fitBoard(current.container);
       startScene(current);
     }   // a language switch while the page is on screen
   });
@@ -1466,10 +1446,10 @@
   global.addEventListener("view:shown", function (event) {
     if (!event.detail) return;
     shown = event.detail.route === ROUTE;
+    showFooter(!shown);
     if (!shown) stopPhotons();
     if (shown && build) {
       pinBelowHeader(build.container);
-      fitBoard(build.container);
       startScene(build);
       if (build.scene) startPhotons();
     }

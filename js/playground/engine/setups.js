@@ -16,8 +16,8 @@
    y across it, away from the viewer), angles in rad (trace.js). Most posts
    stand on a hole of the 25 mm grid, `hole(i)` = (i + ½)·25 mm from the
    middle. `chosen` is the part whose card opens with the setup: the one to
-   play with. The last setup, "showroom", is every part in rows with the
-   sources off (stage P2's showroom).
+   play with. Four of them, the owner's choice (2026-12-31): Malus's law,
+   the Michelson, the prism's spectrum and BB84.
 
    Tests: tests/playground/setups.test.js (every setup traced: the light
    reaches its detectors and shows what the setup is for)
@@ -55,29 +55,6 @@
       ]
     },
     {
-      // A λ/2 plate turns the polarization; the cube passes h, reflects v.
-      id: "halfWavePbs",
-      chosen: "halfWave",
-      parts: [
-        part("laser", "hene", hole(-14), AXIS),
-        part("halfWave", "halfWave", hole(-6), AXIS, 0, { theta: 100 * DEG }),
-        part("pbs", "pbs", hole(4), AXIS),
-        part("meter", "meter", hole(14), AXIS),
-        part("meterTurned", "meter", hole(4), hole(10), 90 * DEG)
-      ]
-    },
-    {
-      // Two lenses f₁ + f₂ apart: the beam leaves f₂/f₁ = 4 times wider.
-      id: "expander",
-      chosen: "lens2",
-      parts: [
-        part("laser", "hene", hole(-14), AXIS),
-        part("lens1", "lens", hole(-10), AXIS, 0, { focal: 0.05 }),
-        part("lens2", "lens", hole(0), AXIS, 0, { focal: 0.2 }),
-        part("card", "screen", hole(16), AXIS)
-      ]
-    },
-    {
       // A diverging lens before the cube: the two arms see the light come
       // from points 2·travel apart, so the screen shows rings.
       id: "michelson",
@@ -107,39 +84,6 @@
       ]
     },
     {
-      // 300 lines/mm: the green's first orders at ±9.18°, 24 mm aside.
-      id: "gratingOrders",
-      chosen: "card",
-      parts: [
-        part("laser", "green", hole(-8), AXIS),
-        part("grating", "grating", hole(0), AXIS),
-        part("card", "screen", hole(6), AXIS)
-      ]
-    },
-    {
-      // A 100 µm slit 1 m before the screen: dark fringes λL/b = 6.3 mm apart.
-      id: "singleSlit",
-      chosen: "slit",
-      parts: [
-        part("laser", "hene", hole(-21), AXIS),
-        part("slit", "slit", hole(-19), AXIS, 0, { width: 100e-6 }),
-        part("card", "screen", hole(21), AXIS)
-      ]
-    },
-    {
-      // A spatial filter: a pinhole at the 50 mm lens's focus passes the
-      // middle of the beam; the 200 mm lens makes it parallel, 4 times wider.
-      id: "pinholeFilter",
-      chosen: "pinhole",
-      parts: [
-        part("laser", "hene", hole(-14), AXIS),
-        part("lens1", "lens", hole(-10), AXIS, 0, { focal: 0.05 }),
-        part("pinhole", "slit", hole(-8), AXIS, 0, { shape: "pinhole", diameter: 50e-6 }),
-        part("lens2", "lens", hole(0), AXIS, 0, { focal: 0.2 }),
-        part("card", "screen", hole(14), AXIS)
-      ]
-    },
-    {
       // BB84 in its simplest form, a sender and a receiver (stage P10). The
       // photons leave the source horizontal; the first λ/2 plate turns each
       // to 2θ: 0° and 45° make it horizontal or vertical, 22.5° and 67.5°
@@ -158,36 +102,8 @@
         part("detector1", "photonDetector", hole(18), AXIS),
         part("detector2", "photonDetector", hole(11), hole(7), 90 * DEG)
       ]
-    },
-    showroom()
+    }
   ];
-
-  // Every part in rows, as stage P2 showed them: a row per group, each
-  // turned towards the angled view, the sources off.
-  function showroom() {
-    var rows = [
-      ["hene", "green", "violet", "lamp", "photonSource"],
-      ["mirror", "stageMirror", "bsPlate", "bsCube", "pbs"],
-      ["polarizer", "halfWave", "quarterWave", "lens", "iris", "slit", "nd"],
-      ["prism", "grating", "screen", "meter", "camera", "photonDetector", "block"]
-    ];
-    var depth = 0.2;
-    var turn = -0.9;
-    var onHole = function (distance) {
-      return (Math.round(distance / PITCH - 0.5) + 0.5) * PITCH;
-    };
-    var parts = [];
-    rows.forEach(function (row, r) {
-      var y = -onHole((r - (rows.length - 1) / 2) * depth + 0.04);
-      var gap = row.length > 5 ? 0.17 : 0.24;
-      row.forEach(function (kind, i) {
-        var x = onHole((i - (row.length - 1) / 2) * gap + (r === 0 ? 0.08 : 0));
-        var isSource = O.sources.KINDS.indexOf(kind) !== -1;
-        parts.push(part(kind, kind, x, y, turn, isSource ? { on: false } : null));
-      });
-    });
-    return { id: "showroom", chosen: null, parts: parts };
-  }
 
   function freezeAll(value) {
     if (value && typeof value === "object") {
