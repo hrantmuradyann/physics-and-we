@@ -12,75 +12,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { ENGINE_DIR, ENGINE_FILES, loadEngineWithSandbox } = require("./helpers.js");
-
-// Removes /* ... */ and // ... comments AND the text inside strings, so a
-// comment or an error message that mentions one of the forbidden words
-// ("Brewster window", "waist location") is not mistaken for code that uses
-// it. The quote marks stay, so the code around them is unchanged. It walks
-// the code one character at a time, so a "//" inside a string ("http://...")
-// is not taken for a comment. Limitation: it does not understand
-// regular-expression literals — the engine has none; if one is ever added
-// and contains a quote or "//", check this function still reads it right.
-function withoutCommentsOrStrings(code) {
-  let out = "";
-  let quote = null;        // the quote character while inside a string
-  let i = 0;
-  while (i < code.length) {
-    const ch = code[i];
-    const next = code[i + 1];
-    if (quote) {
-      if (ch === "\\") {               // an escaped character: skip both
-        i += 2;
-        continue;
-      }
-      if (ch === quote) {               // the closing quote stays
-        out += ch;
-        quote = null;
-      }
-      i += 1;
-    } else if (ch === "/" && next === "*") {
-      const end = code.indexOf("*/", i + 2);
-      i = end === -1 ? code.length : end + 2;
-      out += " ";
-    } else if (ch === "/" && next === "/") {
-      const end = code.indexOf("\n", i);
-      i = end === -1 ? code.length : end;
-    } else {
-      if (ch === '"' || ch === "'" || ch === "`") quote = ch;
-      out += ch;
-      i += 1;
-    }
-  }
-  return out;
-}
-
-// Whole words only (\b), so a physics name such as brewsterWindowLoss is fine
-// but window, window.x or Date() are not.
-const FORBIDDEN = [
-  /\bwindow\b/,          // the page
-  /\bdocument\b/,
-  /\bself\b/,
-  /\bglobalThis\b/,
-  /\bnavigator\b/,
-  /\blocation\b/,
-  /\blocalStorage\b/,
-  /\bsessionStorage\b/,
-  /\bfetch\b/,           // the network
-  /\bXMLHttpRequest\b/,
-  /\bDate\b/,            // the clock
-  /\bperformance\b/,
-  /\bsetTimeout\b/,      // timers
-  /\bsetInterval\b/,
-  /\brequestAnimationFrame\b/,
-  /\bMath\.random\b/     // random numbers
-];
-
-// The forbidden words found in one piece of code, comments ignored.
-function forbiddenWordsIn(code) {
-  const bare = withoutCommentsOrStrings(code);
-  return FORBIDDEN.filter((pattern) => pattern.test(bare)).map((pattern) => pattern.source);
-}
+const { ENGINE_DIR, ENGINE_FILES, loadEngineWithSandbox, forbiddenWordsIn } = require("./helpers.js");
 
 test("the rules check itself: catches what it should, allows what it should", () => {
   assert.deepEqual(forbiddenWordsIn("var x = brewsterWindowLoss(theta);"), []);

@@ -47,7 +47,7 @@ Visitors put real-looking parts on an optical table. Light is traced from each s
 | M² | beam quality per axis | — | `m2h`, `m2v` |
 | r, t | amplitude reflection and transmission | — | `r`, `t` |
 | R, T | power reflectance and transmittance | — | `refl`, `trans` |
-| R_s | radius of a surface (positive: centre after the surface) | m | `radius` |
+| R_s, c | radius of a surface (positive: centre after the surface), and its curvature c = 1/R_s (0: flat; a mirror's is positive when concave) | m, m⁻¹ | `radius`, `curvature` |
 | θ, θ′ | angles of incidence and refraction | rad | `theta`, `thetaOut` |
 | E, J | Jones vector, coherency matrix ⟨E E†⟩ | √W, W | `E`, `J` |
 | M | accumulated Jones matrix of a path | — | `jones` |
@@ -215,7 +215,7 @@ Divergence, polarization and linewidth of the two diode modules are not on the m
 |---|---|
 | N-BK7 at 632.8 nm: Brewster, critical angle, normal reflection | 56.57°, 41.30°, 4.194 % |
 | N-BK7 at 45°, 632.8 nm | R_s 9.557 %, R_p 0.914 %, R + T = 1 |
-| TIR at 45° inside N-BK7 | \|r\| = 1, phase difference 39.48° |
+| TIR at 45° inside N-BK7 | \|r\| = 1, phase difference 39.47° |
 | Plano-convex R_s 51.5 mm, 3.6 mm thick | EFL 99.65 mm, BFL 97.28 mm (maker 99.7, 97.3) |
 | HeNe focused by a thin f = 100 mm lens at its waist | w = 49.36 µm at 98.51 mm (far-field estimate λf/πw: 49.7 µm) |
 | Expander 50 + 200 mm | width ×4, divergence ÷4 |

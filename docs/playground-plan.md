@@ -79,7 +79,7 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | **P0** ✅ | this file and the physics doc | the physics, to read |
 | **P1** ✅ | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
 | P2 ✅ | `finishes.js`, `models.js`: all 22 parts (the 19 rows, the detectors four) in a showroom on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
-| P3 | engine core: complex, glass, gauss, polar, surfaces | tests only |
+| P3 ✅ | engine core: complex, glass, gauss, polar, surfaces | tests only |
 | P4 | tracer and every part's optics | tests only |
 | P5 | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
 | P6 | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
@@ -87,7 +87,15 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 
 ## Status
 
-P0, P1 and P2 done (2026-12-30). Next: P3, the engine core.
+P0–P3 done (2026-12-30). Next: P4, the tracer and every part's optics.
+
+P3 notes:
+- `js/playground/engine/` = `complex.js`, `glass.js`, `gauss.js`, `polar.js`, `surfaces.js`: plain scripts adding to the global `OpticsEngine`, the laser engine's rules (tests/playground/engine-rules.test.js; the forbidden-words checker now lives in tests/laser/helpers.js for both). They use `LaserEngine.check` for the functions that take physical values; the arithmetic the tracer calls in its inner loop (complex numbers, `gauss.propagate`/`multiply`, `polar.transform`/`power`/`stokes`/`ellipse`, the hit and direction functions) does not check its inputs.
+- Not in index.html yet: nothing on the page uses the engine before P6, which adds the `<script>` lines (after js/laser/engine/check.js).
+- A surface's or mirror's shape is passed as its curvature c = 1/R_s (0 for flat), so a flat face needs no infinite radius.
+- A wave plate's matrix is diag(1, e^(iΓ)) turned to its axis; its common delay goes into the phase path with the glass (P4).
+- The doc's TIR phase difference was 39.48°; the closed formula and the engine give 39.47° (fixed in the doc).
+- No mutation check for the playground (the owner: educational, keep it simple); the tests check the doc's §12 values directly.
 
 P2 notes: the drawer shows a picture of each part with its name under it (the owner's wish); the beamsplitter cubes sit in cage cubes (the owner's photo); the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner. After the owner's review the inspector column went: the board is bigger, pinned as the page scrolls, and the chosen part's name and words are a card in its corner (P6's settings and readouts will need a place: that card, or a panel that opens over the board).
 
