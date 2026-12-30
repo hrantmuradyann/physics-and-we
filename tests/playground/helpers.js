@@ -33,19 +33,26 @@ const ENGINE_FILES = [
   "setups.js"
 ];
 
-function loadEngineWithSandbox() {
+// mistake (optional): { file, from, to }, one piece of code changed on the
+// way in, to see that a check catches it.
+function loadEngineWithSandbox(mistake) {
   const sandbox = {};
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(CHECK_FILE, "utf8"), sandbox, { filename: CHECK_FILE });
   for (const file of ENGINE_FILES) {
     const fullPath = path.join(ENGINE_DIR, file);
-    vm.runInContext(fs.readFileSync(fullPath, "utf8"), sandbox, { filename: fullPath });
+    let code = fs.readFileSync(fullPath, "utf8");
+    if (mistake && mistake.file === file) {
+      if (!code.includes(mistake.from)) throw new Error(file + " does not have " + mistake.from);
+      code = code.replace(mistake.from, mistake.to);
+    }
+    vm.runInContext(code, sandbox, { filename: fullPath });
   }
   return { engine: sandbox.OpticsEngine, sandbox: sandbox };
 }
 
-function loadEngine() {
-  return loadEngineWithSandbox().engine;
+function loadEngine(mistake) {
+  return loadEngineWithSandbox(mistake).engine;
 }
 
 const DEG = Math.PI / 180;

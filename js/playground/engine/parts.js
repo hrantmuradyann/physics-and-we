@@ -102,14 +102,15 @@
   // The round optics' sizes (m, the optic's diameter), 1 inch by default:
   // the card's slider. Each mount grows with its optic, so the biggest
   // still stands on a post above the table (a rotation mount is the
-  // widest for its optic). A lens is also no wider than lensMaxDiameter.
-  function sizes(max) {
-    return Object.freeze({ min: 10 * mm, max: max });
+  // widest for its optic). A lens is also no wider than lensMaxDiameter;
+  // a narrower plate splitter's mount would cut light crossing it at 45°.
+  function sizes(max, min) {
+    return Object.freeze({ min: min || 10 * mm, max: max });
   }
   var SIZES = Object.freeze({
     lens: sizes(100 * mm),
     mirror: sizes(75 * mm),
-    bsPlate: sizes(75 * mm),
+    bsPlate: sizes(75 * mm, 15 * mm),
     nd: sizes(75 * mm),
     slit: sizes(75 * mm),
     polarizer: sizes(50 * mm),
@@ -123,21 +124,29 @@
   var PLATE = { glass: "fusedSilica", thickness: 5 * mm, reflV: 0.6, reflH: 0.4, ring: 16.5 * mm };
   var CUBE = { glass: "nbk7", side: INCH, refl: 0.47, trans: 0.47 };
   var PBS = { glass: "nsf1", side: INCH, transH: 0.95, reflH: 0.05, transV: 0.0009, reflV: 0.9991 };
-  // ring: the mount's metal round the glass (16.5 mm round a Ø1" lens).
-  var LENS = { glass: "nbk7", edge: 1.8 * mm, concaveCentre: 2 * mm, ring: 3.8 * mm };
+  // ring: the mount's metal round the glass (16.5 mm round a Ø1" lens);
+  // hold: half the ring's depth along the beam, more for a thick rim.
+  var LENS = { glass: "nbk7", edge: 1.8 * mm, concaveCentre: 2 * mm, ring: 3.8 * mm, hold: 4 * mm };
   var PRISM = { glass: "nsf11", side: 25 * mm };
   var GRATING = { glass: "b270", thickness: 3 * mm, half: 12.5 * mm, period: 1e-3 / 300, blaze: 550 * nm };
   var SLIT_LENGTH = 3 * mm;
   // A design wavelength must be one the maker offers.
   var DESIGNS = [405 * nm, 532 * nm, 632.8 * nm];
 
-  // The laser housings: length behind the output, and radius.
+  // The sources' housings, piece by piece as their 3D models are, each a
+  // round piece { from, to, radius } behind the output at u = 0. The first
+  // piece has the output in its front.
+  var HOLDER = [{ from: -18 * mm, to: -6 * mm, radius: 11.7 * mm }, { from: -16 * mm, to: -8 * mm, radius: 16.5 * mm }];
+  function diodeModule(length) {
+    return [{ from: -length, to: 0, radius: 5.5 * mm }].concat(HOLDER, { from: -length - 8 * mm, to: -length, radius: 3 * mm });
+  }
   var HOUSINGS = {
-    hene: { length: 0.30, radius: 22.2 * mm },
-    green: { length: 0.073, radius: 12.7 * mm },
-    violet: { length: 0.04, radius: 12.7 * mm },
-    lamp: { length: 0.098, radius: 15.3 * mm },
-    photonSource: { length: 0.045, radius: 12.7 * mm }
+    hene: [{ from: -300 * mm, to: 0, radius: 22.2 * mm }, { from: -315 * mm, to: -300 * mm, radius: 5 * mm }],
+    green: diodeModule(72.8 * mm),
+    violet: diodeModule(40 * mm),
+    lamp: [{ from: -97.6 * mm, to: 0, radius: 15.3 * mm }, { from: -105.6 * mm, to: -97.6 * mm, radius: 4.5 * mm }],
+    photonSource: [{ from: -30 * mm, to: 0, radius: 6 * mm }].concat(HOLDER,
+      { from: -40 * mm, to: -30 * mm, radius: 3.5 * mm }, { from: -48 * mm, to: -40 * mm, radius: 2.5 * mm })
   };
   // The photon detector's window: light whose middle lands outside it
   // stops on its housing (detect.js counts the share inside it).
@@ -169,8 +178,11 @@
   // but for a round hole in its middle where the light goes in and out:
   // holeFrom, holeTo (the ends, at u = from and to) and holeSides (the two
   // sides, at w = ±half), each a radius: 0 for a closed wall, Infinity for
-  // no wall at all (the optic's own face is there). backOf: extra fields
-  // for the wall at u = from (a mirror's back, so the page can say so).
+  // no wall at all (the optic's own face is there). A hole right through
+  // from end to end has its own wall too, so light that enters at an angle
+  // stops where it meets the metal inside. backOf, frontOf: extra fields
+  // for the wall at u = from (a mirror's back, so the page can say so) and
+  // at u = to (a laser's output).
   function body(spec) {
     var faces = [];
     function wall(a, b, normal, hole, extra) {
@@ -189,22 +201,28 @@
     }
     var h = spec.half;
     wall(point(spec.from, -h), point(spec.from, h), point(-1, 0), spec.holeFrom, spec.backOf);
-    wall(point(spec.to, -h), point(spec.to, h), point(1, 0), spec.holeTo);
+    wall(point(spec.to, -h), point(spec.to, h), point(1, 0), spec.holeTo, spec.frontOf);
     wall(point(spec.from, h), point(spec.to, h), point(0, 1), spec.holeSides);
     wall(point(spec.from, -h), point(spec.to, -h), point(0, -1), spec.holeSides);
+    if (spec.holeFrom > 0 && spec.holeFrom === spec.holeTo && spec.holeFrom < h && !spec.holeSides) {
+      wall(point(spec.from, spec.holeFrom), point(spec.to, spec.holeFrom), point(0, -1), 0);
+      wall(point(spec.from, -spec.holeFrom), point(spec.to, -spec.holeFrom), point(0, 1), 0);
+    }
     return faces;
   }
 
   // The outlines of the parts' metal (m), from their 3D models: a kinematic
-  // mount (its optic's face flush with the front plate at u = 0, the back
-  // plate behind it), the plate splitter's thin ring, a rotation mount, a ring mount, the cage cube, and the
+  // mount (its optic's face flush with the front plate at u = 0, a 2 mm
+  // gap, the solid back plate), the plate splitter's thin ring, a rotation
+  // mount, a ring mount, the cage cube (its walls 3 mm thick), and the
   // detectors' housings behind their faces (the light comes along +u).
+  // part-checks.js compares each with its model.
   // Each reaches LIP past its optic's face, so a beam running exactly along
   // the face (a part turned 90° on the beam's line of holes) meets the side
   // walls inside them, never just at their ends.
   var LIP = 0.5 * mm;
-  var KINEMATIC = { from: -19 * mm, to: LIP, half: 19 * mm };
-  var CAGE = { half: 20.5 * mm, hole: 15.5 * mm };
+  var KINEMATIC = { back: -19 * mm, gapFrom: -11 * mm, gapTo: -9 * mm, half: 19 * mm };
+  var CAGE = { half: 20.5 * mm, hole: 15.5 * mm, wall: 3 * mm };
 
   // A thin element across the beam at u = 0, |w| ≤ half, in a mount to
   // outer. clear: an optic cuts a wider beam to its opening (an aperture
@@ -226,17 +244,19 @@
     ];
   }
 
-  // A laser's or the lamp's housing behind its output (u from −length to 0).
+  // A laser's or the lamp's housing behind its output at u = 0.
   function housing(kind) {
-    var size = HOUSINGS[kind];
-    var r = size.radius;
-    var back = -size.length;
-    return [
-      segment("stop", point(0, -r), point(0, r), point(1, 0), { laserFront: kind !== "lamp" && kind !== "photonSource" }),
-      segment("stop", point(back, -r), point(back, r), point(-1, 0)),
-      segment("stop", point(back, r), point(0, r), point(0, 1)),
-      segment("stop", point(back, -r), point(0, -r), point(0, -1))
-    ];
+    var isLaser = kind !== "lamp" && kind !== "photonSource";
+    var faces = [];
+    HOUSINGS[kind].forEach(function (piece, i) {
+      faces = faces.concat(solid(piece.from, piece.to, piece.radius, i === 0 ? { laserFront: isLaser } : {}));
+    });
+    return faces;
+  }
+
+  // A closed piece of metal.
+  function solid(from, to, half, frontOf) {
+    return body({ from: from, to: to, half: half, holeFrom: 0, holeTo: 0, holeSides: 0, frontOf: frontOf });
   }
 
   // The curved face's radius R_s = |f|(n − 1) at 587.6 nm.
@@ -256,8 +276,8 @@
   // set size, its curved face towards −u (flip: towards +u). The
   // centre is as thick as the edge plus the sag (convex), or 2 mm
   // (concave), centred on u = 0. Its metal: the ring, LENS.ring round the
-  // glass's rim (where the 3D model holds it, models.js), and the outline
-  // round the glass and the ring.
+  // glass's rim and deep enough to hide it (as in the 3D model, models.js);
+  // a strong convex lens bulges out of it.
   function lens(settings) {
     var f = settings.focal;
     var radius = lensRadius(f);
@@ -268,8 +288,9 @@
     var centreThickness = convex ? LENS.edge + sag : LENS.concaveCentre;
     var vertexU = -centreThickness / 2;
     var flatU = centreThickness / 2;
-    var front = convex ? vertexU : vertexU - sag;      // the glass's front end along u
     var rimU = convex ? sag / 2 : -sag / 2;            // the middle of its rim, in the ring
+    var rim = convex ? LENS.edge : LENS.concaveCentre + sag;     // how long it is
+    var hold = Math.max(LENS.hold, rim / 2 + LIP);
     // clear: the glass's radius; a beam wider than the glass is cut to it (trace.js).
     var glassy = { inside: LENS.glass, outside: "air", clear: a };
     var curved = {
@@ -285,9 +306,8 @@
     var faces = [
       curved,
       segment("refract", point(flatU, -a), point(flatU, a), point(1, 0), glassy)
-    ].concat(mountAt(rimU, a, outer), body({
-      from: Math.min(-4 * mm, front - LIP), to: Math.max(5 * mm, flatU + LIP),
-      half: outer, holeFrom: a, holeTo: a, holeSides: 0
+    ].concat(body({
+      from: rimU - hold, to: rimU + hold, half: outer, holeFrom: a, holeTo: a, holeSides: 0
     }));
     if (settings.flip) faces = faces.map(mirrorFace);
     return faces;
@@ -372,9 +392,11 @@
       case "mirror":
       case "stageMirror": {
         var u = kind === "stageMirror" ? -s.travel : 0;
-        return [segment("mirror", point(u, -r), point(u, r), point(1, 0), { refl: MIRROR_R, clear: r })].concat(body({
-          from: u + k * KINEMATIC.from, to: u + KINEMATIC.to, half: k * KINEMATIC.half,
-          holeFrom: 0, holeTo: r, holeSides: 0, backOf: { mirrorBack: true }
+        return [segment("mirror", point(u, -r), point(u, r), point(1, 0), { refl: MIRROR_R, clear: r })].concat(mountAt(u, r, k * KINEMATIC.half), body({
+          from: u + k * KINEMATIC.gapTo, to: u + LIP, half: k * KINEMATIC.half, holeFrom: 0, holeTo: r, holeSides: 0
+        }), body({
+          from: u + k * KINEMATIC.back, to: u + k * KINEMATIC.gapFrom, half: k * KINEMATIC.half,
+          holeFrom: 0, holeTo: 0, holeSides: 0, backOf: { mirrorBack: true }
         }));
       }
       case "bsPlate":
@@ -414,7 +436,7 @@
       case "lens":
         return lens(s);
       case "iris":
-        return thin("aperture", 12.5 * mm, 21.9 * mm, { hole: "round", radius: s.diameter / 2 }).concat(body({
+        return thin("aperture", 12.5 * mm, 21.85 * mm, { hole: "round", radius: s.diameter / 2 }).concat(body({
           from: -3.3 * mm, to: 3.3 * mm, half: 21.85 * mm, holeFrom: 12.5 * mm, holeTo: 12.5 * mm, holeSides: 0
         }));
       case "slit":
@@ -431,7 +453,7 @@
         var t = g.thickness / 2;
         return [
           segment("bare", point(-t, -g.half), point(-t, g.half), point(-1, 0), {
-            inside: g.glass, outside: "air", noLoss: true, clear: g.half
+            inside: g.glass, outside: "air", clear: g.half
           }),
           segment("grating", point(t, -g.half), point(t, g.half), point(1, 0), {
             inside: g.glass, outside: "air", period: g.period, blaze: g.blaze, clear: g.half
@@ -446,11 +468,18 @@
           from: -0.75 * mm, to: 0.75 * mm, half: 30 * mm, holeFrom: Infinity, holeTo: Infinity, holeSides: 0
         }));
       case "meter":
-        return thin("detector", 4.75 * mm, 16.5 * mm, { detector: "meter" }).concat(housingBehind(12 * mm, 16.5 * mm, 4.75 * mm));
+        // Its cable's strain relief behind it.
+        return thin("detector", 4.75 * mm, 16.5 * mm, { detector: "meter" })
+          .concat(housingBehind(12 * mm, 16.5 * mm, 4.75 * mm), solid(12 * mm, 18 * mm, 3 * mm));
       case "camera":
-        return thin("detector", 2.485 * mm, 21 * mm, { detector: "camera" }).concat(housingBehind(24 * mm, 20.9 * mm, 2.485 * mm));
+        // The lens thread, an open tube, in front of the sensor.
+        return thin("detector", 2.485 * mm, 20.9 * mm, { detector: "camera" }).concat(housingBehind(24 * mm, 20.9 * mm, 2.485 * mm), body({
+          from: -6 * mm, to: 0, half: 14.5 * mm, holeFrom: 11.5 * mm, holeTo: 11.5 * mm, holeSides: 0
+        }));
       case "photonDetector":
-        return thin("detector", COUNTER_WINDOW, 15 * mm, { detector: "counter" }).concat(housingBehind(40 * mm, 17 * mm, COUNTER_WINDOW));
+        // A narrow snout with the window in it, the housing behind it.
+        return thin("detector", COUNTER_WINDOW, 9 * mm, { detector: "counter" })
+          .concat(housingBehind(10 * mm, 9 * mm, COUNTER_WINDOW), solid(10 * mm, 40 * mm, 17 * mm));
       case "block":
         return [segment("absorb", point(0, -20 * mm), point(0, 20 * mm), point(-1, 0), { detector: "block" })]
           .concat(housingBehind(12 * mm, 20 * mm, Infinity));
@@ -458,22 +487,41 @@
     return [];
   }
 
-  // A rotation mount (polarizer, wave plates): its ring and turning ring,
-  // k times its 1-inch size.
+  // A rotation mount (polarizer, wave plates): its ring and the narrower
+  // turning ring behind it, k times its 1-inch size.
   function rotationMount(k) {
-    return body({ from: k * -6 * mm, to: k * 12 * mm, half: k * 27 * mm, holeFrom: k * 11 * mm, holeTo: k * 11 * mm, holeSides: 0 });
+    var hole = k * 11 * mm;
+    return body({ from: k * -6 * mm, to: k * 6 * mm, half: k * 27 * mm, holeFrom: hole, holeTo: hole, holeSides: 0 })
+      .concat(body({ from: k * 6 * mm, to: k * 12 * mm, half: k * 22 * mm, holeFrom: hole, holeTo: hole, holeSides: 0 }));
   }
 
   // A plain ring mount (slit, filter) round an opening of this radius, k
   // times its 1-inch size (1 if left out).
   function ringMount(opening, k) {
     var scale = k || 1;
-    return body({ from: scale * -4 * mm, to: scale * 5 * mm, half: scale * 16.5 * mm, holeFrom: opening, holeTo: opening, holeSides: 0 });
+    return body({ from: scale * -4 * mm, to: scale * 4 * mm, half: scale * 16.5 * mm, holeFrom: opening, holeTo: opening, holeSides: 0 });
   }
 
-  // The cage cube round a cube or the prism: a window in each side.
+  // The cage cube round a cube or the prism: a window in each side. Its
+  // walls from outside and from inside, where light the glass sends
+  // sideways stops.
   function cage() {
-    return body({ from: -CAGE.half, to: CAGE.half, half: CAGE.half, holeFrom: CAGE.hole, holeTo: CAGE.hole, holeSides: CAGE.hole });
+    var out = CAGE.half;
+    var inside = CAGE.half - CAGE.wall;
+    var hole = CAGE.hole;
+    var faces = [];
+    [out, inside].forEach(function (half) {
+      faces = faces.concat(body({ from: -half, to: half, half: half, holeFrom: hole, holeTo: hole, holeSides: hole }));
+    });
+    // The windows' own edges, as deep as the wall is thick.
+    [-1, 1].forEach(function (side) {
+      [-hole, hole].forEach(function (edge) {
+        var facing = edge > 0 ? -1 : 1;
+        faces.push(segment("stop", point(side * inside, edge), point(side * out, edge), point(0, facing)));
+        faces.push(segment("stop", point(edge, side * inside), point(edge, side * out), point(facing, 0)));
+      });
+    });
+    return faces;
   }
 
   // A detector's housing behind its face at u = 0 (the light comes along
@@ -482,13 +530,19 @@
     return body({ from: -LIP, to: depth, half: half, holeFrom: opening, holeTo: 0, holeSides: 0 });
   }
 
-  function reachOf(faces) {
-    var reach = 0;
+  // The box round all of a part's faces, in its own frame: from u = from to
+  // u = to, |w| ≤ reach.
+  function extentOf(faces) {
+    var extent = { reach: 0, from: Infinity, to: -Infinity };
     faces.forEach(function (face) {
-      if (face.shape === "arc") reach = Math.max(reach, face.half);
-      else reach = Math.max(reach, Math.abs(face.a.w), Math.abs(face.b.w));
+      var points = face.shape === "arc" ? [face.vertex, point(face.vertex.u, face.half)] : [face.a, face.b];
+      points.forEach(function (p) {
+        extent.reach = Math.max(extent.reach, Math.abs(p.w));
+        extent.from = Math.min(extent.from, p.u);
+        extent.to = Math.max(extent.to, p.u);
+      });
     });
-    return reach;
+    return extent;
   }
 
   function build(params) {
@@ -500,6 +554,7 @@
     var settings = readSettings(where, params.kind, params.settings);
     var isSource = O.sources.KINDS.indexOf(params.kind) !== -1;
     var faces = facesOf(params.kind, settings);
+    var extent = extentOf(faces);
     return {
       kind: params.kind,
       settings: settings,
@@ -508,10 +563,11 @@
       emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null,
       // How far the part reaches across its axis (m): a beam wider than
       // that goes on past it (trace.js).
-      reach: reachOf(faces),
-      // A source's housing is a long tube, and a beam can meet it from the
-      // side: its length behind its output face (m). 0 for the other parts.
-      tube: isSource ? HOUSINGS[params.kind].length : 0
+      reach: extent.reach,
+      // Where the part begins and ends along its axis (m): a beam that
+      // meets it at an angle sees its depth too, and a laser is long.
+      from: extent.from,
+      to: extent.to
     };
   }
 
