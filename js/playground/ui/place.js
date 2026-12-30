@@ -44,10 +44,41 @@ export function besidePart(part, offset) {
 // its ends: the cable still leaves each end along its direction. Every
 // number moves smoothly with the ends, so a moved box drags a smoothly
 // changing cable.
+//
+// `over` (optional): boxes the cable may lie across, each { place, footprint,
+// top } (its table place, its footprint as in overlaps() below, its height):
+// over one the cable rests on its top, and just past its edge it slopes
+// down to the table (over DRAPE). `toLead` (optional) is how far the cable
+// leaves the `to` end straight (a socket on a box's top: a short way up).
 
 export const CABLE_POINTS = 40;
 export const MAX_BOW = 0.1;      // m: a long cable's loop, kept tidy
 const SETTLE = 0.006;            // m: how gently the cable settles onto the table
+const DRAPE = 0.02;              // m: past a box's edge, the cable reaches the table within this
+
+// How far a point of the scene (x, z) is outside a box's footprint (0 inside).
+function outside(box, x, z) {
+  const dx = x - box.place.x;
+  const dy = -z - box.place.y;
+  const cos = Math.cos(box.place.angle || 0);
+  const sin = Math.sin(box.place.angle || 0);
+  const lx = cos * dx + sin * dy;
+  const ly = -sin * dx + cos * dy;
+  const f = box.footprint;
+  return Math.hypot(Math.max(f.minX - lx, 0, lx - f.maxX), Math.max(f.minY - ly, 0, ly - f.maxY));
+}
+
+// The lowest the cable may be at (x, z): its radius above the table, or
+// above a box's top it lies on, easing down to the table past its edge.
+function floorAt(boxes, x, z, radius) {
+  let floor = radius;
+  boxes.forEach(function (box) {
+    const share = Math.min(1, outside(box, x, z) / DRAPE);
+    const ease = 1 - share * share * (3 - 2 * share);
+    floor = Math.max(floor, radius + box.top * ease);
+  });
+  return floor;
+}
 
 function plus(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
 function times(a, k) { return [a[0] * k, a[1] * k, a[2] * k]; }
@@ -87,7 +118,8 @@ export function cablePath(options) {
   // The curve leaves each end along its direction for about a third of the span.
   const reach = Math.min(0.1, Math.max(0.02, 0.35 * span));
   const handleFrom = plus(from, times(fromDir, reach));
-  const handleTo = plus(to, times(toDir, reach));
+  const handleTo = plus(to, times(toDir, options.toLead > 0 ? Math.min(reach, options.toLead) : reach));
+  const boxes = options.over || [];
   const base = [];
   let baseLength = 0;
   for (let i = 0; i < CABLE_POINTS; i += 1) {
@@ -110,7 +142,80 @@ export function cablePath(options) {
     const t = i / (CABLE_POINTS - 1);
     const grow = Math.pow(Math.sin(Math.PI * t), 2);
     const out = plus(point, times(across, side * bow * grow));
-    out[1] = softMax(point[1] - fall * grow, radius, SETTLE * grow);
+    out[1] = softMax(point[1] - fall * grow, floorAt(boxes, out[0], out[2], radius), SETTLE * grow);
     return out;
   });
+}
+
+// ----- Moving and turning things on the table (stage P8) -----
+//
+// Places are { x, y, angle } in the table's frame. A piece (a part or its
+// box) also has its footprint: the rectangle it covers in its own frame,
+// { minX, maxX, minY, maxY } (m; x along it, y to its left).
+
+// The nearest hole's centre, (i + ½)·pitch: where a post stands.
+export function onHole(value, pitch) {
+  return (Math.round(value / pitch - 0.5) + 0.5) * pitch;
+}
+
+// The nearest multiple of step (a finer grid through the middle).
+export function onStep(value, step) {
+  return Math.round(value / step) * step;
+}
+
+// Kept inside the area the light is followed in ({ xMin, xMax, yMin, yMax }).
+export function clampToArea(place, area) {
+  return {
+    x: Math.min(area.xMax, Math.max(area.xMin, place.x)),
+    y: Math.min(area.yMax, Math.max(area.yMin, place.y)),
+    angle: place.angle
+  };
+}
+
+// A piece's footprint's four corners on the table.
+function corners(piece) {
+  const f = piece.footprint;
+  const cos = Math.cos(piece.angle || 0);
+  const sin = Math.sin(piece.angle || 0);
+  return [[f.minX, f.minY], [f.maxX, f.minY], [f.maxX, f.maxY], [f.minX, f.maxY]].map(function (corner) {
+    return [piece.x + cos * corner[0] - sin * corner[1], piece.y + sin * corner[0] + cos * corner[1]];
+  });
+}
+
+// Do two pieces stand on each other? Two rectangles, each turned its own
+// way, are apart if some edge's direction separates them (the separating
+// axis test: only the four edge directions need trying). Touching is not
+// overlapping.
+export function overlaps(a, b) {
+  const ca = corners(a);
+  const cb = corners(b);
+  const axes = [a.angle || 0, (a.angle || 0) + Math.PI / 2, b.angle || 0, (b.angle || 0) + Math.PI / 2];
+  for (const angle of axes) {
+    const ax = Math.cos(angle);
+    const ay = Math.sin(angle);
+    const along = function (corner) { return corner[0] * ax + corner[1] * ay; };
+    const pa = ca.map(along);
+    const pb = cb.map(along);
+    if (Math.max(...pa) <= Math.min(...pb) + 1e-9 || Math.max(...pb) <= Math.min(...pa) + 1e-9) return false;
+  }
+  return true;
+}
+
+// A box held within its cable's reach of its part: if `place` is further
+// than `reach` from `anchor`, it is moved straight towards it until it is
+// exactly that far (its angle kept). So a part dragged away pulls its box
+// along, and a box cannot be dragged off further than its cable allows.
+export function withinReach(anchor, place, reach) {
+  const dx = place.x - anchor.x;
+  const dy = place.y - anchor.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance <= reach) return { x: place.x, y: place.y, angle: place.angle };
+  return { x: anchor.x + dx * reach / distance, y: anchor.y + dy * reach / distance, angle: place.angle };
+}
+
+// The angle from a piece's middle towards a point, in steps of `step`
+// (rad; 0 for none): the turning knob follows the pointer.
+export function turnTowards(centre, point, step) {
+  const angle = Math.atan2(point.y - centre.y, point.x - centre.x);
+  return step > 0 ? Math.round(angle / step) * step : angle;
 }

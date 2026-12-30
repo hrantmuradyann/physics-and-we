@@ -49,5 +49,6 @@ export const FINISHES = Object.freeze({
   powerOn: "#3be070",        // lit green while the light is on
   emissionOff: "#3a3020",    // the "light out" lamp, unlit
   emissionOn: "#ffb11f",     // lit amber
-  selection: "#d40000"       // the ring round the part chosen (the site's red)
+  selection: "#d40000",      // the ring round the part chosen (the site's red)
+  blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)
 });

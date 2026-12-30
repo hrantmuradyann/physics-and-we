@@ -509,7 +509,8 @@ function diodeModule(kit, length) {
 //            new part or a setup puts it (place.js besidePart)
 //   part     where the cable leaves the part: a point (three's frame of
 //            the part's group, m) and the way it leaves
-//   box      where it goes into the box, in the box's frame
+//   box      where it goes into the box, in the box's frame: a socket on its top
+//   top      the box's height (m): the cable lies across it
 //   length   the cable's length (m), radius its thickness, jacket its kit material
 //   build    the box
 //
@@ -532,8 +533,12 @@ function emissionLamp(kit, handles, x, top, z) {
   return lamp;
 }
 
-function socket(kit, x, y, z) {
-  return cylinderX(0.005, 0.006, kit.silver, x + 0.003, y, z, 16);
+// A cable's socket on a box's top (the cable leaves it upwards, then lies
+// across the box or falls to the table: it never goes through the box).
+const SOCKET_HEIGHT = 0.006;
+
+function socket(kit, x, top, z) {
+  return cylinderY(0.005, SOCKET_HEIGHT, kit.silver, x, top, z, 16);
 }
 
 // The HeNe's supply: a box with a key switch, the on button, the lamp.
@@ -548,7 +553,7 @@ function heneSupply(kit) {
   group.add(cylinderY(0.007, 0.003, kit.silver, -0.02, top, 0.018, 24));          // the key switch
   group.add(box(0.002, 0.012, 0.009, kit.silver, -0.02, top + 0.009, 0.018));     // its key
   for (let i = 0; i < 5; i += 1) group.add(box(0.07, 0.003, 0.001, kit.aperture, -0.02, 0.015 + i * 0.007, 0.0505)); // vents
-  group.add(cylinderX(0.005, 0.006, kit.silver, -0.078, 0.025, 0, 16));        // the socket, at the end towards the head's back
+  group.add(socket(kit, -0.058, top, -0.03));
   group.userData.handles = handles;
   return group;
 }
@@ -561,7 +566,7 @@ function diodeDriver(kit) {
   group.add(box(0.07, top, 0.05, kit.supply, 0, top / 2, 0));
   powerButton(kit, handles, 0.008, top, 0, 0.009).forEach(function (piece) { group.add(piece); });
   group.add(emissionLamp(kit, handles, -0.02, top, 0));
-  group.add(socket(kit, 0.035, 0.015, 0));
+  group.add(socket(kit, 0.025, top, -0.016));
   group.userData.handles = handles;
   return group;
 }
@@ -574,9 +579,9 @@ function lampHousing(kit) {
   group.add(box(0.13, top - 0.004, 0.08, kit.lampBody, 0, (top - 0.004) / 2, 0));
   group.add(box(0.13, 0.004, 0.08, kit.anodizedEdge, 0, top - 0.002, 0));
   for (let i = 0; i < 6; i += 1) group.add(box(0.004, 0.035, 0.081, kit.anodized, -0.05 + i * 0.014, 0.026, 0));
-  powerButton(kit, handles, 0.038, top, 0.02, 0.01).forEach(function (piece) { group.add(piece); });
-  group.add(emissionLamp(kit, handles, 0.038, top, -0.02));
-  group.add(cylinderX(0.006, 0.008, kit.silver, 0.069, 0.035, 0, 20));            // the fibre port
+  powerButton(kit, handles, 0.012, top, 0.02, 0.01).forEach(function (piece) { group.add(piece); });
+  group.add(emissionLamp(kit, handles, 0.012, top, -0.02));
+  group.add(socket(kit, 0.048, top, 0));                                           // the fibre port
   group.userData.handles = handles;
   return group;
 }
@@ -589,40 +594,41 @@ function meterConsole(kit) {
   const display = box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.035);
   group.add(display);
   for (let i = 0; i < 4; i += 1) group.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.03));
-  group.add(socket(kit, 0.045, 0.015, 0.05));
+  group.add(socket(kit, 0.03, 0.03, 0.065));
   group.userData.handles = { display: display };
   return group;
 }
 
-const SOURCE_CABLE = { part: { at: [-0.02, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: { at: [0.041, 0.015, 0], dir: [1, 0, 0] } };
+const UP = [0, 1, 0];
+const SOURCE_CABLE = { part: { at: [-0.02, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: { at: [0.025, 0.03 + SOCKET_HEIGHT, -0.016], dir: UP } };
 
 export const SATELLITES = Object.freeze({
   hene: Object.freeze({
     offset: { x: -0.15, y: -0.15, angle: 0 },
     part: { at: [-0.315, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
-    box: { at: [-0.081, 0.025, 0], dir: [-1, 0, 0] },
+    box: { at: [-0.058, 0.055 + SOCKET_HEIGHT, -0.03], dir: UP }, top: 0.055,
     length: 1.0, radius: 0.0035, jacket: "rubber", build: heneSupply
   }),
   green: Object.freeze({
     offset: { x: -0.09, y: -0.08, angle: 0 },
-    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box,
+    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box, top: 0.03,
     length: 0.6, radius: 0.002, jacket: "rubber", build: diodeDriver
   }),
   violet: Object.freeze({
     offset: { x: -0.09, y: -0.08, angle: 0 },
-    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box,
+    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box, top: 0.03,
     length: 0.6, radius: 0.002, jacket: "rubber", build: diodeDriver
   }),
   lamp: Object.freeze({
     offset: { x: -0.2, y: -0.12, angle: 0 },
     part: { at: [-0.1056, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
-    box: { at: [0.073, 0.035, 0], dir: [1, 0, 0] },
+    box: { at: [0.048, 0.06 + SOCKET_HEIGHT, 0], dir: UP }, top: 0.06,
     length: 1.0, radius: 0.0015, jacket: "fibre", build: lampHousing
   }),
   meter: Object.freeze({
     offset: { x: -0.12, y: -0.12, angle: 0.5 },
     part: { at: [-0.018, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
-    box: { at: [0.051, 0.015, 0.05], dir: [1, 0, 0] },
+    box: { at: [0.03, 0.03 + SOCKET_HEIGHT, 0.065], dir: UP }, top: 0.03,
     length: 1.2, radius: 0.002, jacket: "rubber", build: meterConsole
   })
 });

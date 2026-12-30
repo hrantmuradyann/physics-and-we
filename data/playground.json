@@ -12,8 +12,8 @@
       "en": "An optical table with M6 holes, seen from the top or at an angle"
     },
     "hint": {
-      "hy": "Քաշի՛ր՝ պտտելու համար, անիվով՝ մոտեցնելու։",
-      "en": "Drag to turn, scroll or pinch to zoom."
+      "hy": "Քաշի՛ր մասը՝ տեղափոխելու համար, նրա օղակի կլոր բռնակը՝ պտտելու։ Քաշի՛ր սեղանը՝ շուրջը նայելու, անիվով՝ մոտեցնելու։",
+      "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to look around, scroll or pinch to zoom."
     },
     "loading": {
       "hy": "Սեղանը բեռնվում է…",
@@ -32,8 +32,8 @@
       "en": "View at an angle"
     },
     "hintTop": {
-      "hy": "Քաշի՛ր՝ սեղանը շարժելու համար, անիվով՝ մոտեցնելու։",
-      "en": "Drag to move along the table, scroll or pinch to zoom."
+      "hy": "Քաշի՛ր մասը՝ տեղափոխելու համար, նրա օղակի կլոր բռնակը՝ պտտելու։ Քաշի՛ր սեղանը՝ նրա երկայնքով շարժվելու, անիվով՝ մոտեցնելու։",
+      "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to move along it, scroll or pinch to zoom."
     }
   },
   "parts": {
@@ -514,6 +514,10 @@
     "exposure": {
       "hy": "Լուսակայում",
       "en": "Exposure"
+    },
+    "turned": {
+      "hy": "Ուղղությունը սեղանին",
+      "en": "Turned on the table"
     }
   },
   "readouts": {

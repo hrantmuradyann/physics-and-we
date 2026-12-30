@@ -4,8 +4,9 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, onPick })
-//     → { setView(name), setTable(parts), updatePart(id, settings), showLight(light), select(id), destroy(), canvas }
+//   createScene({ host, view, reducedMotion, label, area, onPick, onMove, onLetGo })
+//     → { setView(name), setTable(parts), updatePart(id, settings), movePart(id, place), showLight(light),
+//         select(id, piece), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), SCREEN_CARD (models.js): for page.js's pictures
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
@@ -29,7 +30,17 @@
 //   defaultBox(part) gives the place a setup puts it); updatePart(id,
 //   settings) shows a change of settings on its model and its box. A
 //   click on a part (no drag) calls onPick(id); on a source's button,
-//   onPick(id, { control: "power" }); select(id) rings the chosen one in red.
+//   onPick(id, { piece, control: "power" }); select(id, piece) rings the
+//   chosen part (piece "part") or its box ("box") in red.
+// - Moving (stage P8): a part or a box is dragged along the table, its
+//   post snapped to the holes (a box to 5 mm; Shift: free), inside `area`
+//   (the traced area, less 3 cm); its cable follows, and pulls the box
+//   along once stretched; the knob on the red ring turns it in 5° steps.
+//   onMove(id, { part, box }, done) reports the places as it moves and at
+//   the drop (done: true); a drop where it would stand on another piece
+//   (its footprint, measured from its model) puts it back. The arrows and
+//   [ ] do the same from the keyboard; Esc calls onLetGo(). movePart(id,
+//   place) moves a part from the page.
 // - showLight({ segments, screens, meters }) draws the trace's beams
 //   (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
@@ -48,7 +59,7 @@ import { FINISHES } from "./finishes.js";
 import {
   createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, BEAM_HEIGHT, SCREEN_CARD, SATELLITES
 } from "./models.js";
-import { besidePart, cablePath, sideOf } from "./place.js";
+import { besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards } from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter } from "./light.js";
 
 export { paintScreen, paintCamera, SCREEN_CARD };
@@ -85,6 +96,14 @@ const ANGLED = Object.freeze({
   maxPolar: THREE.MathUtils.degToRad(75), // 15° above it (the owner's choice)
   radius: 1.45
 });
+
+// Moving things (stage P8).
+const AREA_MARGIN = 0.03;    // m: pieces stay this far inside the traced area
+const BOX_STEP = 0.005;      // m: a box's grid (a part's posts snap to the holes)
+const TURN_STEP = THREE.MathUtils.degToRad(5);
+const SOCKET_LEAD = 0.03;     // m: a cable rises this far out of its socket before it bends away
+const CABLE_REACH = 0.75;    // how far a box may be from its part, in cable lengths (the rest hangs and bends)
+const RING = Object.freeze({ min: 0.035, max: 0.09, margin: 0.012, width: 0.005, knob: 0.011 });
 
 const TOP_FOV = 10;          // the glide narrows the lens so the end meets the orthographic view
 const TOP_HEIGHT = 1.5;      // the orthographic camera's height (it sees the same from any height)
@@ -142,11 +161,13 @@ export function createScene(options) {
   const kit = createKit();
   let table = emptyTable();
   scene.add(table.group);
-  const ring = makeSelectionRing();
-  scene.add(ring);
+  const marker = makeMarker();
+  scene.add(marker.group);
+  const area = insideArea(options.area);
   const light = createLight();
   scene.add(light.group);
   let selected = null;
+  let selectedPiece = "part";
 
   // ----- Cameras and controls -----
 
@@ -371,44 +392,285 @@ export function createScene(options) {
     startGlide(next);
   }
 
-  // ----- Choosing a part -----
+  // ----- Choosing, moving and turning a part -----
+  //
+  // A press on a part or its box and a move of more than 5 px drags it
+  // along the table (a post snaps to the holes, a box to 5 mm; Shift: free,
+  // to 0.1 mm); a press on the knob of the red ring turns it (5° steps;
+  // Shift: free). A press on the empty table moves the view, as before. A
+  // press and release without moving is a click: it chooses the part, or
+  // presses a source's button. The pointerdown listener is on the host in
+  // the capture phase, so it runs before OrbitControls' own on the canvas
+  // and can turn the controls off for a drag.
 
   const raycaster = new THREE.Raycaster();
-  let pressed = null;
+  const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let pressed = null;          // { x, y, pointerId, target: { id, piece, control } | null }
+  let drag = null;             // { id, piece, turning, grab, start: { part, box }, blocked }
+  let hover = null;            // the last pointer position waiting for its cursor (one raycast a frame)
+
+  function aim(event) {
+    const box = canvas.getBoundingClientRect();
+    raycaster.setFromCamera(new THREE.Vector2(
+      ((event.clientX - box.left) / box.width) * 2 - 1,
+      -((event.clientY - box.top) / box.height) * 2 + 1
+    ), camera);
+  }
+
+  // What is under the pointer: the knob, or the nearest thing belonging to
+  // a part (a screen's picture does not, nor a cable: one lying across its
+  // box must not hide the box): { id, piece, control }.
+  function touchedBy(event) {
+    aim(event);
+    if (marker.group.visible && raycaster.intersectObject(marker.knob, false).length) {
+      return { id: selected, piece: selectedPiece, control: "turn" };
+    }
+    const hits = raycaster.intersectObject(table.group, true).filter(function (hit) {
+      return hit.object.userData.partId && hit.object.userData.piece !== "cable";
+    });
+    if (!hits.length) return null;
+    const data = hits[0].object.userData;
+    return { id: data.partId, piece: data.piece || "part", control: data.control || null };
+  }
+
+  // The point of the table under the pointer, in the table's frame.
+  function tablePointAt(event) {
+    aim(event);
+    const point = raycaster.ray.intersectPlane(tablePlane, new THREE.Vector3());
+    return point ? { x: point.x, y: -point.z } : null;
+  }
+
+  function placeOf(group) {
+    return { x: group.position.x, y: -group.position.z, angle: group.rotation.y };
+  }
+
+  function pieceGroup(id, piece) {
+    return piece === "box" ? table.boxById[id] : table.byId[id];
+  }
+
+  function placesOf(id) {
+    const boxGroup = table.boxById[id];
+    return { part: placeOf(table.byId[id]), box: boxGroup ? placeOf(boxGroup) : null };
+  }
+
+  function reachOf(id) {
+    return SATELLITES[table.byId[id].userData.kind].length * CABLE_REACH;
+  }
+
+  // Does a part or its box stand on another piece (or on each other)?
+  function blocked(id) {
+    const piece = function (group) {
+      return Object.assign(placeOf(group), { footprint: group.userData.footprint });
+    };
+    const mine = [table.byId[id], table.boxById[id]].filter(Boolean).map(piece);
+    const others = [];
+    Object.keys(table.byId).forEach(function (other) {
+      if (other === id) return;
+      others.push(piece(table.byId[other]));
+      if (table.boxById[other]) others.push(piece(table.boxById[other]));
+    });
+    if (mine.length === 2 && overlaps(mine[0], mine[1])) return true;
+    return mine.some(function (a) {
+      return others.some(function (b) { return overlaps(a, b); });
+    });
+  }
+
+  // Put a piece at a place: its box pulled along by the cable (or held
+  // within its reach), the cable laid again, the ring moved with it.
+  function moveTo(id, piece, place) {
+    const group = table.byId[id];
+    const boxGroup = table.boxById[id];
+    if (piece === "box" && boxGroup) {
+      stand(boxGroup, withinReach(placeOf(group), place, reachOf(id)));
+    } else {
+      stand(group, place);
+      if (boxGroup) stand(boxGroup, withinReach(place, placeOf(boxGroup), reachOf(id)));
+    }
+    if (boxGroup) layCable(id);
+    showMarker();
+  }
+
+  function controlsOn() {
+    if (glide) return;          // the glide's end turns its view's controls on
+    if (camera === orthographic) topControls.enabled = true;
+    else angledControls.enabled = true;
+  }
 
   function onPointerDown(event) {
-    pressed = { x: event.clientX, y: event.clientY };
+    if (event.target !== canvas || pressed) return;
+    const target = glide || event.button !== 0 ? null : touchedBy(event);
+    pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, target: target };
+    if (!target || !pieceGroup(target.id, target.piece)) return;
+    angledControls.enabled = false;           // this press is ours: a click, a drag or a turn
+    topControls.enabled = false;
+    try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* an old browser: the drag still works over the canvas */ }
+  }
+
+  function startDrag(event) {
+    const target = pressed.target;
+    const group = pieceGroup(target.id, target.piece);
+    const point = tablePointAt(event);
+    if (!group || !point) return;
+    const place = placeOf(group);
+    drag = {
+      id: target.id,
+      piece: target.piece,
+      turning: target.control === "turn",
+      grab: { dx: place.x - point.x, dy: place.y - point.y },
+      start: placesOf(target.id),
+      blocked: false
+    };
+    canvas.style.cursor = "grabbing";
+  }
+
+  function moveDrag(event) {
+    const point = tablePointAt(event);
+    if (!point) return;
+    const free = event.shiftKey;
+    const place = placeOf(pieceGroup(drag.id, drag.piece));
+    if (drag.turning) {
+      place.angle = turnTowards(place, point, free ? 0 : TURN_STEP);
+    } else {
+      const snap = function (value) {
+        if (free) return onStep(value, 1e-4);
+        return drag.piece === "box" ? onStep(value, BOX_STEP) : onHole(value, TABLE.pitch);
+      };
+      const moved = clampToArea({ x: point.x + drag.grab.dx, y: point.y + drag.grab.dy, angle: place.angle }, area);
+      place.x = snap(moved.x);
+      place.y = snap(moved.y);
+    }
+    moveTo(drag.id, drag.piece, place);
+    drag.blocked = blocked(drag.id);
+    showMarker();
+    if (options.onMove) options.onMove(drag.id, placesOf(drag.id), false);
+    requestRender();
+  }
+
+  // The drop: on a taken place everything goes back where it was.
+  function endDrag() {
+    const id = drag.id;
+    if (drag.blocked) {
+      stand(table.byId[id], drag.start.part);
+      if (table.boxById[id]) {
+        stand(table.boxById[id], drag.start.box);
+        layCable(id);
+      }
+    }
+    drag = null;
+    canvas.style.cursor = "";
+    showMarker();
+    if (options.onMove) options.onMove(id, placesOf(id), true);
+    requestRender();
+  }
+
+  function onPointerMove(event) {
+    if (pressed && event.pointerId === pressed.pointerId) {
+      if (!drag && pressed.target && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 5) startDrag(event);
+      if (drag) moveDrag(event);
+      return;
+    }
+    if (pressed || event.pointerType === "touch") return;
+    // The cursor shows what a press would do, one raycast a frame.
+    if (!hover) {
+      requestAnimationFrame(function () {
+        if (destroyed || !hover || pressed) {
+          hover = null;
+          return;
+        }
+        const target = touchedBy(hover);
+        hover = null;
+        canvas.style.cursor = !target ? "" : target.control === "power" ? "pointer" : "grab";
+      });
+    }
+    hover = { clientX: event.clientX, clientY: event.clientY };
   }
 
   function onPointerUp(event) {
-    if (!pressed) return;
+    if (!pressed || event.pointerId !== pressed.pointerId) return;
+    const target = pressed.target;
     const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
     pressed = null;
-    if (moved > 5 || !options.onPick) return;     // a drag, not a click
-    const box = canvas.getBoundingClientRect();
-    const pointer = new THREE.Vector2(
-      ((event.clientX - box.left) / box.width) * 2 - 1,
-      -((event.clientY - box.top) / box.height) * 2 + 1
-    );
-    raycaster.setFromCamera(pointer, camera);
-    // The nearest thing that belongs to a part (a screen's picture does not):
-    // its button turns a source on or off, anything else chooses the part.
-    const hits = raycaster.intersectObject(table.group, true).filter(function (hit) {
-      return hit.object.userData.partId;
-    });
-    if (!hits.length) return;
-    const touched = hits[0].object.userData;
-    options.onPick(touched.partId, touched.control ? { control: touched.control } : null);
+    if (drag) endDrag();
+    else if (target && moved <= 5 && target.control !== "turn" && options.onPick) {
+      options.onPick(target.id, { piece: target.piece === "box" ? "box" : "part", control: target.control });
+    }
+    controlsOn();
   }
 
-  canvas.addEventListener("pointerdown", onPointerDown);
-  canvas.addEventListener("pointerup", onPointerUp);
+  function onPointerCancel(event) {
+    if (!pressed || event.pointerId !== pressed.pointerId) return;
+    pressed = null;
+    if (drag) {
+      drag.blocked = true;        // put back where it was
+      endDrag();
+    }
+    controlsOn();
+  }
 
-  function select(id) {
+  // The keyboard, on the canvas with a part chosen: the arrows move it one
+  // hole (Shift: 1 mm) along the table's x and y, [ and ] turn it 5°
+  // (counterclockwise, clockwise), Esc lets it go.
+  function onKeyDown(event) {
+    if (event.key === "Escape") {
+      if (selected && options.onLetGo) options.onLetGo();
+      return;
+    }
+    if (!selected || glide || drag || !pieceGroup(selected, selectedPiece)) return;
+    const step = event.shiftKey ? 0.001 : (selectedPiece === "box" ? BOX_STEP : TABLE.pitch);
+    const moves = { ArrowLeft: [-step, 0, 0], ArrowRight: [step, 0, 0], ArrowUp: [0, step, 0], ArrowDown: [0, -step, 0], "[": [0, 0, TURN_STEP], "]": [0, 0, -TURN_STEP] };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const place = placeOf(pieceGroup(selected, selectedPiece));
+    const next = clampToArea({ x: place.x + move[0], y: place.y + move[1], angle: place.angle + move[2] }, area);
+    if (!event.shiftKey && selectedPiece !== "box" && move[2] === 0) {
+      next.x = onHole(next.x, TABLE.pitch);
+      next.y = onHole(next.y, TABLE.pitch);
+    }
+    drag = { id: selected, piece: selectedPiece, start: placesOf(selected), blocked: false };
+    moveTo(selected, selectedPiece, next);
+    drag.blocked = blocked(selected);
+    endDrag();
+  }
+
+  host.addEventListener("pointerdown", onPointerDown, true);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerCancel);
+  canvas.addEventListener("keydown", onKeyDown);
+  canvas.tabIndex = 0;
+
+  // The red ring round the chosen piece, sized to it, with its knob on the
+  // side its light goes out (grey while it stands on another piece).
+  function showMarker() {
+    const group = selected ? pieceGroup(selected, selectedPiece) : null;
+    marker.group.visible = !!group;
+    if (!group) return;
+    const f = group.userData.footprint;
+    const reach = Math.max(Math.hypot(f.minX, f.minY), Math.hypot(f.maxX, f.minY), Math.hypot(f.maxX, f.maxY), Math.hypot(f.minX, f.maxY));
+    const radius = Math.min(RING.max, Math.max(RING.min, reach + RING.margin));
+    if (marker.radius !== radius) {
+      marker.ring.geometry.dispose();
+      marker.ring.geometry = new THREE.RingGeometry(radius, radius + RING.width, 96).rotateX(-Math.PI / 2);
+      marker.knob.position.set(radius + RING.width / 2, 0, 0);
+      marker.radius = radius;
+    }
+    marker.group.position.set(group.position.x, 0.0006, group.position.z);
+    marker.group.rotation.y = group.rotation.y;
+    marker.material.color.set(drag && drag.blocked ? FINISHES.blocked : FINISHES.selection);
+  }
+
+  function select(id, piece) {
     selected = id || null;
-    const part = selected ? table.byId[selected] : null;
-    ring.visible = !!part;
-    if (part) ring.position.set(part.position.x, 0.0005, part.position.z);
+    selectedPiece = piece === "box" && selected && table.boxById[selected] ? "box" : "part";
+    showMarker();
+    requestRender();
+  }
+
+  // A part put somewhere by the page (the card's "Turned" row).
+  function movePart(id, place) {
+    if (destroyed || !table.byId[id]) return;
+    moveTo(id, "part", place);
     requestRender();
   }
 
@@ -464,8 +726,9 @@ export function createScene(options) {
     const from = ends.from;
     const to = ends.to;
     const points = cablePath({
-      from: from.at, fromDir: from.dir, to: to.at, toDir: to.dir,
-      length: satellite.length, radius: satellite.radius, side: cable.side
+      from: from.at, fromDir: from.dir, to: to.at, toDir: to.dir, toLead: SOCKET_LEAD,
+      length: satellite.length, radius: satellite.radius, side: cable.side,
+      over: [{ place: placeOf(boxGroup), footprint: boxGroup.userData.footprint, top: satellite.top }]
     });
     const curve = new THREE.CatmullRomCurve3(points.map(function (point) { return new THREE.Vector3().fromArray(point); }));
     const geometry = new THREE.TubeGeometry(curve, 96, satellite.radius, 8, false);
@@ -476,6 +739,7 @@ export function createScene(options) {
     }
     cable.mesh = new THREE.Mesh(geometry, kit[satellite.jacket]);
     cable.mesh.userData.partId = id;
+    cable.mesh.userData.piece = "cable";
     table.group.add(cable.mesh);
   }
 
@@ -485,6 +749,7 @@ export function createScene(options) {
     parts.forEach(function (part) {
       const group = buildPart(part.kind, kit);
       group.userData.kind = part.kind;
+      group.userData.footprint = measureFootprint(group, BASE_TOP);
       group.traverse(function (object) { object.userData.partId = part.id; });
       stand(group, part);
       showSettings(group, part.kind, part.settings);
@@ -494,7 +759,11 @@ export function createScene(options) {
       // Its box on the table, and the cable between them.
       const boxGroup = buildBox(part.kind, kit);
       boxGroup.userData.kind = part.kind;
-      boxGroup.traverse(function (object) { object.userData.partId = part.id; });
+      boxGroup.userData.footprint = measureFootprint(boxGroup, 0);
+      boxGroup.traverse(function (object) {
+        object.userData.partId = part.id;
+        object.userData.piece = "box";
+      });
       stand(boxGroup, part.box);
       showSettings(boxGroup, part.kind, part.settings);
       table.group.add(boxGroup);
@@ -503,7 +772,7 @@ export function createScene(options) {
       layCable(part.id);
     });
     light.show([]);
-    select(selected);
+    select(selected, selectedPiece);
   }
 
   function updatePart(id, settings) {
@@ -602,8 +871,11 @@ export function createScene(options) {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     watcher.disconnect();
-    canvas.removeEventListener("pointerdown", onPointerDown);
+    host.removeEventListener("pointerdown", onPointerDown, true);
+    canvas.removeEventListener("pointermove", onPointerMove);
     canvas.removeEventListener("pointerup", onPointerUp);
+    canvas.removeEventListener("pointercancel", onPointerCancel);
+    canvas.removeEventListener("keydown", onKeyDown);
     angledControls.dispose();
     topControls.dispose();
     clearTable();
@@ -627,7 +899,7 @@ export function createScene(options) {
   }
 
   return {
-    setView: setView, setTable: setTable, updatePart: updatePart, showLight: showLight,
+    setView: setView, setTable: setTable, updatePart: updatePart, movePart: movePart, showLight: showLight,
     select: select, destroy: destroy, canvas: canvas
   };
 }
@@ -638,14 +910,45 @@ function emptyTable() {
   return { group: new THREE.Group(), byId: {}, boxById: {}, cableById: {}, extras: [] };
 }
 
-function makeSelectionRing() {
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.05, 0.056, 64),
-    new THREE.MeshBasicMaterial({ color: FINISHES.selection })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.visible = false;
-  return ring;
+// The red ring round the chosen piece and its knob for turning (one
+// material, grey while the piece stands on another).
+function makeMarker() {
+  const material = new THREE.MeshBasicMaterial({ color: FINISHES.selection });
+  const ring = new THREE.Mesh(new THREE.BufferGeometry(), material);
+  const knob = new THREE.Mesh(new THREE.CircleGeometry(RING.knob, 32).rotateX(-Math.PI / 2), material);
+  const group = new THREE.Group();
+  group.add(ring);
+  group.add(knob);
+  group.visible = false;
+  return { group: group, ring: ring, knob: knob, material: material, radius: 0 };
+}
+
+// The area a piece may be put in: the traced area (the engine's
+// setups.BOUNDS, from the page), less a margin.
+function insideArea(bounds) {
+  const b = bounds || { xMin: -WORK.length / 2, xMax: WORK.length / 2, yMin: -WORK.width / 2, yMax: WORK.width / 2 };
+  return { xMin: b.xMin + AREA_MARGIN, xMax: b.xMax - AREA_MARGIN, yMin: b.yMin + AREA_MARGIN, yMax: b.yMax - AREA_MARGIN };
+}
+
+// What a piece covers on the table, in its own frame (x along it, y to its
+// left), measured once from its model standing at the middle: a part's
+// meshes that rise above its base plate (so parts may stand closer than
+// their bases' length, as posts on the holes do), a box's whole body; less
+// a millimetre, so pieces may touch.
+const BASE_TOP = 0.015;
+
+function measureFootprint(group, above) {
+  group.updateMatrixWorld(true);
+  const bounds = new THREE.Box3();
+  const piece = new THREE.Box3();
+  group.traverse(function (object) {
+    if (!object.isMesh) return;
+    if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+    piece.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld);
+    if (piece.max.y > above) bounds.union(piece);
+  });
+  if (bounds.isEmpty()) return { minX: -0.01, maxX: 0.01, minY: -0.01, maxY: 0.01 };
+  return { minX: bounds.min.x + 0.001, maxX: bounds.max.x - 0.001, minY: -bounds.max.z + 0.001, maxY: -bounds.min.z - 0.001 };
 }
 
 // ----- The drawer's pictures -----
