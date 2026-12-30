@@ -1,0 +1,239 @@
+/* ============================================================================
+   THE OPTICS PLAYGROUND  (sections/playground.html, ?view=playground)
+
+     .container--playground  the page's own, wider container
+     .playground-stage       parts | table | selected part; one column on a phone
+     .playground-view        the 3D table (its canvas is made by js/playground/)
+     .playground-setups      the ready experiments under them
+
+   Colours only from the :root variables in css/style.css. The table and the
+   parts are coloured as real metal and glass in js/playground/ui/finishes.js.
+   ========================================================================== */
+
+.container--playground {
+  max-width: 1480px;
+}
+
+.playground-head .lab__back {
+  display: inline-block;
+  margin-bottom: 1rem;
+}
+
+.playground-stage {
+  display: grid;
+  gap: 1.2rem;
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "view"
+    "parts"
+    "inspect";
+}
+
+@media (min-width: 640px) {
+  .playground-stage {
+    grid-template-columns: 15rem 1fr;
+    grid-template-areas:
+      "parts view"
+      "parts inspect";
+  }
+}
+
+@media (min-width: 1100px) {
+  .playground-stage {
+    grid-template-columns: 15rem 1fr 16rem;
+    grid-template-areas: "parts view inspect";
+  }
+}
+
+/* min-width: 0, so a wide child (the parts' sideways strip on a phone)
+   scrolls inside its box instead of widening the page. */
+.playground-parts { grid-area: parts; min-width: 0; }
+.playground-view { grid-area: view; min-width: 0; }
+.playground-inspect { grid-area: inspect; min-width: 0; }
+
+.playground-parts,
+.playground-inspect,
+.playground-setups {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+  padding: 1rem 1.1rem;
+}
+
+.playground-box__title {
+  font-size: 1.05rem;
+  color: var(--heading);
+  margin: 0 0 0.8rem;
+}
+
+/* ----- The parts ----- */
+
+.playground-parts__group + .playground-parts__group {
+  margin-top: 0.9rem;
+}
+
+.playground-parts__group-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 0.35rem;
+}
+
+.playground-parts__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.playground-parts__item {
+  font-size: 0.92rem;
+  color: var(--text);
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  background-color: var(--faint-bg);
+  margin-bottom: 0.3rem;
+}
+
+/* On a phone the parts are a sideways strip. */
+@media (max-width: 639px) {
+  .playground-parts > div {
+    display: flex;
+    gap: 1rem;
+    overflow-x: auto;
+    padding-bottom: 0.4rem;
+  }
+  .playground-parts__group {
+    flex: 0 0 13rem;
+  }
+  .playground-parts__group + .playground-parts__group {
+    margin-top: 0;
+  }
+}
+
+/* ----- The table ----- */
+
+.playground-view__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.6rem;
+}
+
+.playground-view__label {
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.playground-view__hint {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.playground-switch {
+  display: inline-flex;
+  border: 1px solid var(--ghost-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.playground-switch__button {
+  font: inherit;
+  font-size: 0.92rem;
+  padding: 0.35rem 0.9rem;
+  border: 0;
+  background-color: var(--ghost-bg);
+  color: var(--heading);
+  cursor: pointer;
+}
+
+.playground-switch__button + .playground-switch__button {
+  border-left: 1px solid var(--ghost-border);
+}
+
+.playground-switch__button:hover {
+  background-color: var(--ghost-bg-hover);
+}
+
+.playground-switch__button[aria-pressed="true"] {
+  background-color: var(--heading);
+  color: var(--bg);
+}
+
+.playground-switch__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.playground-view__canvas {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  min-height: 300px;
+  max-height: 80vh;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: var(--bg-2);
+  touch-action: none;                 /* the drag turns the table, not the page */
+}
+
+.playground-view__canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.playground-view__status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 1rem;
+  text-align: center;
+  color: var(--muted);
+}
+
+.playground-view__status[hidden],
+.playground-view__alt[hidden] {
+  display: none;
+}
+
+/* ----- The selected part ----- */
+
+.playground-inspect__empty {
+  font-size: 0.92rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+/* ----- Ready setups ----- */
+
+.playground-setups {
+  margin-top: 1.2rem;
+}
+
+.playground-setups__note {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.playground-setups__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.playground-setups__item {
+  font-size: 0.92rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 28 400 74" role="img" aria-label="Optics on a table">
+  <!-- The Labs page's playground banner: a red beam (the site's #d40000)
+       through a lens and off a mirror, on posts standing on a table with
+       holes, in the logo's navy (#304a6b, darker #22344c). -->
+  <!-- the table, with its holes -->
+  <rect x="24" y="90" width="392" height="8" rx="2" fill="#304a6b"/>
+  <g fill="#ffffff" opacity="0.5">
+    <circle cx="40" cy="94" r="1.6"/><circle cx="72" cy="94" r="1.6"/><circle cx="104" cy="94" r="1.6"/>
+    <circle cx="136" cy="94" r="1.6"/><circle cx="168" cy="94" r="1.6"/><circle cx="200" cy="94" r="1.6"/>
+    <circle cx="232" cy="94" r="1.6"/><circle cx="264" cy="94" r="1.6"/><circle cx="296" cy="94" r="1.6"/>
+    <circle cx="328" cy="94" r="1.6"/><circle cx="360" cy="94" r="1.6"/><circle cx="392" cy="94" r="1.6"/>
+  </g>
+  <!-- the laser -->
+  <rect x="34" y="52" width="86" height="22" rx="4" fill="#304a6b"/>
+  <rect x="120" y="57" width="10" height="12" rx="2" fill="#22344c"/>
+  <rect x="64" y="74" width="8" height="16" fill="#22344c"/>
+  <!-- the beam: laser → lens → mirror, then up out of the picture -->
+  <path d="M130 63 H300" stroke="#d40000" stroke-width="3" fill="none"/>
+  <path d="M300 63 L360 36" stroke="#d40000" stroke-width="3" fill="none" opacity="0.8"/>
+  <!-- the lens on its post -->
+  <path d="M206 44 Q216 63 206 82 Q196 63 206 44 Z" fill="#304a6b" opacity="0.55"/>
+  <rect x="203" y="82" width="6" height="8" fill="#22344c"/>
+  <!-- the mirror on its post, turned -->
+  <rect x="296" y="46" width="8" height="34" rx="2" fill="#22344c" transform="rotate(-33 300 63)"/>
+  <rect x="297" y="78" width="6" height="12" fill="#22344c"/>
+</svg>

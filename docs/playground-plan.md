@@ -77,7 +77,7 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | Stage | What | What the owner sees |
 |---|---|---|
 | **P0** ✅ | this file and the physics doc | the physics, to read |
-| P1 | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
+| **P1** ✅ | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
 | P2 | `finishes.js`, `models.js`: all 19 parts in a row on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
 | P3 | engine core: complex, glass, gauss, polar, surfaces | tests only |
 | P4 | tracer and every part's optics | tests only |
@@ -87,7 +87,12 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 
 ## Status
 
-P0 done (2026-12-30). Next: P1.
+P0 and P1 done (2026-12-30). Next: P2, every part's model.
+
+P1 notes:
+- three.js 0.188 ships no minified build: `three.module.js` + `three.core.js` are about 430 KB gzipped, downloaded only when the playground first comes on screen.
+- The site is English-only at the moment (`SUPPORTED_LANGS` in `js/main.js`), so the language-switch rebuild was checked by firing `lang:changed`: one canvas after three rebuilds.
+- The hint under the view says "drag to turn", which is right for Angled only; in Top a drag slides the table. To fix with P2's inspector words.
 
 ## Verification (UI stages)
 

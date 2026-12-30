@@ -73,6 +73,12 @@
       "route": "laser",
       "hidden": true,
       "label": { "hy": "Լազեր", "en": "The Laser" }
+    },
+    {
+      "_readme": "The optics playground: an optical table with real-looking parts. Hidden: it is reached from its banner on the Labs page, never from the menu.",
+      "route": "playground",
+      "hidden": true,
+      "label": { "hy": "Օպտիկական խաղահրապարակ", "en": "Optics playground" }
     }
   ],
 

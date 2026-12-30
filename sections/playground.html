@@ -1,0 +1,94 @@
+<!--
+  ══════════════════════════════════════════════════════════════════════════
+  THE OPTICS PLAYGROUND — layout only.                 ?view=playground
+
+  The words are NOT here. They are in  data/playground.json .
+
+  The table is drawn in 3D by js/playground/ (page.js loads three.js from
+  vendor/three the first time this page comes on screen). The plan and the
+  physics: docs/playground-plan.md, docs/playground-physics.md.
+
+  This page is not in the menu. A banner on the Labs page leads here.
+
+  THE BLOCKS (css/playground.css places them):
+    parts     the parts, by group
+    view      the table, with the Top / Angled switch
+    inspect   the part chosen on the table
+    setups    ready experiments, under the three
+  ══════════════════════════════════════════════════════════════════════════
+-->
+
+<div class="playground">
+
+<!-- ░░ PAGE TITLE ░░  (a <div>: a <header> would pick up the site's header bar) -->
+<div class="page-head playground-head">
+  <div class="container container--playground">
+    <a class="lab__back reveal" href="?view=labs" data-goto="labs" data-ui="backToLabs"></a>
+    <p class="eyebrow reveal" data-text="page.eyebrow"></p>
+    <h1 class="page-head__title reveal" data-text="page.title"></h1>
+    <p class="lead reveal" data-text="page.lead"></p>
+  </div>
+</div>
+
+<section class="band">
+  <div class="container container--playground">
+    <div class="playground-stage">
+
+      <!-- The parts, by group. They are only names for now; each will get
+           a picture of its own model (stage P2). -->
+      <aside class="playground-parts" aria-labelledby="playground-parts-title">
+        <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
+        <div data-list="parts.groups">
+          <template>
+            <div class="playground-parts__group">
+              <h3 class="playground-parts__group-title" data-text="title"></h3>
+              <ul class="playground-parts__list" data-list="items">
+                <template>
+                  <li class="playground-parts__item" data-text="name"></li>
+                </template>
+              </ul>
+            </div>
+          </template>
+        </div>
+      </aside>
+
+      <!-- The table. js/playground/page.js puts its canvas into
+           data-playground-canvas and connects the two view buttons
+           (data-playground-view) through their names: keep them. -->
+      <div class="playground-view">
+        <div class="playground-view__bar">
+          <span class="playground-view__label" id="playground-view-label" data-text="view.label"></span>
+          <div class="playground-switch" role="group" aria-labelledby="playground-view-label">
+            <button class="playground-switch__button" type="button" data-playground-view="top" aria-pressed="false" data-text="view.top"></button>
+            <button class="playground-switch__button" type="button" data-playground-view="angled" aria-pressed="true" data-text="view.angled"></button>
+          </div>
+          <span class="playground-view__hint" data-text="view.hint"></span>
+        </div>
+        <div class="playground-view__canvas" data-playground-canvas>
+          <p class="playground-view__status" data-playground-status="loading" data-text="view.loading"></p>
+          <p class="playground-view__status" data-playground-status="failed" data-text="view.failed" hidden></p>
+          <span class="playground-view__alt" data-playground-alt data-text="view.alt" hidden></span>
+        </div>
+      </div>
+
+      <!-- The part chosen on the table (stage P2 and later). -->
+      <aside class="playground-inspect" aria-labelledby="playground-inspect-title">
+        <h2 class="playground-box__title" id="playground-inspect-title" data-text="inspector.title"></h2>
+        <p class="playground-inspect__empty" data-text="inspector.empty"></p>
+      </aside>
+
+    </div>
+
+    <!-- Ready experiments: each will set the table up (stage P6). -->
+    <div class="playground-setups">
+      <h2 class="playground-box__title"><span data-text="setups.title"></span> <span class="playground-setups__note" data-text="setups.note"></span></h2>
+      <ul class="playground-setups__list" data-list="setups.items">
+        <template>
+          <li class="playground-setups__item" data-text="name"></li>
+        </template>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</div><!-- /.playground -->
