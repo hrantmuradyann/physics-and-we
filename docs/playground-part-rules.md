@@ -58,6 +58,7 @@ For a new part, there is nothing to write. But never make beams outside `interac
 This rule dates from stage P10.
 - Seen from above at the beam's height, every mount, cage and housing is a rectangle of metal walls (`body()` in parts.js). The walls have round holes only where the light goes in and out, as in the part's 3D model.
 - The walls reach 0.5 mm past the optic's face (`LIP`). So a beam running exactly along a face meets a wall.
+- **No light is ever drawn through metal.** A part that light crosses at an angle needs a mount that leaves that way open, in the engine and in the 3D model alike. The plate splitter stood in a mirror's thick two-plate mount until 2026-12-31, and at 45° its light ran through the back plate (the owner: "this beamsplitter plates design is bad, light goes through it"); it is now in a ring no deeper than its glass.
 - A mirror's back is solid metal (`mirrorBack`). A detector's housing stops light coming from behind it.
 
 For a new part: its faces end with a `body({ … })` that matches its 3D model. Test that light sent along the part, edge on, is stopped.
@@ -75,7 +76,7 @@ Every round optic has a **Diameter** slider on its card, in cm, and starts at 1 
 What a new round optic needs:
 - **Engine:** a `size` in `DEFAULTS` (INCH) and a range in `SIZES`; `readSettings` then checks it. `facesOf` scales the optic and its mount by k = size / INCH. The lens is different: its glass radius is size/2, its ring is 3.8 mm round the glass, and the glass stays centred where it was, so no focus moves.
 - **Page:** put `SIZE` in the kind's `CONTROLS` in page.js. `controlsFor` fills in the minimum, maximum and steps from the engine's `SIZES`.
-- **3D model:** add the kind to `GROWS` in models.js. Its head (everything but the post) is then scaled about the beam's height and stands on a new post. A model that has to change shape with its size is made from the size instead (as `lensAssembly` is), and `updatePart` returns true so the scene measures the part again.
+- **3D model:** add the kind to `GROWS` in models.js. Its head (everything but the post) is then scaled about the beam's height and stands on a new post. If the optic gets wider but no thicker, as the plate splitter does, set `sameDepth` on its group. A model that has to change shape with its size is made from the size instead (as `lensAssembly` is), and `updatePart` returns true so the scene measures the part again.
 - **Tests:** `site.test.js` checks that every kind in `SIZES` has the `SIZE` row and is in `GROWS` (or is the lens).
 
 Not sized, on purpose:
@@ -113,7 +114,7 @@ Interference works with every part, not only in the ready setups (the owner, 202
 
 What a new part needs, so that this stays right:
 - Its beams come from `onward()` or `reflected()` in trace.js, which carry the phase path, the group delay, the Jones matrix and the beam's width. A part that delays the light must add to both paths. A mirror face uses `reflected()`, which also swaps the beam's left and right.
-- Its Jones matrices keep the phases between its outputs. A lossless splitter's matrix must be unitary (§5 of the physics doc): otherwise light is made or lost where two beams meet.
+- Its Jones matrices keep the phases between its outputs. A lossless splitter's matrix must be unitary (§5 of the physics doc): otherwise light is made or lost where two beams meet. What is on each side of its coating sets the phase of a reflection (`polar.splitter`): the same glass on both sides, a quarter wave from either side; air and glass, half a wave from the air and none from the glass.
 - A new light source gives its real spectrum in `SOURCES`, from a measurement if there is one.
 - **Test:** put it in one arm of an interferometer and check that the outputs still add up to the light that went in.
 
@@ -136,7 +137,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | lamp (tube 98 long) | 15.3 | none | — |
 | mirror | 19 | 12.7 | 10–75 |
 | mirror on a stage | 19 | 12.7 | — |
-| plate splitter | 19 | 12.7 (both faces) | 10–75 |
+| plate splitter | 16.5 | 12.7 (both faces) | 10–75 |
 | cube splitter, polarizing cube | 20.5 | 15.5, cage window | — |
 | polarizer, λ/2, λ/4 | 27 | 11 | 10–50 |
 | lens | 16.5 | 12.7 | 10–100 |
@@ -178,6 +179,7 @@ The numbers that decide it all:
    - a beam wider than the part: the beam that goes past runs straight on with 1 − the share inside its reach, and the middle is cut to the share inside its opening (tilted too, if the part can be turned);
    - a beam that fits: one beam on, uncut;
    - light sent along the part, edge on, stops;
+   - if it is used at an angle: light crosses it that way from every side, at every size, with nothing lost on the metal;
    - if sized: a size past its maximum is refused.
 5. `node --test` passes. This includes "the part rules hold for every part" in `trace.test.js`, which checks every part on its own: a reach, `clear` on every optic face light can meet from the air, and a 1-inch default size. "A wide beam goes on past every part, from every side" sends a wide beam at every part, turned six ways. It also includes the ready setups in `setups.test.js` (rule 10).
 6. In one arm of an interferometer, its light still adds up right (rule 9; `detect.test.js` has a Michelson and a Mach–Zehnder to copy).

@@ -120,7 +120,7 @@
   // ----- The parts' numbers (doc §11) -----
 
   var MIRROR_R = 0.99;
-  var PLATE = { glass: "fusedSilica", thickness: 5 * mm, reflV: 0.6, reflH: 0.4 };
+  var PLATE = { glass: "fusedSilica", thickness: 5 * mm, reflV: 0.6, reflH: 0.4, ring: 16.5 * mm };
   var CUBE = { glass: "nbk7", side: INCH, refl: 0.47, trans: 0.47 };
   var PBS = { glass: "nsf1", side: INCH, transH: 0.95, reflH: 0.05, transV: 0.0009, reflV: 0.9991 };
   // ring: the mount's metal round the glass (16.5 mm round a Ø1" lens).
@@ -197,7 +197,7 @@
 
   // The outlines of the parts' metal (m), from their 3D models: a kinematic
   // mount (its optic's face flush with the front plate at u = 0, the back
-  // plate behind it), a rotation mount, a ring mount, the cage cube, and the
+  // plate behind it), the plate splitter's thin ring, a rotation mount, a ring mount, the cage cube, and the
   // detectors' housings behind their faces (the light comes along +u).
   // Each reaches LIP past its optic's face, so a beam running exactly along
   // the face (a part turned 90° on the beam's line of holes) meets the side
@@ -385,9 +385,12 @@
           }),
           segment("refract", point(-PLATE.thickness, -r), point(-PLATE.thickness, r), point(-1, 0),
             { inside: PLATE.glass, outside: "air", clear: r })
-        ].concat(mountAt(-PLATE.thickness, r, k * 19 * mm), body({
-          from: k * KINEMATIC.from, to: KINEMATIC.to, half: k * KINEMATIC.half,
-          holeFrom: Infinity, holeTo: r, holeSides: 0          // its back plate has a big hole: open
+        ].concat(mountAt(-PLATE.thickness, r, k * PLATE.ring), body({
+          // A ring no deeper than the glass, open on both sides, so light
+          // crosses it at 45° from any of the four ways. A wider plate is
+          // no thicker.
+          from: -PLATE.thickness - LIP, to: LIP, half: k * PLATE.ring,
+          holeFrom: r, holeTo: r, holeSides: 0
         }));
       case "bsCube":
       case "pbs": {

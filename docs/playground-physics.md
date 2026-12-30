@@ -115,7 +115,11 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
   - A perfect conductor's limit gives r_h = +1, r_v = −1, the ideal mirror below.
 - **AR-coated faces** (lenses, cubes, wave plates, polarizer, the plate's back) reflect and lose nothing (in reality < 0.5 % per face). Ghosts come only from uncoated faces: prism, ND filters, the grating's substrate.
 - **Mirror:** √R·diag(1, −1), R = 0.99 for s and p (broadband dielectric, R_avg > 99 % at 400–750 nm). Circular light changes its turning sense, and two mirrors bring it back.
-- **Coated splitters:** reflection i·diag(√R_h, −√R_v), transmission diag(√T_h, √T_v). With R + T = 1 this is unitary for each axis, so a Michelson's two outputs add up to its input. Only unitarity is physical for a lossless splitter; the phases are a convention.
+- **Coated splitters:** reflection s·diag(√R_h, −√R_v), transmission diag(√T_h, √T_v), where s is the reflection's phase:
+  - a cube has the same glass on both sides of its coating, so s = i (a quarter wave) from either side. A Michelson's screen is bright at equal arms;
+  - a plate has air on one side and glass on the other: s = 1 from the air (half a wave lost, like a mirror), s = −1 from the glass (nothing lost). At equal optical paths a Michelson's screen is dark and the light goes back to the laser.
+
+  With R + T = 1 both are unitary for each axis, so a Michelson's two outputs add up to its input. A real coating of many layers can lie between the two cases; these are the textbook ones.
 - **Polarizing cube:** the same form with T_p = 0.95, R_p = 0.05, T_s = 0.0009, R_s = 0.9991 (spec: T_p > 90 %, R_s > 95 %, T_p:T_s > 1000:1, the reflected port only 20:1 to 100:1).
 - **ND filter (absorbing glass):** total T = 10^(−OD), including both uncoated faces; inside, T_i = 10^(−OD)/(1 − R₀)². OD is taken as flat over 400–700 nm.
 - **Grating** (transmission, 300 grooves/mm, flat entrance, grooved exit):
@@ -177,7 +181,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - **Light on the same way** (`detect.beams`): two pieces of one source's light that run along the same line, after a beam splitter has brought them together, are one beam. Its coherency matrix is J = Σ_ab M_a J₀ M_b†·γ_ab·∫u_a u_b*, its power tr J. The page draws and reads these sums, so an output where the light cancels has no beam. A Michelson's or a Mach–Zehnder's outputs together hold all the light that went in, less what the parts absorb.
 - **Fringes finer than a picture's points** are averaged over each point's cell: the cross term gets sin(u)/u, 2u being the turn of its phase across the cell, along each axis. Without it, fine rings showed false patterns.
 - **Equal arms give no rings.** The two beams then have the same curvature, so the whole spot is evenly bright or dark. Rings need a path difference (and a lens, to curve the waves enough to see), straight stripes a tilt: λ/(2·tilt) apart. This holds for every mirror, on a stage or not.
-- A plate splitter makes one Michelson arm pass its glass three times and the other once, so white or short-coherence light needs a compensator plate. A cube is balanced: both arms cross 4 × 12.7 mm of glass.
+- A plate splitter makes one Michelson arm pass its glass three times and the other once, so equal distances are not equal optical paths (the plate adds about 5.7 mm of path at 45°, which decides whether the middle is bright or dark), and white or short-coherence light needs a compensator plate. A cube is balanced: both arms cross 4 × 12.7 mm of glass.
 
 ## 9. Diffraction at hard apertures
 
@@ -209,7 +213,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 |---|---|---|
 | Mirror | BB1-E02 in a kinematic mount | Ø1", R = 0.99 at 0–45° |
 | Mirror on a stage | the same on MT1-type stage | 12.7 mm travel, 10 µm per division |
-| Plate splitter | BSW10 | Ø1", 5 mm UV fused silica, 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
+| Plate splitter | BSW10, in a ring as deep as its glass | Ø1", 5 mm UV fused silica (as thick at every size), 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
 | Cube splitter | BS013 | 1" N-BK7, R = T = 0.47 (coating absorbs ~6 %) |
 | Polarizing cube | PBS251 | 1" N-SF1, §4 |
 | Polarizer | LPVISE100-A | §5 |

@@ -57,8 +57,8 @@
    its power is theirs added as waves (the overlap of their Gaussians), so
    one way out of an interferometer can be dark and the other carry it all.
 
-   A MEETING (`meeting`) says how the two strongest beams of one source meet
-   on a face: the difference of their paths (m), how far the laser's
+   A MEETING (`meeting`) says how two beams of one source meet on a face (the
+   two that interfere most, else the two strongest): the difference of their paths (m), how far the laser's
    coherence allows fringes at it (0 to 1), how alike their polarizations
    are (0 to 1), the fringes' contrast (0 to 1), about how many fringes lie
    across the light, and whether they are in step in its middle (step, from
@@ -721,6 +721,10 @@
     });
   }
 
+  function withoutShadows(hit) {
+    return Object.assign({}, hit, { shadows: [] });
+  }
+
   // 2 Re ∫ factor·u_a u_b* over a disc in the face's middle, point by point
   // over the part of it that both beams reach.
   function fringesInDisc(a, b, shapeA, shapeB, factor, radius) {
@@ -909,8 +913,8 @@
     ];
   }
 
-  // How the two strongest beams of one source meet on a face (the header),
-  // or null when no two do. The lamp's samples count together: they are in
+  // How two beams of one source meet on a face (the header), or null when no
+  // two do. The lamp's samples count together: they are in
   // step with each other only near equal paths.
   function meeting(params) {
     var where = "OpticsEngine.detect.meeting";
@@ -942,12 +946,31 @@
     };
   }
 
-  // One group's two strongest beams, or null when they do not meet.
+  // One group's two beams that interfere most, or, when none do, its two
+  // strongest; null when no two meet. Not simply the two strongest: light
+  // that went round a part can be stronger than the beams that make the
+  // rings, and it does not interfere with them.
   function pairOf(group) {
-    var sorted = group.hits.slice().sort(function (one, other) { return other.power - one.power; });
-    if (sorted.length < 2 || sorted[1].power < 0.01 * sorted[0].power) return null;
-    var a = sorted[0];
-    var b = sorted[1];
+    var sorted = group.hits.slice().sort(function (one, other) { return other.power - one.power; }).slice(0, 6);
+    var best = null;
+    var most = 0;
+    for (var i = 0; i < sorted.length; i += 1) {
+      for (var j = i + 1; j < sorted.length; j += 1) {
+        if (sorted[j].power < 0.01 * sorted[0].power) break;
+        var pair = howTheyMeet(group, sorted[i], sorted[j]);
+        if (!pair) continue;
+        var share = pair.weight * (0.01 + pair.coherence * pair.polarization);
+        if (share > most) {
+          most = share;
+          best = pair;
+        }
+      }
+    }
+    return best;
+  }
+
+  // Two beams of a group, a the stronger, or null when they do not meet.
+  function howTheyMeet(group, a, b) {
     var one = axisOf(a);
     var other = axisOf(b);
     if (Math.abs(one.centre - other.centre) > one.wFace + other.wFace) return null;
@@ -960,11 +983,16 @@
     // the difference of their wavefronts' curvatures.
     var reach = Math.min(one.wFace, other.wFace);
     var curved = Math.abs(shapeOf(a.qh, group.lam, a.m2.h).curvature - shapeOf(b.qh, group.lam, b.m2.h).curvature);
-    // In step or not, at the middle between the two beams.
+    // In step or not, at the middle between the two beams. A shadow both
+    // have is left out: they are still in step or not round it. Where only
+    // one is dark (it went round a part, the other came through it), they
+    // do not meet.
+    var alikeShadows = sameShadows(a, b);
     var xs = [(a.offset + b.offset) / 2];
-    var fieldA = fieldOf(a, xs, [0], true);
-    var fieldB = fieldOf(b, xs, [0], true);
+    var fieldA = fieldOf(alikeShadows ? withoutShadows(a) : a, xs, [0], true);
+    var fieldB = fieldOf(alikeShadows ? withoutShadows(b) : b, xs, [0], true);
     var product = C.mul(C.of(fieldA.re[0], fieldA.im[0]), C.of(fieldB.re[0], -fieldB.im[0]));
+    if (C.abs(product) === 0) return null;
     return {
       source: group.source,
       weight: b.power,
