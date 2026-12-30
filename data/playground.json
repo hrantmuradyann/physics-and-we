@@ -42,6 +42,10 @@
     "clear": {
       "hy": "Մաքրել սեղանը",
       "en": "Clear the table"
+    },
+    "turnOn": {
+      "hy": "Միացնել",
+      "en": "Turn on"
     }
   },
   "parts": {

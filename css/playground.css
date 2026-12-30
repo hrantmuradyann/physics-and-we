@@ -257,6 +257,66 @@
   cursor: default;
 }
 
+/* The label over a source's button while it is off (scene.js places it:
+   its left and top are the button's point on the screen): a small red tag
+   pointing down at the button, a ring swelling out of it now and then. */
+.playground-power {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, calc(-100% - 7px));
+  padding: 0.2rem 0.55rem;
+  border: 0;
+  border-radius: 4px;
+  background-color: var(--red);
+  color: var(--card-bg);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.playground-power[hidden] {
+  display: none;
+}
+
+.playground-power::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: var(--red);
+}
+
+.playground-power::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--red);
+  border-radius: 6px;
+  opacity: 0;
+  animation: playground-power-call 1.8s ease-out infinite;
+}
+
+@keyframes playground-power-call {
+  0% { opacity: 0.7; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(1.3, 1.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playground-power::before {
+    animation: none;
+  }
+}
+
+.playground-power:focus-visible {
+  outline: 2px solid var(--heading);
+  outline-offset: 2px;
+}
+
 /* While a tile is dragged onto the table: the grabbing hand everywhere
    (over the canvas too, whose cursor the scene sets on the element). */
 .playground--carrying,

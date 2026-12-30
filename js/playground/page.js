@@ -978,12 +978,14 @@
       current.starting = false;
       if (build !== current) return;  // rebuilt while loading: the new build starts its own
       var alt = current.container.querySelector("[data-playground-alt]");
+      var turnOn = current.container.querySelector("[data-playground-turn-on]");
       current.module = module;
       current.scene = module.createScene({
         host: host,
         view: chosenView,
         reducedMotion: reducedMotion(),
         label: alt ? alt.textContent : "",
+        powerLabel: turnOn ? turnOn.textContent : "",
         area: engine().setups.BOUNDS,
         onPick: function (id, touched) {
           if (build !== current || !id) return;
