@@ -654,6 +654,8 @@ export function buildBox(id, kit) {
 const CAGE_HALF = 0.0205;
 const CAGE_WALL = 0.003;
 
+const TOP_OPENING = 0.012;     // m: the radius of the cage cube's top window (the sides' 15.5 mm)
+
 function cageCube(kit) {
   const group = new THREE.Group();
   const half = CAGE_HALF;
@@ -689,9 +691,13 @@ function cageCube(kit) {
       group.add(hole);
     });
   });
-  group.add(box(2 * half, wall, 2 * half, kit.anodized, 0, middle + half - wall / 2, 0));
+  // The top: a window too, a little smaller than the sides' (the owner's
+  // wish, 2026-12-30), so the optic inside shows from above.
+  const top = ringX(half, TOP_OPENING, wall, kit.anodized, 0, 0, true);
+  top.rotation.z = Math.PI / 2;           // its face now looks up
+  top.position.set(0, middle + half - wall / 2, 0);
+  group.add(top);
   group.add(box(2 * half, wall, 2 * half, kit.anodized, 0, middle - half + wall / 2, 0));
-  group.add(cylinderY(0.003, 0.0006, kit.aperture, 0, middle + half, 0));     // the top's threaded hole
   group.add(postAssembly(kit, middle - half));
   return group;
 }
