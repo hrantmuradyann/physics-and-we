@@ -7,7 +7,7 @@
 //   createScene({ host, view, reducedMotion, label, powerLabel, area, onPick, onMove, onLetGo, onRemove })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
-//         select(id, piece), destroy(), canvas }
+//         sendPhoton(photon), flash(id), select(id, piece), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), SCREEN_CARD (models.js): for page.js's pictures
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
@@ -56,10 +56,16 @@
 // - showLight({ segments, screens, meters }) draws the trace's beams
 //   (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
-//   side) and each meter's reading on its display ({ id, text }).
+//   side) and each meter's reading on its display ({ id, text }), and
+//   counters ({ id, lit }) keeps a photon detector's lamp lit while
+//   ordinary light is on it.
 //   Between them the camera glides (at once for reduced motion).
-// - Frames are drawn on demand only: after a drag, a zoom, a resize or
-//   during a glide. The canvas carries data-running="true" only while a
+// - Single photons (stage P10): sendPhoton({ points, lam, onArrive }) sends
+//   one glowing dot along the table's points ({ x, y }, at the beam's
+//   height), slowed down to PHOTON.speed, and calls onArrive() at the end;
+//   flash(id) lights a photon detector's lamp for a moment (a click).
+// - Frames are drawn on demand only: after a drag, a zoom, a resize,
+//   while photons fly or during a glide. The canvas carries data-running="true" only while a
 //   glide is moving, as the laser page's canvases do while they run.
 // - destroy() frees everything, the WebGL context too (a page has only
 //   about 16 of them, and a language switch rebuilds the page).
@@ -69,12 +75,12 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
 import {
-  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, BEAM_HEIGHT, SCREEN_CARD, SATELLITES
+  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, BEAM_HEIGHT, SCREEN_CARD, SATELLITES
 } from "./models.js";
 import {
   besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
 } from "./place.js";
-import { createLight, paintScreen, paintCamera, paintMeter } from "./light.js";
+import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
 
 export { paintScreen, paintCamera, SCREEN_CARD, nextId };
 
@@ -119,6 +125,12 @@ const SOCKET_LEAD = 0.03;     // m: a cable rises this far out of its socket bef
 const CABLE_REACH = 0.75;    // how far a box may be from its part, in cable lengths (the rest hangs and bends)
 const RING = Object.freeze({ min: 0.035, margin: 0.012, width: 0.005, knob: 0.011 });
 const TAG_LIFT = 0.012;       // m above a source's button: where its "Turn on" label points
+// Single photons (stage P10), slowed down a great deal so the eye can follow them.
+// The dot is drawn with the beams, before the parts' glass, and keeps its
+// depth where it shows (alphaTest): a mount's ring hides it and a plate in
+// front of it lies over it, so it is seen going through the parts.
+const PHOTON = Object.freeze({ speed: 0.6, pixels: 12 });    // m of table a second of screen time; the dot's size
+const FLASH_MS = 260;         // a photon detector's lamp after a click
 
 const TOP_FOV = 10;          // the glide narrows the lens so the end meets the orthographic view
 const TOP_HEIGHT = 1.5;      // the orthographic camera's height (it sees the same from any height)
@@ -187,6 +199,11 @@ export function createScene(options) {
   scene.add(light.group);
   let selected = null;
   let selectedPiece = "part";
+  // Photons on their way (sendPhoton) and the photon detectors' lamps.
+  let photons = [];            // { sprite, points, lengths, total, travelled, onArrive }
+  let photonClock = 0;
+  const photonLooks = new Map();     // by wavelength: { texture, material }
+  const bulbs = {};            // by part id: { steady, until }
 
   // ----- Cameras and controls -----
 
@@ -225,10 +242,102 @@ export function createScene(options) {
 
   function step() {
     if (destroyed) return;
-    if (glide) moveGlide(performance.now());
+    const time = performance.now();
+    if (glide) moveGlide(time);
+    const flying = movePhotons(time);
+    const flashing = showBulbs(time);
     renderer.render(scene, camera);
     placeTags();
-    if (glide) requestRender();
+    if (glide || flying || flashing) requestRender();
+    canvas.setAttribute("data-running", glide || flying ? "true" : "false");
+  }
+
+  // ----- Single photons (stage P10) -----
+
+  // How much of the table one pixel covers at a place: a photon's dot is
+  // the same size on screen however near or far it is.
+  function worldPerPixel(position) {
+    if (camera.isOrthographicCamera) return (camera.top - camera.bottom) / camera.zoom / height;
+    const distance = camera.position.distanceTo(position);
+    return 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / height;
+  }
+
+  function photonLook(lam) {
+    const key = Math.round(lam * 1e12);
+    if (!photonLooks.has(key)) {
+      const texture = photonTexture(lam);
+      const material = new THREE.SpriteMaterial({ map: texture, transparent: true, alphaTest: 0.15 });
+      photonLooks.set(key, { texture: texture, material: material });
+    }
+    return photonLooks.get(key).material;
+  }
+
+  // One photon along a path of the table's points ({ x, y }, at the beam's
+  // height); onArrive() when it gets to the end.
+  function sendPhoton(photon) {
+    if (destroyed || !photon.points || photon.points.length < 2) return;
+    const points = photon.points.map(function (point) { return new THREE.Vector3(point.x, BEAM_HEIGHT, -point.y); });
+    const lengths = [0];
+    for (let i = 1; i < points.length; i += 1) lengths.push(lengths[i - 1] + points[i].distanceTo(points[i - 1]));
+    const sprite = new THREE.Sprite(photonLook(photon.lam));
+    sprite.position.copy(points[0]);
+    sprite.renderOrder = -1;
+    scene.add(sprite);
+    if (!photons.length) photonClock = performance.now();
+    photons.push({ sprite: sprite, points: points, lengths: lengths, total: lengths[lengths.length - 1], travelled: 0, onArrive: photon.onArrive });
+    requestRender();
+  }
+
+  function movePhotons(time) {
+    if (!photons.length) return false;
+    const dt = Math.min(0.05, Math.max(0, (time - photonClock) / 1000));
+    photonClock = time;
+    const arrived = [];
+    photons = photons.filter(function (photon) {
+      photon.travelled += PHOTON.speed * dt;
+      if (photon.travelled >= photon.total) {
+        scene.remove(photon.sprite);
+        arrived.push(photon);
+        return false;
+      }
+      let i = 1;
+      while (photon.lengths[i] < photon.travelled) i += 1;
+      const share = (photon.travelled - photon.lengths[i - 1]) / Math.max(1e-9, photon.lengths[i] - photon.lengths[i - 1]);
+      photon.sprite.position.lerpVectors(photon.points[i - 1], photon.points[i], share);
+      photon.sprite.scale.setScalar(worldPerPixel(photon.sprite.position) * PHOTON.pixels);
+      return true;
+    });
+    arrived.forEach(function (photon) {
+      if (photon.onArrive) photon.onArrive();
+    });
+    return photons.length > 0;
+  }
+
+  function dropPhotons() {
+    photons.forEach(function (photon) { scene.remove(photon.sprite); });
+    photons = [];
+  }
+
+  // A photon detector clicks: its lamp flashes.
+  function flash(id) {
+    if (destroyed || !table.byId[id]) return;
+    if (!bulbs[id]) bulbs[id] = { steady: false, until: 0 };
+    bulbs[id].until = performance.now() + FLASH_MS;
+    requestRender();
+  }
+
+  // Each lamp lit while ordinary light is on it or just after a click;
+  // true while a flash still has to go out.
+  function showBulbs(time) {
+    let flashing = false;
+    Object.keys(bulbs).forEach(function (id) {
+      const group = table.byId[id];
+      if (!group) return;
+      const lit = bulbs[id].steady || bulbs[id].until > time;
+      if (bulbs[id].until > time) flashing = true;
+      lightBulb(group, lit);
+    });
+    return flashing;
   }
 
   // A pan stops before the table's far parts: the middle of the view stays
@@ -613,6 +722,8 @@ export function createScene(options) {
     if (drag) endDrag();
     else if (target && moved <= 5 && target.control !== "turn" && options.onPick) {
       options.onPick(target.id, { piece: target.piece === "box" ? "box" : "part", control: target.control });
+    } else if (!target && moved <= 5 && event.button === 0 && selected && options.onLetGo) {
+      options.onLetGo();            // a click on the empty table lets the chosen part go
     }
     controlsOn();
   }
@@ -852,6 +963,8 @@ export function createScene(options) {
   function setTable(parts) {
     if (destroyed) return;
     clearTable();
+    dropPhotons();
+    Object.keys(bulbs).forEach(function (id) { delete bulbs[id]; });
     parts.forEach(addPiece);
     light.show([]);
     select(selected, selectedPiece);
@@ -881,6 +994,7 @@ export function createScene(options) {
     delete table.byId[id];
     delete table.boxById[id];
     delete table.cableById[id];
+    delete bulbs[id];
     if (selected === id) select(null);
     requestRender();
   }
@@ -904,6 +1018,14 @@ export function createScene(options) {
   }
 
   // A new part's place and its box's (beside it, inside the area).
+  // A new mirror is put down at 45°, its face to light coming along +x
+  // (the way every new source points): at 0° that light met its back.
+  const START_ANGLE = { mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4 };
+
+  function turnedFor(kind, place) {
+    return Object.assign({}, place, { angle: START_ANGLE[kind] || 0 });
+  }
+
   function withBox(kind, place) {
     const satellite = SATELLITES[kind];
     const box = satellite ? clampToArea(besidePart(place, satellite.offset), area) : null;
@@ -931,8 +1053,8 @@ export function createScene(options) {
   function freeSpot(kind) {
     if (destroyed) return null;
     const middle = (camera === orthographic ? topControls : angledControls).target;
-    const place = freeHoleNear({ x: middle.x, y: -middle.z }, TABLE.pitch, area, function (one) { return fits(kind, one); });
-    return place ? withBox(kind, place) : null;
+    const place = freeHoleNear({ x: middle.x, y: -middle.z }, TABLE.pitch, area, function (one) { return fits(kind, turnedFor(kind, one)); });
+    return place ? withBox(kind, turnedFor(kind, place)) : null;
   }
 
   function hideGhost() {
@@ -966,7 +1088,7 @@ export function createScene(options) {
       scene.add(group);
     }
     const near = clampToArea({ x: point.x, y: point.y, angle: 0 }, area);
-    const place = { x: onHole(near.x, TABLE.pitch), y: onHole(near.y, TABLE.pitch), angle: 0 };
+    const place = turnedFor(kind, { x: onHole(near.x, TABLE.pitch), y: onHole(near.y, TABLE.pitch) });
     const free = fits(kind, place);
     stand(ghostPart.group, place);
     ghostPart.group.visible = true;
@@ -1058,6 +1180,10 @@ export function createScene(options) {
       const holder = table.boxById[one.id];            // the reading is on the meter's console
       if (holder) meterDisplay(holder, one.text);
     });
+    (seen.counters || []).forEach(function (one) {
+      if (!bulbs[one.id]) bulbs[one.id] = { steady: false, until: 0 };
+      bulbs[one.id].steady = !!one.lit;
+    });
     requestRender();
   }
 
@@ -1082,6 +1208,8 @@ export function createScene(options) {
     angledControls.dispose();
     topControls.dispose();
     clearTable();
+    dropPhotons();
+    photonLooks.forEach(function (look) { look.texture.dispose(); look.material.dispose(); });
     light.dispose();
     scene.remove(light.group);
     disposeKit(kit);
@@ -1105,7 +1233,7 @@ export function createScene(options) {
 
   return {
     setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
-    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight,
+    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash,
     select: select, destroy: destroy, canvas: canvas
   };
 }

@@ -59,6 +59,18 @@
 
         <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
         <p class="playground-parts__hint" data-text="parts.hint"></p>
+        <!-- The search box (data-playground-search): js/playground/page.js
+             shows only the parts with every word typed in their name, text
+             or group, and data-playground-search-none when there is none. -->
+        <div class="playground-search">
+          <label class="playground-hidden" for="playground-search" data-text="parts.search"></label>
+          <svg class="playground-search__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/>
+            <path d="M15.5 15.5 L21 21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input class="playground-search__input" id="playground-search" type="search" autocomplete="off" spellcheck="false" data-playground-search>
+        </div>
+        <p class="playground-parts__none" data-playground-search-none data-text="parts.searchNone" hidden></p>
         <div class="playground-parts__groups" data-list="parts.groups">
           <template>
             <div class="playground-parts__group">
@@ -141,6 +153,7 @@
             <p class="playground-view__note" data-playground-empty data-text="notes.empty" hidden></p>
             <p class="playground-view__note" data-playground-board-note="leaves" data-text="notes.leaves" hidden></p>
             <p class="playground-view__note" data-playground-board-note="intoLaser" data-text="notes.intoLaser" hidden></p>
+            <p class="playground-view__note" data-playground-board-note="mirrorBack" data-text="notes.mirrorBack" hidden></p>
             <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
             <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
           </div>

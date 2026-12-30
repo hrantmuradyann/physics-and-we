@@ -1,5 +1,12 @@
 /* ============================================================================
-   sources.js — the four light sources (docs/playground-physics.md §6).
+   sources.js — the five light sources (docs/playground-physics.md §6).
+
+   The fifth, the single-photon source (stage P10), sends one photon at a
+   time, PHOTONS_A_SECOND of them, slowed down so each can be seen: its
+   beam's power is that many photons' energy a second, so its light is far
+   too weak to see on a screen or read on the meter. The photon detector
+   (detect.counter) turns the share of it that reaches it into the chance
+   that it clicks for each photon.
 
    PART OF THE OPTICS PLAYGROUND'S ENGINE (stage P4). What each source sends
    out, as the beams the tracer starts from:
@@ -28,6 +35,9 @@
   var nm = 1e-9;
   var mm = 1e-3;
   var DEG = Math.PI / 180;
+  var PLANCK = 6.62607015e-34;          // J·s, exact (SI)
+  var LIGHT = 299792458;                // m/s, exact (SI)
+  var PHOTONS_A_SECOND = 2;
 
   var SOURCES = Object.freeze({
     hene: Object.freeze({
@@ -53,6 +63,17 @@
       temperature: 2796, power: 4.3e-3,                  // 7.2 % of 60 mW falls in 400–700 nm
       w0: 12 * mm, divergence: 2.0 * DEG,                // Ø24 mm, 2° half angle: M² = θπW/λ
       spectrum: Object.freeze({ kind: "incoherent" })
+    }),
+    // An ideal single-photon source behind a fibre collimator: one photon
+    // at a time, horizontal (an assumption: the BB84 setup's half-wave
+    // plates set each photon's polarization from there), at the HeNe's
+    // wavelength, so the kit's red wave plates fit it.
+    photonSource: Object.freeze({
+      lam: 632.8 * nm, photons: true, rate: PHOTONS_A_SECOND,
+      power: PHOTONS_A_SECOND * PLANCK * LIGHT / (632.8 * nm),
+      w0h: 0.5 * mm, w0v: 0.5 * mm,
+      angle: 0, ratio: 1000,                             // horizontal, 1000:1
+      spectrum: Object.freeze({ kind: "gaussian", fwhm: 0.1 * nm })
     })
   });
 

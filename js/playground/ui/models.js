@@ -23,12 +23,12 @@ import { FINISHES } from "./finishes.js";
 export const BEAM_HEIGHT = 0.1;
 
 export const PART_IDS = Object.freeze([
-  "hene", "green", "violet", "lamp",
+  "hene", "green", "violet", "lamp", "photonSource",
   "mirror", "stageMirror", "bsPlate", "bsCube", "pbs",
   "polarizer", "halfWave", "quarterWave",
   "lens", "iris", "slit", "nd",
   "prism", "grating",
-  "screen", "meter", "camera", "block"
+  "screen", "meter", "camera", "photonDetector", "block"
 ]);
 
 const INCH = 0.0254;
@@ -85,6 +85,12 @@ export function createKit() {
     scale: new THREE.MeshStandardMaterial({ map: scale, metalness: 0.3, roughness: 0.6 }),
     mark: standard(FINISHES.engraving, 0, 0.6),            // a rotation mount's index
     fibre: standard(FINISHES.fibre, 0, 0.7),               // the lamp's fibre, in its orange jacket
+    singleMode: standard(FINISHES.singleMode, 0, 0.7),     // the photon source's fibre, yellow
+    bulbOff: glass(FINISHES.bulbOff, 0.75),                // the photon detector's lamp, dark
+    bulbOn: lit(FINISHES.bulbOn),                          // ... and lit: a click, or ordinary light on it
+    bulbGlow: new THREE.MeshBasicMaterial({
+      color: FINISHES.bulbOn, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending
+    }),
     supply: standard(FINISHES.supply, 0.3, 0.55),          // a source's box
     button: standard(FINISHES.button, 0, 0.5),             // its push button's cap
     powerOff: standard(FINISHES.powerOff, 0.1, 0.4),
@@ -212,19 +218,32 @@ function postAssembly(kit, top) {
   return group;
 }
 
-// A kinematic mirror mount holding a Ø1" optic: a front plate with the
-// optic, the back plate behind it, two adjusters with knobs at the back.
-function kinematicMount(kit, opticMaterial, opticThickness, y) {
+// A kinematic mount holding a Ø1" optic, as real ones are (the engine's
+// parts.js KINEMATIC is its outline): the front plate (x from −9 mm to 0)
+// with the optic's face flush with its front at x = 0, where the light
+// meets it; a 2 mm gap; the fixed back plate (x from −19 to −11 mm), solid
+// for a mirror (backHole 0: full metal behind it) or with a hole for a
+// plate splitter's light; the two adjusting screws through it, their knobs
+// behind it, and the pivot ball in the gap. The post holds both plates
+// (MOUNT_POST: under their middle).
+const MOUNT_POST = -0.0095;
+
+function kinematicMount(kit, opticMaterial, opticThickness, y, backHole) {
   const group = new THREE.Group();
   const half = 0.019;
-  group.add(ringX(half, INCH / 2 + 0.0006, 0.009, kit.anodized, 0, y, true));
-  group.add(ringX(half, 0.008, 0.006, kit.anodizedEdge, -0.013, y, true));
-  group.add(cylinderX(INCH / 2, opticThickness, opticMaterial, 0.001, y, 0));
+  group.add(ringX(half, INCH / 2 + 0.0006, 0.009, kit.anodized, -0.0045, y, true));
+  if (backHole > 0) group.add(ringX(half, backHole, 0.008, kit.anodizedEdge, -0.015, y, true));
+  else group.add(box(0.008, 2 * half, 2 * half, kit.anodizedEdge, -0.015, y, 0));
+  group.add(cylinderX(INCH / 2, opticThickness, opticMaterial, 0.0002 - opticThickness / 2, y, 0));
   for (const [dy, dz] of [[0.013, -0.013], [-0.013, 0.013]]) {
-    group.add(cylinderX(0.0016, 0.03, kit.brass, -0.022, y + dy, dz, 12));
-    group.add(knobX(0.0055, 0.008, kit.anodized, -0.036, y + dy, dz));
+    group.add(cylinderX(0.0016, 0.014, kit.brass, -0.016, y + dy, dz, 12));
+    group.add(knobX(0.0055, 0.008, kit.anodized, -0.027, y + dy, dz));
   }
-  group.add(cylinderX(0.002, 0.008, kit.blackOxide, -0.02, y - 0.013, -0.013, 12));   // the pivot
+  const pivot = mesh(new THREE.SphereGeometry(0.0016, 16, 12), kit.blackOxide);
+  pivot.position.set(-0.01, y - 0.013, -0.013);
+  group.add(pivot);
+  // The block under both plates, where the post holds them.
+  group.add(box(0.019, 0.004, 0.014, kit.anodized, MOUNT_POST, y - half - 0.002, 0));
   return group;
 }
 
@@ -292,6 +311,25 @@ const BUILDERS = {
     return diodeModule(kit, 0.04);
   },
 
+  photonSource: function (kit) {
+    // A fibre collimator in a ring mount (stage P10): the photons come out
+    // of a single-mode fibre (its yellow jacket) from the source's box on
+    // the table (SATELLITES), its lens at the front, x = 0.
+    const group = new THREE.Group();
+    const mount = ringMount(kit, BEAM_HEIGHT);
+    mount.position.x = -0.012;
+    group.add(mount);
+    group.add(cylinderX(INCH / 2 - 0.001, 0.012, kit.anodizedEdge, -0.012, BEAM_HEIGHT, 0));  // the adapter
+    group.add(cylinderX(0.006, 0.03, kit.silver, -0.015, BEAM_HEIGHT, 0, 24));             // the collimator
+    group.add(cylinderX(0.004, 0.001, kit.glass, 0.0005, BEAM_HEIGHT, 0, 24));             // its lens
+    group.add(cylinderX(0.0035, 0.01, kit.anodizedEdge, -0.035, BEAM_HEIGHT, 0, 16));      // the fibre's connector
+    group.add(cylinderX(0.0025, 0.008, kit.singleMode, -0.044, BEAM_HEIGHT, 0, 12));       // its boot
+    const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
+    post.position.x = -0.012;
+    group.add(post);
+    return group;
+  },
+
   lamp: function (kit) {
     const group = new THREE.Group();
     // The collimator tube on its post, the fibre's connector at its back
@@ -307,8 +345,10 @@ const BUILDERS = {
   },
 
   mirror: function (kit) {
-    const group = kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT);
-    group.add(postAssembly(kit, BEAM_HEIGHT - 0.019));
+    const group = kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT, 0);
+    const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
+    post.position.x = MOUNT_POST;
+    group.add(post);
     return group;
   },
 
@@ -328,16 +368,18 @@ const BUILDERS = {
       carriage.add(cylinderY(0.0025, 0.002, kit.blackOxide, x, top - 0.001, z));
     }
     // The mirror mount on a short post on the carriage.
-    carriage.add(cylinderY(0.00635, BEAM_HEIGHT - 0.019 - top, kit.steel, 0, top, 0));
-    carriage.add(kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT));
+    carriage.add(cylinderY(0.00635, BEAM_HEIGHT - 0.023 - top, kit.steel, MOUNT_POST, top, 0));
+    carriage.add(kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT, 0));
     group.add(carriage);
     group.userData.handles = { carriage: carriage };
     return group;
   },
 
   bsPlate: function (kit) {
-    const group = kinematicMount(kit, kit.halfMirror, 0.005, BEAM_HEIGHT);
-    group.add(postAssembly(kit, BEAM_HEIGHT - 0.019));
+    const group = kinematicMount(kit, kit.halfMirror, 0.005, BEAM_HEIGHT, INCH / 2);
+    const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
+    post.position.x = MOUNT_POST;
+    group.add(post);
     return group;
   },
 
@@ -432,7 +474,7 @@ const BUILDERS = {
   grating: function (kit) {
     const group = new THREE.Group();
     // A square grating in a square frame.
-    group.add(ringX(0.0175, 0, 0.006, kit.anodized, -0.004, BEAM_HEIGHT, true));
+    group.add(ringX(0.0175, 0.0125, 0.006, kit.anodized, -0.004, BEAM_HEIGHT, true));   // a frame: the light goes through
     group.add(box(0.003, 0.025, 0.025, kit.grating, 0.0015, BEAM_HEIGHT, 0));
     group.add(box(0.004, 0.004, 0.036, kit.anodizedEdge, 0.002, BEAM_HEIGHT + 0.0145, 0));
     group.add(box(0.004, 0.004, 0.036, kit.anodizedEdge, 0.002, BEAM_HEIGHT - 0.0145, 0));
@@ -453,32 +495,62 @@ const BUILDERS = {
 
   meter: function (kit) {
     const group = new THREE.Group();
-    // The sensor head on its post (its console is its box on the table: SATELLITES).
-    group.add(cylinderX(0.0165, 0.012, kit.anodized, -0.006, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.0072, 0.001, kit.sensor, 0.0002, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.003, 0.006, kit.rubber, -0.015, BEAM_HEIGHT, 0, 12));        // the cable's strain relief
-    group.add(box(0.02, 0.012, 0.016, kit.anodized, -0.016, BEAM_HEIGHT - 0.018, 0));
+    // The sensor head on its post (its console is its box on the table:
+    // SATELLITES), its face towards the light, which comes along +x.
+    group.add(cylinderX(0.0165, 0.012, kit.anodized, 0.006, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.0072, 0.001, kit.sensor, -0.0002, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.003, 0.006, kit.rubber, 0.015, BEAM_HEIGHT, 0, 12));         // the cable's strain relief
+    group.add(box(0.02, 0.012, 0.016, kit.anodized, 0.016, BEAM_HEIGHT - 0.018, 0));
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.024));
     return group;
   },
 
   camera: function (kit) {
     const group = new THREE.Group();
-    // A small square camera, its lens thread towards the beam, a cable at the back.
-    group.add(box(0.024, 0.0418, 0.0418, kit.anodized, -0.012, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.0145, 0.006, kit.anodizedEdge, 0.003, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.0105, 0.001, kit.sensor, 0.0062, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.004, 0.02, kit.rubber, -0.034, BEAM_HEIGHT - 0.01, 0, 12));
+    // A small square camera, its lens thread towards the beam (which comes
+    // along +x), a cable at the back.
+    group.add(box(0.024, 0.0418, 0.0418, kit.anodized, 0.012, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.0145, 0.006, kit.anodizedEdge, -0.003, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.0105, 0.001, kit.sensor, -0.0062, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.004, 0.02, kit.rubber, 0.034, BEAM_HEIGHT - 0.01, 0, 12));
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.0209));
+    return group;
+  },
+
+  photonDetector: function (kit) {
+    // A single-photon detector (stage P10): a small black housing on its
+    // post, its Ø8 mm window towards the light (which comes along +x), and
+    // a lamp on top that flashes at each click and stays lit while ordinary
+    // light falls on it (handles.bulb; scene.js lights it).
+    const group = new THREE.Group();
+    const middle = 0.025;
+    group.add(cylinderX(0.009, 0.01, kit.anodizedEdge, 0.005, BEAM_HEIGHT, 0));       // the snout
+    group.add(cylinderX(0.004, 0.001, kit.sensor, -0.0003, BEAM_HEIGHT, 0));          // the window
+    group.add(box(0.03, 0.034, 0.034, kit.anodized, middle, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.003, 0.008, kit.rubber, 0.044, BEAM_HEIGHT - 0.008, 0, 12)); // its cable's strain relief
+    const socketTop = BEAM_HEIGHT + 0.017 + 0.005;
+    group.add(cylinderY(0.0045, 0.005, kit.silver, middle, BEAM_HEIGHT + 0.017, 0, 20));
+    const bulb = mesh(new THREE.SphereGeometry(0.0095, 24, 16), kit.bulbOff);
+    bulb.position.set(middle, socketTop + 0.0085, 0);
+    group.add(bulb);
+    const glow = mesh(new THREE.SphereGeometry(0.02, 24, 16), kit.bulbGlow);
+    glow.position.copy(bulb.position);
+    glow.visible = false;
+    glow.renderOrder = 12;
+    group.add(glow);
+    group.userData.handles = { bulb: { mesh: bulb, glow: glow, on: kit.bulbOn, off: kit.bulbOff } };
+    const post = postAssembly(kit, BEAM_HEIGHT - 0.017);
+    post.position.x = middle;
+    group.add(post);
     return group;
   },
 
   block: function (kit) {
     const group = new THREE.Group();
-    // A black block with grooves across its face, to trap the light.
-    group.add(box(0.012, 0.05, 0.04, kit.anodized, -0.006, BEAM_HEIGHT, 0));
+    // A black block with grooves across its face (towards the light), to trap it.
+    group.add(box(0.012, 0.05, 0.04, kit.anodized, 0.006, BEAM_HEIGHT, 0));
     for (let i = 0; i < 7; i += 1) {
-      group.add(box(0.002, 0.003, 0.04, kit.aperture, 0.0005, BEAM_HEIGHT - 0.018 + i * 0.006, 0));
+      group.add(box(0.002, 0.003, 0.04, kit.aperture, -0.0005, BEAM_HEIGHT - 0.018 + i * 0.006, 0));
     }
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.025));
     return group;
@@ -586,6 +658,21 @@ function lampHousing(kit) {
   return group;
 }
 
+// The single-photon source's box (stage P10): the button, the lamp, the
+// fibre's port.
+function photonBox(kit) {
+  const group = new THREE.Group();
+  const handles = { lights: [] };
+  const top = 0.04;
+  group.add(box(0.11, top - 0.003, 0.075, kit.supply, 0, (top - 0.003) / 2, 0));
+  group.add(box(0.106, 0.003, 0.071, kit.anodizedEdge, 0, top - 0.0015, 0));
+  powerButton(kit, handles, 0.0, top, 0.014, 0.01).forEach(function (piece) { group.add(piece); });
+  group.add(emissionLamp(kit, handles, -0.032, top, 0.014));
+  group.add(socket(kit, 0.036, top, -0.02));
+  group.userData.handles = handles;
+  return group;
+}
+
 // The power meter's console: its display (handles.display, the reading
 // drawn on it by scene.js) and four keys.
 function meterConsole(kit) {
@@ -625,9 +712,15 @@ export const SATELLITES = Object.freeze({
     box: { at: [0.048, 0.06 + SOCKET_HEIGHT, 0], dir: UP }, top: 0.06,
     length: 1.0, radius: 0.0015, jacket: "fibre", build: lampHousing
   }),
+  photonSource: Object.freeze({
+    offset: { x: -0.09, y: -0.12, angle: 0 },
+    part: { at: [-0.048, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
+    box: { at: [0.036, 0.04 + SOCKET_HEIGHT, -0.02], dir: UP }, top: 0.04,
+    length: 0.8, radius: 0.0015, jacket: "singleMode", build: photonBox
+  }),
   meter: Object.freeze({
-    offset: { x: -0.12, y: -0.12, angle: 0.5 },
-    part: { at: [-0.018, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
+    offset: { x: 0.1, y: -0.13, angle: -0.5 },
+    part: { at: [0.018, BEAM_HEIGHT, 0], dir: [1, 0, 0] },
     box: { at: [0.03, 0.03 + SOCKET_HEIGHT, 0.065], dir: UP }, top: 0.03,
     length: 1.2, radius: 0.002, jacket: "rubber", build: meterConsole
   })
@@ -778,6 +871,15 @@ export function updatePart(group, kind, settings) {
     handles.lights.forEach(function (light) { light.mesh.material = on ? light.on : light.off; });
     handles.cap.mesh.position.y = on ? handles.cap.down : handles.cap.up;
   }
+}
+
+// The photon detector's lamp (stage P10): lit (a click, or ordinary
+// light on it) or dark. Parts without one are left alone.
+export function lightBulb(group, lit) {
+  const bulb = group.userData.handles && group.userData.handles.bulb;
+  if (!bulb) return;
+  bulb.mesh.material = lit ? bulb.on : bulb.off;
+  bulb.glow.visible = lit;
 }
 
 export function buildPart(id, kit) {

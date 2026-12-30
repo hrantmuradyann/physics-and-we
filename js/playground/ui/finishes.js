@@ -43,6 +43,9 @@ export const FINISHES = Object.freeze({
   aperture: "#050506",       // a dark opening
   engraving: "#e8e8e8",      // white engraved scales
   fibre: "#e2762e",          // a fibre patch cable's orange jacket
+  singleMode: "#e8c020",     // a single-mode fibre's yellow jacket (the photon source's)
+  bulbOff: "#ece6d4",        // the photon detector's small lamp, unlit glass
+  bulbOn: "#ffcf4a",         // lit, warm yellow
   supply: "#2a2c30",         // a source's box, dark painted steel
   button: "#c6c9cd",         // its push button's light grey cap
   powerOff: "#26302a",       // the button's ring, unlit

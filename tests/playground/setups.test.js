@@ -136,3 +136,43 @@ test("the pinhole filter: most of the light through, 4 times wider and parallel 
   assert.ok(seen.w > 2e-3 && seen.w < 3e-3, "about 2.4 mm");
   assert.ok(Math.abs(seen.curvature) < 0.2, "nearly parallel");
 });
+
+test("BB84: plates set alike, the same detector nearly always clicks; set unlike, either, half and half", () => {
+  const setup = S.byId("bb84");
+  const chances = (first, second) => {
+    const result = traced(setup, { plate1: { theta: first * DEG }, plate2: { theta: second * DEG } });
+    return ["detector1", "detector2"].map((id) => {
+      const seen = O.detect.counter({ hits: on(result, id) });
+      return seen.chances.length ? seen.chances[0].chance : 0;
+    });
+  };
+  // The first plate at θ turns the horizontal photon to 2θ.
+  for (const [first, second, straight] of [[0, 0, true], [45, 0, false], [22.5, 22.5, true], [67.5, 22.5, false]]) {
+    const [one, two] = chances(first, second);
+    assertClose(one + two, 1, 0.005, first + "° and " + second + "°: every photon clicks one");
+    assert.ok((straight ? one : two) > 0.94, first + "° and " + second + "°: " + one.toFixed(3) + " / " + two.toFixed(3));
+  }
+  for (const [first, second] of [[22.5, 0], [67.5, 0], [0, 22.5], [45, 22.5]]) {
+    const [one, two] = chances(first, second);
+    assert.ok(Math.abs(one - 0.5) < 0.03 && Math.abs(two - 0.5) < 0.03, first + "° and " + second + "°: " + one.toFixed(3) + " / " + two.toFixed(3));
+  }
+});
+
+// The owner's wish (2026-12-30): the light runs on past the parts, to the
+// edge of the whole table top the scene draws (10 × 6 m), not the parts' area.
+test("the light runs to the table top's edge: LIGHT_BOUNDS, used by the page, the scene's table size", () => {
+  const B = S.BOUNDS;
+  const L = S.LIGHT_BOUNDS;
+  assert.ok(L.xMin < B.xMin && L.xMax > B.xMax && L.yMin < B.yMin && L.yMax > B.yMax, "it holds the parts' area");
+  const free = O.trace.run({ parts: [{ id: "laser", kind: "hene", x: 0, y: 0, angle: 0 }], bounds: L });
+  assert.equal(free.segments[0].end.x, L.xMax, "a free beam runs to the edge");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
+  const page = read("js/playground/page.js");
+  assert.equal((page.match(/bounds: E\.setups\.LIGHT_BOUNDS/g) || []).length, 2, "page.js traces on the whole table");
+  assert.ok(!/bounds: E\.setups\.BOUNDS/.test(page), "never on the parts' area alone");
+  const table = read("js/playground/ui/scene.js").match(/export const TABLE = Object\.freeze\(\{\s*length: ([\d.]+),\s*width: ([\d.]+)/);
+  assert.equal(Number(table[1]), L.xMax - L.xMin, "as long as the table top");
+  assert.equal(Number(table[2]), L.yMax - L.yMin, "as wide as the table top");
+});

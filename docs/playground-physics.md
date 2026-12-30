@@ -148,14 +148,18 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | Gaussian, 0.1 nm FWHM (assumed): \|γ\| = ½ at 1.25 mm path difference |
 | Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | Gaussian, 1 nm FWHM (assumed): \|γ\| = ½ at 72 µm |
 | White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; no interference |
+| Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second (slowed down so each can be seen): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | Gaussian, 0.1 nm FWHM |
 
 Divergence, polarization and linewidth of the two diode modules are not on the maker's current page; those numbers are assumptions.
+
+The single-photon source is traced like a laser: its beam's power is its photons' energy a second, so it is far too faint for the screen, the camera or the meter. What its light does at each place is the chance that a photon gets there.
 
 ## 7. Tracing
 
 - From each source and each spectral sample (lasers: one, at the centre λ; the lamp: 31, 400–700 nm in 10 nm steps, weighted by Planck at 2796 K), the tracer finds the nearest surface hit. That surface returns the child beams (transmitted, reflected, orders, ghosts), each with its ray, q's, Jones matrix, phase path, group delay and power.
 - Limits: at most 64 interactions on a path, stop below 10⁻⁶ of the source's power, at most 2000 segments in all.
 - A beam that leaves the table or goes back into a laser is flagged (the page shows a safety note; feedback into the laser is not modelled).
+- Every part's metal stops light (stage P10, after the owner found a beam passing through a mirror turned edge on): seen from above at the beam's height, each mount, cage and housing is a rectangle of metal walls with round holes only where the light goes in and out, as its 3D model is (`parts.js`, `body()`). It reaches 0.5 mm past each optic's face, so a beam running exactly along a face meets a wall. A mirror's back is a solid plate (the page says so: "mirror-back"); a detector's housing behind its face stops light from behind it.
 
 ## 8. Interference and coherence
 
@@ -191,6 +195,7 @@ Divergence, polarization and linewidth of the two diode modules are not on the m
 - **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral over the whole face (closed form: exact for the fringes, it ignores the disc's edge for them); behind an aperture the meter counts the fitted Gaussian.
 - Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
+- **Photon detector** (stage P10; an ideal single-photon counter): a Ø8 mm window. For a single-photon source, the chance that it clicks for one photon is the share of the source's light in the window, worked out like the meter's (interference included). A photon is not split: of all the detectors, at most one clicks for each photon, drawn at random by those chances (the page does that; the engine uses no random numbers); the rest are lost. Its lamp flashes at a click and stays lit while more than 1 pW of an ordinary source's light is in the window.
 
 ## 11. The parts (reference values)
 
