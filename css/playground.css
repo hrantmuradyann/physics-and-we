@@ -54,6 +54,9 @@
   .playground-stage {
     grid-template-columns: 15rem 1fr;
     grid-template-areas: "parts view";
+    /* At least a screen high, so the board's height (made shorter by
+       page.js as the footer comes up) never changes where the stage ends. */
+    min-height: calc(100vh - var(--playground-top, 0px) - 1.2rem);
   }
 }
 
@@ -93,6 +96,53 @@
 
 .playground-parts__group + .playground-parts__group {
   margin-top: 0.9rem;
+}
+
+/* The search box over the parts, a magnifier in its left end. */
+.playground-search {
+  position: relative;
+  margin: 0 0 0.9rem;
+}
+
+.playground-search__icon {
+  position: absolute;
+  top: 50%;
+  left: 0.55rem;
+  width: 1rem;
+  height: 1rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.playground-search__input {
+  width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.5rem 0.45rem 2rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.playground-search__input:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+  border-color: var(--red);
+}
+
+.playground-parts__none {
+  margin: 0 0 0.8rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.playground-parts__none[hidden],
+.playground-parts__group[hidden],
+.playground-parts__item[hidden] {
+  display: none;
 }
 
 .playground-parts__group-title {
@@ -370,8 +420,9 @@
 
 .playground-view__canvas {
   position: relative;
-  height: calc(100vh - var(--playground-top, 0px) - 1.2rem);
-  min-height: 420px;
+  /* --playground-height: shorter while the footer is in sight (page.js) */
+  height: var(--playground-height, calc(100vh - var(--playground-top, 0px) - 1.2rem));
+  min-height: min(420px, var(--playground-height, 420px));
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -524,6 +575,42 @@
 .playground-control__value {
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+/* An angle's value between its ‹ › buttons, which jump to the marks. */
+.playground-control__steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.playground-control__steps .playground-control__value {
+  min-width: 3.2em;
+  text-align: center;
+}
+
+.playground-control__step {
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--red);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.playground-control__step:hover {
+  border-color: var(--red);
+}
+
+.playground-control__step:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
 }
 
 .playground-control__slider,

@@ -84,7 +84,7 @@ function michelson(kind, travel, extraArm) {
     { id: "cube", kind: "bsCube", x: 0.2, y: 0, angle: 0 },
     { id: "arm1", kind: "stageMirror", x: 0.35 + (extraArm || 0), y: 0, angle: 180 * DEG, settings: { travel: travel } },
     { id: "arm2", kind: "mirror", x: 0.2, y: 0.15, angle: -90 * DEG },
-    { id: "meter", kind: "meter", x: 0.2, y: -0.2, angle: 90 * DEG }
+    { id: "meter", kind: "meter", x: 0.2, y: -0.2, angle: -90 * DEG }   // its face towards the cube
   ]);
 }
 
@@ -178,6 +178,31 @@ test("the meter: all of a small beam, part of the wide lamp; its range", () => {
   const faint = D.meter({ hits: on(dim, "meter") });
   assertClose(faint.power, 5e-3 * 10 ** -5.5, 0.01, "OD 5.5: 16 nW (light under 10⁻⁶ of its source is not followed)");
   assert.equal(faint.underRange, true, "under 50 nW");
+});
+
+test("the photon detector: a click for every photon of a single-photon source in its window; a laser keeps its lamp lit", () => {
+  const photons = run([laser("photonSource"), { id: "counter", kind: "photonDetector", x: 0.3, y: 0, angle: 0 }]);
+  const seen = D.counter({ hits: on(photons, "counter") });
+  assert.equal(seen.chances.length, 1);
+  assert.equal(seen.chances[0].source, "laser");
+  assertClose(seen.chances[0].chance, 1, 1e-6, "the whole 1 mm beam lands in the Ø8 mm window");
+  assert.equal(seen.lit, false, "single photons do not keep the lamp lit");
+  const source = O.sources.SOURCES.photonSource;
+  assertClose(source.power, source.rate * 6.62607015e-34 * C / source.lam, 1e-12, "two photons' energy a second");
+  assert.equal(D.meter({ hits: on(run([laser("photonSource"), { id: "meter", kind: "meter", x: 0.3, y: 0, angle: 0 }]), "meter") }).underRange, true,
+    "far too little light for the meter");
+
+  const half = run([laser("photonSource"),
+    { id: "cube", kind: "bsCube", x: 0.2, y: 0, angle: 0 },
+    { id: "counter", kind: "photonDetector", x: 0.4, y: 0, angle: 0 }]);
+  assertClose(D.counter({ hits: on(half, "counter") }).chances[0].chance, 0.47, 0.01, "a 50:50 cube: half the photons, its 47 %");
+
+  const bright = D.counter({ hits: on(run([laser(), { id: "counter", kind: "photonDetector", x: 0.3, y: 0, angle: 0 }]), "counter") });
+  assert.equal(bright.chances.length, 0);
+  assertClose(bright.light, 5e-3, 1e-6);
+  assert.equal(bright.lit, true, "ordinary light keeps the lamp lit");
+  assert.equal(D.counter({ hits: [] }).lit, false);
+  assert.throws(() => D.counter({ hits: [{}] }), /not a hit/);
 });
 
 test("the camera: 1.8×10⁷ e⁻ on the bare HeNe's centre pixel in 40 µs; it needs OD 3.3", () => {

@@ -12,6 +12,7 @@
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
        → { xs, zs, layers: [{ source, sample, lam, irradiance }] }
      OpticsEngine.detect.meter({ hits: hits }) → { power, underRange, overRange }
+     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], light, lit }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
 
@@ -60,6 +61,9 @@
   var nm = 1e-9;
 
   var METER = Object.freeze({ radius: 4.75e-3, min: 50e-9, max: 50e-3 });
+  // The photon detector (stage P10): its Ø8 mm window, and the light of an
+  // ordinary source that keeps its lamp lit.
+  var COUNTER = Object.freeze({ radius: 4e-3, lightFloor: 1e-12 });
   var CAMERA = Object.freeze({
     pixel: 3.45e-6, columns: 1440, rows: 1080,
     fullWell: 11000, levels: 1024,
@@ -522,26 +526,59 @@
     return C.scale(C.expi(z.im), Math.exp(z.re));
   }
 
+  // The light of one group (one source's wavelength sample) inside a disc
+  // of the given radius in the face's middle: each beam's share in it, and
+  // the cross terms as overlaps over the whole face (the fringes inside).
+  function powerInDisc(group, radius) {
+    var shapes = group.hits.map(axisOf);
+    var power = 0;
+    group.hits.forEach(function (hit, a) {
+      power += hit.power * G.shareInHole(radius, shapes[a].centre, shapes[a].wFace, shapes[a].wv);
+    });
+    for (var a = 0; a < group.hits.length; a++) {
+      for (var b = a + 1; b < group.hits.length; b++) {
+        var factor = crossFactor(group.hits[a], group.hits[b], group.kind);
+        if (!factor) continue;
+        power += 2 * C.mul(overlap(shapes[a], shapes[b]), factor).re;
+      }
+    }
+    return power;
+  }
+
   function meter(params) {
     var where = "OpticsEngine.detect.meter";
     check.params(where, params, ["hits"]);
     var hits = readHits(where, params.hits);
     var power = 0;
     groupsOf(hits).forEach(function (group) {
-      var shapes = group.hits.map(axisOf);
-      group.hits.forEach(function (hit, a) {
-        power += hit.power * G.shareInHole(METER.radius, shapes[a].centre, shapes[a].wFace, shapes[a].wv);
-      });
-      for (var a = 0; a < group.hits.length; a++) {
-        for (var b = a + 1; b < group.hits.length; b++) {
-          var factor = crossFactor(group.hits[a], group.hits[b], group.kind);
-          if (!factor) continue;
-          power += 2 * C.mul(overlap(shapes[a], shapes[b]), factor).re;
-        }
-      }
+      power += powerInDisc(group, METER.radius);
     });
     power = Math.max(0, power);
     return { power: power, underRange: power < METER.min, overRange: power > METER.max };
+  }
+
+  // ----- The photon detector (stage P10) -----
+  //
+  // For each single-photon source whose light reaches the window, the
+  // chance that the detector clicks for one photon it sends: the share of
+  // the source's light inside the window (an ideal detector: every photon
+  // that lands there clicks). Photons are not split: of the detectors, at
+  // most one clicks for each photon, and the page draws which.
+  // light: the other sources' light in the window (W); lit: enough of it
+  // to keep the detector's lamp on.
+  function counter(params) {
+    var where = "OpticsEngine.detect.counter";
+    check.params(where, params, ["hits"]);
+    var hits = readHits(where, params.hits);
+    var chances = [];
+    var light = 0;
+    groupsOf(hits).forEach(function (group) {
+      var power = Math.max(0, powerInDisc(group, COUNTER.radius));
+      var source = O.sources.SOURCES[group.kind];
+      if (source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
+      else light += power;
+    });
+    return { chances: chances, light: light, lit: light > COUNTER.lightFloor };
   }
 
   // ----- The camera -----
@@ -583,6 +620,8 @@
 
   O.detect = Object.freeze({
     METER: METER,
+    COUNTER: COUNTER,
+    counter: counter,
     CAMERA: CAMERA,
     coherence: coherence,
     quantumEfficiency: quantumEfficiency,

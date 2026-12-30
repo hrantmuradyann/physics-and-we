@@ -51,7 +51,8 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 22, "the plan's 19 rows, its detectors row being four parts");
+  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 24,
+    "the plan's 19 rows, its detectors row being four parts, and stage P10's photon source and detector");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
   for (const group of ["controls", "readouts"]) {
@@ -68,7 +69,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.ok(messages.length >= 3);
   for (const key of messages) for (const lang of ["hy", "en"]) assert.ok(data.notes[key] && data.notes[key][lang].trim(), "notes." + key + "." + lang);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\""]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -120,7 +121,7 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(page, /import\(SCENE_URL\)/);
   // The one import() sits in loadModule, called from startScene, called on view:shown
   // (and on a rebuild while the page is on screen), never on a hidden build.
-  assert.match(page, /if \(shown\) \{\s*pinBelowHeader\(current\.container\);\s*startScene\(current\)/);
+  assert.match(page, /if \(shown\) \{\s*pinBelowHeader\(current\.container\);\s*fitBoard\(current\.container\);\s*startScene\(current\)/);
   const scene = read("js/playground/ui/scene.js");
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);

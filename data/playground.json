@@ -57,6 +57,14 @@
       "hy": "Սեղմի՛ր մասի վրա՝ այն սեղանին դնելու համար, կամ քաշի՛ր այն սեղանի վրա։",
       "en": "Click a part to put it on the table, or drag it there."
     },
+    "search": {
+      "hy": "Որոնել մասերը",
+      "en": "Search the parts"
+    },
+    "searchNone": {
+      "hy": "Այդպիսի մաս չկա։",
+      "en": "No part matches."
+    },
     "groups": [
       {
         "title": {
@@ -106,6 +114,17 @@
             "text": {
               "hy": "Հալոգենային լամպ՝ առջևում ոսպնյակով․ բոլոր գույները միասին, առանց լազերային կարգի։",
               "en": "A halogen lamp with a lens in front: every colour at once, and no laser order in it."
+            }
+          },
+          {
+            "id": "photonSource",
+            "name": {
+              "hy": "Միաֆոտոն աղբյուր",
+              "en": "Single-photon source"
+            },
+            "text": {
+              "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված մինչև վայրկյանում երկու, որ կարողանաս հետևել ամեն մեկին։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
+              "en": "Sends light one photon at a time, slowed down to two a second so you can follow each one. Every photon leaves polarized horizontally."
             }
           }
         ]
@@ -336,6 +355,17 @@
             }
           },
           {
+            "id": "photonDetector",
+            "name": {
+              "hy": "Ֆոտոնների դետեկտոր լամպով",
+              "en": "Photon detector with a lamp"
+            },
+            "text": {
+              "hy": "Ամեն անգամ, երբ ֆոտոնն ընկնում է նրա պատուհանին, լամպը բռնկվում է։ Սովորական լույսի տակ լամպը մնում է վառ։",
+              "en": "Its lamp flashes each time a photon lands on its window. Under ordinary light the lamp stays lit."
+            }
+          },
+          {
             "id": "block",
             "name": {
               "hy": "Ճառագայթի արգելակ",
@@ -456,6 +486,17 @@
         }
       },
       {
+        "id": "bb84",
+        "name": {
+          "hy": "Քվանտային բանալի (BB84)",
+          "en": "Quantum key (BB84)"
+        },
+        "try": {
+          "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
+          "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
+        }
+      },
+      {
         "id": "showroom",
         "name": {
           "hy": "Բոլոր մասերը",
@@ -534,6 +575,14 @@
     "turned": {
       "hy": "Ուղղությունը սեղանին",
       "en": "Turned on the table"
+    },
+    "markBefore": {
+      "hy": "Նախորդ նշանը",
+      "en": "To the mark before"
+    },
+    "markAfter": {
+      "hy": "Հաջորդ նշանը",
+      "en": "To the mark after"
     }
   },
   "readouts": {
@@ -617,6 +666,30 @@
     "cameraPicture": {
       "hy": "Ինչ է տեսնում տեսախցիկը",
       "en": "What the camera sees"
+    },
+    "photonRate": {
+      "hy": "Ֆոտոններ վայրկյանում",
+      "en": "Photons a second"
+    },
+    "sent": {
+      "hy": "Ուղարկված ֆոտոններ",
+      "en": "Photons sent"
+    },
+    "clicks": {
+      "hy": "Գրանցված ֆոտոններ",
+      "en": "Clicks"
+    },
+    "clickChance": {
+      "hy": "Մեկ ֆոտոնը գրանցելու հավանականությունը",
+      "en": "Chance of a click, per photon"
+    },
+    "photonsArriving": {
+      "hy": "Եկող ֆոտոններ",
+      "en": "Photons arriving"
+    },
+    "ofSent": {
+      "hy": "ուղարկվածների {share}-ը",
+      "en": "{share} of those sent"
     }
   },
   "notes": {
@@ -624,6 +697,10 @@
     "intoLaser": {
       "hy": "Լույսի մի մասը վերադառնում է լազերի մեջ։",
       "en": "Some light goes back into the laser."
+    },
+    "mirrorBack": {
+      "hy": "Լույսն ընկնում է հայելու հետևի կողմին՝ նրա ամրակին, և կանգ է առնում։ Շրջի՛ր հայելին՝ քաշելով նրա օղակի բռնակը։",
+      "en": "Light falls on the back of a mirror, its mount, and stops there. Turn the mirror round with the knob on its ring."
     },
     "leaves": {
       "hy": "Լույսը դուրս է գալիս սեղանից. իսկական լաբորատորիայում այն կանգնեցրո՛ւ ճառագայթի արգելակով։",

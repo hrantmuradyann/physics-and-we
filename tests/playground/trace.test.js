@@ -276,9 +276,54 @@ test("an ND filter of OD 2 passes 1 %, its front face sends a ghost back", () =>
   assertClose(ghost.power / HENE_MW, 0.042, 0.05, "about 4 %");
 });
 
+// Every part's metal (parts.js body()) stops light from any side: edge on,
+// from behind, or past its optic. Only the holes let it through.
+test("no light through a part's metal: mounts edge on, a detector from behind, the cage's walls", () => {
+  const ending = (part, laserAt) => {
+    const result = run([hene(laserAt), Object.assign({ id: "part", x: 0.2, y: 0 }, part)]);
+    const first = result.segments[0];
+    return { kind: first.finish.kind, on: first.finish.partId, endX: first.end.x, hits: hitOn(result, "part").length };
+  };
+  for (const kind of ["mirror", "stageMirror", "bsPlate", "polarizer", "halfWave", "quarterWave", "lens", "iris", "slit", "nd", "grating", "screen"]) {
+    const edgeOn = ending({ kind: kind, angle: 90 * DEG });
+    assert.equal(edgeOn.on, "part", kind + " edge on: the light ends on it");
+    assert.ok(edgeOn.kind === "stopped" || edgeOn.kind === "mirror-back", kind + " edge on: on its metal, got " + edgeOn.kind);
+    assert.ok(edgeOn.endX < 0.2, kind + " edge on: before its middle");
+  }
+  for (const kind of ["meter", "camera", "photonDetector", "block"]) {
+    const behind = ending({ kind: kind, angle: 180 * DEG });
+    assert.equal(behind.kind, "stopped", kind + " from behind: its housing");
+    assert.equal(behind.hits, 0, kind + " from behind records nothing");
+    assert.equal(ending({ kind: kind, angle: 0 }).hits, 1, kind + " facing the light records it");
+  }
+  // The owner's case (2026-12-30): a laser from the other side, a mirror
+  // turned 90° on its line of holes.
+  const across = run([
+    { id: "green", kind: "green", x: 0.3125, y: 0.0125, angle: 180 * DEG },
+    { id: "mirror", kind: "mirror", x: 0.0125, y: 0.0125, angle: 90 * DEG }
+  ]);
+  assert.equal(across.segments[0].finish.partId, "mirror", "a mirror turned 90° in the beam stops it");
+  for (const kind of ["mirror", "polarizer", "lens", "meter", "photonDetector", "screen"]) {
+    for (const angle of [90, -90]) {
+      const other = run([
+        { id: "laser", kind: "violet", x: 0.3125, y: 0.0125, angle: 180 * DEG },
+        { id: "part", kind: kind, x: 0.0125, y: 0.0125, angle: angle * DEG }
+      ]);
+      assert.equal(other.segments[0].finish.partId, "part", kind + " at " + angle + "° from the other side");
+    }
+  }
+  const mirrorBack = ending({ kind: "mirror", angle: 0 });
+  assert.equal(mirrorBack.kind, "mirror-back", "a mirror from behind: its solid back plate");
+  assert.ok(mirrorBack.endX < 0.2 - 0.018, "on the back plate, not on the glass");
+  const cageWall = ending({ kind: "bsCube", angle: 0 }, { y: 0.018 });
+  assert.equal(cageWall.kind, "stopped", "past the cube's window: the cage");
+  const window = ending({ kind: "bsCube", angle: 0 });
+  assert.equal(window.kind, "optic", "through the window: the cube");
+});
+
 test("flags and stops: a mirror's back, a missed lens, the table's edge, a laser turned off", () => {
   const back = run([hene(), { id: "m", kind: "mirror", x: 0.1, y: 0, angle: 0 }]);
-  assert.equal(back.segments[0].finish.kind, "stopped", "a mirror's back is its mount");
+  assert.equal(back.segments[0].finish.kind, "mirror-back", "a mirror's back is its mount");
   const missed = run([hene({ y: 0.015 }), { id: "lens", kind: "lens", x: 0.1, y: 0, angle: 0 }]);
   assert.equal(missed.segments[0].finish.kind, "stopped", "outside the lens: its mount");
   const free = run([hene()]);

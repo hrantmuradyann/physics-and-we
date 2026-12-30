@@ -24,7 +24,9 @@
        came from, −1 for a source), depth, aperture (the last hard aperture
        it passed, or null), finish { kind, partId } }
    finish.kind: "optic" (the light goes on as new segments), "stopped" (on
-   metal: a mount, a housing), "into-laser" (back into a laser's output),
+   metal: a mount, a housing), "mirror-back" (on a mirror's back, its
+   mount: the page says to turn the mirror round), "into-laser" (back into
+   a laser's output),
    "detected" (a screen, meter or camera), "absorbed" (the beam block),
    "leaves" (off the table's bounds).
 
@@ -352,7 +354,7 @@
           if (flags.intoLaser.indexOf(id) === -1) flags.intoLaser.push(id);
           return finish("into-laser");
         }
-        return finish("stopped");
+        return finish(face.mirrorBack ? "mirror-back" : "stopped");
 
       case "detector":
       case "absorb": {
@@ -371,7 +373,7 @@
       }
 
       case "mirror":
-        if (dot(dir, face.normal) >= 0) return finish("stopped");     // its back: the mount
+        if (dot(dir, face.normal) >= 0) return finish("mirror-back");     // its back: the mount
         return [onward(arrived, { dir: S.reflect(dir, face.normal), through: P.mirror(face.refl) })];
 
       case "polarizer": {

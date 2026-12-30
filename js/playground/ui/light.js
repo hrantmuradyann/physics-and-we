@@ -40,10 +40,10 @@ const SIDES = 8;               // a tube's sides
 const SAMPLES = 24;            // places along a segment where its width is worked out
 const SPOT_SIDES = 20;
 const SPOT_PIXELS = 1.6;       // a spot is at least this much wider than its beam's core
-const FADE = 0.12;             // m
+const FADE = 1.5;              // m: the light runs on to the table's far edge (setups.LIGHT_BOUNDS)
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
 const FAINT = 1e-5;            // W/m: and below this a beam does not show
-const SPOT_KINDS = ["stopped", "absorbed", "into-laser", "detected"];
+const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
 // ----- Colours -----
@@ -267,6 +267,11 @@ export function createLight() {
   const viewHeight = { value: 600 };            // shared by both materials
   const halo = material(HALO, viewHeight);
   const core = material(CORE, viewHeight);
+  // The beams are drawn before the parts' glass, so a plate, a lens or a
+  // cube lies over the light and a mount's metal hides it: the light is
+  // seen going through them (drawn after the glass, it looked as if it
+  // passed over every part). They keep no depth of their own: written,
+  // the tube's overlapping pieces showed as bright dots along the beam.
   let meshes = [];
 
   function clear() {
@@ -285,7 +290,7 @@ export function createLight() {
     [halo, core].forEach(function (look, i) {
       const mesh = new THREE.Mesh(geometry, look);
       mesh.frustumCulled = false;        // the shader moves the vertices
-      mesh.renderOrder = 10 + i;         // after the parts' glass
+      mesh.renderOrder = -2 + i;         // before the parts' glass
       group.add(mesh);
       meshes.push(mesh);
     });
@@ -302,6 +307,31 @@ export function createLight() {
   }
 
   return { group: group, show: show, setViewHeight: setViewHeight, dispose: dispose };
+}
+
+// ----- A single photon (stage P10) -----
+
+// Its glowing dot: a small picture, nearly white in its middle, fading out
+// in the light's own colour (scene.js draws it as a sprite).
+export function photonTexture(lam) {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  const rgb = colourOf(lam).map(function (c) { return Math.round(255 * toDisplay(c)); });
+  const paler = rgb.map(function (c) { return Math.round(c + (255 - c) * 0.7); });
+  const rgba = function (values, alpha) { return "rgba(" + values.join(",") + "," + alpha + ")"; };
+  const glow = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  glow.addColorStop(0, rgba(paler, 1));
+  glow.addColorStop(0.25, rgba(rgb, 1));
+  glow.addColorStop(0.55, rgba(rgb, 0.45));
+  glow.addColorStop(1, rgba(rgb, 0));
+  context.fillStyle = glow;
+  context.fillRect(0, 0, size, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 // ----- The detectors' pictures -----
@@ -384,6 +414,38 @@ export function paintMeter(canvas, text) {
   context.fillStyle = FINISHES.displayText;
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.font = "600 " + Math.round(canvas.height * 0.3) + "px 'Noto Sans', sans-serif";
-  context.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width * 0.92);
+  const big = Math.round(canvas.height * 0.3);
+  const small = Math.round(big * 0.62);
+  const font = function (px) { return "600 " + px + "px 'Noto Sans', sans-serif"; };
+  // "2.97 × 10⁻³ W" → "2.97 × 10", "−3" raised and smaller, " W": the
+  // site's font has no superscript minus (it was left out: "10³").
+  const parts = /^(.*?)([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)(.*)$/.exec(text);
+  if (!parts) {
+    context.font = font(big);
+    context.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width * 0.92);
+    return;
+  }
+  const exponent = Array.from(parts[2]).map(function (c) { return "−0123456789"["⁻⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)]; }).join("");
+  context.font = font(big);
+  const before = context.measureText(parts[1]).width;
+  const after = context.measureText(parts[3]).width;
+  context.font = font(small);
+  const raised = context.measureText(exponent).width;
+  const total = before + raised + after;
+  const squeeze = Math.min(1, canvas.width * 0.92 / total);
+  const middle = canvas.height / 2;
+  context.save();
+  context.translate(canvas.width / 2, middle);
+  context.scale(squeeze, squeeze);
+  context.textAlign = "left";
+  let x = -total / 2;
+  context.font = font(big);
+  context.fillText(parts[1], x, 0);
+  x += before;
+  context.font = font(small);
+  context.fillText(exponent, x, -big * 0.32);
+  x += raised;
+  context.font = font(big);
+  context.fillText(parts[3], x, 0);
+  context.restore();
 }

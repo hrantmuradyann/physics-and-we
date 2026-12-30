@@ -7,7 +7,10 @@
 
      OpticsEngine.setups.LIST       [{ id, chosen, parts: [{ id, kind, x, y, angle, settings }] }]
      OpticsEngine.setups.byId("michelson")
-     OpticsEngine.setups.BOUNDS     the part of the table the light is followed on
+     OpticsEngine.setups.BOUNDS     the part of the table the parts stand on
+     OpticsEngine.setups.LIGHT_BOUNDS  the whole table top (10 × 6 m, as
+                                    scene.js draws it): the light runs on
+                                    to its edge, far past the parts
 
    Positions in m on the table (x along it, to the right in the top view;
    y across it, away from the viewer), angles in rad (trace.js). Most posts
@@ -26,6 +29,7 @@
   var PITCH = 0.025;
   var DEG = Math.PI / 180;
   var BOUNDS = { xMin: -0.75, xMax: 0.75, yMin: -0.55, yMax: 0.55 };
+  var LIGHT_BOUNDS = { xMin: -5, xMax: 5, yMin: -3, yMax: 3 };
 
   function hole(i) {
     return (i + 0.5) * PITCH;
@@ -135,6 +139,26 @@
         part("card", "screen", hole(14), AXIS)
       ]
     },
+    {
+      // BB84 in its simplest form, a sender and a receiver (stage P10). The
+      // photons leave the source horizontal; the first λ/2 plate turns each
+      // to 2θ: 0° and 45° make it horizontal or vertical, 22.5° and 67.5°
+      // diagonal one way or the other. The second plate, at 0° or 22.5°,
+      // chooses what the cube measures: it passes horizontal light to one
+      // detector and reflects vertical light to the other. Plates set
+      // alike: the same detector clicks (but for the cube's 5 % of
+      // horizontal light it reflects); set unlike: either, half and half.
+      id: "bb84",
+      chosen: "plate1",
+      parts: [
+        part("source", "photonSource", hole(-20), AXIS),
+        part("plate1", "halfWave", hole(-15), AXIS),
+        part("plate2", "halfWave", hole(5), AXIS),
+        part("cube", "pbs", hole(11), AXIS),
+        part("detector1", "photonDetector", hole(18), AXIS),
+        part("detector2", "photonDetector", hole(11), hole(7), 90 * DEG)
+      ]
+    },
     showroom()
   ];
 
@@ -142,10 +166,10 @@
   // turned towards the angled view, the sources off.
   function showroom() {
     var rows = [
-      ["hene", "green", "violet", "lamp"],
+      ["hene", "green", "violet", "lamp", "photonSource"],
       ["mirror", "stageMirror", "bsPlate", "bsCube", "pbs"],
       ["polarizer", "halfWave", "quarterWave", "lens", "iris", "slit", "nd"],
-      ["prism", "grating", "screen", "meter", "camera", "block"]
+      ["prism", "grating", "screen", "meter", "camera", "photonDetector", "block"]
     ];
     var depth = 0.2;
     var turn = -0.9;
@@ -175,6 +199,7 @@
 
   freezeAll(LIST);
   freezeAll(BOUNDS);
+  freezeAll(LIGHT_BOUNDS);
 
   function byId(id) {
     for (var i = 0; i < LIST.length; i++) {
@@ -186,6 +211,7 @@
   O.setups = Object.freeze({
     PITCH: PITCH,
     BOUNDS: BOUNDS,
+    LIGHT_BOUNDS: LIGHT_BOUNDS,
     LIST: LIST,
     hole: hole,
     byId: byId

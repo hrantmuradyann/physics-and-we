@@ -37,6 +37,13 @@
      at most once a frame (schedule): the beams, each screen's picture
      (detect.image, painted as an eye sees it), each meter's display and
      the camera's picture.
+   - Single photons (stage P10): while a single-photon source is on, it
+     sends PHOTONS a second (the engine's rate; photonTick). For each, the
+     page draws which photon detector clicks, by the chances the engine
+     gives (detect.counter), or none (the photon is lost), and the scene
+     flies a dot along the light's path to there; the detector's lamp
+     flashes when it arrives (at once for reduced motion). The clicks and
+     the photons sent are counted from 0 again whenever the chances change.
    - The eye button (data-playground-eye) switches between the top view
      and the angled one; the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
@@ -66,19 +73,26 @@
   var FOCAL_CHOICES = FOCALS.slice().reverse().map(function (f) { return -f * MM; })
     .concat(FOCALS.map(function (f) { return f * MM; }));
   var SWITCH_ON = [{ key: "on", type: "switch", word: "on" }];
-  var TURN = { key: "theta", type: "angle", word: "angle" };
+  // An angle's slider moves in `step` degrees and has marks every `marks`
+  // degrees: dragged near one it snaps to it (SNAP), and the ‹ › buttons
+  // beside its value jump to the one before or after (the owner's wish:
+  // 45°, 90°, 135° easy to set, and 22.5° for the wave plates).
+  var TURN = { key: "theta", type: "angle", word: "angle", step: 0.5, marks: 45 };
+  var TURN_PLATE = { key: "theta", type: "angle", word: "angle", step: 0.5, marks: 22.5 };
+  var SNAP = 2;                   // degrees
   // Every part's last row: which way it points on the table (part.angle,
   // stage P8), not one of its settings.
-  var TURNED = { key: "angle", type: "angle", word: "turned", table: true };
+  var TURNED = { key: "angle", type: "angle", word: "turned", table: true, marks: 45 };
   var DESIGN = { key: "design", type: "choice", word: "design", values: [405e-9, 532e-9, 632.8e-9], unit: "nm" };
   var CONTROLS = {
     hene: SWITCH_ON,
     green: SWITCH_ON,
     violet: SWITCH_ON,
     lamp: SWITCH_ON,
+    photonSource: SWITCH_ON,
     polarizer: [TURN],
-    halfWave: [TURN, DESIGN],
-    quarterWave: [TURN, DESIGN],
+    halfWave: [TURN_PLATE, DESIGN],
+    quarterWave: [TURN_PLATE, DESIGN],
     lens: [
       { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "m" },
       { key: "flip", type: "switch", word: "flip" }
@@ -114,11 +128,12 @@
   var BOX_PLACES = {
     halfWavePbs: { meterTurned: { x: -0.02, y: 0.22, angle: 0.8 } },
     showroom: {
-      hene: { x: -0.56, y: 0.34, angle: -Math.PI / 2 },
-      green: { x: -0.13, y: 0.4, angle: 0 },
-      violet: { x: 0.12, y: 0.4, angle: 0 },
-      lamp: { x: 0.55, y: 0.4, angle: Math.PI },
-      meter: { x: 0.1, y: -0.5, angle: 0.5 }
+      hene: { x: -0.66, y: 0.3, angle: -Math.PI / 2 },
+      green: { x: -0.25, y: 0.4, angle: 0 },
+      violet: { x: 0.0, y: 0.4, angle: 0 },
+      lamp: { x: 0.43, y: 0.4, angle: Math.PI },
+      photonSource: { x: 0.63, y: 0.45, angle: 0 },
+      meter: { x: 0.12, y: -0.5, angle: 0.5 }
     }
   };
 
@@ -151,6 +166,13 @@
   var messageTimer = 0;
   var carry = null;               // a tile being dragged towards the board
   var carriedAt = -Infinity;      // when the last drag of a tile ended (its click is not an add)
+  var photonTimer = 0;            // the single-photon sources' clock (stage P10)
+  var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
+  var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
+  var chanceKey = "";             // the chances they were counted with
+  var sliding = null;             // the slider a pointer is dragging (it snaps to its marks)
+  var searchText = "";            // typed in the parts' search box (kept across rebuilds)
+  var fitWaiting = false;         // a fitBoard is asked for the next frame
 
   function engine() {
     return global.OpticsEngine;
@@ -366,7 +388,7 @@
       parts.push({ id: one.id, kind: one.kind, x: one.x, y: one.y, angle: one.angle, settings: settings, page: page, box: box });
     }
     try {
-      E.trace.run({ parts: parts.map(forEngine), bounds: E.setups.BOUNDS });
+      E.trace.run({ parts: parts.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
     } catch (error) {
       return false;
     }
@@ -538,7 +560,7 @@
     var E = engine();
     var started = now();
     try {
-      var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.BOUNDS });
+      var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
       if (quick && fullTime > QUICK_LIMIT) {
         current.scene.showLight({ segments: result.segments });
         return;
@@ -548,9 +570,10 @@
         if (!hitsOn[hit.partId]) hitsOn[hit.partId] = [];
         hitsOn[hit.partId].push(hit);
       });
-      var found = { result: result, images: {}, readings: {}, shots: {} };
+      var found = { result: result, images: {}, readings: {}, shots: {}, counters: {} };
       var screens = [];
       var meters = [];
+      var counters = [];
       table.forEach(function (part) {
         var hits = hitsOn[part.id] || [];
         if (part.kind === "screen") {
@@ -564,10 +587,19 @@
           meters.push({ id: part.id, text: meterText(found.readings[part.id]) });
         } else if (part.kind === "camera") {
           found.shots[part.id] = E.detect.camera({ hits: hits, grid: CAMERA_GRID, exposure: part.page.exposure });
+        } else if (part.kind === "photonDetector") {
+          found.counters[part.id] = E.detect.counter({ hits: hits });
+          counters.push({ id: part.id, lit: found.counters[part.id].lit });
         }
       });
       seen = found;
-      current.scene.showLight({ segments: result.segments, screens: screens, meters: meters });
+      var key = chancesKey(found.counters);
+      if (key !== chanceKey) {
+        chanceKey = key;
+        counts = { sent: {}, clicks: {} };
+        countsAt += 1;
+      }
+      current.scene.showLight({ segments: result.segments, screens: screens, meters: meters, counters: counters });
       fullTime = now() - started;
     } catch (error) {
       if (global.console) global.console.error(error);
@@ -575,6 +607,132 @@
     }
     showReadouts(current);
     showBoardNotes(current);
+  }
+
+  // ----- Single photons (stage P10) -----
+
+  function isPhotonSource(id) {
+    var part = partById(id);
+    return !!part && part.kind === "photonSource";
+  }
+
+  // The detectors' chances, as one string: when it changes, the counts start again.
+  function chancesKey(counters) {
+    return Object.keys(counters).sort().map(function (id) {
+      return id + ":" + counters[id].chances.map(function (one) {
+        return one.source + "=" + one.chance.toFixed(6);
+      }).join(",");
+    }).join(";");
+  }
+
+  // One of the items, each as likely as its weight; null if none weighs anything.
+  function pickWeighted(items, weightOf) {
+    var total = 0;
+    items.forEach(function (item) { total += weightOf(item); });
+    if (!(total > 0)) return null;
+    var left = Math.random() * total;
+    for (var i = 0; i < items.length; i++) {
+      left -= weightOf(items[i]);
+      if (left < 0) return items[i];
+    }
+    return items[items.length - 1];
+  }
+
+  // Which photon detector clicks for one photon of the source (its id), or
+  // null: the photon is lost. At most one clicks: a photon is not split.
+  function pickDetector(sourceId) {
+    var choices = [];
+    var total = 0;
+    Object.keys(seen.counters).forEach(function (id) {
+      seen.counters[id].chances.forEach(function (one) {
+        if (one.source !== sourceId || !(one.chance > 0)) return;
+        choices.push({ id: id, chance: one.chance });
+        total += one.chance;
+      });
+    });
+    var left = Math.random() * Math.max(1, total);
+    for (var i = 0; i < choices.length; i++) {
+      left -= choices[i].chance;
+      if (left < 0) return choices[i].id;
+    }
+    return null;
+  }
+
+  // The way the photon goes: the trace's segments from the source to the
+  // detector that clicks, or, for a lost photon, to one of the places its
+  // light ends (weighted by the light that ends there). { points, lam } or null.
+  function photonPath(sourceId, target) {
+    var segments = seen.result.segments;
+    var end = null;
+    if (target) {
+      var hit = pickWeighted(seen.result.hits.filter(function (one) {
+        return one.partId === target && one.source === sourceId;
+      }), function (one) { return one.power; });
+      if (hit) end = hit.segment;
+    } else {
+      var ends = [];
+      segments.forEach(function (segment, i) {
+        if (segment.source !== sourceId || segment.finish.kind === "optic") return;
+        var on = segment.finish.partId ? partById(segment.finish.partId) : null;
+        if (segment.finish.kind === "detected" && on && on.kind === "photonDetector") return;
+        ends.push(i);
+      });
+      end = pickWeighted(ends, function (i) { return segments[i].power; });
+    }
+    if (end === null) return null;
+    var chain = [];
+    for (var i = end; i !== -1; i = segments[i].parent) chain.unshift(segments[i]);
+    var points = [chain[0].start];
+    chain.forEach(function (segment) { points.push(segment.end); });
+    return { points: points, lam: chain[0].lam };
+  }
+
+  function sendPhoton(current, source) {
+    var generation = countsAt;
+    counts.sent[source.id] = (counts.sent[source.id] || 0) + 1;
+    var target = pickDetector(source.id);
+    var path = photonPath(source.id, target);
+    var arrive = function () {
+      if (generation !== countsAt) return;
+      if (target && partById(target)) {
+        counts.clicks[target] = (counts.clicks[target] || 0) + 1;
+        if (build && build.scene) build.scene.flash(target);
+      }
+      showCounts();
+    };
+    if (path && !reducedMotion()) current.scene.sendPhoton({ points: path.points, lam: path.lam, onArrive: arrive });
+    else arrive();
+    showCounts();
+  }
+
+  // The chosen part's card, if it shows the counts.
+  function showCounts() {
+    var part = chosen && chosen.id ? partById(chosen.id) : null;
+    if (build && part && (part.kind === "photonSource" || part.kind === "photonDetector")) showReadouts(build);
+  }
+
+  // Each tick, every single-photon source that is on sends one photon,
+  // while the playground is on screen.
+  function photonTick() {
+    var current = build;
+    if (!shown || !current || !current.scene || !seen) return;
+    if (global.document && global.document.hidden) return;
+    table.forEach(function (part) {
+      if (part.kind === "photonSource" && part.settings.on !== false) sendPhoton(current, part);
+    });
+  }
+
+  function startPhotons() {
+    if (!photonTimer) photonTimer = global.setInterval(photonTick, 1000 / engine().sources.SOURCES.photonSource.rate);
+  }
+
+  function stopPhotons() {
+    if (photonTimer) global.clearInterval(photonTimer);
+    photonTimer = 0;
+  }
+
+  function percent(share) {
+    return (100 * share).toFixed(1) + " %";
   }
 
   // ----- What reaches the chosen part -----
@@ -666,12 +824,31 @@
 
     var pieces = lightAt(part);
     var total = 0;
+    var photonShare = 0;
     var strongest = null;
+    var photonPower = engine().sources.SOURCES.photonSource.power;
     pieces.forEach(function (segment) {
-      total += segment.power;
+      if (isPhotonSource(segment.source)) photonShare += segment.power / photonPower;
+      else total += segment.power;
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
-    addRow(list, says(isSource(part.kind) ? "emitted" : "arriving"), total > 0 ? si(total, "W") : says("none"));
+    if (part.kind === "photonSource") {
+      addRow(list, says("photonRate"), String(engine().sources.SOURCES.photonSource.rate));
+      addRow(list, says("sent"), String(counts.sent[part.id] || 0));
+    } else if (part.kind === "photonDetector") {
+      var sent = 0;
+      Object.keys(counts.sent).forEach(function (id) { sent += counts.sent[id]; });
+      var chance = 0;
+      (seen.counters[part.id] ? seen.counters[part.id].chances : []).forEach(function (one) { chance += one.chance; });
+      addRow(list, says("clicks"), String(counts.clicks[part.id] || 0));
+      addRow(list, says("sent"), String(sent));
+      addRow(list, says("clickChance"), percent(chance));
+      if (total > 0) addRow(list, says("arriving"), si(total, "W"));
+    } else if (photonShare > 0 && total === 0) {
+      addRow(list, says("photonsArriving"), says("ofSent").replace("{share}", percent(photonShare)));
+    } else {
+      addRow(list, says(isSource(part.kind) ? "emitted" : "arriving"), total > 0 ? si(total, "W") : says("none"));
+    }
     if (strongest) {
       addRow(list, says("width"), si(beamDiameter(strongest, !isSource(part.kind)), "m"));
       var polarization = polarizationText(current, pieces);
@@ -704,17 +881,18 @@
 
   function showBoardNotes(current) {
     if (!seen) return;
+    // Each note and the end of the light it is about.
+    var ends = { leaves: "leaves", intoLaser: "into-laser", mirrorBack: "mirror-back" };
     var source = 0;
-    var leaving = 0;
-    var back = 0;
+    var amounts = { leaves: 0, intoLaser: 0, mirrorBack: 0 };
     seen.result.segments.forEach(function (segment) {
       if (segment.parent === -1) source += segment.power;
-      if (segment.finish.kind === "leaves") leaving += segment.power;
-      if (segment.finish.kind === "into-laser") back += segment.power;
+      Object.keys(ends).forEach(function (which) {
+        if (segment.finish.kind === ends[which]) amounts[which] += segment.power;
+      });
     });
     each(current.container, "[data-playground-board-note]", function (note) {
-      var which = note.getAttribute("data-playground-board-note");
-      var amount = which === "leaves" ? leaving : back;
+      var amount = amounts[note.getAttribute("data-playground-board-note")] || 0;
       note.hidden = !(source > 0 && amount > NOTE_SHARE * source);
     });
   }
@@ -736,7 +914,10 @@
   }
 
   function valueText(current, control, value) {
-    if (control.type === "angle") return Math.round(value / DEG) + "°";
+    if (control.type === "angle") {
+      var step = control.step || 1;
+      return String(Math.round(value / DEG / step) * step) + "°";
+    }
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
     if (control.unit === "od") return value.toFixed(1);
     if (control.key === "shape") return word(current, "controls." + value);
@@ -795,8 +976,9 @@
         input.type = "range";
         input.min = "0";
         if (control.type === "angle") {
-          input.max = "360";
-          input.value = String(Math.round(value / DEG));
+          var step = control.step || 1;
+          input.max = String(Math.round(360 / step));
+          input.value = String(Math.round(value / DEG / step));
         } else {
           input.max = String(control.steps || SLIDER_STEPS);
           input.value = String(toPosition(control, value));
@@ -804,7 +986,24 @@
         var shows = make("output", "playground-control__value", valueText(current, control, value));
         shows.setAttribute("for", id);
         row.appendChild(label);
-        row.appendChild(shows);
+        if (control.marks) {
+          var steps = make("span", "playground-control__steps");
+          steps.appendChild(markButton(current, -1, id));
+          steps.appendChild(shows);
+          steps.appendChild(markButton(current, 1, id));
+          row.appendChild(steps);
+          var ticks = make("datalist", "");
+          ticks.id = id + "-marks";
+          for (var mark = 0; mark <= 360; mark += control.marks) {
+            var tick = make("option", "");
+            tick.value = String(Math.round(mark / (control.step || 1)));
+            ticks.appendChild(tick);
+          }
+          row.appendChild(ticks);
+          input.setAttribute("list", ticks.id);
+        } else {
+          row.appendChild(shows);
+        }
         row.appendChild(input);
         input.setAttribute("aria-valuetext", shows.textContent);
       }
@@ -812,6 +1011,88 @@
       input.setAttribute("data-playground-setting", control.key);
       box.appendChild(row);
     });
+  }
+
+  // ----- Searching the parts -----
+
+  // Shows the tiles whose name, text or group has every word typed (in any
+  // order, any case), hides the groups left empty, and says when nothing
+  // is found.
+  function filterParts(current) {
+    var words = searchText.toLowerCase().split(/\s+/).filter(function (one) { return one; });
+    var found = 0;
+    each(current.container, ".playground-parts__group", function (group) {
+      var title = group.querySelector(".playground-parts__group-title");
+      var inGroup = 0;
+      each(group, "[data-playground-part]", function (tile) {
+        var text = ((title ? title.textContent : "") + " " + tile.textContent + " " + (tile.getAttribute("data-id") || "")).toLowerCase();
+        var match = words.every(function (one) { return text.indexOf(one) !== -1; });
+        var item = closest(tile, ".playground-parts__item") || tile;
+        item.hidden = !match;
+        if (match) inGroup += 1;
+      });
+      group.hidden = inGroup === 0;
+      found += inGroup;
+    });
+    var none = current.container.querySelector("[data-playground-search-none]");
+    if (none) none.hidden = found > 0;
+  }
+
+  function setUpSearch(current) {
+    var input = current.container.querySelector("[data-playground-search]");
+    if (!input) return;
+    input.value = searchText;
+    input.placeholder = word(current, "parts.search");
+    filterParts(current);
+  }
+
+  // A ‹ or › button: to the mark before or after (direction −1 or +1).
+  function markButton(current, direction, id) {
+    var button = make("button", "playground-control__step", direction < 0 ? "‹" : "›");
+    button.type = "button";
+    button.setAttribute("data-playground-mark", String(direction));
+    button.setAttribute("aria-controls", id);
+    button.setAttribute("aria-label", word(current, "controls." + (direction < 0 ? "markBefore" : "markAfter")));
+    return button;
+  }
+
+  // The mark before or after an angle (degrees), going round past 360°.
+  function nextMark(degrees, marks, direction) {
+    var at = degrees / marks;
+    var next = direction > 0 ? (Math.floor(at + 1e-6) + 1) * marks : (Math.ceil(at - 1e-6) - 1) * marks;
+    if (next > 360 + 1e-6) next = marks;
+    if (next < -1e-6) next = 360 - marks;
+    return next;
+  }
+
+  function controlOf(part, key) {
+    var found = null;
+    controlsFor(part).forEach(function (one) {
+      if (one.key === key) found = one;
+    });
+    return found;
+  }
+
+  function stepToMark(current, button) {
+    var input = current.container.querySelector("#" + button.getAttribute("aria-controls"));
+    var part = chosen && chosen.id ? partById(chosen.id) : null;
+    var control = input && part ? controlOf(part, input.getAttribute("data-playground-setting")) : null;
+    if (!control || !control.marks) return;
+    var step = control.step || 1;
+    var degrees = Number(input.value) * step;
+    input.value = String(Math.round(nextMark(degrees, control.marks, Number(button.getAttribute("data-playground-mark"))) / step));
+    changeSetting(current, input, true);
+  }
+
+  // A slider dragged within SNAP of one of its marks goes to the mark
+  // (not one moved by the keyboard, which must be able to step past it).
+  function snapToMark(part, input) {
+    var control = controlOf(part, input.getAttribute("data-playground-setting"));
+    if (!control || !control.marks || sliding !== input) return;
+    var step = control.step || 1;
+    var degrees = Number(input.value) * step;
+    var mark = Math.round(degrees / control.marks) * control.marks;
+    if (Math.abs(degrees - mark) <= SNAP) input.value = String(Math.round(mark / step));
   }
 
   // A dropdown's value against the part's (a number from the engine may
@@ -824,7 +1105,7 @@
   function readInput(control, input) {
     if (control.type === "switch") return input.checked;
     if (control.type === "choice") return control.values[Number(input.value)];
-    if (control.type === "angle") return Number(input.value) * DEG;
+    if (control.type === "angle") return Number(input.value) * (control.step || 1) * DEG;
     return fromPosition(control, Number(input.value));
   }
 
@@ -833,11 +1114,9 @@
     var key = input.getAttribute("data-playground-setting");
     var part = chosen && chosen.id ? partById(chosen.id) : null;
     if (!key || !part) return;
-    var control = null;
-    controlsFor(part).forEach(function (one) {
-      if (one.key === key) control = one;
-    });
+    var control = controlOf(part, key);
     if (!control) return;
+    snapToMark(part, input);
     var value = readInput(control, input);
     if (control.table) {
       part.angle = value;
@@ -1024,6 +1303,7 @@
       showChosen(current);
       showTableButtons(current);
       schedule();
+      if (shown) startPhotons();
     }).catch(function (error) {
       current.starting = false;
       if (build === current) status(current.container, "failed");
@@ -1041,10 +1321,43 @@
     container.style.setProperty("--playground-top", (sticky ? height : 0) + "px");
   }
 
+  // On a wide screen the board is pinned below the header, a screen high.
+  // When the page's end (the footer) comes up, the board gets shorter
+  // instead of sliding up under the header, so all of it stays in sight.
+  // (The stage is at least a screen high, css/playground.css, so its end
+  // does not move with the board's height.) On a phone it scrolls away.
+  function fitBoard(container) {
+    var stage = container.querySelector(".playground-stage");
+    if (!stage || global.innerWidth < 640) {
+      container.style.removeProperty("--playground-height");
+      return;
+    }
+    var rem = parseFloat(global.getComputedStyle(document.documentElement).fontSize) || 16;
+    var top = parseFloat(container.style.getPropertyValue("--playground-top")) || 0;
+    var full = global.innerHeight - top - 1.2 * rem;
+    var room = stage.getBoundingClientRect().bottom - (top + 0.6 * rem);
+    if (room >= full) container.style.removeProperty("--playground-height");
+    else container.style.setProperty("--playground-height", Math.max(Math.round(room), 200) + "px");
+  }
+
+  function onScroll() {
+    if (!build || !shown || fitWaiting) return;
+    fitWaiting = true;
+    requestAnimationFrame(function () {
+      fitWaiting = false;
+      if (build) fitBoard(build.container);
+    });
+  }
+
   function onResize() {
-    if (build) pinBelowHeader(build.container);
+    if (!build) return;
+    pinBelowHeader(build.container);
+    fitBoard(build.container);
   }
   global.addEventListener("resize", onResize);
+  global.addEventListener("scroll", onScroll, { passive: true });
+  global.addEventListener("pointerup", function () { sliding = null; });
+  global.addEventListener("pointercancel", function () { sliding = null; });
 
   function teardown() {
     if (!build) return;
@@ -1056,6 +1369,7 @@
     build.container.removeEventListener("pointerdown", build.onPress);
     build.container.removeEventListener("dragstart", build.onDragStart);
     if (carry) endCarry(false);
+    stopPhotons();
     build = null;
   }
 
@@ -1071,6 +1385,11 @@
       var setup = closest(click.target, "[data-playground-setup]");
       if (setup) {
         chooseSetup(current, setup.getAttribute("data-id"));
+        return;
+      }
+      var mark = closest(click.target, "[data-playground-mark]");
+      if (mark) {
+        stepToMark(current, mark);
         return;
       }
       var tile = closest(click.target, "[data-playground-part]");
@@ -1101,17 +1420,26 @@
       if (current.scene) current.scene.setView(chosenView);
     };
     current.onInput = function (change) {
+      if (change.target && change.target.hasAttribute && change.target.hasAttribute("data-playground-search")) {
+        searchText = change.target.value;
+        filterParts(current);
+        return;
+      }
       if (change.target && change.target.getAttribute && change.target.hasAttribute("data-playground-setting")) {
         changeSetting(current, change.target, change.type === "change");
       }
     };
     current.onKey = function (key) {
+      if (key.target && key.target.hasAttribute && key.target.hasAttribute("data-playground-search")) return;   // its own undo
       if ((key.ctrlKey || key.metaKey) && !key.shiftKey && !key.altKey && (key.key === "z" || key.key === "Z")) {
         key.preventDefault();
         undo(current);
       }
     };
-    current.onPress = function (press) { startCarry(current, press); };
+    current.onPress = function (press) {
+      if (press.target && press.target.hasAttribute && press.target.hasAttribute("data-playground-setting")) sliding = press.target;
+      startCarry(current, press);
+    };
     current.onDragStart = function (start) {
       if (closest(start.target, "[data-playground-part]")) start.preventDefault();   // the tile is carried by pointer, not as an image
     };
@@ -1127,8 +1455,10 @@
     showSetups(current);
     showChosen(current);
     showTableButtons(current);
+    setUpSearch(current);
     if (shown) {
       pinBelowHeader(current.container);
+      fitBoard(current.container);
       startScene(current);
     }   // a language switch while the page is on screen
   });
@@ -1136,9 +1466,12 @@
   global.addEventListener("view:shown", function (event) {
     if (!event.detail) return;
     shown = event.detail.route === ROUTE;
+    if (!shown) stopPhotons();
     if (shown && build) {
       pinBelowHeader(build.container);
+      fitBoard(build.container);
       startScene(build);
+      if (build.scene) startPhotons();
     }
   });
 })(this);
