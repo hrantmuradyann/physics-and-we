@@ -1,19 +1,12 @@
 {
   "_readme": "OPTICS PLAYGROUND PAGE TEXT (route playground, layout in sections/playground.html, drawn by js/playground/). Every word has hy and en. The Armenian was drafted on 2026-12-30 and still needs the owner's check.",
-
   "page": {
-    "eyebrow": { "hy": "Լաբորատորիա", "en": "Lab" },
-    "title": { "hy": "Օպտիկական խաղահրապարակ", "en": "Optics playground" },
-    "lead": {
-      "hy": "Իսկական օպտիկական սեղան՝ լազերներով, հայելիներով, ոսպնյակներով և բևեռացնողներով։ Հավաքի՛ր փորձ և տե՛ս, թե ինչ է անում լույսը։",
-      "en": "A real optical table with lasers, mirrors, lenses and polarizers. Build an experiment and see what the light does."
+    "title": {
+      "hy": "Օպտիկական խաղահրապարակ",
+      "en": "Optics playground"
     }
   },
-
   "view": {
-    "label": { "hy": "Տեսք", "en": "View" },
-    "top": { "hy": "Վերևից", "en": "Top" },
-    "angled": { "hy": "Կողքից", "en": "Angled" },
     "alt": {
       "hy": "Օպտիկական սեղան՝ M6 անցքերով, վերևից կամ անկյան տակ",
       "en": "An optical table with M6 holes, seen from the top or at an angle"
@@ -22,91 +15,283 @@
       "hy": "Քաշի՛ր՝ պտտելու համար, անիվով՝ մոտեցնելու։",
       "en": "Drag to turn, scroll or pinch to zoom."
     },
-    "loading": { "hy": "Սեղանը բեռնվում է…", "en": "Loading the table…" },
+    "loading": {
+      "hy": "Սեղանը բեռնվում է…",
+      "en": "Loading the table…"
+    },
     "failed": {
       "hy": "Այս բրաուզերը չի կարողանում ցույց տալ եռաչափ պատկեր (WebGL)։",
       "en": "This browser cannot show 3D pictures (WebGL)."
+    },
+    "toTop": {
+      "hy": "Նայել վերևից",
+      "en": "View from the top"
+    },
+    "toAngled": {
+      "hy": "Նայել կողքից",
+      "en": "View at an angle"
+    },
+    "hintTop": {
+      "hy": "Քաշի՛ր՝ սեղանը շարժելու համար, անիվով՝ մոտեցնելու։",
+      "en": "Drag to move along the table, scroll or pinch to zoom."
     }
   },
-
   "parts": {
-    "title": { "hy": "Մասեր", "en": "Parts" },
+    "title": {
+      "hy": "Մասեր",
+      "en": "Parts"
+    },
     "groups": [
       {
-        "title": { "hy": "Լույսի աղբյուրներ", "en": "Light sources" },
+        "title": {
+          "hy": "Լույսի աղբյուրներ",
+          "en": "Light sources"
+        },
         "items": [
-          { "name": { "hy": "Հելիում-նեոնային լազեր, 633 նմ", "en": "Helium-neon laser, 633 nm" } },
-          { "name": { "hy": "Կանաչ լազեր, 532 նմ", "en": "Green laser, 532 nm" } },
-          { "name": { "hy": "Մանուշակագույն լազեր, 405 նմ", "en": "Violet laser, 405 nm" } },
-          { "name": { "hy": "Սպիտակ լամպ", "en": "White lamp" } }
+          {
+            "name": {
+              "hy": "Հելիում-նեոնային լազեր, 633 նմ",
+              "en": "Helium-neon laser, 633 nm"
+            }
+          },
+          {
+            "name": {
+              "hy": "Կանաչ լազեր, 532 նմ",
+              "en": "Green laser, 532 nm"
+            }
+          },
+          {
+            "name": {
+              "hy": "Մանուշակագույն լազեր, 405 նմ",
+              "en": "Violet laser, 405 nm"
+            }
+          },
+          {
+            "name": {
+              "hy": "Սպիտակ լամպ",
+              "en": "White lamp"
+            }
+          }
         ]
       },
       {
-        "title": { "hy": "Հայելիներ և ճառագայթաբաժանիչներ", "en": "Mirrors and beamsplitters" },
+        "title": {
+          "hy": "Հայելիներ և ճառագայթաբաժանիչներ",
+          "en": "Mirrors and beamsplitters"
+        },
         "items": [
-          { "name": { "hy": "Հայելի", "en": "Mirror" } },
-          { "name": { "hy": "Հայելի շարժվող հարթակի վրա", "en": "Mirror on a translation stage" } },
-          { "name": { "hy": "Ճառագայթաբաժանիչ թիթեղ", "en": "Beamsplitter plate" } },
-          { "name": { "hy": "Ճառագայթաբաժանիչ խորանարդ", "en": "Beamsplitter cube" } },
-          { "name": { "hy": "Բևեռացնող խորանարդ", "en": "Polarizing beamsplitter cube" } }
+          {
+            "name": {
+              "hy": "Հայելի",
+              "en": "Mirror"
+            }
+          },
+          {
+            "name": {
+              "hy": "Հայելի շարժվող հարթակի վրա",
+              "en": "Mirror on a translation stage"
+            }
+          },
+          {
+            "name": {
+              "hy": "Ճառագայթաբաժանիչ թիթեղ",
+              "en": "Beamsplitter plate"
+            }
+          },
+          {
+            "name": {
+              "hy": "Ճառագայթաբաժանիչ խորանարդ",
+              "en": "Beamsplitter cube"
+            }
+          },
+          {
+            "name": {
+              "hy": "Բևեռացնող խորանարդ",
+              "en": "Polarizing beamsplitter cube"
+            }
+          }
         ]
       },
       {
-        "title": { "hy": "Բևեռացում", "en": "Polarization" },
+        "title": {
+          "hy": "Բևեռացում",
+          "en": "Polarization"
+        },
         "items": [
-          { "name": { "hy": "Բևեռացնող", "en": "Polarizer" } },
-          { "name": { "hy": "Կիսաալիքային թիթեղ (λ/2)", "en": "Half-wave plate (λ/2)" } },
-          { "name": { "hy": "Քառորդալիքային թիթեղ (λ/4)", "en": "Quarter-wave plate (λ/4)" } }
+          {
+            "name": {
+              "hy": "Բևեռացնող",
+              "en": "Polarizer"
+            }
+          },
+          {
+            "name": {
+              "hy": "Կիսաալիքային թիթեղ (λ/2)",
+              "en": "Half-wave plate (λ/2)"
+            }
+          },
+          {
+            "name": {
+              "hy": "Քառորդալիքային թիթեղ (λ/4)",
+              "en": "Quarter-wave plate (λ/4)"
+            }
+          }
         ]
       },
       {
-        "title": { "hy": "Ոսպնյակներ և բացվածքներ", "en": "Lenses and apertures" },
+        "title": {
+          "hy": "Ոսպնյակներ և բացվածքներ",
+          "en": "Lenses and apertures"
+        },
         "items": [
-          { "name": { "hy": "Ոսպնյակ", "en": "Lens" } },
-          { "name": { "hy": "Դիաֆրագմա", "en": "Iris" } },
-          { "name": { "hy": "Ճեղք և անցք", "en": "Slit and pinhole" } },
-          { "name": { "hy": "Չեզոք զտիչ", "en": "Neutral density filter" } }
+          {
+            "name": {
+              "hy": "Ոսպնյակ",
+              "en": "Lens"
+            }
+          },
+          {
+            "name": {
+              "hy": "Դիաֆրագմա",
+              "en": "Iris"
+            }
+          },
+          {
+            "name": {
+              "hy": "Ճեղք և անցք",
+              "en": "Slit and pinhole"
+            }
+          },
+          {
+            "name": {
+              "hy": "Չեզոք զտիչ",
+              "en": "Neutral density filter"
+            }
+          }
         ]
       },
       {
-        "title": { "hy": "Գույներ", "en": "Colour" },
+        "title": {
+          "hy": "Գույներ",
+          "en": "Colour"
+        },
         "items": [
-          { "name": { "hy": "Պրիզմա", "en": "Prism" } },
-          { "name": { "hy": "Դիֆրակցիոն ցանց", "en": "Diffraction grating" } }
+          {
+            "name": {
+              "hy": "Պրիզմա",
+              "en": "Prism"
+            }
+          },
+          {
+            "name": {
+              "hy": "Դիֆրակցիոն ցանց",
+              "en": "Diffraction grating"
+            }
+          }
         ]
       },
       {
-        "title": { "hy": "Դետեկտորներ", "en": "Detectors" },
+        "title": {
+          "hy": "Դետեկտորներ",
+          "en": "Detectors"
+        },
         "items": [
-          { "name": { "hy": "Էկրան", "en": "Viewing screen" } },
-          { "name": { "hy": "Հզորաչափ", "en": "Power meter" } },
-          { "name": { "hy": "Տեսախցիկ", "en": "Camera" } },
-          { "name": { "hy": "Ճառագայթի արգելակ", "en": "Beam block" } }
+          {
+            "name": {
+              "hy": "Էկրան",
+              "en": "Viewing screen"
+            }
+          },
+          {
+            "name": {
+              "hy": "Հզորաչափ",
+              "en": "Power meter"
+            }
+          },
+          {
+            "name": {
+              "hy": "Տեսախցիկ",
+              "en": "Camera"
+            }
+          },
+          {
+            "name": {
+              "hy": "Ճառագայթի արգելակ",
+              "en": "Beam block"
+            }
+          }
         ]
       }
     ]
   },
-
   "inspector": {
-    "title": { "hy": "Ընտրված մասը", "en": "Selected part" },
+    "title": {
+      "hy": "Ընտրված մասը",
+      "en": "Selected part"
+    },
     "empty": {
       "hy": "Մասերը շուտով կհայտնվեն սեղանին։ Այդ ժամանակ սեղմի՛ր որևէ մեկի վրա՝ տեսնելու, թե ինչ է այն անում։",
       "en": "The parts will soon be on the table. Then click one to see what it does."
     }
   },
-
   "setups": {
-    "title": { "hy": "Պատրաստի փորձեր", "en": "Ready setups" },
-    "note": { "hy": "Շուտով", "en": "Coming soon" },
+    "title": {
+      "hy": "Պատրաստի փորձեր",
+      "en": "Ready setups"
+    },
+    "note": {
+      "hy": "Շուտով",
+      "en": "Coming soon"
+    },
     "items": [
-      { "name": { "hy": "Մալյուսի օրենքը", "en": "Malus's law" } },
-      { "name": { "hy": "λ/2 և բևեռացնող խորանարդ", "en": "λ/2 and a polarizing cube" } },
-      { "name": { "hy": "Ճառագայթի ընդարձակիչ", "en": "Beam expander" } },
-      { "name": { "hy": "Մայքելսոնի ինտերֆերաչափ", "en": "Michelson interferometer" } },
-      { "name": { "hy": "Պրիզմայի սպեկտր", "en": "Prism spectrum" } },
-      { "name": { "hy": "Ցանցի կարգերը", "en": "Grating orders" } },
-      { "name": { "hy": "Մեկ ճեղք", "en": "Single slit" } },
-      { "name": { "hy": "Անցքով զտիչ", "en": "Pinhole filter" } }
+      {
+        "name": {
+          "hy": "Մալյուսի օրենքը",
+          "en": "Malus's law"
+        }
+      },
+      {
+        "name": {
+          "hy": "λ/2 և բևեռացնող խորանարդ",
+          "en": "λ/2 and a polarizing cube"
+        }
+      },
+      {
+        "name": {
+          "hy": "Ճառագայթի ընդարձակիչ",
+          "en": "Beam expander"
+        }
+      },
+      {
+        "name": {
+          "hy": "Մայքելսոնի ինտերֆերաչափ",
+          "en": "Michelson interferometer"
+        }
+      },
+      {
+        "name": {
+          "hy": "Պրիզմայի սպեկտր",
+          "en": "Prism spectrum"
+        }
+      },
+      {
+        "name": {
+          "hy": "Ցանցի կարգերը",
+          "en": "Grating orders"
+        }
+      },
+      {
+        "name": {
+          "hy": "Մեկ ճեղք",
+          "en": "Single slit"
+        }
+      },
+      {
+        "name": {
+          "hy": "Անցքով զտիչ",
+          "en": "Pinhole filter"
+        }
+      }
     ]
   }
 }

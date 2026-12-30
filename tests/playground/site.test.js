@@ -54,7 +54,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 22, "the plan's 19 rows, its detectors row being four parts");
   for (const item of data.setups.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   // What page.js needs.
-  for (const name of ['data-playground-canvas', 'data-playground-view="top"', 'data-playground-view="angled"', 'data-playground-status="failed"']) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\""]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);

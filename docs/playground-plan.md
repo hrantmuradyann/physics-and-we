@@ -92,7 +92,7 @@ P0 and P1 done (2026-12-30). Next: P2, every part's model.
 P1 notes:
 - three.js 0.188 ships no minified build: `three.module.js` + `three.core.js` are about 430 KB gzipped, downloaded only when the playground first comes on screen.
 - The site is English-only at the moment (`SUPPORTED_LANGS` in `js/main.js`), so the language-switch rebuild was checked by firing `lang:changed`: one canvas after three rebuilds.
-- The hint under the view says "drag to turn", which is right for Angled only; in Top a drag slides the table. To fix with P2's inspector words.
+- P1b (the owner's review, 2026-12-30): the page head removed; the Top/Angled switch is now an eye button on the view; the table is 10 × 6 m and fades into the room, so it looks endless; the holes are drawn in the shader, sharp at any zoom; no shine or reflections (matte steel, even light). The hint fits the view shown.
 
 ## Verification (UI stages)
 

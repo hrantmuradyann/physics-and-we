@@ -7,8 +7,10 @@
    ("view:shown") does it download js/playground/ui/scene.js, and with it
    three.js (vendor/three), once, and draw the table.
 
-   - The Top / Angled buttons (data-playground-view) switch the view; the
-     chosen view lives outside the build, so a language switch keeps it.
+   - The eye button (data-playground-eye) switches between the top view
+     and the angled one. The chosen view lives outside the build, so a
+     language switch keeps it. The button names the view it goes to (for
+     screen readers), and the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
      table, which frees its WebGL context.
    - If the 3D cannot start (no WebGL, or the files did not load), the
@@ -41,9 +43,16 @@
   }
 
   function markButtons(container) {
-    each(container, "[data-playground-view]", function (button) {
-      var on = button.getAttribute("data-playground-view") === chosenView;
-      button.setAttribute("aria-pressed", on ? "true" : "false");
+    var other = chosenView === "top" ? "angled" : "top";
+    each(container, "[data-playground-eye]", function (button) {
+      button.setAttribute("data-view", chosenView);
+    });
+    each(container, "[data-playground-eye-name]", function (name) {
+      name.hidden = name.getAttribute("data-playground-eye-name") !== other;
+      if (!name.hidden && name.parentNode) name.parentNode.setAttribute("title", name.textContent);
+    });
+    each(container, "[data-playground-hint]", function (hint) {
+      hint.hidden = hint.getAttribute("data-playground-hint") !== chosenView;
     });
   }
 
@@ -93,9 +102,9 @@
     teardown();
     var current = { container: event.detail.container, scene: null, starting: false };
     current.onClick = function (click) {
-      var button = click.target.closest ? click.target.closest("[data-playground-view]") : null;
+      var button = click.target.closest ? click.target.closest("[data-playground-eye]") : null;
       if (!button) return;
-      chosenView = button.getAttribute("data-playground-view") === "top" ? "top" : "angled";
+      chosenView = chosenView === "top" ? "angled" : "top";
       markButtons(current.container);
       if (current.scene) current.scene.setView(chosenView);
     };

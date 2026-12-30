@@ -10,9 +10,11 @@
 
   This page is not in the menu. A banner on the Labs page leads here.
 
+  No page head (the owner's choice, 2026-12-30): the table comes first.
+
   THE BLOCKS (css/playground.css places them):
     parts     the parts, by group
-    view      the table, with the Top / Angled switch
+    view      the table, with the eye button that switches its view
     inspect   the part chosen on the table
     setups    ready experiments, under the three
   ══════════════════════════════════════════════════════════════════════════
@@ -20,18 +22,11 @@
 
 <div class="playground">
 
-<!-- ░░ PAGE TITLE ░░  (a <div>: a <header> would pick up the site's header bar) -->
-<div class="page-head playground-head">
+<section class="band playground-band">
   <div class="container container--playground">
-    <a class="lab__back reveal" href="?view=labs" data-goto="labs" data-ui="backToLabs"></a>
-    <p class="eyebrow reveal" data-text="page.eyebrow"></p>
-    <h1 class="page-head__title reveal" data-text="page.title"></h1>
-    <p class="lead reveal" data-text="page.lead"></p>
-  </div>
-</div>
-
-<section class="band">
-  <div class="container container--playground">
+    <!-- The page's name, for screen readers and the browser's outline
+         only: the owner wanted no page head above the table. -->
+    <h1 class="playground-hidden" data-text="page.title"></h1>
     <div class="playground-stage">
 
       <!-- The parts, by group. They are only names for now; each will get
@@ -52,22 +47,27 @@
         </div>
       </aside>
 
-      <!-- The table. js/playground/page.js puts its canvas into
-           data-playground-canvas and connects the two view buttons
-           (data-playground-view) through their names: keep them. -->
       <div class="playground-view">
-        <div class="playground-view__bar">
-          <span class="playground-view__label" id="playground-view-label" data-text="view.label"></span>
-          <div class="playground-switch" role="group" aria-labelledby="playground-view-label">
-            <button class="playground-switch__button" type="button" data-playground-view="top" aria-pressed="false" data-text="view.top"></button>
-            <button class="playground-switch__button" type="button" data-playground-view="angled" aria-pressed="true" data-text="view.angled"></button>
-          </div>
-          <span class="playground-view__hint" data-text="view.hint"></span>
-        </div>
+        <!-- js/playground/page.js puts the 3D canvas into
+             data-playground-canvas. The eye button (data-playground-eye)
+             switches between the top view and the angled one; its two
+             names (data-playground-eye-name) are for screen readers, the
+             one for the view it goes to is shown. Keep these names. -->
         <div class="playground-view__canvas" data-playground-canvas>
           <p class="playground-view__status" data-playground-status="loading" data-text="view.loading"></p>
           <p class="playground-view__status" data-playground-status="failed" data-text="view.failed" hidden></p>
           <span class="playground-view__alt" data-playground-alt data-text="view.alt" hidden></span>
+          <button class="playground-eye" type="button" data-playground-eye>
+            <svg class="playground-eye__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M1.5 12 C4.5 6.5 8 4.5 12 4.5 C16 4.5 19.5 6.5 22.5 12 C19.5 17.5 16 19.5 12 19.5 C8 19.5 4.5 17.5 1.5 12 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <circle cx="12" cy="12" r="1.8" fill="currentColor"/>
+            </svg>
+            <span class="playground-eye__name" data-playground-eye-name="top" data-text="view.toTop"></span>
+            <span class="playground-eye__name" data-playground-eye-name="angled" data-text="view.toAngled" hidden></span>
+          </button>
+          <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
+          <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
         </div>
       </div>
 
