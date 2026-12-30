@@ -29,7 +29,10 @@
      G.describe({ q: after.q, lam: 632.8e-9, m2: 1, n: 1 }).w          // the radius there
 
    propagate and multiply are plain arithmetic for the tracer and do not
-   check their inputs; the functions that take physical values do.
+   check their inputs; the functions that take physical values do. So are
+   the shares of a beam through a hole (stage P4), shareInSlit(half,
+   offset, w) and shareInHole(radius, offset, wh, wv), for the tracer's
+   apertures and the power meter's disc, and erf.
 
    Tests: tests/playground/gauss.test.js
    ========================================================================== */
@@ -166,6 +169,39 @@
     };
   }
 
+  function erf(x) {
+    // Abramowitz & Stegun 7.1.26: good to 1.5e-7.
+    var sign = x < 0 ? -1 : 1;
+    var t = 1 / (1 + 0.3275911 * Math.abs(x));
+    var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t *
+      Math.exp(-x * x);
+    return sign * y;
+  }
+
+  // The share of a Gaussian of 1/e² radius w, centred at offset, inside |x| ≤ half.
+  function shareInSlit(half, offset, w) {
+    var k = Math.SQRT2 / w;
+    return 0.5 * (erf(k * (half - offset)) + erf(k * (half + offset)));
+  }
+
+  // The share of an elliptical Gaussian (wh across, wv up), its centre
+  // offset across, through a round hole of radius a: the doc's 1-D
+  // integral over the height of the closed form across (y = a sin φ).
+  // Both shares are inner-loop arithmetic: their inputs are not checked.
+  function shareInHole(a, offset, wh, wv) {
+    var steps = 64;
+    var total = 0;
+    for (var i = 0; i < steps; i++) {
+      var phi = -Math.PI / 2 + Math.PI * (i + 0.5) / steps;
+      var y = a * Math.sin(phi);
+      var dy = a * Math.cos(phi) * Math.PI / steps;
+      var across = Math.sqrt(Math.max(0, a * a - y * y));
+      var up = Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv));
+      total += up * shareInSlit(across, offset, wh) * dy;
+    }
+    return Math.min(1, total);
+  }
+
   O.gauss = Object.freeze({
     fromWaist: fromWaist,
     describe: describe,
@@ -175,6 +211,9 @@
     thinLens: thinLens,
     surface: surface,
     anamorphic: anamorphic,
-    mirror: mirror
+    mirror: mirror,
+    erf: erf,
+    shareInSlit: shareInSlit,
+    shareInHole: shareInHole
   });
 })(this);

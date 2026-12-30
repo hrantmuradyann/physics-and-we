@@ -179,6 +179,7 @@ Divergence, polarization and linewidth of the two diode modules are not on the m
 - The kernel separates in h and v, so:
   - a slit is a product of two 1-D integrals (closed form with the complex error function, or quadrature);
   - a round aperture is a 1-D integral over one axis of the closed-form integral over the other.
+- The engine (stage P5) does both by the midpoint rule over the part of the hole the light reaches (within 3w of the beam's centre), with at least 4 points per fringe of the kernel's fastest phase out to where the pattern is followed (the geometric image plus 5 zeros of a slit as wide as the light). A round hole is two matrix products, about 2×10⁷ operations at most for a 200 × 200 picture. The points needed are about 16 times the Fresnel number a²/(λB) plus 40, so where that would pass the budget (2048 points across a slit, 256 per axis of a round hole: a hole close to the detector, Fresnel number over about 125 for a slit, 13 for a round hole), the detector shows the hole's sharp shadow on the beam carried on, as geometric optics gives it. A hole passing more than 99.99 % of the beam is not diffracted.
 - Only the last hard aperture on a path is diffracted exactly; earlier ones are replaced by their fitted Gaussian.
 - The beam drawn after an aperture goes on as the Gaussian with the largest overlap with the clipped field, carrying all the transmitted power. For a uniformly lit round hole of radius a that is w = 0.892a (81.5 % overlap); for a slit of width b, w = 0.505b (89 %).
 
@@ -186,7 +187,8 @@ Divergence, polarization and linewidth of the two diode modules are not on the m
 
 - **Screen** (white card): shows the irradiance as an eye would, brightness compressed (logarithmic), in the light's colours (the laser page's `materials.beam(λ)`).
 - **Camera** (like CS165MU): 1440 × 1080 pixels of 3.45 µm (4.97 × 3.73 mm), 10-bit, full well 11 000 e⁻, exposure 0.040 ms – 26.8 s, no noise in the model. Electrons = energy on the pixel / hν × QE(λ); QE: 52.5 % (405 nm), 65.4 (450), 68.7 (500), 69.5 (550), 67.2 (600), 59.5 (650), 49.6 (700). It saturates: a bare 5 mW HeNe gives 1.8×10⁷ e⁻ on its centre pixel in 40 µs, 1700× full well, so it needs OD ≥ 3.3, as in the lab.
-- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared.
+- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral over the whole face (closed form: exact for the fringes, it ignores the disc's edge for them); behind an aperture the meter counts the fitted Gaussian.
+- Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
 
 ## 11. The parts (reference values)

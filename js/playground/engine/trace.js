@@ -30,10 +30,13 @@
 
    Each HIT is light arriving on a detector or the block, as it arrives:
      { partId, detector, segment, point, offset (from the face's middle, m,
-       along the face), cosIncidence, lam, source, sample, J0, power, qh, qv,
-       m2, factor, jones, opl, group, dir, aperture, abcd }
+       along the face), along (the face's direction, a unit vector),
+       cosIncidence, lam, source, sourceKind, sample, J0, power, qh, qv, m2,
+       factor, jones, opl, group, dir, aperture, abcd }
    abcd { h, v }: the matrices from the last aperture to here (identity
-   without one), for the diffraction of stage P5.
+   without one), for the diffraction of stage P5. aperture: { partId, hole,
+   offset, centre (the hole's centre across the beam, along h), share,
+   radius, width, length, qh, qv, wh, wv, fh, fv (the beam as it arrived) }.
 
    Limits (doc §7): at most 64 interactions on one path (flags.limited),
    2000 segments in all (flags.truncated); light below 10⁻⁶ of its
@@ -72,38 +75,6 @@
 
   function dot(a, b) { return a.x * b.x + a.y * b.y; }
   function minus(a, b) { return { x: a.x - b.x, y: a.y - b.y }; }
-
-  function erf(x) {
-    // Abramowitz & Stegun 7.1.26: good to 1.5e-7.
-    var sign = x < 0 ? -1 : 1;
-    var t = 1 / (1 + 0.3275911 * Math.abs(x));
-    var y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t *
-      Math.exp(-x * x);
-    return sign * y;
-  }
-
-  // The share of a Gaussian of 1/e² radius w, centred at offset, inside |x| ≤ half.
-  function shareInside(half, offset, w) {
-    var k = Math.SQRT2 / w;
-    return 0.5 * (erf(k * (half - offset)) + erf(k * (half + offset)));
-  }
-
-  // The share of an elliptical Gaussian (wh across, wv up), its centre
-  // offset across, through a round hole of radius a: the doc's 1-D
-  // integral over the height of the closed form across (y = a sin φ).
-  function roundShare(a, offset, wh, wv) {
-    var steps = 64;
-    var total = 0;
-    for (var i = 0; i < steps; i++) {
-      var phi = -Math.PI / 2 + Math.PI * (i + 0.5) / steps;
-      var y = a * Math.sin(phi);
-      var dy = a * Math.cos(phi) * Math.PI / steps;
-      var across = Math.sqrt(Math.max(0, a * a - y * y));
-      var up = Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv));
-      total += up * shareInside(across, offset, wh) * dy;
-    }
-    return Math.min(1, total);
-  }
 
   // A beam parameter with a new radius and the same wavefront (in air).
   function narrowed(q, lam, m2, w) {
@@ -256,7 +227,7 @@
       beams.forEach(function (b) { total += b.power; });
       beams.forEach(function (b, sample) {
         queue.push({
-          source: place.id, sample: sample, lam: b.lam, J0: b.J, sourcePower: total,
+          source: place.id, sourceKind: place.kind, sample: sample, lam: b.lam, J0: b.J, sourcePower: total,
           origin: toWorld(place, emitter), dir: { x: place.c, y: place.s }, medium: "air",
           qh: G.fromWaist({ w0: b.w0h, lam: b.lam, m2: b.m2h, distance: 0 }),
           qv: G.fromWaist({ w0: b.w0v, lam: b.lam, m2: b.m2v, distance: 0 }),
@@ -388,8 +359,8 @@
         var normal = face.normal;
         hits.push({
           partId: id, detector: face.detector, segment: arrived.parent, point: hit.point,
-          offset: along(), cosIncidence: Math.abs(dot(dir, normal)),
-          lam: lam, source: arrived.source, sample: arrived.sample, J0: arrived.J0,
+          offset: along(), along: face.along, cosIncidence: Math.abs(dot(dir, normal)),
+          lam: lam, source: arrived.source, sourceKind: arrived.sourceKind, sample: arrived.sample, J0: arrived.J0,
           power: P.power(P.transform(arrived.jones, arrived.J0)),
           qh: arrived.qh, qv: arrived.qv, m2: { h: arrived.m2h, v: arrived.m2v },
           factor: { h: arrived.fh, v: arrived.fv }, jones: arrived.jones,
@@ -447,12 +418,12 @@
     var fitV;
     if (face.hole === "slit") {
       if (Math.abs(offset) > face.width / 2) return finish("stopped");
-      share = shareInside(face.width / 2, offset, wh) * shareInside(face.length / 2, 0, wv);
+      share = G.shareInSlit(face.width / 2, offset, wh) * G.shareInSlit(face.length / 2, 0, wv);
       fitH = 0.505 * face.width;
       fitV = 0.505 * face.length;
     } else {
       if (Math.abs(offset) > face.radius) return finish("stopped");
-      share = roundShare(face.radius, offset, wh, wv);
+      share = G.shareInHole(face.radius, offset, wh, wv);
       fitH = 0.892 * face.radius;
       fitV = fitH;
     }
@@ -466,7 +437,11 @@
       radius: face.hole === "round" ? face.radius : null,
       width: face.hole === "slit" ? face.width : null,
       length: face.hole === "slit" ? face.length : null,
-      qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv
+      qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv,
+      // where the hole's centre is across the beam (along h), and the
+      // amplitude factors so far, for the diffraction (detect.js)
+      centre: -offset * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1),
+      fh: arrived.fh, fv: arrived.fv
     };
     child.abcd = { h: IDENTITY, v: IDENTITY };
     return [child];

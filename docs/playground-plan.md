@@ -41,7 +41,7 @@ data/site.json                       + hidden route "playground"
 sections/labs.html, data/labs.json   + a second banner; images/playground-banner.svg
 vendor/three/                        three.module.min.js (+ three.core.min.js), OrbitControls, RoomEnvironment, LICENSE, README
 js/playground/engine/                physics, global OpticsEngine, the laser engine's rules (plain scripts, SI, frozen, no DOM/clock/random)
-  complex.js glass.js gauss.js polar.js surfaces.js sources.js parts.js trace.js detect.js table.js
+  complex.js glass.js gauss.js polar.js surfaces.js sources.js parts.js trace.js detect.js
 js/playground/ui/                    drawing (three), no physics
   finishes.js (physical colours: the one colour-literal exception) models.js scene.js beams.js inspector.js
 js/playground/page.js                section:ready / view:shown for "playground"; loads three once; builds, tears down
@@ -81,13 +81,20 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | P2 ✅ | `finishes.js`, `models.js`: all 22 parts (the 19 rows, the detectors four) in a showroom on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
 | P3 ✅ | engine core: complex, glass, gauss, polar, surfaces | tests only |
 | P4 ✅ | tracer and every part's optics | tests only |
-| P5 | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
+| P5 ✅ | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
 | P6 | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
 | later | placing parts (its own plan) | |
 
 ## Status
 
-P0–P4 done (2026-12-30). Next: P5, the detectors.
+P0–P5 done (2026-12-30). Next: P6, light on the table.
+
+P5 notes:
+- `detect.js`: `image({ hits, grid })` (the irradiance on a detector's face, one layer per source and wavelength sample; the screen's picture in P6 is drawn from it), `meter({ hits })`, `camera({ hits, grid, exposure })`, `coherence({ kind, delay })`. `table.js` was dropped: `trace.run` and `detect` are what P6 calls.
+- The face's X runs along its `along` direction (now on every hit); the page mirrors the picture when it is seen from the other side.
+- Diffraction by the midpoint rule with a points budget, and the sharp shadow where the integral would cost too much (physics doc §9). The meter's interference terms are closed-form overlaps, so fringes finer than any grid cannot alias into its reading.
+- The trace now records what P5 needs: the source's kind and the face's direction on each hit, and the hole's centre and the amplitude factors on each aperture. The shares of a beam through a hole moved from trace.js to gauss.js (`shareInSlit`, `shareInHole`), for the meter too.
+- The camera's pixels count the real 3.45 µm pixel's light whatever the grid's spacing, so P6 can show a coarser picture with true exposure.
 
 P4 notes:
 - `sources.js`, `parts.js`, `trace.js`. A part is built in its own frame (u along its axis, w to its left, from its post), as faces with a type; the tracer turns them onto the table and follows every source's beams breadth-first. One table, one call: `trace.run({ parts, bounds })`.

@@ -17,7 +17,8 @@
    which interferes with nothing. The diode modules' widths, divergence and
    polarization are not published: assumptions (doc §6).
 
-   Tests: tests/playground/sources.test.js
+   Tests: tests/playground/trace.test.js (the beams), detect.test.js (the
+   spectra's coherence)
    ========================================================================== */
 (function (root) {
   "use strict";

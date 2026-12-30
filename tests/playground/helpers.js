@@ -28,7 +28,8 @@ const ENGINE_FILES = [
   "surfaces.js",
   "sources.js",
   "parts.js",
-  "trace.js"
+  "trace.js",
+  "detect.js"
 ];
 
 function loadEngineWithSandbox() {
