@@ -442,12 +442,12 @@ test("the lens's diameter: a 2-inch lens takes the beam a 1-inch one splits; no 
   assert.equal(O.parts.lensMaxDiameter(1), 0.1);
   assert.throws(() => O.parts.build({ kind: "lens", settings: { focal: 0.025, size: 30e-3 } }), /size/);
   assert.throws(() => O.parts.build({ kind: "lens", settings: { focal: 0.1, size: 5e-3 } }), /size/);
-  // A big short lens's outline holds all its glass (a thick dome).
+  // A big short lens is a thick dome that bulges out of its ring; the part
+  // reaches round all of it.
   const dome = O.parts.build({ kind: "lens", settings: { focal: 0.1, size: 0.1 } });
-  const stops = dome.faces.filter((f) => f.type === "stop");
   const glass = dome.faces.filter((f) => f.type === "refract");
   const us = (faces) => faces.flatMap((f) => f.shape === "arc" ? [f.vertex.u] : [f.a.u, f.b.u]);
-  assert.ok(Math.min(...us(stops)) < Math.min(...us(glass)) && Math.max(...us(stops)) > Math.max(...us(glass)));
+  assert.ok(dome.from <= Math.min(...us(glass)) && dome.to >= Math.max(...us(glass)));
 });
 
 // "Should work for everything" (the owner, 2026-12-31): a beam wider than
@@ -473,7 +473,10 @@ test("a beam wider than any part: a 45° mirror reflects the middle and the rest
   assertClose(turned.power, small.arriving.power * 0.99 * G.shareInHole(12.7e-3, 0, wh / Math.SQRT1_2, wv), 1e-6,
     "the mirror's disc, seen at 45°: an ellipse 9 mm wide");
   assertClose(past.dir.x, 1, 1e-12, "the rest straight on");
-  assertClose(past.power, small.arriving.power * (1 - G.shareInHole(19e-3, 0, wh, wv)), 1e-6, "outside the 38 mm mount");
+  // The mount, 38 mm wide and 19.5 mm deep (0.5 mm in front of the mirror),
+  // is a rectangle seen from above; at 45° its middle is a little aside.
+  const onMount = G.shareOnTube(19e-3, 9.75e-3 * Math.SQRT1_2, Math.SQRT1_2, 9.25e-3 * Math.SQRT1_2, wh, wv);
+  assertClose(past.power, small.arriving.power * (1 - onMount), 1e-6, "outside the mount");
   assert.equal(past.finish.kind, "leaves");
   const big = onto(mirror(75e-3));
   assert.equal(big.children.length, 1, "a 75 mm mirror reflects it all");
@@ -568,14 +571,14 @@ test("a laser's housing in a wide beam: a disc from the front, a long shadow fro
   assert.equal(front.arriving.finish.kind, "into-laser");
   assertClose(front.arriving.finish.share, G.shareInHole(22.2e-3, 0, wh, wv), 1e-9, "a 44.4 mm disc");
   assert.equal(hitOn(front.result, "card").length, 1, "the rest lands on the screen behind the laser");
-  // From the side, the beam on the middle of the 0.30 m housing: only the
-  // light above and below it goes past.
-  const side = onto(90, 0.15);
+  // From the side, the beam on the middle of the housing (0.30 m, and 15 mm
+  // for its cable's end): only the light above and below it goes past.
+  const side = onto(90, 0.1575);
   const sideH = width(side.arriving.qEnd.h, side.arriving.lam);
   const sideV = width(side.arriving.qEnd.v, side.arriving.lam);
   assert.equal(side.arriving.finish.kind, "stopped");
-  assertClose(side.arriving.finish.outline.across, 0.15, 1e-9);
-  assertClose(side.arriving.finish.share, G.shareInSlit(0.15, 0, sideH) * G.shareInSlit(22.2e-3, 0, sideV), 1e-3, "a 300 × 44.4 mm shadow");
+  assertClose(side.arriving.finish.outline.across, 0.1575, 1e-9);
+  assertClose(side.arriving.finish.share, G.shareInSlit(0.1575, 0, sideH) * G.shareInSlit(22.2e-3, 0, sideV), 1e-3, "a 315 × 44.4 mm shadow");
   // The laser's own narrow beam coming back is all on its front.
   const back = run([hene(), { id: "m", kind: "mirror", x: 0.3, y: 0, angle: 180 * DEG }]);
   assert.equal(JSON.stringify(back.flags.intoLaser), '["laser"]');

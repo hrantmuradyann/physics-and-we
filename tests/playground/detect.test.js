@@ -36,24 +36,14 @@ function firstMinimumAfter(row, start) {
   return -1;
 }
 
-test("coherence from each spectrum: the HeNe's three lines, the pointers' modes, the lamp's micrometre", () => {
+test("coherence: the ideal lasers are in step at any distance, the lamp for a micrometre", () => {
   const contrast = (kind, path) => {
     const gamma = D.coherence({ kind: kind, delay: path / C });
     return Math.hypot(gamma.re, gamma.im);
   };
-  const hene = (path) => contrast("hene", path);
-  assertClose(hene(0), 1, 1e-12);
-  assertClose(hene(0.172), 0.5, 0.01, "½ at 17.2 cm");
-  assert.ok(hene(0.345) < 1e-4, "0 at 34.5 cm");
-  assertClose(hene(0.689), 1, 1e-3, "1 again at 68.9 cm: twice the cavity");
-  // The pointers measured in arXiv:2611.26878: sharp peaks one mode spacing
-  // apart, their tops at half height at 12.4 cm (green) and 1.0 cm (violet).
-  const greenPeak = C / 50.1e9;
-  const violetPeak = C / 198.7e9;
-  assertClose(contrast("green", greenPeak), 1, 0.01, "green: back at 6 mm");
-  assert.ok(contrast("green", greenPeak / 2) < 1e-6, "and gone between its peaks");
-  assertClose(contrast("green", 21 * greenPeak), 0.49, 0.01, "½ at 12.6 cm");
-  assertClose(contrast("violet", 7 * violetPeak), 0.46, 0.02, "violet: ½ at 1.06 cm");
+  for (const kind of ["hene", "green", "violet", "photonSource"]) {
+    for (const path of [0, 1e-3, 0.345, 10]) assert.equal(contrast(kind, path), 1, kind + ", paths " + path + " m apart");
+  }
   // White light: in step with itself only over about a micrometre.
   assertClose(contrast("lamp", 0), 1, 1e-12);
   assertClose(contrast("lamp", 1e-6), 0.486, 0.02);
@@ -110,15 +100,14 @@ function visibility(kind, travel, lam) {
   return { visibility: (most - least) / (most + least), most: most, least: least };
 }
 
-test("a Michelson: one fringe per λ/2 of travel, full contrast at equal arms, the green's peaks, white light", () => {
+test("a Michelson: one fringe per λ/2 of travel, full contrast at equal arms and far from them, white light", () => {
   const reading = (travel) => D.meter({ hits: on(michelson("hene", travel), "meter") }).power;
   assertClose(reading(316.4e-9), reading(0), 1e-3, "one fringe per λ/2");
   assert.ok(Math.abs(reading(158.2e-9) - reading(0)) > 1e-4, "half a fringe on, the meter reads another power");
   const even = visibility("hene", 0, 632.8e-9);
   assert.ok(even.visibility > 0.99, "full contrast: " + even.visibility);
   assertClose(even.most, 4 * 0.47 * 0.47 * 0.99 * 5e-3, 0.01, "bright: four times one arm");
-  assert.ok(visibility("green", 1.4959e-3, 532e-9).visibility < 0.01, "green: none half way between its peaks");
-  assert.ok(visibility("green", 2.9919e-3, 532e-9).visibility > 0.95, "and back at the next");
+  assert.ok(visibility("green", 10e-3, 532e-9).visibility > 0.99, "the green laser's 1 cm from equal arms too");
   // White light interferes too, if the arms are equal to a micrometre.
   const lamp = (travel) => D.meter({ hits: on(michelson("lamp", travel), "meter") }).power;
   assert.ok(lamp(137e-9) < 0.1 * lamp(0), "a quarter of a wave on: nearly dark");
@@ -183,16 +172,30 @@ test("a plate splitter loses half a wave between its sides, a cube does not: equ
   }
 });
 
+test("a laser does not get weaker by going far: its power on the way, and its rings at any path difference", () => {
+  for (const kind of ["hene", "green", "violet"]) {
+    const sent = O.sources.SOURCES[kind].power;
+    for (const distance of [0.5, 4]) {
+      const far = run([Object.assign(laser(kind), { x: -2 }), { id: "card", kind: "screen", x: -2 + distance, y: 0, angle: 180 * DEG }]);
+      assertClose(on(far, "card")[0].power, sent, 1e-9, kind + " after " + distance + " m");
+    }
+    for (const holes of [1, 7, 20]) {
+      const met = D.meeting({ hits: on(plainMichelson({ kind: kind, longer: holes * HOLE }), "card") });
+      assertClose(met.contrast, 1, 1e-6, kind + ", one arm " + holes + " holes longer");
+    }
+  }
+});
+
 test("light that goes round the cube does not hide the rings from the card's words", () => {
-  // Mirrors 75 cm away: the spread beam is wider than the cube, and what
+  // Mirrors 1 m away: the spread beam is wider than the cube, and what
   // goes round it is the strongest light on the screen.
   const mirror = { size: 0.075 };
   const hits = on(run([
     laser("hene"),
     { id: "lens", kind: "lens", x: 0.05, y: 0, angle: 0, settings: { focal: -0.025 } },
     { id: "cube", kind: "bsCube", x: 0.175, y: 0, angle: 0 },
-    { id: "arm1", kind: "mirror", x: 0.175 + 30 * HOLE + 0.005, y: 0, angle: 180 * DEG, settings: mirror },
-    { id: "arm2", kind: "mirror", x: 0.175, y: 30 * HOLE, angle: -90 * DEG, settings: mirror },
+    { id: "arm1", kind: "mirror", x: 0.175 + 40 * HOLE + 0.005, y: 0, angle: 180 * DEG, settings: mirror },
+    { id: "arm2", kind: "mirror", x: 0.175, y: 40 * HOLE, angle: -90 * DEG, settings: mirror },
     { id: "card", kind: "screen", x: 0.175, y: -8 * HOLE, angle: 90 * DEG }
   ]), "card");
   const strongest = hits.slice().sort((a, b) => b.power - a.power)[0];

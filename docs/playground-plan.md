@@ -94,10 +94,18 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 
 P0–P10 done (2026-12-30). Left for later: the "later" row above.
 
+Every part checked (2026-12-31, the owner: "I need this to be checked"): `tests/playground/part-checks.js` compares the engine's light with each part's 3D model (docs/playground-part-rules.md, "The check"). Its first run found, and these are fixed:
+- the green and violet lasers' bodies stood in front of where their light starts;
+- a part counted as a flat disc from every side, so a thin beam on a mount's corner went on past it; now it is as deep as it is (`from`, `to` in parts.js);
+- the grating's flat face reflected 4 % of the light and still passed all of it;
+- the camera's sensor was drawn 6 mm, the polarizer's and wave plates' glass 4 mm and the grating 1.5 mm from where the light meets them;
+- light crossed the inside of mounts at a slant (holes and cage windows have walls now), and lens rings' lips stood in the light;
+- a 10 mm plate splitter's ring cut light at 45° (its smallest size is 15 mm now); wide mounts' posts went 2 mm below the table top.
+
 Interference everywhere (2026-12-31, the owner: "why is interference happening only on the setup you've built?"):
 - The adding up of waves was right with every part, but the page hid it. Beams were drawn, and their power read, one by one, as if they never cancelled; the screen's brightness was set to its own brightest place on a 4-decade log scale, so a dark output looked bright; and its points were too coarse for fine rings.
 - Now: `detect.beams` adds up light on the same way before it is drawn or read; `paintScreen` measures brightness against the light without interference, on the eye's cube-root scale; the picture is 240 × 300 points with finer fringes averaged; the card has a close-up in a dark room (`detect.closeUp`) and a sentence on why it is bright, dark or striped (`detect.meeting`, words `meeting.*`). Plain mirrors give rings when one stands a hole further than the other (a tilt screw and a slide along the axis stood on the mirrors' cards for an hour; the owner had them and the stage's fine screw removed).
-- Engine details put right with it: the green and violet lasers' coherence from a measurement instead of an assumption (arXiv:2611.26878), white light interfering at equal arms, the shadow a part leaves in the light that goes past it, left and right swapped by a mirror, light on opposite sides of a screen kept apart, the meter's fringes counted inside its own disc.
+- Engine details put right with it: the green and violet lasers' coherence from a measurement (arXiv:2611.26878; the same day the owner asked for ideal lasers instead, in step at any distance), white light interfering at equal arms, the shadow a part leaves in the light that goes past it, left and right swapped by a mirror, light on opposite sides of a screen kept apart, the meter's fringes counted inside its own disc.
 - Every source's picture takes 3 ms in Chrome for a Michelson, about 50 ms for the prism's 31 colours.
 
 P10 notes:

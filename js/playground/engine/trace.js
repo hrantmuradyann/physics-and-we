@@ -73,8 +73,10 @@
      (a beam that skips the part's faces, `skip`), and an optic with a
      clear opening (a lens's glass, a mirror, a polarizer's window, a
      cage's window) acts only on the middle, cut to that opening as by a
-     hole; what falls on the metal between stops. A source's housing is a
-     long tube (`tube`), so its outline is the tube's as seen along the beam.
+     hole; what falls on the metal between stops. A part's outline is that
+     of a tube round all of it (its reach, `from` and `to` in parts.js) as
+     seen along the beam, so a mount met at an angle, or a laser from its
+     side, is as wide as it really is.
    - A grating's orders carry their efficiency but not the phase of the
      grooves; a ghost is reflected off a flat face.
 
@@ -400,17 +402,16 @@
     return children;
   }
 
-  // A part as the beam sees it: a disc of its reach round its centre, or
-  // for a source its housing's tube (gauss.shareOnTube): centre, where its
-  // middle is across the beam (along h), and the tube's middle and cos θ.
+  // A part as the beam sees it: a tube round all of it (gauss.shareOnTube),
+  // a disc of its reach from the front and a rectangle from the side.
+  // centre: where its middle is across the beam (along h); middle and cos:
+  // the tube's half length · sin θ, and cos θ.
   function outlineOf(arrived, place) {
-    var radius = place.built.reach;
-    var half = place.built.tube / 2;
-    if (!half) return { centre: across(arrived, place), radius: radius, middle: 0, cos: 1 };
+    var half = (place.built.to - place.built.from) / 2;
     var axis = { x: place.c, y: place.s };
     return {
-      centre: across(arrived, toWorld(place, { u: -half, w: 0 })),
-      radius: radius,
+      centre: across(arrived, toWorld(place, { u: (place.built.from + place.built.to) / 2, w: 0 })),
+      radius: place.built.reach,
       middle: half * Math.abs(arrived.dir.x * axis.y - arrived.dir.y * axis.x),
       cos: Math.abs(dot(arrived.dir, axis))
     };
@@ -640,7 +641,7 @@
 
     if (!bent.tir) {
       var through = null;
-      if (face.type === "bare" && !face.noLoss) through = C.diag(fresnel.th, fresnel.tv);
+      if (face.type === "bare") through = C.diag(fresnel.th, fresnel.tv);
       if (split) through = split.transmit;
       children.push(onward(arrived, {
         dir: bent.dir,
@@ -659,6 +660,9 @@
 
   // The grooved face of the transmission grating: one beam per order m
   // that can leave, n2 sin θ_m = n1 sin θ + mλ/d along the face (doc §4).
+  // The maker measured the efficiencies of the whole grating, with what its
+  // flat face reflects already lost; that face takes its own share when the
+  // light crosses it, so it is given back here.
   function grating(arrived, hit, face, index) {
     var dir = arrived.dir;
     var lam = arrived.lam;
@@ -672,11 +676,13 @@
     var tangent = { x: -normal.y, y: normal.x };
     var sinIn = dot(dir, tangent);
     var theta = clamp(Math.acos(Math.min(1, Math.abs(dot(dir, normal)))));
+    var glass = index(face.inside, lam).n;
+    var passed = 1 - Math.pow((glass - 1) / (glass + 1), 2);
     var children = [];
     for (var m = -4; m <= 4; m++) {
       var sinOut = (n1 * sinIn + m * lam / face.period) / n2;
       if (Math.abs(sinOut) >= 1) continue;
-      var efficiency = O.parts.gratingEfficiency(lam, m);
+      var efficiency = O.parts.gratingEfficiency(lam, m) / passed;
       if (efficiency < 1e-4) continue;
       var cosOut = Math.sqrt(1 - sinOut * sinOut);
       var child = onward(arrived, {

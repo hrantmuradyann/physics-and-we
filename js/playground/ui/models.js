@@ -230,7 +230,8 @@ function postAssembly(kit, top, holder) {
   group.add(cylinderY(0.0095, holderHeight, kit.anodized, 0, baseHeight, 0));
   group.add(cylinderZ(0.002, 0.012, kit.blackOxide, 0, holderTop - 0.012, 0.0145));     // thumbscrew
   group.add(cylinderZ(0.0055, 0.006, kit.anodizedEdge, 0, holderTop - 0.012, 0.0225, 16));
-  group.add(cylinderY(0.00635, Math.max(0.001, top - holderTop + 0.03), kit.steel, 0, holderTop - 0.03, 0));
+  const foot = Math.max(baseHeight, holderTop - 0.03);      // the post's lower end, inside the holder
+  group.add(cylinderY(0.00635, Math.max(0.001, top - foot), kit.steel, 0, foot, 0));
   return group;
 }
 
@@ -262,11 +263,12 @@ function kinematicMount(kit, opticMaterial, opticThickness, y) {
 }
 
 // A plain lens mount: a ring round a Ø1" optic, its retaining ring, and a
-// boss at the bottom for the post.
+// boss at the bottom for the post. Its opening is 11.5 mm in radius, as the
+// engine's (parts.js ringMount).
 function ringMount(kit, y) {
   const group = new THREE.Group();
-  group.add(ringX(0.0165, INCH / 2 - 0.001, 0.008, kit.anodized, 0, y));
-  group.add(ringX(INCH / 2 - 0.0005, INCH / 2 - 0.0025, 0.002, kit.anodizedEdge, 0.004, y));
+  group.add(ringX(0.0165, 0.0115, 0.008, kit.anodized, 0, y));
+  group.add(ringX(0.0135, 0.0115, 0.002, kit.anodizedEdge, 0.0035, y));
   group.add(box(0.008, 0.008, 0.012, kit.anodized, 0, y - 0.019, 0));
   return group;
 }
@@ -277,23 +279,26 @@ function ringMount(kit, y) {
 // mark on the ring where the optic's axis is (at the top for θ = 90°).
 function rotationMount(kit, y) {
   const group = new THREE.Group();
-  group.add(ringX(0.027, INCH / 2 - 0.001, 0.012, kit.anodized, 0, y));
+  group.add(ringX(0.027, 0.011, 0.012, kit.anodized, 0, y));
   const turning = new THREE.Group();
   turning.position.y = y;
   const face = mesh(new THREE.RingGeometry(INCH / 2, 0.027, 64), kit.scale);
   face.rotation.y = Math.PI / 2;
   face.position.set(0.0061, 0, 0);
   turning.add(face);
-  turning.add(box(0.0008, 0.0012, 0.006, kit.mark, 0.0066, 0, -0.022));
+  turning.add(box(0.0008, 0.0012, 0.006, kit.mark, 0.0062, 0, -0.022));
   group.add(turning);
   group.userData.handles = { turning: turning };
-  group.add(ringX(0.022, INCH / 2, 0.006, kit.anodizedEdge, 0.009, y));            // the turning ring
+  group.add(ringX(0.022, 0.011, 0.006, kit.anodizedEdge, 0.009, y));               // the turning ring
   group.add(cylinderZ(0.0018, 0.008, kit.blackOxide, 0.009, y + 0.025, 0, 12));    // its locking screw
   group.add(box(0.012, 0.01, 0.014, kit.anodized, 0, y - 0.03, 0));
   return group;
 }
 
 // ----- The parts -----
+
+const GREEN_LENGTH = 0.0728;
+const VIOLET_LENGTH = 0.04;
 
 const BUILDERS = {
   hene: function (kit) {
@@ -304,7 +309,7 @@ const BUILDERS = {
     group.add(bandX(r + 0.0002, 0.045, -0.2, 1.9, kit.warningLabel, -0.065, BEAM_HEIGHT)); // its warning label
     group.add(bandX(r + 0.0002, 0.025, -0.1, 1.5, kit.label, -0.255, BEAM_HEIGHT));     // and a small white one
     group.add(cylinderX(r + 0.0008, 0.012, kit.anodizedEdge, -0.006, BEAM_HEIGHT, 0));  // the front end
-    group.add(cylinderX(0.006, 0.004, kit.aperture, 0.001, BEAM_HEIGHT, 0));            // the exit hole
+    group.add(cylinderX(0.006, 0.004, kit.aperture, -0.0017, BEAM_HEIGHT, 0));          // the exit hole
     for (let i = 0; i < 4; i += 1) {
       const angle = Math.PI / 4 + i * Math.PI / 2;                                     // four brass screws round it
       group.add(cylinderX(0.0016, 0.001, kit.brass, 0.0005, BEAM_HEIGHT + 0.015 * Math.sin(angle), 0.015 * Math.cos(angle), 12));
@@ -324,11 +329,11 @@ const BUILDERS = {
   },
 
   green: function (kit) {
-    return diodeModule(kit, 0.0728);
+    return diodeModule(kit, GREEN_LENGTH);
   },
 
   violet: function (kit) {
-    return diodeModule(kit, 0.04);
+    return diodeModule(kit, VIOLET_LENGTH);
   },
 
   photonSource: function (kit) {
@@ -462,12 +467,16 @@ const BUILDERS = {
 
   slit: function (kit) {
     const group = ringMount(kit, BEAM_HEIGHT);
-    group.add(cylinderX(INCH / 2 - 0.001, 0.0005, kit.foil, 0.0005, BEAM_HEIGHT, 0));
+    const foil = cylinderX(INCH / 2 - 0.001, 0.0005, kit.foil, 0.0005, BEAM_HEIGHT, 0);
     const line = box(0.0008, 0.006, 0.0006, kit.card, 0.0012, BEAM_HEIGHT, 0);          // the slit, seen as a light line
     const dot = cylinderX(0.0005, 0.0008, kit.card, 0.0012, BEAM_HEIGHT, 0, 16);       // or the pinhole
     dot.visible = false;
-    group.add(line);
-    group.add(dot);
+    // The opening itself is too fine to cut into the foil: the foil and the
+    // line drawn on it let light through where the engine says so.
+    [foil, line, dot].forEach(function (piece) {
+      piece.userData.hasOpening = true;
+      group.add(piece);
+    });
     group.userData.handles = { slitLine: line, pinholeDot: dot };
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
     return group;
@@ -502,11 +511,11 @@ const BUILDERS = {
 
   grating: function (kit) {
     const group = new THREE.Group();
-    // A square grating in a square frame.
-    group.add(ringX(0.0175, 0.0125, 0.006, kit.anodized, -0.004, BEAM_HEIGHT, true));   // a frame: the light goes through
-    group.add(box(0.003, 0.025, 0.025, kit.grating, 0.0015, BEAM_HEIGHT, 0));
-    group.add(box(0.004, 0.004, 0.036, kit.anodizedEdge, 0.002, BEAM_HEIGHT + 0.0145, 0));
-    group.add(box(0.004, 0.004, 0.036, kit.anodizedEdge, 0.002, BEAM_HEIGHT - 0.0145, 0));
+    // A square grating in a square frame, held by two clips on its front.
+    group.add(ringX(0.0175, 0.0125, 0.011, kit.anodized, -0.0015, BEAM_HEIGHT, true));  // a frame: the light goes through
+    group.add(box(0.003, 0.025, 0.025, kit.grating, 0, BEAM_HEIGHT, 0));
+    group.add(box(0.002, 0.004, 0.034, kit.anodizedEdge, 0.005, BEAM_HEIGHT + 0.0148, 0));
+    group.add(box(0.002, 0.004, 0.034, kit.anodizedEdge, 0.005, BEAM_HEIGHT - 0.0148, 0));
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.0175));
     return group;
   },
@@ -539,8 +548,8 @@ const BUILDERS = {
     // A small square camera, its lens thread towards the beam (which comes
     // along +x), a cable at the back.
     group.add(box(0.024, 0.0418, 0.0418, kit.anodized, 0.012, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.0145, 0.006, kit.anodizedEdge, -0.003, BEAM_HEIGHT, 0));
-    group.add(cylinderX(0.0105, 0.001, kit.sensor, -0.0062, BEAM_HEIGHT, 0));
+    group.add(ringX(0.0145, 0.0115, 0.006, kit.anodizedEdge, -0.003, BEAM_HEIGHT));   // an open tube
+    group.add(cylinderX(0.0105, 0.001, kit.sensor, -0.0002, BEAM_HEIGHT, 0));          // the sensor's window at its bottom
     group.add(cylinderX(0.004, 0.02, kit.rubber, 0.034, BEAM_HEIGHT - 0.01, 0, 12));
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.0209));
     return group;
@@ -579,21 +588,30 @@ const BUILDERS = {
     // A black block with grooves across its face (towards the light), to trap it.
     group.add(box(0.012, 0.05, 0.04, kit.anodized, 0.006, BEAM_HEIGHT, 0));
     for (let i = 0; i < 7; i += 1) {
-      group.add(box(0.002, 0.003, 0.04, kit.aperture, -0.0005, BEAM_HEIGHT - 0.018 + i * 0.006, 0));
+      group.add(box(0.002, 0.003, 0.04, kit.aperture, 0.0006, BEAM_HEIGHT - 0.018 + i * 0.006, 0));
     }
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.025));
     return group;
   }
 };
 
-// A compact laser module in a Ø1" adapter, held in a ring mount.
+// A compact laser module in a Ø1" adapter, held in a ring mount: its light
+// comes out of its front at x = 0, all of it is behind that (the engine's
+// parts.js HOUSINGS).
+const HOLDER_X = -0.012;
+
 function diodeModule(kit, length) {
-  const group = ringMount(kit, BEAM_HEIGHT);
-  group.add(cylinderX(0.0055, length, kit.laserBody, length / 2 - 0.012, BEAM_HEIGHT, 0));
-  group.add(cylinderX(INCH / 2 - 0.001, 0.012, kit.anodizedEdge, 0, BEAM_HEIGHT, 0));
-  group.add(cylinderX(0.0025, 0.001, kit.aperture, length - 0.0115, BEAM_HEIGHT, 0));
-  group.add(cylinderX(0.003, 0.008, kit.rubber, -0.016, BEAM_HEIGHT, 0, 12));     // the cable's strain relief
-  group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
+  const group = new THREE.Group();
+  const mount = ringMount(kit, BEAM_HEIGHT);
+  mount.position.x = HOLDER_X;
+  group.add(mount);
+  group.add(cylinderX(0.0055, length, kit.laserBody, -length / 2, BEAM_HEIGHT, 0));
+  group.add(cylinderX(INCH / 2 - 0.001, 0.012, kit.anodizedEdge, HOLDER_X, BEAM_HEIGHT, 0));
+  group.add(cylinderX(0.0025, 0.001, kit.aperture, -0.0003, BEAM_HEIGHT, 0));              // the output
+  group.add(cylinderX(0.003, 0.008, kit.rubber, -length - 0.004, BEAM_HEIGHT, 0, 12));     // the cable's strain relief
+  const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
+  post.position.x = HOLDER_X;
+  group.add(post);
   return group;
 }
 
@@ -717,7 +735,7 @@ function meterConsole(kit) {
 }
 
 const UP = [0, 1, 0];
-const SOURCE_CABLE = { part: { at: [-0.02, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: { at: [0.025, 0.03 + SOCKET_HEIGHT, -0.016], dir: UP } };
+const DRIVER_SOCKET = { at: [0.025, 0.03 + SOCKET_HEIGHT, -0.016], dir: UP };
 
 export const SATELLITES = Object.freeze({
   hene: Object.freeze({
@@ -728,12 +746,12 @@ export const SATELLITES = Object.freeze({
   }),
   green: Object.freeze({
     offset: { x: -0.09, y: -0.08, angle: 0 },
-    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box, top: 0.03,
+    part: { at: [-GREEN_LENGTH - 0.008, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: DRIVER_SOCKET, top: 0.03,
     length: 0.6, radius: 0.002, jacket: "rubber", build: diodeDriver
   }),
   violet: Object.freeze({
     offset: { x: -0.09, y: -0.08, angle: 0 },
-    part: SOURCE_CABLE.part, box: SOURCE_CABLE.box, top: 0.03,
+    part: { at: [-VIOLET_LENGTH - 0.008, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: DRIVER_SOCKET, top: 0.03,
     length: 0.6, radius: 0.002, jacket: "rubber", build: diodeDriver
   }),
   lamp: Object.freeze({
@@ -840,7 +858,7 @@ function cube(kit, coat) {
 // A polarizer or wave plate in a rotation mount on its post.
 function rotationOptic(kit, material) {
   const group = rotationMount(kit, BEAM_HEIGHT);
-  group.userData.handles.turning.add(cylinderX(INCH / 2 - 0.001, 0.003, material, 0.004, 0, 0));
+  group.userData.handles.turning.add(cylinderX(0.011, 0.003, material, 0, 0, 0));    // at x = 0, where the light meets it
   group.add(postAssembly(kit, BEAM_HEIGHT - 0.035));
   return group;
 }
@@ -849,11 +867,11 @@ function rotationOptic(kit, material) {
 // wide, as parts.js makes it: its axis along x, its curved face towards
 // +x (the mesh is turned to face the light), the glass centred on x = 0.
 // Also, in the frame of the lens facing the light (curved face at −x),
-// where the middle of its rim is (`rim`, held in the ring) and its flat
-// face (`flat`).
+// where the middle of its rim is (`rim`) and half the depth of the ring
+// that holds it (`hold`, as parts.js's: it hides a thick rim).
 function lensShape(focal, size) {
   const a = size / 2;                     // the engine's glass radius
-  const glassRadius = a - 0.001;          // drawn inside the ring's lip
+  const glassRadius = a;
   const radius = Math.max(Math.abs(focal) * (LENS_INDEX - 1), a + 1e-4);
   const sag = function (r) { return radius - Math.sqrt(radius * radius - r * r); };
   const steps = 24;
@@ -870,13 +888,17 @@ function lensShape(focal, size) {
   points.push(new THREE.Vector2(0, back));
   const geometry = new THREE.LatheGeometry(points, 64);
   geometry.rotateZ(-Math.PI / 2);         // the lathe's axis (y) along x
-  return { geometry: geometry, rim: convex ? sag(a) / 2 : -sag(a) / 2, flat: middle / 2 };
+  return {
+    geometry: geometry,
+    rim: convex ? sag(a) / 2 : -sag(a) / 2,
+    hold: Math.max(0.004, (convex ? 0.0018 : 0.002 + sag(a)) / 2 + 0.0005)
+  };
 }
 
 // A lens on its post (its size the owner's wish, 2026-12-31): the glass,
 // a ring LENS_RING wide round its rim (parts.js LENS.ring, so the engine's
-// metal is where it is drawn), the retaining ring on its flat side, and a
-// boss from the ring down to the post at x = 0; turned round, all of it
+// metal is where it is drawn), a thin retaining ring on its flat side
+// (outside the opening, so no light is drawn through it), and a boss from the ring down to the post at x = 0; turned round, all of it
 // the other way along x.
 const LENS_RING = 0.0038;
 
@@ -892,9 +914,8 @@ function lensAssembly(kit, s) {
   lens.rotation.y = s.flip ? 0 : Math.PI;     // the curved face towards the light (−x), or turned round
   group.add(lens);
   const rimX = side * shape.rim;
-  group.add(ringX(outer, a - 0.001, 0.008, kit.anodized, rimX, y));
-  const lipX = side * Math.max(shape.rim + 0.004, shape.flat + 0.002);
-  group.add(ringX(a - 0.0005, a - 0.0025, 0.002, kit.anodizedEdge, lipX, y));
+  group.add(ringX(outer, a, 2 * shape.hold, kit.anodized, rimX, y));
+  group.add(ringX(a + 0.0015, a, 0.001, kit.anodizedEdge, rimX + side * shape.hold, y));
   const left = Math.min(0, rimX) - 0.004;
   const right = Math.max(0, rimX) + 0.004;
   group.add(box(right - left, 0.008, 0.012, kit.anodized, (left + right) / 2, y - outer - 0.0025, 0));
@@ -926,6 +947,7 @@ function irisBlades(kit, diameter) {
     turn.rotation.x = i * 2 * Math.PI / IRIS.blades;
     const blade = mesh(geometry, kit.irisBlade);
     blade.rotation.y = IRIS.tilt;
+    blade.userData.spread = 0.003;        // the tilted blades lie this near the plane where the light stops (part-checks.js)
     turn.add(blade);
     group.add(turn);
   }

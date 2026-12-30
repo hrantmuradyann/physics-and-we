@@ -42,7 +42,8 @@
    INTERFERENCE. Light of one source and one wavelength sample adds as
    fields: I = Σ P_a|u_a|² + 2 Re Σ_(a<b) tr(G M_a J₀ M_b†)·γ(τ_ab)·u_a u_b*,
    G = diag(k̂_a·k̂_b, 1); τ_ab is the difference of group paths over c, and
-   γ the source's coherence (`coherence`). Different sources and different
+   γ the source's coherence (`coherence`: 1 for the ideal lasers, whatever
+   the paths). Different sources and different
    wavelengths add as irradiances, one layer each; so does the light on a
    face's front and back. A sample of the lamp is a slice of its band,
    spread as wide as a prism or a grating spreads it. Each point of a
@@ -114,23 +115,16 @@
   // ----- Coherence -----
 
   // γ(τ) of a source for a group delay τ (s), as a complex number: the
-  // envelope only; the carrier is in the fields' phases (§8). Its lines
-  // beat with each other, and each line's own width lets it die away. The
+  // envelope only; the carrier is in the fields' phases (§8). An ideal
+  // laser's never dies away: it is in step with itself at any delay. The
   // lamp's is that of one of its samples, a slice of its band round lam.
   function envelope(kind, delay, lam) {
     var spectrum = O.sources.SOURCES[kind].spectrum;
-    if (spectrum.kind === "band") {
-      return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
-    }
-    var middle = (spectrum.weights.length - 1) / 2;
-    var sum = C.of(0);
-    for (var l = 0; l < spectrum.weights.length; l++) {
-      sum = C.add(sum, C.scale(C.expi(2 * Math.PI * (l - middle) * spectrum.spacing * delay), spectrum.weights[l]));
-    }
-    return C.scale(sum, dyingAway(spectrum.width, delay));
+    if (spectrum.kind === "line") return C.of(1);
+    return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
   }
 
-  // A Gaussian line `width` wide (its full width at half height, Hz).
+  // A Gaussian slice of light `width` wide (its full width at half height, Hz).
   function dyingAway(width, delay) {
     var x = Math.PI * width * delay;
     return Math.exp(-x * x / (4 * Math.LN2));
