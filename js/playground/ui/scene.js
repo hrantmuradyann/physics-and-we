@@ -4,7 +4,7 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, area, onPick, onMove, onLetGo, onRemove })
+//   createScene({ host, view, reducedMotion, label, powerLabel, area, onPick, onMove, onLetGo, onRemove })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
 //         select(id, piece), destroy(), canvas }
@@ -32,8 +32,10 @@
 //   defaultBox(part) gives the place a setup puts it); updatePart(id,
 //   settings) shows a change of settings on its model and its box. A
 //   click on a part (no drag) calls onPick(id); on a source's button,
-//   onPick(id, { piece, control: "power" }); select(id, piece) rings the
-//   chosen part (piece "part") or its box ("box") in red.
+//   onPick(id, { piece, control: "power" }); over the button of a source
+//   that is off a "Turn on" label (powerLabel, HTML) does the same;
+//   select(id, piece) outlines the chosen part (piece "part") or its box
+//   ("box") in red.
 // - Moving (stage P8): a part or a box is dragged along the table, its
 //   post snapped to the holes (a box to 5 mm; Shift: free), inside `area`
 //   (the traced area, less 3 cm); its cable follows, and pulls the box
@@ -115,7 +117,8 @@ const BOX_STEP = 0.005;      // m: a box's grid (a part's posts snap to the hole
 const TURN_STEP = THREE.MathUtils.degToRad(5);
 const SOCKET_LEAD = 0.03;     // m: a cable rises this far out of its socket before it bends away
 const CABLE_REACH = 0.75;    // how far a box may be from its part, in cable lengths (the rest hangs and bends)
-const RING = Object.freeze({ min: 0.035, max: 0.09, margin: 0.012, width: 0.005, knob: 0.011 });
+const RING = Object.freeze({ min: 0.035, margin: 0.012, width: 0.005, knob: 0.011 });
+const TAG_LIFT = 0.012;       // m above a source's button: where its "Turn on" label points
 
 const TOP_FOV = 10;          // the glide narrows the lens so the end meets the orthographic view
 const TOP_HEIGHT = 1.5;      // the orthographic camera's height (it sees the same from any height)
@@ -224,6 +227,7 @@ export function createScene(options) {
     if (destroyed) return;
     if (glide) moveGlide(performance.now());
     renderer.render(scene, camera);
+    placeTags();
     if (glide) requestRender();
   }
 
@@ -662,24 +666,76 @@ export function createScene(options) {
   canvas.addEventListener("keydown", onKeyDown);
   canvas.tabIndex = 0;
 
-  // The red ring round the chosen piece, sized to it, with its knob on the
-  // side its light goes out (grey while it stands on another piece).
+  // The red outline round the chosen piece: a rounded rectangle round its
+  // whole footprint (a pill round a long laser, a circle round a small
+  // part), with its knob at the end its light goes out (grey while it
+  // stands on another piece).
   function showMarker() {
     const group = selected ? pieceGroup(selected, selectedPiece) : null;
     marker.group.visible = !!group;
     if (!group) return;
-    const f = group.userData.footprint;
-    const reach = Math.max(Math.hypot(f.minX, f.minY), Math.hypot(f.maxX, f.minY), Math.hypot(f.maxX, f.maxY), Math.hypot(f.minX, f.maxY));
-    const radius = Math.min(RING.max, Math.max(RING.min, reach + RING.margin));
-    if (marker.radius !== radius) {
+    const f = group.userData.outline || group.userData.footprint;
+    const cx = (f.minX + f.maxX) / 2;
+    const cy = (f.minY + f.maxY) / 2;
+    const hx = Math.max(RING.min, (f.maxX - f.minX) / 2 + RING.margin);
+    const hy = Math.max(RING.min, (f.maxY - f.minY) / 2 + RING.margin);
+    const key = [cx, cy, hx, hy].join(" ");
+    if (marker.key !== key) {
       marker.ring.geometry.dispose();
-      marker.ring.geometry = new THREE.RingGeometry(radius, radius + RING.width, 96).rotateX(-Math.PI / 2);
-      marker.knob.position.set(radius + RING.width / 2, 0, 0);
-      marker.radius = radius;
+      marker.ring.geometry = outlineGeometry(cx, cy, hx, hy, RING.width);
+      marker.knob.position.set(cx + hx, 0, -cy);
+      marker.key = key;
     }
     marker.group.position.set(group.position.x, 0.0006, group.position.z);
     marker.group.rotation.y = group.rotation.y;
     marker.material.color.set(drag && drag.blocked ? FINISHES.blocked : FINISHES.selection);
+  }
+
+  // ----- "Turn on" labels -----
+  // Over the button of each source that is off, a small red label (HTML,
+  // css/playground.css) that turns it on too: so a visitor sees what to
+  // press. Placed again after every frame.
+  const tags = {};             // by part id: the label's element
+
+  function makeTag(id) {
+    const tag = document.createElement("button");
+    tag.type = "button";
+    tag.className = "playground-power";
+    tag.textContent = options.powerLabel || "";
+    tag.hidden = true;
+    tag.addEventListener("click", function () {
+      if (options.onPick) options.onPick(id, { piece: "box", control: "power" });
+    });
+    host.appendChild(tag);
+    tags[id] = tag;
+    return tag;
+  }
+
+  function dropTag(id) {
+    if (!tags[id]) return;
+    if (tags[id].parentNode) tags[id].parentNode.removeChild(tags[id]);
+    delete tags[id];
+  }
+
+  function placeTags() {
+    Object.keys(tags).forEach(function (id) {
+      if (!table.boxById[id]) dropTag(id);
+    });
+    Object.keys(table.boxById).forEach(function (id) {
+      const boxGroup = table.boxById[id];
+      const cap = boxGroup.userData.handles && boxGroup.userData.handles.cap;
+      if (!cap || !options.powerLabel) return;
+      const tag = tags[id] || makeTag(id);
+      const point = cap.mesh.getWorldPosition(new THREE.Vector3());
+      point.y += TAG_LIFT;
+      point.project(camera);
+      const seen = boxGroup.userData.on === false && !glide && point.z < 1 &&
+        Math.abs(point.x) < 1 && Math.abs(point.y) < 1;
+      tag.hidden = !seen;
+      if (!seen) return;
+      tag.style.left = ((point.x + 1) / 2 * width) + "px";
+      tag.style.top = ((1 - point.y) / 2 * height) + "px";
+    });
   }
 
   function select(id, piece) {
@@ -770,6 +826,7 @@ export function createScene(options) {
     const group = buildPart(part.kind, kit);
     group.userData.kind = part.kind;
     group.userData.footprint = measureFootprint(group, BASE_TOP);
+    group.userData.outline = measureFootprint(group, 0);       // the whole part, its bases too: the red outline
     group.traverse(function (object) { object.userData.partId = part.id; });
     stand(group, part);
     showSettings(group, part.kind, part.settings);
@@ -785,6 +842,7 @@ export function createScene(options) {
     });
     stand(boxGroup, part.box);
     showSettings(boxGroup, part.kind, part.settings);
+    boxGroup.userData.on = !(part.settings && part.settings.on === false);
     table.group.add(boxGroup);
     table.boxById[part.id] = boxGroup;
     table.cableById[part.id] = { mesh: null, side: firstSide(part.id) };
@@ -921,7 +979,10 @@ export function createScene(options) {
     const group = table.byId[id];
     if (!group) return;
     showSettings(group, group.userData.kind, settings);
-    if (table.boxById[id]) showSettings(table.boxById[id], group.userData.kind, settings);
+    if (table.boxById[id]) {
+      showSettings(table.boxById[id], group.userData.kind, settings);
+      table.boxById[id].userData.on = !(settings && settings.on === false);
+    }
     requestRender();
   }
 
@@ -1038,6 +1099,7 @@ export function createScene(options) {
     renderer.dispose();
     renderer.forceContextLoss();
     if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    Object.keys(tags).forEach(dropTag);
     live -= 1;
   }
 
@@ -1054,7 +1116,7 @@ function emptyTable() {
   return { group: new THREE.Group(), byId: {}, boxById: {}, cableById: {}, extras: [] };
 }
 
-// The red ring round the chosen piece and its knob for turning (one
+// The red outline round the chosen piece and its knob for turning (one
 // material, grey while the piece stands on another).
 function makeMarker() {
   const material = new THREE.MeshBasicMaterial({ color: FINISHES.selection });
@@ -1064,7 +1126,31 @@ function makeMarker() {
   group.add(ring);
   group.add(knob);
   group.visible = false;
-  return { group: group, ring: ring, knob: knob, material: material, radius: 0 };
+  return { group: group, ring: ring, knob: knob, material: material, key: "" };
+}
+
+// A flat outline on the table (y = 0, in a piece's own frame: x along it,
+// y to its left, three's −z): a rounded rectangle round (cx, cy) with half
+// sizes hx, hy and ends as round as the shorter side allows, `width` wide.
+function outlineGeometry(cx, cy, hx, hy, width) {
+  const round = function (path, grow) {
+    const ax = hx + grow;
+    const ay = hy + grow;
+    const r = Math.min(ax, ay);
+    path.moveTo(cx + ax, cy - ay + r);
+    path.lineTo(cx + ax, cy + ay - r);
+    path.absarc(cx + ax - r, cy + ay - r, r, 0, Math.PI / 2, false);
+    path.lineTo(cx - ax + r, cy + ay);
+    path.absarc(cx - ax + r, cy + ay - r, r, Math.PI / 2, Math.PI, false);
+    path.lineTo(cx - ax, cy - ay + r);
+    path.absarc(cx - ax + r, cy - ay + r, r, Math.PI, 1.5 * Math.PI, false);
+    path.lineTo(cx + ax - r, cy - ay);
+    path.absarc(cx + ax - r, cy - ay + r, r, 1.5 * Math.PI, 2 * Math.PI, false);
+    return path;
+  };
+  const shape = round(new THREE.Shape(), width / 2);
+  shape.holes.push(round(new THREE.Path(), -width / 2));
+  return new THREE.ShapeGeometry(shape, 24).rotateX(-Math.PI / 2);
 }
 
 // The area a piece may be put in: the traced area (the engine's

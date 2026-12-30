@@ -98,6 +98,7 @@ P9 notes:
 - Remove in the card, or Delete/Backspace on the board; Clear the table under the eye (an empty table says how to add parts); Undo beside it, or Ctrl/Cmd + Z: the table before each placing (add, move, turn, remove, clear, a setup loaded) is kept, 30 at most; a settings change is not a step of its own.
 - The table is kept in localStorage `playground-table-1` and comes back on the next visit; a saved table with an unknown part, bad numbers or settings the engine refuses is dropped for the first setup. Once the visitor places a part, no setup button stays pressed and its "try" line goes.
 - The tiles no longer choose a part (`notes.notOnTable` and `data-playground-inspect-absent` went); the parts' list says a click or a drag adds one. The board's hints are shorter (no zoom), so they fit a phone in two lines.
+- After the owner's look (2026-12-30): the red ring is now an outline round the whole part, bases included (a pill round the HeNe, still a circle round a small part), its knob at the end the light goes out; a source that is off has a red "Turn on" label over its button, with a ring pulsing out of it (still for reduced motion), that presses the button too and goes once the light is on.
 - Checked in the browser: the table cleared, a HeNe and a screen dragged in, a mirror clicked in, the HeNe's button pressed and its light on the screen, Delete and Ctrl+Z, Clear and Undo, a rebuild (one canvas), and a reload that keeps the table.
 
 P8 notes:
