@@ -81,7 +81,6 @@
       if (!picture || !url) return;
       picture.src = url;
       picture.hidden = false;
-      tile.classList.add("playground-part--pictured");
     });
   }
 

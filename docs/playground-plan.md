@@ -89,7 +89,7 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 
 P0, P1 and P2 done (2026-12-30). Next: P3, the engine core.
 
-P2 notes: the drawer shows pictures only (the owner: "simple designs, not this text"), names kept for screen readers and the tooltip; the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner.
+P2 notes: the drawer shows a picture of each part with its name under it (the owner's wish); the beamsplitter cubes sit in cage cubes (the owner's photo); the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner.
 
 P1 notes:
 - three.js 0.188 ships no minified build: `three.module.js` + `three.core.js` are about 430 KB gzipped, downloaded only when the playground first comes on screen.

@@ -94,12 +94,13 @@
   margin: 0 0 0.35rem;
 }
 
-/* Each group's parts as a grid of picture tiles. Until the pictures are
-   made (or if the 3D cannot start) a tile shows its name instead. */
+/* Each group's parts as a grid of tiles: a picture of the part with its
+   name under it. Until the pictures are made (or if the 3D cannot start)
+   a tile shows its name only. */
 .playground-parts__list {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.35rem;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.4rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -107,20 +108,22 @@
 
 .playground-part {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.2rem;
   width: 100%;
-  aspect-ratio: 1;
-  padding: 0.15rem;
+  height: 100%;
+  min-height: 3rem;
+  padding: 0.3rem 0.3rem 0.4rem;
   border: 1px solid var(--line);
   border-radius: 4px;
   background-color: var(--faint-bg);
   color: var(--text);
   font: inherit;
-  font-size: 0.7rem;
-  line-height: 1.15;
+  font-size: 0.74rem;
+  line-height: 1.2;
   text-align: center;
-  overflow: hidden;
   cursor: pointer;
 }
 
@@ -141,7 +144,7 @@
 .playground-part__picture {
   display: block;
   width: 100%;
-  height: 100%;
+  aspect-ratio: 1;
   object-fit: contain;
 }
 
@@ -149,15 +152,9 @@
   display: none;
 }
 
-/* With its picture, a tile's name is for screen readers and the tooltip only. */
-.playground-part--pictured .playground-part__name {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
+.playground-part__name {
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 
 /* On a phone the parts are a sideways strip. */

@@ -479,16 +479,54 @@ function diodeModule(kit, length) {
   return group;
 }
 
-// A 1" cube on its small platform, with the coated diagonal inside.
+// A 1" cube inside a cage cube: a black box about 41 mm on a side with a
+// big round window in each of its four sides (so the glass shows), solid
+// top and bottom, and small threaded holes at the corners of each face.
 function cube(kit, coat) {
   const group = new THREE.Group();
-  group.add(box(INCH, INCH, INCH, kit.cubeGlass, 0, BEAM_HEIGHT, 0));
+  const half = 0.0205;
+  const wall = 0.003;
+  const opening = 0.0155;
+  const middle = BEAM_HEIGHT;
+  const sides = [
+    { x: half - wall / 2, z: 0, turn: 0 },
+    { x: -half + wall / 2, z: 0, turn: 0 },
+    { x: 0, z: half - wall / 2, turn: Math.PI / 2 },
+    { x: 0, z: -half + wall / 2, turn: Math.PI / 2 }
+  ];
+  sides.forEach(function (side) {
+    const plate = ringX(half, opening, wall, kit.anodized, 0, 0, true);
+    plate.rotation.y = side.turn;
+    plate.position.set(side.x, middle, side.z);
+    group.add(plate);
+    // The four small tapped holes near the face's corners.
+    [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(function (corner) {
+      const hole = cylinderX(0.0013, 0.0008, kit.aperture, 0, 0, 0, 12);
+      const along = corner[0] * (half - 0.0035);
+      const up = corner[1] * (half - 0.0035);
+      const outward = side.x !== 0 ? Math.sign(side.x) : Math.sign(side.z);
+      hole.position.y = middle + up;
+      if (side.turn === 0) {
+        hole.position.x = side.x + outward * (wall / 2);
+        hole.position.z = along;
+      } else {
+        hole.rotation.y = Math.PI / 2;
+        hole.position.z = side.z + outward * (wall / 2);
+        hole.position.x = along;
+      }
+      group.add(hole);
+    });
+  });
+  group.add(box(2 * half, wall, 2 * half, kit.anodized, 0, middle + half - wall / 2, 0));
+  group.add(box(2 * half, wall, 2 * half, kit.anodized, 0, middle - half + wall / 2, 0));
+  group.add(cylinderY(0.003, 0.0006, kit.aperture, 0, middle + half, 0));     // the top's threaded hole
+  // The glass cube inside, with its coated diagonal.
+  group.add(box(INCH, INCH, INCH, kit.cubeGlass, 0, middle, 0));
   const diagonal = mesh(new THREE.PlaneGeometry(INCH * Math.SQRT2, INCH), coat);
   diagonal.rotation.y = Math.PI / 4;
-  diagonal.position.set(0, BEAM_HEIGHT, 0);
+  diagonal.position.set(0, middle, 0);
   group.add(diagonal);
-  group.add(box(0.032, 0.006, 0.032, kit.anodized, 0, BEAM_HEIGHT - INCH / 2 - 0.003, 0));
-  group.add(postAssembly(kit, BEAM_HEIGHT - INCH / 2 - 0.006));
+  group.add(postAssembly(kit, middle - half));
   return group;
 }
 
