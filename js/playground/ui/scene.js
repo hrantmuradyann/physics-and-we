@@ -8,6 +8,7 @@
 //     → { setView(name), setTable(parts), updatePart(id, settings), showLight(light), select(id), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), SCREEN_CARD (models.js): for page.js's pictures
+//   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
 // - The scene is in metres: the table top is the plane y = 0, the table's
 //   x along three's x, its y along three's −z. Optics will sit 0.1 m up.
@@ -22,9 +23,13 @@
 //   (a perspective camera 15–75° above the table, turned by dragging).
 // - setTable(parts) puts a setup's parts on the table (stage P6; the
 //   parts as OpticsEngine.trace.run takes them: { id, kind, x, y, angle,
-//   settings }, in the table's frame); updatePart(id, settings) shows a
-//   change of settings on its model. A click on a part (no drag) calls
-//   onPick(id); select(id) rings the chosen one in red.
+//   settings }, in the table's frame, and, for a part with a box on the
+//   table (stage P7: a source's supply, the meter's console), box: { x,
+//   y, angle }, its place, with a cable laid between them;
+//   defaultBox(part) gives the place a setup puts it); updatePart(id,
+//   settings) shows a change of settings on its model and its box. A
+//   click on a part (no drag) calls onPick(id); on a source's button,
+//   onPick(id, { control: "power" }); select(id) rings the chosen one in red.
 // - showLight({ segments, screens, meters }) draws the trace's beams
 //   (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
@@ -40,10 +45,20 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
-import { createKit, disposeKit, buildPart, disposePart, updatePart as showSettings, BEAM_HEIGHT, SCREEN_CARD } from "./models.js";
+import {
+  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, BEAM_HEIGHT, SCREEN_CARD, SATELLITES
+} from "./models.js";
+import { besidePart, cablePath, sideOf } from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter } from "./light.js";
 
 export { paintScreen, paintCamera, SCREEN_CARD };
+
+// Where a part's box stands when a setup puts the part down (stage P7):
+// beside it, as models.js's SATELLITES says; null for a part with no box.
+export function defaultBox(part) {
+  const satellite = SATELLITES[part.kind];
+  return satellite ? besidePart(part, satellite.offset) : null;
+}
 
 // A stainless optical table top: M6 holes on a 25 mm grid, the first row
 // 12.5 mm from the edge. Its half length and half width are whole numbers
@@ -125,7 +140,7 @@ export function createScene(options) {
   scene.add(makeTable(brush));
 
   const kit = createKit();
-  let table = { group: new THREE.Group(), byId: {}, extras: [] };
+  let table = emptyTable();
   scene.add(table.group);
   const ring = makeSelectionRing();
   scene.add(ring);
@@ -376,8 +391,14 @@ export function createScene(options) {
       -((event.clientY - box.top) / box.height) * 2 + 1
     );
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObject(table.group, true);
-    if (hits.length) options.onPick(hits[0].object.userData.partId);
+    // The nearest thing that belongs to a part (a screen's picture does not):
+    // its button turns a source on or off, anything else chooses the part.
+    const hits = raycaster.intersectObject(table.group, true).filter(function (hit) {
+      return hit.object.userData.partId;
+    });
+    if (!hits.length) return;
+    const touched = hits[0].object.userData;
+    options.onPick(touched.partId, touched.control ? { control: touched.control } : null);
   }
 
   canvas.addEventListener("pointerdown", onPointerDown);
@@ -399,8 +420,63 @@ export function createScene(options) {
     scene.remove(table.group);
     disposePart(table.group);
     table.extras.forEach(function (thing) { thing.dispose(); });
-    table = { group: new THREE.Group(), byId: {}, extras: [] };
+    table = emptyTable();
     scene.add(table.group);
+  }
+
+  // Each piece stands at its place on the table: (x, y) → three's (x, 0, −y).
+  function stand(group, place) {
+    group.position.set(place.x, 0, -place.y);
+    group.rotation.y = place.angle || 0;
+    group.updateMatrixWorld(true);
+  }
+
+  // A cable's ends on the table (scene frame), from its part's and box's places.
+  function cableEnds(id) {
+    const group = table.byId[id];
+    const boxGroup = table.boxById[id];
+    const satellite = SATELLITES[group.userData.kind];
+    const end = function (holder, where) {
+      return {
+        at: holder.localToWorld(new THREE.Vector3().fromArray(where.at)).toArray(),
+        dir: new THREE.Vector3().fromArray(where.dir).transformDirection(holder.matrixWorld).toArray()
+      };
+    };
+    return { from: end(group, satellite.part), to: end(boxGroup, satellite.box) };
+  }
+
+  // The side a cable first bows to: away from where its part's light goes.
+  function firstSide(id) {
+    const ends = cableEnds(id);
+    const ahead = new THREE.Vector3(1, 0, 0).transformDirection(table.byId[id].matrixWorld).toArray();
+    return sideOf(ends.from.at, ends.to.at, ahead);
+  }
+
+  // The cable from a part to its box, laid again whenever either moves
+  // (place.js cablePath; the old tube freed).
+  function layCable(id) {
+    const group = table.byId[id];
+    const boxGroup = table.boxById[id];
+    const cable = table.cableById[id];
+    if (!group || !boxGroup || !cable) return;
+    const satellite = SATELLITES[group.userData.kind];
+    const ends = cableEnds(id);
+    const from = ends.from;
+    const to = ends.to;
+    const points = cablePath({
+      from: from.at, fromDir: from.dir, to: to.at, toDir: to.dir,
+      length: satellite.length, radius: satellite.radius, side: cable.side
+    });
+    const curve = new THREE.CatmullRomCurve3(points.map(function (point) { return new THREE.Vector3().fromArray(point); }));
+    const geometry = new THREE.TubeGeometry(curve, 96, satellite.radius, 8, false);
+    if (cable.mesh) {
+      cable.mesh.geometry.dispose();
+      cable.mesh.geometry = geometry;
+      return;
+    }
+    cable.mesh = new THREE.Mesh(geometry, kit[satellite.jacket]);
+    cable.mesh.userData.partId = id;
+    table.group.add(cable.mesh);
   }
 
   function setTable(parts) {
@@ -408,13 +484,23 @@ export function createScene(options) {
     clearTable();
     parts.forEach(function (part) {
       const group = buildPart(part.kind, kit);
-      group.position.set(part.x, 0, -part.y);
-      group.rotation.y = part.angle || 0;
       group.userData.kind = part.kind;
       group.traverse(function (object) { object.userData.partId = part.id; });
+      stand(group, part);
       showSettings(group, part.kind, part.settings);
       table.group.add(group);
       table.byId[part.id] = group;
+      if (!part.box || !SATELLITES[part.kind]) return;
+      // Its box on the table, and the cable between them.
+      const boxGroup = buildBox(part.kind, kit);
+      boxGroup.userData.kind = part.kind;
+      boxGroup.traverse(function (object) { object.userData.partId = part.id; });
+      stand(boxGroup, part.box);
+      showSettings(boxGroup, part.kind, part.settings);
+      table.group.add(boxGroup);
+      table.boxById[part.id] = boxGroup;
+      table.cableById[part.id] = { mesh: null, side: firstSide(part.id) };
+      layCable(part.id);
     });
     light.show([]);
     select(selected);
@@ -424,6 +510,7 @@ export function createScene(options) {
     const group = table.byId[id];
     if (!group) return;
     showSettings(group, group.userData.kind, settings);
+    if (table.boxById[id]) showSettings(table.boxById[id], group.userData.kind, settings);
     requestRender();
   }
 
@@ -496,8 +583,8 @@ export function createScene(options) {
       if (group) screenPicture(group, one.canvas);
     });
     (seen.meters || []).forEach(function (one) {
-      const group = table.byId[one.id];
-      if (group) meterDisplay(group, one.text);
+      const holder = table.boxById[one.id];            // the reading is on the meter's console
+      if (holder) meterDisplay(holder, one.text);
     });
     requestRender();
   }
@@ -543,6 +630,12 @@ export function createScene(options) {
     setView: setView, setTable: setTable, updatePart: updatePart, showLight: showLight,
     select: select, destroy: destroy, canvas: canvas
   };
+}
+
+function emptyTable() {
+  // byId: each part's group; boxById: its box, if it has one; cableById:
+  // { mesh, side } of the cable between them; extras: pictures and displays.
+  return { group: new THREE.Group(), byId: {}, boxById: {}, cableById: {}, extras: [] };
 }
 
 function makeSelectionRing() {

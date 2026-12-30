@@ -121,6 +121,9 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
+  for (const file of ["models.js", "scene.js", "place.js"]) {
+    assert.doesNotMatch(read("js/playground/ui/" + file), /["']#[0-9a-fA-F]{3,8}["']/, file + " takes its colours from finishes.js");
+  }
   assert.match(read("js/playground/ui/finishes.js"), /#[0-9a-fA-F]{6}/);
 });
 

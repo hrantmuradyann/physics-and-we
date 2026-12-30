@@ -11,6 +11,9 @@
      OpticsEngine.setups) put their parts on the table; the first is on it
      when the page opens. The table (each part's place and settings) lives
      outside the build, so a language switch keeps it.
+   - A source and the power meter have a box on the table, joined by a
+     cable (part.box, its place beside the part; scene.js): a click on a
+     source's button turns its light on or off.
    - A click on a part on the table, or on its tile in the drawer, chooses
      it: the board's card shows its name and words (copied from the tile),
      its settings (CONTROLS) and what reaches it (showReadouts), and the
@@ -87,6 +90,21 @@
   var CAMERA_GRID = { xMin: -2.484e-3, xMax: 2.484e-3, nx: 192, zMin: -1.863e-3, zMax: 1.863e-3, nz: 144 };
   var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
 
+  // Where a setup puts a box (table frame, m and rad) when the place
+  // beside its part (models.js SATELLITES' offset) would be in the way:
+  // the turned meter's console out of the straight beam, and the showroom's
+  // boxes clear of its rows.
+  var BOX_PLACES = {
+    halfWavePbs: { meterTurned: { x: -0.02, y: 0.22, angle: 0.8 } },
+    showroom: {
+      hene: { x: -0.56, y: 0.34, angle: -Math.PI / 2 },
+      green: { x: -0.13, y: 0.4, angle: 0 },
+      violet: { x: 0.12, y: 0.4, angle: 0 },
+      lamp: { x: 0.55, y: 0.4, angle: Math.PI },
+      meter: { x: 0.1, y: -0.5, angle: 0.5 }
+    }
+  };
+
   var chosenView = "angled";      // survives rebuilds
   var shown = false;              // the playground is the page on screen
   var build = null;               // { container, data, scene, module, starting, onClick, onInput }
@@ -95,7 +113,7 @@
   var PICTURE_SIZE = 160;
 
   var setupId = null;             // the setup on the table
-  var table = [];                 // its parts: { id, kind, x, y, angle, settings, page }
+  var table = [];                 // its parts: { id, kind, x, y, angle, settings, page, box }
   var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
   var seen = null;                // the last trace and what the detectors saw
   var pending = false;            // a trace waits for the next frame
@@ -199,6 +217,28 @@
     seen = null;
     var first = setup.chosen ? partById(setup.chosen) : null;
     chosen = first ? { kind: first.kind, id: first.id } : null;
+  }
+
+  // A part with a box on the table (a source's supply, the meter's
+  // console) gets its place beside the part (box: { x, y, angle }), once
+  // the scene's module is here to say where.
+  function giveBoxes(module) {
+    var places = BOX_PLACES[setupId] || {};
+    table.forEach(function (part) {
+      if (part.box !== undefined) return;
+      part.box = module.defaultBox(part);
+      if (part.box && places[part.id]) part.box = Object.assign({}, places[part.id]);
+    });
+  }
+
+  // A click on a source's button on the table: its light on or off.
+  function pressPower(current, id) {
+    var part = partById(id);
+    if (!part || !isSource(part.kind)) return;
+    part.settings = Object.assign({}, part.settings, { on: part.settings.on === false });
+    current.scene.updatePart(part.id, part.settings);
+    if (chosen && chosen.id === id) showControls(current);
+    schedule();
   }
 
   function forEngine(part) {
@@ -622,6 +662,7 @@
     showSetups(current);
     showChosen(current);
     if (current.scene) {
+      giveBoxes(current.module);
       current.scene.setTable(table);
       current.scene.select(chosen ? chosen.id : null);
     }
@@ -657,8 +698,10 @@
         view: chosenView,
         reducedMotion: reducedMotion(),
         label: alt ? alt.textContent : "",
-        onPick: function (id) {
-          if (build === current && id) choosePart(current, id);
+        onPick: function (id, touched) {
+          if (build !== current || !id) return;
+          if (touched && touched.control === "power") pressPower(current, id);
+          else choosePart(current, id);
         }
       });
       status(current.container, "none");
@@ -674,6 +717,7 @@
         }
       }
       showPictures(current.container);
+      giveBoxes(module);
       current.scene.setTable(table);
       showChosen(current);
       schedule();

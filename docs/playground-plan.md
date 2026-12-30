@@ -8,7 +8,8 @@ The second lab: a realistic optical table where visitors build setups from real-
 - One big view with a Top / Angled switch; the camera glides between them.
 - Looks first: page and table, then every part's model; then the physics engine; then light on the table.
 - Branch `feature/playground`. One commit per stage; never push without asking.
-- **Placing, dragging, turning and deleting parts is left out** until the owner asks for its own plan. Until then visitors load ready setups and change settings.
+- **Placing, dragging, turning and deleting parts** was left out of P0–P6; the owner asked for it after P6 (2026-12-30), and it is stages P7–P9 below. Until P9, visitors load ready setups and change settings.
+- The owner's wishes for P7–P8 (2026-12-30): the light sources look a little different and get a button to turn them on, like the power meter, whose head is joined to a console on the table by a cable; and each such box can be moved, its cable following smoothly.
 
 Decided by me: name "Optics playground", hidden route `?view=playground`, reached from a second banner on the Labs page; a stainless optical table top 1200 × 900 mm with M6 holes on a 25 mm grid; beam height 100 mm; parts look like Thorlabs hardware, but no logo or brand name on the site.
 
@@ -83,11 +84,20 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | P4 ✅ | tracer and every part's optics | tests only |
 | P5 ✅ | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
 | P6 ✅ | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
-| later | placing parts (its own plan) | |
+| P7 | the sources' new look: each source has its own box on the table (the HeNe's supply, the diode lasers' drivers, the lamp's housing; the meter's console moved out of its model), joined by a cable (`ui/place.js` `cablePath`: it falls to the table, bows with its slack, never flips sides), with a push button that turns the light on and off | each source with its box and cable; the light turned on and off by its button |
+| P8 | moving and turning: drag a part or a box (snapped to the holes; Shift free), its cable following and pulling the box along when stretched; a knob on the red ring turns it (5° steps); a part may not stand on another; the light follows the drag live (the detectors' pictures at the drop when slow); the keyboard moves and turns the chosen part | any setup rearranged by hand |
+| P9 | adding, removing, keeping: a tile adds a part (dragged onto the board, or a click puts it at the free hole nearest the view's middle; a new source starts off); Remove in the card and Delete; Undo (30 steps); Clear the table; the table kept in localStorage; at most 40 parts | an empty table filled from the parts list |
+| later | a share link; white-light fringes; a mutation check for the playground | |
 
 ## Status
 
-P0–P6 done (2026-12-30). Next: the owner's review of P6; then placing parts, in a plan of its own.
+P0–P6 done (2026-12-30). P7 built, waiting for the owner's look before its commit; then P8, P9.
+
+P7 notes:
+- `ui/models.js` `SATELLITES`: for each part with a box (hene, green, violet, lamp, meter) its box's builder, its place beside the part (`offset`, in the part's frame), the cable's two ends (a point and the way it leaves) and its length, thickness and jacket (the lamp's fibre orange). `buildBox(kind, kit)`; the button, its ring and the "light out" lamp light up through `updatePart` from `settings.on` (the button pressed in while on). The meter's console and the lamp's housing are no longer in their parts' groups. Every box is lower than the beam, so the light passes over it; the engine does not know about boxes or cables.
+- `ui/place.js` (new, no three, tested in Node by `tests/playground/place.test.js`): `besidePart`, `cablePath` (a cubic from end to end, pulled down onto the table and bowed sideways by its slack, h = √(3c(L − c)/8), at most 10 cm; both grow as sin²(πt), so it still leaves each end along its direction), `sideOf` (the first bow away from the part's light).
+- `ui/scene.js`: a part with a box is two pieces on the table and a cable laid between them (`layCable`, again whenever either moves); a click on a button calls `onPick(id, { control: "power" })`; the meter's reading is drawn on its console. `defaultBox(part)` gives a box's place.
+- `page.js`: `part.box` (`{ x, y, angle }` in the table's frame) given once the scene's module is here (`giveBoxes`); `BOX_PLACES` moves a box where the place beside its part is in the way (the λ/2 setup's turned meter, the showroom's rows); a button press toggles the source's `on` and the card's switch follows.
 
 P6 notes:
 - `engine/setups.js`: the eight ready setups and "Every part" (the P2 showroom, the sources off), each part on a hole of the 25 mm grid, `chosen` the part whose card opens; `tests/playground/setups.test.js` traces each one and checks what it is for (Malus, the λ/2's share between the cube's two meters, ×4, the Michelson's rings and one fringe per λ/2 of travel, the 31 colours in order on the screen, the grating's ±24 mm, the slit's 6.3 mm, the pinhole's 86 %). Its ids are those of `setups.items` in data/playground.json.
