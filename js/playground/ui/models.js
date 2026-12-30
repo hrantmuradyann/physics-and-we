@@ -382,8 +382,8 @@ const BUILDERS = {
   },
 
   prism: function (kit) {
-    const group = new THREE.Group();
-    // An equilateral prism standing on a round table on its post.
+    // An equilateral prism in a cage cube, on a small table on the cage's floor.
+    const group = cageCube(kit);
     const side = 0.025;
     const shape = new THREE.Shape();
     const h = side * Math.sqrt(3) / 2;
@@ -396,9 +396,8 @@ const BUILDERS = {
     const prism = mesh(geometry, kit.cubeGlass);
     prism.position.set(0, BEAM_HEIGHT - side / 2, 0);
     group.add(prism);
-    group.add(cylinderY(0.019, 0.006, kit.anodized, 0, BEAM_HEIGHT - side / 2 - 0.006, 0, 48));
-    group.add(cylinderY(0.008, 0.006, kit.anodizedEdge, 0, BEAM_HEIGHT - side / 2 - 0.012, 0));
-    group.add(postAssembly(kit, BEAM_HEIGHT - side / 2 - 0.012));
+    const floor = BEAM_HEIGHT - CAGE_HALF + CAGE_WALL;
+    group.add(cylinderY(0.013, BEAM_HEIGHT - side / 2 - floor, kit.anodizedEdge, 0, floor, 0, 40));
     return group;
   },
 
@@ -479,13 +478,17 @@ function diodeModule(kit, length) {
   return group;
 }
 
-// A 1" cube inside a cage cube: a black box about 41 mm on a side with a
-// big round window in each of its four sides (so the glass shows), solid
-// top and bottom, and small threaded holes at the corners of each face.
-function cube(kit, coat) {
+// A cage cube on its post: a black box about 41 mm on a side with a big
+// round window in each of its four sides (so the glass inside shows),
+// solid top and bottom, and small threaded holes at the corners of each
+// face. The optic inside is added by the part.
+const CAGE_HALF = 0.0205;
+const CAGE_WALL = 0.003;
+
+function cageCube(kit) {
   const group = new THREE.Group();
-  const half = 0.0205;
-  const wall = 0.003;
+  const half = CAGE_HALF;
+  const wall = CAGE_WALL;
   const opening = 0.0155;
   const middle = BEAM_HEIGHT;
   const sides = [
@@ -520,13 +523,19 @@ function cube(kit, coat) {
   group.add(box(2 * half, wall, 2 * half, kit.anodized, 0, middle + half - wall / 2, 0));
   group.add(box(2 * half, wall, 2 * half, kit.anodized, 0, middle - half + wall / 2, 0));
   group.add(cylinderY(0.003, 0.0006, kit.aperture, 0, middle + half, 0));     // the top's threaded hole
-  // The glass cube inside, with its coated diagonal.
+  group.add(postAssembly(kit, middle - half));
+  return group;
+}
+
+// A 1" beamsplitter cube in a cage cube, with its coated diagonal.
+function cube(kit, coat) {
+  const group = cageCube(kit);
+  const middle = BEAM_HEIGHT;
   group.add(box(INCH, INCH, INCH, kit.cubeGlass, 0, middle, 0));
   const diagonal = mesh(new THREE.PlaneGeometry(INCH * Math.SQRT2, INCH), coat);
   diagonal.rotation.y = Math.PI / 4;
   diagonal.position.set(0, middle, 0);
   group.add(diagonal);
-  group.add(postAssembly(kit, middle - half));
   return group;
 }
 

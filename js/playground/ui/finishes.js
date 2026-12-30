@@ -6,9 +6,9 @@
 // An ES module: js/playground/ui/scene.js imports it.
 
 export const FINISHES = Object.freeze({
-  steel: "#b8bdc3",          // the table's satin stainless top
-  steelStreakLight: "#e4e7ea",
-  steelStreakDark: "#7d838a",
+  steel: "#8f959c",          // the table's satin stainless top, a mid grey as in a real lab
+  steelStreakLight: "#b9bec4",
+  steelStreakDark: "#62686f",
   holeDark: "#1b1d20",       // inside an M6 hole
   holeRim: "#8d9399",        // the hole's countersunk rim
   tableSide: "#1c1e21",      // the table's black painted sides
