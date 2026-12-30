@@ -157,6 +157,15 @@
             <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>
             <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
           </div>
+          <!-- In the bottom right corner: how far apart the table's holes are
+               (OpticsEngine.setups.PITCH, 25 mm; site.test.js). -->
+          <p class="playground-view__scale" data-playground-scale>
+            <svg class="playground-view__scale-icon" viewBox="0 0 28 10" aria-hidden="true" focusable="false">
+              <circle cx="3" cy="5" r="2.2"/><circle cx="25" cy="5" r="2.2"/>
+              <path d="M7 5h14M9 3l-2 2 2 2M19 3l2 2-2 2"/>
+            </svg>
+            <span data-text="view.holes"></span>
+          </p>
         </div>
       </div>
 

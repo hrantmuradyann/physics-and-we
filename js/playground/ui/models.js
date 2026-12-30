@@ -66,7 +66,10 @@ export function createKit() {
     steel: standard(FINISHES.postSteel, 0.8, 0.35),        // posts
     silver: standard(FINISHES.silver, 0.85, 0.3),          // micrometers, bezels
     brass: standard(FINISHES.brass, 0.8, 0.35),            // adjuster tips
-    laserBody: standard(FINISHES.laserBody, 0.3, 0.5),
+    laserBody: standard(FINISHES.laserBody, 0.1, 0.28),     // black gloss paint
+    warningLabel: standard(FINISHES.warningLabel, 0, 0.55),
+    label: standard(FINISHES.label, 0, 0.6),
+    irisBlade: standard(FINISHES.irisBlade, 0.85, 0.24),
     lampBody: standard(FINISHES.lampBody, 0.25, 0.6),
     mirror: standard(FINISHES.mirrorCoat, 1, 0.08),
     halfMirror: glass(FINISHES.halfMirrorCoat, 0.7),
@@ -145,6 +148,16 @@ function cylinderX(radius, length, material, x, y, z, segments) {
   geometry.rotateZ(Math.PI / 2);
   const m = mesh(geometry, material);
   m.position.set(x || 0, y || 0, z || 0);
+  return m;
+}
+
+// A band round part of a cylinder along x (a label on a tube): its angle
+// from +z (towards the viewer) round to +y (up), in rad.
+function bandX(radius, length, from, span, material, x, y) {
+  const geometry = new THREE.CylinderGeometry(radius, radius, length, 32, 1, true, from, span);
+  geometry.rotateZ(Math.PI / 2);
+  const m = mesh(geometry, material);
+  m.position.set(x || 0, y || 0, 0);
   return m;
 }
 
@@ -286,9 +299,15 @@ const BUILDERS = {
     const group = new THREE.Group();
     const r = 0.0222;
     const length = 0.30;
-    group.add(cylinderX(r, length, kit.laserBody, -length / 2, BEAM_HEIGHT, 0));
-    group.add(cylinderX(r + 0.0008, 0.02, kit.silver, -0.01, BEAM_HEIGHT, 0));          // the front bezel
+    group.add(cylinderX(r, length, kit.laserBody, -length / 2, BEAM_HEIGHT, 0));       // the black tube
+    group.add(bandX(r + 0.0002, 0.045, -0.2, 1.9, kit.warningLabel, -0.065, BEAM_HEIGHT)); // its warning label
+    group.add(bandX(r + 0.0002, 0.025, -0.1, 1.5, kit.label, -0.255, BEAM_HEIGHT));     // and a small white one
+    group.add(cylinderX(r + 0.0008, 0.012, kit.anodizedEdge, -0.006, BEAM_HEIGHT, 0));  // the front end
     group.add(cylinderX(0.006, 0.004, kit.aperture, 0.001, BEAM_HEIGHT, 0));            // the exit hole
+    for (let i = 0; i < 4; i += 1) {
+      const angle = Math.PI / 4 + i * Math.PI / 2;                                     // four brass screws round it
+      group.add(cylinderX(0.0016, 0.001, kit.brass, 0.0005, BEAM_HEIGHT + 0.015 * Math.sin(angle), 0.015 * Math.cos(angle), 12));
+    }
     group.add(cylinderX(r + 0.0008, 0.015, kit.anodized, -length + 0.0075, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.005, 0.015, kit.rubber, -length - 0.0075, BEAM_HEIGHT, 0, 16)); // the cable's strain relief
     for (const x of [-0.06, -0.24]) {
@@ -418,9 +437,10 @@ const BUILDERS = {
   iris: function (kit) {
     const group = new THREE.Group();
     group.add(ringX(0.02185, 0.0125, 0.0066, kit.anodized, 0, BEAM_HEIGHT));
-    const leaves = ringX(0.0125, 0.004, 0.002, kit.blackOxide, 0.001, BEAM_HEIGHT);   // the leaves
-    group.add(leaves);
-    group.userData.handles = { leaves: leaves };
+    const blades = irisBlades(kit, 0.008);
+    blades.position.y = BEAM_HEIGHT;
+    group.add(blades);
+    group.userData.handles = { iris: blades };
     // The lever that opens and closes it.
     const lever = box(0.003, 0.012, 0.003, kit.anodizedEdge, 0.004, BEAM_HEIGHT + 0.026, 0);
     lever.rotation.x = 0.5;
@@ -674,14 +694,15 @@ function photonBox(kit) {
 }
 
 // The power meter's console: its display (handles.display, the reading
-// drawn on it by scene.js) and four keys.
+// drawn on it by scene.js), four keys under it, and the head's socket at
+// the far end, beyond the display, so the cable never crosses the reading.
 function meterConsole(kit) {
   const group = new THREE.Group();
   group.add(box(0.09, 0.03, 0.16, kit.anodizedEdge, 0, 0.015, 0));
-  const display = box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.035);
+  const display = box(0.07, 0.002, 0.06, kit.display, 0, 0.031, -0.025);
   group.add(display);
-  for (let i = 0; i < 4; i += 1) group.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.03));
-  group.add(socket(kit, 0.03, 0.03, 0.065));
+  for (let i = 0; i < 4; i += 1) group.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.035));
+  group.add(socket(kit, -0.03, 0.03, -0.069));
   group.userData.handles = { display: display };
   return group;
 }
@@ -721,7 +742,7 @@ export const SATELLITES = Object.freeze({
   meter: Object.freeze({
     offset: { x: 0.1, y: -0.13, angle: -0.5 },
     part: { at: [0.018, BEAM_HEIGHT, 0], dir: [1, 0, 0] },
-    box: { at: [0.03, 0.03 + SOCKET_HEIGHT, 0.065], dir: UP }, top: 0.03,
+    box: { at: [-0.03, 0.03 + SOCKET_HEIGHT, -0.069], dir: UP }, top: 0.03,
     length: 1.2, radius: 0.002, jacket: "rubber", build: meterConsole
   })
 });
@@ -839,6 +860,48 @@ function lensGeometry(focal) {
   return geometry;
 }
 
+// The iris's blades: twelve thin steel strips, each with its inner edge
+// tangent to the opening (together they leave a 12-sided hole) and tilted
+// a little along its length, so each lies over the next as in a real iris
+// and the edges show as lines curling round the hole. Beyond the housing's
+// inner rim (12.5 mm) they are hidden in it; fully open, all of them are.
+const IRIS = Object.freeze({
+  blades: 12,
+  rim: 0.0125,            // the housing's inner radius
+  under: 0.0135,          // every blade's outer edge, 1 mm inside the housing
+  half: 0.014,            // half a blade's length (its corners stay inside the housing)
+  thickness: 0.0002,
+  tilt: 11 * Math.PI / 180  // each blade faces a little another way, so each catches the light differently
+});
+
+function irisBlades(kit, diameter) {
+  const group = new THREE.Group();
+  const geometry = new THREE.BoxGeometry(IRIS.thickness, 1, 2 * IRIS.half);
+  for (let i = 0; i < IRIS.blades; i += 1) {
+    const turn = new THREE.Group();
+    turn.rotation.x = i * 2 * Math.PI / IRIS.blades;
+    const blade = mesh(geometry, kit.irisBlade);
+    blade.rotation.y = IRIS.tilt;
+    turn.add(blade);
+    group.add(turn);
+  }
+  openIris(group, diameter);
+  return group;
+}
+
+// Each blade slides out so its inner edge is at the opening's radius and
+// its outer edge stays at IRIS.under.
+function openIris(group, diameter) {
+  const radius = Math.min(diameter / 2, IRIS.rim);
+  const width = IRIS.under - radius;
+  group.children.forEach(function (turn) {
+    const blade = turn.children[0];
+    blade.scale.y = width;
+    blade.position.y = radius + width / 2;
+  });
+  group.userData.diameter = diameter;
+}
+
 // Show a part's settings on its model: the stage's travel, a rotation
 // mount's angle, the lens's shape and side, the iris's opening, a slit or
 // a pinhole. Settings the model does not show are ignored.
@@ -855,11 +918,8 @@ export function updatePart(group, kind, settings) {
     }
     handles.lens.rotation.y = s.flip ? 0 : Math.PI;
   }
-  if (handles.leaves && typeof s.diameter === "number" && handles.leaves.userData.diameter !== s.diameter) {
-    const fresh = ringX(0.0125, Math.max(0.0007, s.diameter / 2), 0.002, handles.leaves.material, 0.001, 0);
-    handles.leaves.geometry.dispose();
-    handles.leaves.geometry = fresh.geometry;
-    handles.leaves.userData.diameter = s.diameter;
+  if (handles.iris && typeof s.diameter === "number" && handles.iris.userData.diameter !== s.diameter) {
+    openIris(handles.iris, s.diameter);
   }
   if (handles.slitLine) {
     handles.slitLine.visible = s.shape !== "pinhole";

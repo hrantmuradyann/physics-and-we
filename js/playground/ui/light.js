@@ -24,7 +24,11 @@
 //   shows goes, on a log scale, with its power over its width: haze seen
 //   from the side glows with the light it scatters across the beam, so a
 //   beam spread wide by a lens is fainter than a thin one, a focus bright,
-//   and a weak wide ghost does not show.
+//   and a weak wide ghost does not show. And light under LEFT_OVER.none of
+//   its own source's power does not show at all, fading in up to
+//   LEFT_OVER.full: crossed polarizers pass 3.5 × 10⁻⁵ of a laser, and
+//   that must look dark (the owner, 2026-12-31), while the lamp's colours,
+//   each a 31st of it, keep their look.
 // - Light that lands on something it cannot pass makes a spot there.
 // - Light leaving the table fades out over its last FADE metres.
 // - Everything is one geometry (two meshes: halo and core), rebuilt on
@@ -43,6 +47,7 @@ const SPOT_PIXELS = 1.6;       // a spot is at least this much wider than its be
 const FADE = 1.5;              // m: the light runs on to the table's far edge (setups.LIGHT_BOUNDS)
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
 const FAINT = 1e-5;            // W/m: and below this a beam does not show
+const LEFT_OVER = Object.freeze({ none: 1e-4, full: 1e-2 });   // shares of the source's power
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
@@ -80,11 +85,13 @@ function mixed(sum) {
   return sum.map(function (c) { return toDisplay(c / top); });
 }
 
-// From the power and the beam's true 1/e² radius r.
-function strengthOf(power, r) {
+// From the power, the beam's true 1/e² radius r and the share of its
+// source's power it still carries.
+function strengthOf(power, r, share) {
   const perWidth = power / (2 * Math.max(r, 1e-6));
   const k = Math.log10(perWidth / FAINT) / Math.log10(BRIGHT / FAINT);
-  return 0.9 * Math.min(1, Math.max(0, k));
+  const left = Math.log10(share / LEFT_OVER.none) / Math.log10(LEFT_OVER.full / LEFT_OVER.none);
+  return 0.9 * Math.min(1, Math.max(0, k)) * Math.min(1, Math.max(0, left));
 }
 
 // ----- The beams' geometry -----
@@ -100,6 +107,11 @@ function piecesOf(segments) {
   const pieces = [];
   const byPlace = new Map();
   const round = function (v) { return Math.round(v / SAME_PLACE); };
+  // Each source's power: the sum of its first segments (the lamp's 31).
+  const sourcePower = new Map();
+  segments.forEach(function (segment) {
+    if (segment.parent === -1) sourcePower.set(segment.source, (sourcePower.get(segment.source) || 0) + segment.power);
+  });
   segments.forEach(function (segment) {
     if (!(segment.length > 0) || !(segment.power > 0)) return;
     const key = segment.source + ":" + round(segment.start.x) + ":" + round(segment.start.y) + ":" +
@@ -114,6 +126,10 @@ function piecesOf(segments) {
     piece.power += segment.power;
     for (let i = 0; i < 3; i += 1) piece.colour[i] += colour[i] * segment.power;
     if (segment.power > piece.segment.power) piece.segment = segment;
+  });
+  pieces.forEach(function (piece) {
+    const total = sourcePower.get(piece.segment.source);
+    piece.share = total > 0 ? piece.power / total : 1;
   });
   return pieces;
 }
@@ -169,7 +185,7 @@ function buildGeometry(pieces) {
       const z = length * k / SAMPLES;
       const centre = start.clone().addScaledVector(axis, z);
       const r = radii(segment, z);
-      const alpha = strengthOf(piece.power, r);
+      const alpha = strengthOf(piece.power, r, piece.share);
       for (let s = 0; s < SIDES; s += 1) {
         const angle = 2 * Math.PI * s / SIDES;
         vertex(centre, side, Math.cos(angle), Math.sin(angle), r, colour, alpha, z, from, to);
@@ -185,7 +201,7 @@ function buildGeometry(pieces) {
     // A spot where it lands: a disc across the beam, at its width there.
     if (SPOT_KINDS.indexOf(segment.finish.kind) !== -1) {
       const r = radii(segment, length) * SPOT_PIXELS;
-      const alpha = strengthOf(piece.power, r / SPOT_PIXELS);
+      const alpha = strengthOf(piece.power, r / SPOT_PIXELS, piece.share);
       const middle = position.length / 3;
       vertex(end, side, 0, 0, 0, colour, alpha, 0, 1e9, 2e9);
       for (let s = 0; s < SPOT_SIDES; s += 1) {

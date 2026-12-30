@@ -15,6 +15,10 @@
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ շուրջը նայելու համար։",
       "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to look around."
     },
+    "holes": {
+      "hy": "Անցքերի միջև՝ 2.5 սմ",
+      "en": "2.5 cm between holes"
+    },
     "loading": {
       "hy": "Սեղանը բեռնվում է…",
       "en": "Loading the table…"
@@ -409,28 +413,6 @@
         }
       },
       {
-        "id": "halfWavePbs",
-        "name": {
-          "hy": "λ/2 և բևեռացնող խորանարդ",
-          "en": "λ/2 and a polarizing cube"
-        },
-        "try": {
-          "hy": "Պտտի՛ր λ/2 թիթեղը. լույսը մի հզորաչափից անցնում է մյուսին։",
-          "en": "Turn the λ/2 plate: the light moves from one meter to the other."
-        }
-      },
-      {
-        "id": "expander",
-        "name": {
-          "hy": "Ճառագայթի ընդարձակիչ",
-          "en": "Beam expander"
-        },
-        "try": {
-          "hy": "Ընտրի՛ր այլ երկրորդ ոսպնյակ. էկրանի վրա ճառագայթը լայնանում կամ նեղանում է։",
-          "en": "Choose another second lens: the beam on the screen grows or shrinks."
-        }
-      },
-      {
         "id": "michelson",
         "name": {
           "hy": "Մայքելսոնի ինտերֆերաչափ",
@@ -453,39 +435,6 @@
         }
       },
       {
-        "id": "gratingOrders",
-        "name": {
-          "hy": "Ցանցի կարգերը",
-          "en": "Grating orders"
-        },
-        "try": {
-          "hy": "Ցանցը լույսը բաժանում է կարգերի, և մի կողմն ավելի պայծառ է։",
-          "en": "The grating splits the light into orders, one side brighter than the other."
-        }
-      },
-      {
-        "id": "singleSlit",
-        "name": {
-          "hy": "Մեկ ճեղք",
-          "en": "Single slit"
-        },
-        "try": {
-          "hy": "Նեղացրո՛ւ ճեղքը. էկրանի պատկերը լայնանում է։",
-          "en": "Make the slit narrower: the pattern on the screen spreads out."
-        }
-      },
-      {
-        "id": "pinholeFilter",
-        "name": {
-          "hy": "Անցքով զտիչ",
-          "en": "Pinhole filter"
-        },
-        "try": {
-          "hy": "Փորձի՛ր ավելի փոքր անցք և նայի՛ր էկրանի ճառագայթին։",
-          "en": "Try a smaller pinhole and watch the beam on the screen."
-        }
-      },
-      {
         "id": "bb84",
         "name": {
           "hy": "Քվանտային բանալի (BB84)",
@@ -494,17 +443,6 @@
         "try": {
           "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
           "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
-        }
-      },
-      {
-        "id": "showroom",
-        "name": {
-          "hy": "Բոլոր մասերը",
-          "en": "Every part"
-        },
-        "try": {
-          "hy": "Բոլոր մասերը սեղանին, լույսերն անջատված։",
-          "en": "Every part on the table, the lights off."
         }
       }
     ],

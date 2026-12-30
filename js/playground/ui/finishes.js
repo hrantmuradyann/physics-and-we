@@ -24,7 +24,10 @@ export const FINISHES = Object.freeze({
   postSteel: "#c9ced3",      // stainless posts
   silver: "#c4c7cb",         // micrometers, bezels
   brass: "#b08d57",          // adjuster tips
-  laserBody: "#d8d9d4",      // a laser head's painted tube
+  laserBody: "#131416",      // the HeNe's tube, black gloss paint
+  warningLabel: "#f2c524",   // its yellow laser-warning label
+  label: "#e8e6df",          // a small white label
+  irisBlade: "#6c717a",      // an iris's blued steel blades
   lampBody: "#3a3f47",       // the lamp's housing
   mirrorCoat: "#e6e8ea",     // protected silver
   halfMirrorCoat: "#c9b7a0", // a 50:50 coating, faintly gold

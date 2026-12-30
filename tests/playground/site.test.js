@@ -69,7 +69,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.ok(messages.length >= 3);
   for (const key of messages) for (const lang of ["hy", "en"]) assert.ok(data.notes[key] && data.notes[key][lang].trim(), "notes." + key + "." + lang);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -121,7 +121,7 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(page, /import\(SCENE_URL\)/);
   // The one import() sits in loadModule, called from startScene, called on view:shown
   // (and on a rebuild while the page is on screen), never on a hidden build.
-  assert.match(page, /if \(shown\) \{\s*pinBelowHeader\(current\.container\);\s*fitBoard\(current\.container\);\s*startScene\(current\)/);
+  assert.match(page, /if \(shown\) \{\s*pinBelowHeader\(current\.container\);\s*startScene\(current\)/);
   const scene = read("js/playground/ui/scene.js");
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);
@@ -148,4 +148,23 @@ test("data/playground.json: every part has an id that js/playground/ui/models.js
   }
   assert.deepEqual([...ids].sort(), [...listed].sort());
   assert.equal(new Set(ids).size, ids.length, "no id twice");
+});
+
+test("the board's corner says how far apart the holes are, the engine's pitch in cm", () => {
+  const { loadEngine } = require("./helpers.js");
+  const pitch = loadEngine().setups.PITCH;
+  const words = readJSON("data/playground.json").view.holes;
+  const cm = String(pitch * 100);
+  assert.ok(words.en.includes(cm + " cm"), words.en);
+  assert.ok(words.hy.includes(cm + " սմ"), words.hy);
+  assert.match(noComments(read("sections/playground.html")), /<p class="playground-view__scale" data-playground-scale>[\s\S]*?data-text="view\.holes"/);
+});
+
+test("no footer under the playground: hidden while it is on screen, back on every other page", () => {
+  const css = read("css/playground.css");
+  assert.match(css, /html\.playground-open #site-footer \{\s*display: none;\s*\}/);
+  const page = read("js/playground/page.js");
+  assert.match(page, /classList\.toggle\("playground-open", !show\)/);
+  assert.match(page, /shown = event\.detail\.route === ROUTE;\s*showFooter\(!shown\);/, "set on every view:shown, whatever the route");
+  assert.doesNotMatch(page, /fitBoard|--playground-height/, "nothing comes up under the board to fit it to");
 });
