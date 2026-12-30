@@ -12,8 +12,8 @@
       "en": "An optical table with M6 holes, seen from the top or at an angle"
     },
     "hint": {
-      "hy": "Քաշի՛ր մասը՝ տեղափոխելու համար, նրա օղակի կլոր բռնակը՝ պտտելու։ Քաշի՛ր սեղանը՝ շուրջը նայելու, անիվով՝ մոտեցնելու։",
-      "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to look around, scroll or pinch to zoom."
+      "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ շուրջը նայելու համար։",
+      "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to look around."
     },
     "loading": {
       "hy": "Սեղանը բեռնվում է…",
@@ -32,14 +32,26 @@
       "en": "View at an angle"
     },
     "hintTop": {
-      "hy": "Քաշի՛ր մասը՝ տեղափոխելու համար, նրա օղակի կլոր բռնակը՝ պտտելու։ Քաշի՛ր սեղանը՝ նրա երկայնքով շարժվելու, անիվով՝ մոտեցնելու։",
-      "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to move along it, scroll or pinch to zoom."
+      "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ նրա երկայնքով շարժվելու համար։",
+      "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to move along it."
+    },
+    "undo": {
+      "hy": "Չեղարկել",
+      "en": "Undo"
+    },
+    "clear": {
+      "hy": "Մաքրել սեղանը",
+      "en": "Clear the table"
     }
   },
   "parts": {
     "title": {
       "hy": "Մասեր",
       "en": "Parts"
+    },
+    "hint": {
+      "hy": "Սեղմի՛ր մասի վրա՝ այն սեղանին դնելու համար, կամ քաշի՛ր այն սեղանի վրա։",
+      "en": "Click a part to put it on the table, or drag it there."
     },
     "groups": [
       {
@@ -333,16 +345,16 @@
         ]
       }
     ],
-    "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads.",
-    "choose": {
-      "hy": "Սեղմի՛ր մասի վրա",
-      "en": "Click a part"
-    }
+    "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
   },
   "inspector": {
     "close": {
       "hy": "Փակել",
       "en": "Close"
+    },
+    "remove": {
+      "hy": "Հանել սեղանից",
+      "en": "Take off the table"
     }
   },
   "setups": {
@@ -617,9 +629,21 @@
       "hy": "Չափազանց պայծառ է. կրճատի՛ր լուսակայումը կամ ճառագայթի մեջ դի՛ր ND զտիչ։",
       "en": "Too bright: shorten the exposure or put an ND filter in the beam."
     },
-    "notOnTable": {
-      "hy": "Այս փորձում այս մասը սեղանին չէ։",
-      "en": "This part is not on the table in this setup."
+    "empty": {
+      "hy": "Սեղանը դատարկ է. սեղմի՛ր ցանկի մասերի վրա կամ քաշի՛ր դրանք սեղանի վրա։",
+      "en": "The table is empty: click parts in the list, or drag them onto it."
+    },
+    "full": {
+      "hy": "Սեղանը լի է. մի մաս հանի՛ր՝ նորն ավելացնելու համար։",
+      "en": "The table is full: take a part off to add another."
+    },
+    "noRoom": {
+      "hy": "Սեղանին ազատ տեղ չի մնացել։",
+      "en": "There is no free place left on the table."
+    },
+    "taken": {
+      "hy": "Այդ տեղը զբաղված է. դի՛ր այն ազատ տեղում։",
+      "en": "That place is taken: put it on free table."
     }
   }
 }

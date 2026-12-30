@@ -17,11 +17,22 @@
    - A part or its box is moved by dragging it on the table, and turned by
      the knob on its red ring or the card's "Turned" row (stage P8;
      scene.js); the light is traced again as it moves (schedule(quick)).
-   - A click on a part on the table, or on its tile in the drawer, chooses
-     it: the board's card shows its name and words (copied from the tile),
-     its settings (CONTROLS) and what reaches it (showReadouts), and the
-     part is ringed on the table. A second click or the × lets it go. A
-     tile of a part the setup does not have says so.
+   - A click on a part on the table chooses it: the board's card shows its
+     name and words (copied from its tile), its settings (CONTROLS), what
+     reaches it (showReadouts) and Remove, and the part is ringed on the
+     table. A second click or the × lets it go.
+   - Adding and removing (stage P9): a click on a tile puts a new part of
+     that kind at the free hole nearest the view's middle; with a mouse or
+     a pen the tile can be dragged onto the board instead (a see-through
+     part shows where it goes). A new source starts off. Remove in the
+     card, or Delete on the board, takes the chosen part off; Clear the
+     table takes them all. Undo (or Ctrl/Cmd + Z) goes back one placing
+     (added, moved, turned, removed, cleared, a setup loaded), up to
+     UNDO_STEPS; settings changes are not undone. At most MAX_PARTS parts.
+   - The table is kept in localStorage (STORE_KEY) after each change and
+     comes back on the next visit; one that no longer loads (an unknown
+     part, settings the engine refuses) is dropped for the first setup.
+     Once the visitor places a part, no setup button stays pressed.
    - Each change of a setting traces the table again (OpticsEngine.trace),
      at most once a frame (schedule): the beams, each screen's picture
      (detect.image, painted as an eye sees it), each meter's display and
@@ -118,7 +129,14 @@
   var pictures = null;            // { id: data URL }, made once
   var PICTURE_SIZE = 160;
 
-  var setupId = null;             // the setup on the table
+  var MAX_PARTS = 40;
+  var UNDO_STEPS = 30;
+  var STORE_KEY = "playground-table-1";
+  var KEEP_DELAY = 300;           // ms: the table is written to localStorage this long after a change
+  var MESSAGE_TIME = 4000;        // ms a message on the board stays
+
+  var started = false;            // the table was set up once (restored or the first setup)
+  var setupId = null;             // the setup on the table, null once the visitor places parts
   var table = [];                 // its parts: { id, kind, x, y, angle, settings, page, box }
   var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
   var seen = null;                // the last trace and what the detectors saw
@@ -127,6 +145,12 @@
   var fullTime = 0;               // ms the last full trace and detectors took
   var QUICK_LIMIT = 30;
   var screenCanvases = {};        // each screen's picture, by part id (the scene's texture)
+  var kept = null;                // the table after the last placing: { setupId, table (JSON) }
+  var undoStack = [];             // the ones before it, oldest first
+  var keepTimer = 0;
+  var messageTimer = 0;
+  var carry = null;               // a tile being dragged towards the board
+  var carriedAt = -Infinity;      // when the last drag of a tile ended (its click is not an add)
 
   function engine() {
     return global.OpticsEngine;
@@ -196,15 +220,19 @@
     return null;
   }
 
-  function firstOfKind(kind) {
-    for (var i = 0; i < table.length; i++) {
-      if (table[i].kind === kind) return table[i];
-    }
-    return null;
-  }
-
   function isSource(kind) {
     return engine().sources.KINDS.indexOf(kind) !== -1;
+  }
+
+  // The values a part's card keeps besides the engine's settings.
+  function pageFor(kind, settings) {
+    var page = {};
+    if (kind === "stageMirror") {
+      page.coarse = settings.travel;
+      page.fine = 0;
+    }
+    if (kind === "camera") page.exposure = EXPOSURE;
+    return page;
   }
 
   function loadSetup(id) {
@@ -214,13 +242,7 @@
     setupId = setup.id;
     table = setup.parts.map(function (part) {
       var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
-      var page = {};
-      if (part.kind === "stageMirror") {
-        page.coarse = settings.travel;
-        page.fine = 0;
-      }
-      if (part.kind === "camera") page.exposure = EXPOSURE;
-      return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: page };
+      return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: pageFor(part.kind, settings) };
     });
     screenCanvases = {};
     seen = null;
@@ -247,7 +269,226 @@
     part.settings = Object.assign({}, part.settings, { on: part.settings.on === false });
     current.scene.updatePart(part.id, part.settings);
     if (chosen && chosen.id === id) showControls(current);
+    settingChanged();
     schedule();
+  }
+
+  // ----- Keeping the table: Undo, and localStorage -----
+
+  // After a placing (a part added, moved, turned or removed, the table
+  // cleared, a setup loaded): the table before it goes on the Undo list.
+  // fromSetup: a setup was just loaded (its button stays pressed).
+  function placed(current, fromSetup) {
+    var now = JSON.stringify(table);
+    if (kept && now === kept.table && kept.setupId === setupId) return;   // nothing moved (a drop put back)
+    if (!fromSetup) setupId = null;
+    if (kept) {
+      undoStack.push(kept);
+      if (undoStack.length > UNDO_STEPS) undoStack.shift();
+    }
+    kept = { setupId: setupId, table: now };
+    keepTable();
+    showSetups(current);
+    showTableButtons(current);
+  }
+
+  // A setting changed: kept as it is now (not a step of its own on the Undo list).
+  function settingChanged() {
+    if (kept) kept = { setupId: kept.setupId, table: JSON.stringify(table) };
+    keepTable();
+  }
+
+  function undo(current) {
+    if (!undoStack.length) return;
+    kept = undoStack.pop();
+    setupId = kept.setupId;
+    table = JSON.parse(kept.table);
+    if (chosen && !partById(chosen.id)) chosen = null;
+    tableReplaced(current);
+  }
+
+  // The whole table is new (Undo, Clear): drawn again and traced.
+  function tableReplaced(current) {
+    seen = null;
+    if (current.scene) {
+      giveBoxes(current.module);
+      current.scene.setTable(table);
+    }
+    keepTable();
+    showSetups(current);
+    showChosen(current);
+    showTableButtons(current);
+    each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
+    schedule();
+  }
+
+  // localStorage, a moment after the last change (a slider fires often).
+  function keepTable() {
+    if (keepTimer) global.clearTimeout(keepTimer);
+    keepTimer = global.setTimeout(function () {
+      keepTimer = 0;
+      try {
+        global.localStorage.setItem(STORE_KEY, JSON.stringify({ setupId: setupId, table: table }));
+      } catch (error) { /* private browsing or full: the table is just not kept */ }
+    }, KEEP_DELAY);
+  }
+
+  function isNumber(value) {
+    return typeof value === "number" && isFinite(value);
+  }
+
+  // The table from the last visit, if it still loads: every part a kind the
+  // engine knows, its place numbers, its ids unique, and the engine able to
+  // trace it. Anything else: false (the first setup opens instead).
+  function restoreTable() {
+    var E = engine();
+    var saved = null;
+    try {
+      saved = JSON.parse(global.localStorage.getItem(STORE_KEY));
+    } catch (error) {
+      return false;
+    }
+    if (!saved || !Array.isArray(saved.table) || saved.table.length > MAX_PARTS) return false;
+    var ids = {};
+    var parts = [];
+    for (var i = 0; i < saved.table.length; i++) {
+      var one = saved.table[i];
+      if (!one || typeof one.id !== "string" || ids[one.id] || E.parts.KINDS.indexOf(one.kind) === -1) return false;
+      if (!isNumber(one.x) || !isNumber(one.y) || !isNumber(one.angle)) return false;
+      ids[one.id] = true;
+      var settings = Object.assign({}, E.parts.DEFAULTS[one.kind] || {}, one.settings || {});
+      var page = pageFor(one.kind, settings);
+      Object.keys(page).forEach(function (key) {
+        if (one.page && isNumber(one.page[key])) page[key] = one.page[key];
+      });
+      var box = one.box && isNumber(one.box.x) && isNumber(one.box.y) && isNumber(one.box.angle)
+        ? { x: one.box.x, y: one.box.y, angle: one.box.angle } : undefined;
+      parts.push({ id: one.id, kind: one.kind, x: one.x, y: one.y, angle: one.angle, settings: settings, page: page, box: box });
+    }
+    try {
+      E.trace.run({ parts: parts.map(forEngine), bounds: E.setups.BOUNDS });
+    } catch (error) {
+      return false;
+    }
+    table = parts;
+    setupId = E.setups.byId(saved.setupId) ? saved.setupId : null;
+    return true;
+  }
+
+  function showTableButtons(current) {
+    each(current.container, "[data-playground-undo]", function (button) { button.disabled = !undoStack.length; });
+    each(current.container, "[data-playground-clear]", function (button) { button.disabled = !table.length; });
+    each(current.container, "[data-playground-empty]", function (note) { note.hidden = table.length > 0; });
+  }
+
+  // A short message on the board (notes.<key>), hidden again after a while.
+  function say(current, key) {
+    var line = current.container.querySelector("[data-playground-message]");
+    if (!line) return;
+    line.textContent = word(current, "notes." + key);
+    line.hidden = false;
+    if (messageTimer) global.clearTimeout(messageTimer);
+    messageTimer = global.setTimeout(function () {
+      messageTimer = 0;
+      line.hidden = true;
+    }, MESSAGE_TIME);
+  }
+
+  // ----- Adding and removing parts -----
+
+  // A new part of this kind: at `spot` ({ x, y, angle, box }, from the
+  // scene), or at the free hole nearest the view's middle. Chosen at once;
+  // a source starts off (its button turns it on).
+  function addKind(current, kind, spot) {
+    if (!current.scene) return;
+    if (table.length >= MAX_PARTS) {
+      say(current, "full");
+      return;
+    }
+    var place = spot || current.scene.freeSpot(kind);
+    if (!place) {
+      say(current, "noRoom");
+      return;
+    }
+    var settings = Object.assign({}, engine().parts.DEFAULTS[kind] || {});
+    if (isSource(kind)) settings.on = false;
+    var ids = table.map(function (part) { return part.id; });
+    var part = {
+      id: current.module.nextId(kind, ids), kind: kind, x: place.x, y: place.y, angle: place.angle,
+      settings: settings, page: pageFor(kind, settings), box: place.box
+    };
+    table.push(part);
+    current.scene.addPart(part);
+    chosen = { kind: kind, id: part.id, piece: "part" };
+    placed(current);
+    showChosen(current);
+    schedule();
+  }
+
+  function removePart(current, id) {
+    if (!partById(id)) return;
+    table = table.filter(function (part) { return part.id !== id; });
+    if (current.scene) current.scene.removePart(id);
+    delete screenCanvases[id];
+    if (chosen && chosen.id === id) chosen = null;
+    placed(current);
+    showChosen(current);
+    schedule();
+  }
+
+  function clearAll(current) {
+    if (!table.length) return;
+    table = [];
+    chosen = null;
+    screenCanvases = {};
+    placed(current);
+    tableReplaced(current);
+  }
+
+  // A tile dragged onto the board (a mouse or a pen; a finger on the list
+  // scrolls it): a see-through part follows the pointer over the table,
+  // and the drop puts a new one there if the place is free.
+  function startCarry(current, event) {
+    if (event.pointerType === "touch" || event.button !== 0 || !current.scene) return;
+    var tile = closest(event.target, "[data-playground-part]");
+    if (!tile) return;
+    carry = { current: current, kind: tile.getAttribute("data-id"), x: event.clientX, y: event.clientY, pointerId: event.pointerId, moving: false, spot: null };
+    global.addEventListener("pointermove", onCarryMove);
+    global.addEventListener("pointerup", onCarryUp);
+    global.addEventListener("pointercancel", onCarryCancel);
+  }
+
+  function onCarryMove(event) {
+    if (!carry || event.pointerId !== carry.pointerId) return;
+    if (!carry.moving) {
+      if (Math.hypot(event.clientX - carry.x, event.clientY - carry.y) <= 5) return;
+      carry.moving = true;
+      carry.current.container.classList.add("playground--carrying");
+    }
+    carry.spot = carry.current.scene ? carry.current.scene.ghost(carry.kind, event) : null;
+  }
+
+  function endCarry(drop) {
+    var was = carry;
+    carry = null;
+    global.removeEventListener("pointermove", onCarryMove);
+    global.removeEventListener("pointerup", onCarryUp);
+    global.removeEventListener("pointercancel", onCarryCancel);
+    if (!was || !was.moving) return;       // a click: the tile's click adds the part
+    carriedAt = now();
+    was.current.container.classList.remove("playground--carrying");
+    if (was.current.scene) was.current.scene.ghost(null);
+    if (!drop || build !== was.current || !was.spot) return;
+    if (was.spot.free) addKind(was.current, was.kind, was.spot.place);
+    else say(was.current, "taken");
+  }
+
+  function onCarryUp(event) {
+    if (carry && event.pointerId === carry.pointerId) endCarry(true);
+  }
+
+  function onCarryCancel(event) {
+    if (carry && event.pointerId === carry.pointerId) endCarry(false);
   }
 
   function forEngine(part) {
@@ -587,7 +828,8 @@
     return fromPosition(control, Number(input.value));
   }
 
-  function changeSetting(current, input) {
+  // done: the change event (a slider let go), not each input while it moves.
+  function changeSetting(current, input, done) {
     var key = input.getAttribute("data-playground-setting");
     var part = chosen && chosen.id ? partById(chosen.id) : null;
     if (!key || !part) return;
@@ -618,6 +860,8 @@
     }
     if (key === "shape") showControls(current);
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings);
+    if (!control.table) settingChanged();
+    else if (done) placed(current);
     schedule();
   }
 
@@ -646,32 +890,17 @@
   function showChosen(current) {
     var container = current.container;
     var tile = chosen ? tileFor(container, chosen.kind) : null;
-    if (!tile) chosen = null;
-    each(container, "[data-playground-part]", function (other) {
-      other.setAttribute("aria-pressed", other === tile ? "true" : "false");
-    });
-    each(container, "[data-playground-inspect]", function (box) { box.hidden = !tile; });
+    if (!tile || !partById(chosen.id)) chosen = null;
+    each(container, "[data-playground-inspect]", function (box) { box.hidden = !chosen; });
     if (tile) {
       var name = tile.querySelector(".playground-part__name");
       var text = tile.querySelector("[data-playground-part-text]");
       each(container, "[data-playground-inspect-name]", function (el) { el.textContent = name ? name.textContent : ""; });
       each(container, "[data-playground-inspect-text]", function (el) { el.textContent = text ? text.textContent : ""; });
     }
-    each(container, "[data-playground-inspect-absent]", function (el) { el.hidden = !chosen || !!chosen.id; });
     showControls(current);
     showReadouts(current);
     if (current.scene) current.scene.select(chosen ? chosen.id : null, chosen ? chosen.piece : null);
-  }
-
-  // From the drawer: the first part of that kind on the table.
-  function chooseKind(current, kind) {
-    if (chosen && chosen.kind === kind) {
-      chosen = null;                  // a second click puts it back
-    } else {
-      var part = firstOfKind(kind);
-      chosen = { kind: kind, id: part ? part.id : null };
-    }
-    showChosen(current);
   }
 
   // From the table: that very part, or its box (piece "box": the ring
@@ -694,10 +923,14 @@
     part.angle = places.part.angle;
     if (places.box) part.box = places.box;
     if (done && chosen && chosen.id === id) showControls(current);
+    if (done) placed(current);
     schedule(!done);
   }
 
   function showSetups(current) {
+    if (!setupId) {
+      each(current.container, "[data-playground-try]", function (line) { line.textContent = ""; });
+    }
     each(current.container, "[data-playground-setup]", function (button) {
       var on = button.getAttribute("data-id") === setupId;
       button.setAttribute("aria-pressed", on ? "true" : "false");
@@ -718,6 +951,7 @@
       current.scene.setTable(table);
       current.scene.select(chosen ? chosen.id : null, chosen ? chosen.piece : null);
     }
+    placed(current, true);
     each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
     schedule();
   }
@@ -763,6 +997,9 @@
           if (build !== current) return;
           chosen = null;
           showChosen(current);
+        },
+        onRemove: function (id) {
+          if (build === current) removePart(current, id);
         }
       });
       status(current.container, "none");
@@ -780,7 +1017,10 @@
       showPictures(current.container);
       giveBoxes(module);
       current.scene.setTable(table);
+      if (!kept) kept = { setupId: setupId, table: JSON.stringify(table) };   // the first table, boxes and all
+      else settingChanged();
       showChosen(current);
+      showTableButtons(current);
       schedule();
     }).catch(function (error) {
       current.starting = false;
@@ -810,13 +1050,20 @@
     build.container.removeEventListener("click", build.onClick);
     build.container.removeEventListener("input", build.onInput);
     build.container.removeEventListener("change", build.onInput);
+    build.container.removeEventListener("keydown", build.onKey);
+    build.container.removeEventListener("pointerdown", build.onPress);
+    build.container.removeEventListener("dragstart", build.onDragStart);
+    if (carry) endCarry(false);
     build = null;
   }
 
   global.addEventListener("section:ready", function (event) {
     if (!event.detail || event.detail.route !== ROUTE) return;
     teardown();
-    if (!setupId) loadSetup(null);    // the first setup, the first time
+    if (!started) {                   // the last visit's table, or the first setup
+      started = true;
+      if (!restoreTable()) loadSetup(null);
+    }
     var current = { container: event.detail.container, data: event.detail.data, scene: null, module: null, starting: false };
     current.onClick = function (click) {
       var setup = closest(click.target, "[data-playground-setup]");
@@ -826,12 +1073,24 @@
       }
       var tile = closest(click.target, "[data-playground-part]");
       if (tile) {
-        chooseKind(current, tile.getAttribute("data-id"));
+        if (now() - carriedAt > 200) addKind(current, tile.getAttribute("data-id"));   // not the end of a drag
         return;
       }
       if (closest(click.target, "[data-playground-inspect-close]")) {
         chosen = null;
         showChosen(current);
+        return;
+      }
+      if (closest(click.target, "[data-playground-remove]")) {
+        if (chosen) removePart(current, chosen.id);
+        return;
+      }
+      if (closest(click.target, "[data-playground-undo]")) {
+        undo(current);
+        return;
+      }
+      if (closest(click.target, "[data-playground-clear]")) {
+        clearAll(current);
         return;
       }
       if (!closest(click.target, "[data-playground-eye]")) return;
@@ -841,17 +1100,31 @@
     };
     current.onInput = function (change) {
       if (change.target && change.target.getAttribute && change.target.hasAttribute("data-playground-setting")) {
-        changeSetting(current, change.target);
+        changeSetting(current, change.target, change.type === "change");
       }
+    };
+    current.onKey = function (key) {
+      if ((key.ctrlKey || key.metaKey) && !key.shiftKey && !key.altKey && (key.key === "z" || key.key === "Z")) {
+        key.preventDefault();
+        undo(current);
+      }
+    };
+    current.onPress = function (press) { startCarry(current, press); };
+    current.onDragStart = function (start) {
+      if (closest(start.target, "[data-playground-part]")) start.preventDefault();   // the tile is carried by pointer, not as an image
     };
     current.container.addEventListener("click", current.onClick);
     current.container.addEventListener("input", current.onInput);
     current.container.addEventListener("change", current.onInput);
+    current.container.addEventListener("keydown", current.onKey);
+    current.container.addEventListener("pointerdown", current.onPress);
+    current.container.addEventListener("dragstart", current.onDragStart);
     build = current;
     markButtons(current.container);
     showPictures(current.container);
     showSetups(current);
     showChosen(current);
+    showTableButtons(current);
     if (shown) {
       pinBelowHeader(current.container);
       startScene(current);

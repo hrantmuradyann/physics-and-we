@@ -16,8 +16,9 @@
     parts     the ready setups (each puts its parts on the table), then the
               parts, by group
     view      the table, pinned beside the parts as the page scrolls, with
-              the eye button that switches its view, the chosen part's card
-              (its settings and what reaches it) and the notes on the light
+              the eye button that switches its view, Undo and Clear under
+              it, the chosen part's card (its settings, what reaches it and
+              Remove) and the notes on the light
   ══════════════════════════════════════════════════════════════════════════
 -->
 
@@ -33,7 +34,9 @@
       <!-- The parts, by group: a picture of each, made from its own 3D
            model by js/playground/page.js once the 3D has loaded. Each tile
            is a button (data-playground-part, its id from the JSON as
-           data-id): the picture with the part's name under it. -->
+           data-id): the picture with the part's name under it. A click
+           puts a new part of that kind on the table; with a mouse it can
+           also be dragged onto the table. -->
       <aside class="playground-parts" aria-labelledby="playground-parts-title">
         <!-- Ready setups: a button each (data-playground-setup, its id from
              the JSON, the same as js/playground/engine/setups.js); the one
@@ -55,6 +58,7 @@
         </div>
 
         <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
+        <p class="playground-parts__hint" data-text="parts.hint"></p>
         <div class="playground-parts__groups" data-list="parts.groups">
           <template>
             <div class="playground-parts__group">
@@ -63,7 +67,7 @@
                 <template>
                   <li class="playground-parts__item">
                     <button class="playground-part" type="button" data-playground-part data-route-id="id">
-                      <img class="playground-part__picture" alt="" data-playground-picture hidden>
+                      <img class="playground-part__picture" alt="" draggable="false" data-playground-picture hidden>
                       <span class="playground-part__name" data-text="name"></span>
                       <span data-playground-part-text data-text="text" hidden></span>
                     </button>
@@ -94,6 +98,14 @@
             <span class="playground-eye__name" data-playground-eye-name="top" data-text="view.toTop"></span>
             <span class="playground-eye__name" data-playground-eye-name="angled" data-text="view.toAngled" hidden></span>
           </button>
+          <!-- Under the eye: Undo (the last placing: a part added, moved,
+               turned or removed, the table cleared, a setup loaded; also
+               Ctrl or Cmd + Z) and Clear the table. page.js disables them
+               when there is nothing to do. -->
+          <div class="playground-tools">
+            <button class="playground-tool" type="button" data-playground-undo data-text="view.undo" disabled></button>
+            <button class="playground-tool" type="button" data-playground-clear data-text="view.clear"></button>
+          </div>
           <!-- The part chosen, in the drawer or on the table: its name and
                what it does, on a small card in the board's corner (page.js
                copies them from the chosen tile; the × lets it go), then its
@@ -107,7 +119,6 @@
             </button>
             <h2 class="playground-note__name" data-playground-inspect-name></h2>
             <p class="playground-note__text" data-playground-inspect-text></p>
-            <p class="playground-note__absent" data-playground-inspect-absent data-text="notes.notOnTable" hidden></p>
             <div class="playground-note__controls" data-playground-controls hidden></div>
             <dl class="playground-note__readouts" data-playground-readouts aria-live="polite" hidden></dl>
             <p class="playground-note__warning" data-playground-overexposed data-text="notes.overexposed" hidden></p>
@@ -115,11 +126,16 @@
               <canvas class="playground-note__picture" data-playground-figure-canvas></canvas>
               <figcaption class="playground-note__caption" data-playground-figure-caption></figcaption>
             </figure>
+            <button class="playground-note__remove" type="button" data-playground-remove data-text="inspector.remove"></button>
           </div>
-          <!-- Under the table: notes on the light (page.js shows one while
+          <!-- Under the table: a short message (the table full, a place
+               taken; page.js fills it and hides it again), the note on an
+               empty table, notes on the light (page.js shows one while
                more than 1 % of the light leaves the table or goes back into
                a laser) and the hint for the view shown. -->
           <div class="playground-view__foot">
+            <p class="playground-view__note" data-playground-message aria-live="polite" hidden></p>
+            <p class="playground-view__note" data-playground-empty data-text="notes.empty" hidden></p>
             <p class="playground-view__note" data-playground-board-note="leaves" data-text="notes.leaves" hidden></p>
             <p class="playground-view__note" data-playground-board-note="intoLaser" data-text="notes.intoLaser" hidden></p>
             <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>

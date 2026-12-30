@@ -7,6 +7,9 @@
 //   besidePart(part, offset)   → { x, y, angle }: a box's place next to its part
 //   cablePath({ from, fromDir, to, toDir, length, radius, side })
 //                              → [[x, y, z], …]: the points a cable runs through
+//   onHole, onStep, clampToArea, overlaps, withinReach, turnTowards
+//                              moving and turning (stage P8)
+//   nextId, freeHoleNear       adding a part (stage P9)
 //
 // Two frames:
 // - The table's (besidePart): x along the table, y across it, angles
@@ -218,4 +221,39 @@ export function withinReach(anchor, place, reach) {
 export function turnTowards(centre, point, step) {
   const angle = Math.atan2(point.y - centre.y, point.x - centre.x);
   return step > 0 ? Math.round(angle / step) * step : angle;
+}
+
+// ----- Adding parts (stage P9) -----
+
+// A new part's id: its kind's name, or with the first free number after it
+// (mirror, mirror2, mirror3, …), so it never takes the id of a part on the table.
+export function nextId(kind, ids) {
+  if (ids.indexOf(kind) === -1) return kind;
+  let n = 2;
+  while (ids.indexOf(kind + n) !== -1) n += 1;
+  return kind + n;
+}
+
+// The hole nearest `centre` (table frame) inside `area` where `fits(place)`
+// says a new part may stand, place = { x, y, angle: 0 }; null if none does.
+// Holes at the same distance are tried in a fixed order (by y, then x).
+export function freeHoleNear(centre, pitch, area, fits) {
+  const holes = [];
+  const first = function (min) { return Math.ceil(min / pitch - 0.5); };
+  const last = function (max) { return Math.floor(max / pitch - 0.5); };
+  for (let i = first(area.xMin); i <= last(area.xMax); i += 1) {
+    for (let j = first(area.yMin); j <= last(area.yMax); j += 1) {
+      const x = (i + 0.5) * pitch;
+      const y = (j + 0.5) * pitch;
+      holes.push({ x: x, y: y, distance: Math.hypot(x - centre.x, y - centre.y) });
+    }
+  }
+  holes.sort(function (a, b) {
+    return a.distance - b.distance || a.y - b.y || a.x - b.x;
+  });
+  for (const hole of holes) {
+    const place = { x: hole.x, y: hole.y, angle: 0 };
+    if (fits(place)) return place;
+  }
+  return null;
 }
