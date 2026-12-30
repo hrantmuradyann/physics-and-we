@@ -54,6 +54,8 @@ data/news.json           only the news PAGE heading text — hand-edit this one
 
 Instructions/            human docs (see "Pointers" below)
 docs/laser-physics.md    physics reference (Sivukhin, Optics §§119–126) for the laser simulator
+docs/playground-physics.md  physics spec for the second lab, the optics playground (route playground, not built yet): conventions (e^(-iwt), basis h = z x k, v = z, angles from h), glass, beams, surfaces, polarization, sources, detectors, test values
+docs/playground-plan.md  the playground's decisions, files, traps and stages P0-P6 (P0 done); placing parts is left for a later plan
 docs/laser-plan.md       laser simulator architecture, the per-stage recipe, known doc problems, all build stages and which are done; its Status section ends with "Where we stopped": read it first in a new session
 sections/*.html          one layout fragment per page (no text, no <script> effect)
 data/*.json              one text file per page (bilingual, no markup); data/site.json = nav/footer/shared UI strings
@@ -274,6 +276,7 @@ The page (build stage 5): hidden route `laser` in `data/site.json`, `sections/la
 | Write/translate content, no code | `Instructions/EDITING-GUIDE.md` |
 | Build an interactive lab | `Instructions/LABS-GUIDE.md` |
 | Physics and build plan for the laser lab | `docs/laser-physics.md`, `docs/laser-plan.md` (see section above) |
+| Physics and build plan for the optics playground | `docs/playground-physics.md`, `docs/playground-plan.md` |
 | Touch HTML/CSS classes | `Instructions/HTML-CLASSES.md` |
 | Run/deploy the admin panel | `Instructions/ADMIN-SETUP.md` |
 | Deploy to production | `Instructions/SECURITY.md` — read before deploying |

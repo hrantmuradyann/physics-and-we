@@ -1,0 +1,241 @@
+# Optics playground: the physics
+
+The physics spec for the second lab, the optics playground (hidden route `?view=playground`). 30 Dec 2026.
+Architecture and stages: `docs/playground-plan.md`.
+
+Sources: Born & Wolf, *Principles of Optics*; Hecht, *Optics*; Saleh & Teich, *Fundamentals of Photonics*; Siegman, *Lasers*, ch. 15–17, 20; Kogelnik & Li, Appl. Opt. 5, 1550 (1966); Collins, JOSA 60, 1168 (1970); Schott glass data (via the refractiveindex.info database); Malitson, JOSA 55, 1205 (1965); Ghosh, Opt. Commun. 163, 95 (1999); Thorlabs product pages (read 2026-12-30). Thorlabs part numbers appear only in `docs/` as sources: the site itself uses generic names.
+
+## 0. What is modelled
+
+Visitors put real-looking parts on an optical table. Light is traced from each source through the parts to the detectors. Each piece of light carries:
+
+| Layer | What | Section |
+|---|---|---|
+| Geometry | the central ray, traced exactly (Snell, reflection) in the horizontal plane | 1 |
+| Glass | n(λ) and the group index n_g(λ) from Sellmeier formulas | 2 |
+| Beam | an astigmatic Gaussian beam about the central ray (q_h, q_v) | 3 |
+| Surfaces | Fresnel, coatings, splitters, gratings, apertures | 4 |
+| Polarization | Jones matrices and the source's coherency matrix | 5 |
+| Sources | the four light sources | 6 |
+| Tracing | the beam tree and its limits | 7 |
+| Interference | fields added on detectors, coherence from the spectrum | 8 |
+| Diffraction | the Collins integral after hard apertures | 9 |
+| Detectors | screen, camera, power meter, beam block | 10 |
+
+### Conventions (fixed once; every engine file follows them)
+
+- SI units everywhere.
+- Time dependence e^(−iωt); a wave travels as e^(+ikz). A phase path ℓ = Σ n·L gives the factor e^(i k₀ ℓ), k₀ = 2π/λ₀.
+- Table frame: x along the table, y across it, z up. Every optic's centre is at the beam height, 100 mm, so every beam stays in the horizontal plane.
+- Each beam has the transverse basis **h = ẑ × k̂** (horizontal) and **v = ẑ** (vertical); (h, v, k̂) is right-handed. Every plane of incidence is horizontal, so h = p and v = s everywhere.
+- Angles of polarization parts: measured from h towards v, which is counterclockwise for an observer looking into the beam. The HeNe's vertical light is at 90°.
+- A part passed from its back sees its own axis at **180° − θ** (h flips with k̂). With the same θ on the way back, a λ/4 + mirror isolator does not work; with 180° − θ it turns vertical into horizontal, as in the lab.
+- Handedness is named by turning sense only: S₃ = 2 Im(E_h* E_v) > 0 means counterclockwise for an observer looking into the beam. Books disagree on "left" and "right"; the code never uses those words.
+- Beam parameter: 1/q = 1/R + i M²λ₀/(π n w²) (the e^(−iωt) form; Siegman's books use e^(+iωt) and the opposite sign of the imaginary part). A beam at distance z after its waist has q = z − i z_R.
+- Reduced form: q̂ = q/n, and a length d of glass is B = d/n.
+- Amplitudes are power-normalised: |E_h|² + |E_v|² is the beam's power in W, and each transverse profile u is normalised to ∫|u|² = 1.
+
+### Symbols and code names
+
+| Symbol | Meaning | Unit | Code name |
+|---|---|---|---|
+| λ₀ | vacuum wavelength | m | `lam` |
+| n, n_g | refractive index, group index n − λ dn/dλ | — | `n`, `ng` |
+| q_h, q_v | beam parameters per axis | m | `qh`, `qv` |
+| w, w₀, z_R | 1/e² radius, waist radius, Rayleigh range | m | `w`, `w0`, `zR` |
+| R_w | wavefront radius of curvature | m | `Rw` |
+| M² | beam quality per axis | — | `m2h`, `m2v` |
+| r, t | amplitude reflection and transmission | — | `r`, `t` |
+| R, T | power reflectance and transmittance | — | `refl`, `trans` |
+| R_s | radius of a surface (positive: centre after the surface) | m | `radius` |
+| θ, θ′ | angles of incidence and refraction | rad | `theta`, `thetaOut` |
+| E, J | Jones vector, coherency matrix ⟨E E†⟩ | √W, W | `E`, `J` |
+| M | accumulated Jones matrix of a path | — | `jones` |
+| Γ | retardance φ_e − φ_o | rad | `retard` |
+| ℓ, τ_g | phase path, group delay | m, s | `opl`, `tg` |
+| γ(τ) | normalised coherence function | — | `coherence` |
+| d, m, η_m | grating period, order, efficiency | m, —, — | `period`, `order`, `efficiency` |
+| OD | optical density | — | `od` |
+
+## 1. Geometry
+
+- A part is data: `{ kind, x, y, angle, settings }` in m and rad. Its optics are surfaces in its own frame: flat segments, circular arcs, the cube's diagonal. Each surface has a type: refract (AR-coated or uncoated), reflect, coated split, polarizing split, absorb, diffract, hard aperture.
+- The mount's body is a blocking surface: a beam that misses the clear aperture stops on the metal and leaves a spot there.
+- The central ray is traced exactly: Snell's law at every surface, so a beam that hits a lens off centre is steered, as in the lab. Aberrations show only in the central ray's path; the Gaussian about it is paraxial.
+
+## 2. Glass
+
+Sellmeier: n² − 1 = Σ B_i λ²/(λ² − C_i), λ in µm.
+
+| Glass | Used in | B₁, B₂, B₃ | C₁, C₂, C₃ (µm²) | Source |
+|---|---|---|---|---|
+| N-BK7 | lenses, cube, windows | 1.03961212, 0.231792344, 1.01046945 | 0.00600069867, 0.0200179144, 103.560653 | Schott |
+| N-SF11 | prism | 1.73759695, 0.313747346, 1.89878101 | 0.013188707, 0.0623068142, 155.23629 | Schott |
+| N-SF1 | polarizing cube | 1.60865158, 0.237725916, 1.51530653 | 0.0119654879, 0.0590589722, 135.521676 | Schott |
+| UV fused silica | plate splitter | 0.6961663, 0.4079426, 0.8974794 | 0.0684043², 0.1162414², 9.896161² | Malitson 1965 |
+| Quartz, n_o | wave plates | n² = 1.28604141 + 1.07044083λ²/(λ² − 1.00585997×10⁻²) + 1.10202242λ²/(λ² − 100) | | Ghosh 1999 |
+| Quartz, n_e | wave plates | n² = 1.28851804 + 1.09509924λ²/(λ² − 1.02101864×10⁻²) + 1.15662475λ²/(λ² − 100) | | Ghosh 1999 |
+
+B270 (grating substrate) is tabulated only: 1.5341 (435.8 nm), 1.5251 (546.1), 1.5230 (587.6), 1.5207 (643.8).
+
+Worked values (n / n_g):
+
+| | 405 nm | 532 nm | 587.6 nm | 632.8 nm |
+|---|---|---|---|---|
+| N-BK7 | 1.53020 / 1.5820 | 1.51947 / 1.5489 | 1.51680 / 1.5414 | 1.51509 / 1.5368 |
+| N-SF11 | 1.84213 / 2.1011 | 1.79482 / 1.9097 | 1.78472 / 1.8745 | 1.77860 / 1.8543 |
+| UV fused silica | 1.46958 | 1.46071 | 1.45846 | 1.45702 |
+| quartz n_e − n_o | 0.009542 | 0.009191 | 0.009102 | 0.009045 |
+
+The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
+
+## 3. The beam
+
+- Each segment has an astigmatic Gaussian with q_h and q_v. Its principal axes are always h and v, because every tilt is in the horizontal plane.
+- **M² is used only for the lamp.** All three lasers are single-spatial-mode (HeNe TEM₀₀ > 95 %; the diode modules "single-spatial-mode output"), so M² = 1. The lamp is added as intensity only, so a coherent field with M² > 1 is never needed.
+- ABCD law per axis: q̂₂ = (A q̂₁ + B)/(C q̂₁ + D). Matrices in reduced form:
+  - free space or glass of length d: [[1, d/n], [0, 1]];
+  - curved surface at normal incidence, n → n′: C = −(n′ − n)/R_s;
+  - **oblique curved surface (Coddington)**, with P = (n′cos θ′ − n cos θ)/R_s:
+    - sagittal (v): [[1, 0], [−P, 1]];
+    - tangential (h): [[cos θ′/cos θ, 0], [−P/(cos θ cos θ′), cos θ/cos θ′]];
+    - a flat surface is the same with P = 0. That anamorphic factor cos θ′/cos θ is what widens or narrows a beam in a prism or at a grating;
+  - curved mirror at incidence θ: C_h = −2/(R_s cos θ), C_v = −2 cos θ/R_s.
+- Reflection makes a mirror image in the tangential plane. Gaussians are even, so q keeps A = D = +1 (A = D = −1 would put a false ±i into the amplitude factor).
+- Amplitude and Gouy phase per axis: each element multiplies the amplitude by 1/√(A + B/q̂) (q̂ before the element). The product over elements equals the factor of the whole matrix. Through a focus it gives the Gouy phase, −π/2 per axis.
+- Because amplitudes are power-normalised, a Fresnel transmission enters as √(n′cos θ′/(n cos θ))·t, so |·|² = T. Multiplying t alone into a power-normalised beam would count the cos ratio twice.
+
+## 4. Surfaces
+
+- **Uncoated glass: Fresnel** (Hecht's form, in our basis r_h = r_∥, r_v = r_⊥):
+  - r_v = (n cos θ − n′cos θ′)/(n cos θ + n′cos θ′), r_h = (n′cos θ − n cos θ′)/(n cos θ′ + n′cos θ);
+  - t_v = 2n cos θ/(n cos θ + n′cos θ′), t_h = 2n cos θ/(n cos θ′ + n′cos θ);
+  - T = (n′cos θ′/(n cos θ))|t|², and R + T = 1;
+  - past the critical angle, cos θ′ = +i√(sin²θ′ − 1) (the evanescent wave decays), which gives |r| = 1 and the TIR phases.
+  - A perfect conductor's limit gives r_h = +1, r_v = −1, the ideal mirror below.
+- **AR-coated faces** (lenses, cubes, wave plates, polarizer, the plate's back) reflect and lose nothing (in reality < 0.5 % per face). Ghosts come only from uncoated faces: prism, ND filters, the grating's substrate.
+- **Mirror:** √R·diag(1, −1), R = 0.99 for s and p (broadband dielectric, R_avg > 99 % at 400–750 nm). Circular light changes its turning sense, and two mirrors bring it back.
+- **Coated splitters:** reflection i·diag(√R_h, −√R_v), transmission diag(√T_h, √T_v). With R + T = 1 this is unitary for each axis, so a Michelson's two outputs add up to its input. Only unitarity is physical for a lossless splitter; the phases are a convention.
+- **Polarizing cube:** the same form with T_p = 0.95, R_p = 0.05, T_s = 0.0009, R_s = 0.9991 (spec: T_p > 90 %, R_s > 95 %, T_p:T_s > 1000:1, the reflected port only 20:1 to 100:1).
+- **ND filter (absorbing glass):** total T = 10^(−OD), including both uncoated faces; inside, T_i = 10^(−OD)/(1 − R₀)². OD is taken as flat over 400–700 nm.
+- **Grating** (transmission, 300 grooves/mm, flat entrance, grooved exit):
+  - n_out sin θ_m = n_in sin θ_i + mλ/d;
+  - tangential ABCD diag(cos θ_m/cos θ_i, cos θ_i/cos θ_m);
+  - efficiency (scalar blaze) η_m = K(λ)·sinc²(m − λ_B/λ), λ_B ≈ (n − 1)d tan α = 550 nm for the 17.5° grooves;
+  - K(λ) is set so η₁ matches the maker's measured first-order curve (≈ 0.42 at 405 nm, 0.74 at 532 nm, 0.66 at 633 nm). K includes the entrance face's Fresnel loss; the 4 % ghost of that face is traced, and what is left is not traced;
+  - no polarization dependence (the maker calls it "relatively polarization-insensitive").
+- **Hard apertures** (iris, slit, pinhole): the power through a centred round hole of radius a is 1 − e^(−2a²/w²); off centre, a numerical integral. The field behind is §9.
+
+## 5. Polarization
+
+- Element at axis angle θ: T(θ) = R(θ)·T₀·R(−θ), R(θ) = [[cos θ, −sin θ], [sin θ, cos θ]].
+- **Polarizer:** T₀ = diag(√T_pass, √T_block), T_block = T_pass/ER, no relative phase. Film polarizer, from the maker's typical curves:
+
+  | λ (nm) | 400 | 450 | 500 | 550 | 600 | 650 | 700 |
+  |---|---|---|---|---|---|---|---|
+  | T_pass | 0.45 | 0.80 | 0.855 | 0.825 | 0.79 | 0.795 | 0.84 |
+  | ER | 250 | 1200 | 6500 | 17500 | 17500 | 18000 | 18500 |
+
+- **Wave plates** (zero-order quartz): T₀ = diag(e^(iφ_o), e^(iφ_e)), the fast (o) axis at θ. Γ(λ) = 2π(n_e − n_o)(λ)·d_eff/λ, with d_eff set so Γ = π (λ/2) or π/2 (λ/4) at the design wavelength. So a 633 nm λ/2 plate used at 532 nm has Γ = 1.21π. Retardance error (< λ/300) is left out. Design wavelengths offered: 405, 532, 633 nm.
+- **Coherency matrix** of a source: J₀ = ⟨E E†⟩. Polarized: E E†; HeNe 500:1 vertical: (P/501)·diag(1, 500); unpolarized lamp: (P/2)·I.
+- A path's power is tr(M J₀ M†); its Stokes parameters come from M J₀ M†.
+
+## 6. Sources
+
+| Source | Model of | λ | Power | Beam | Polarization | Spectrum (coherence) |
+|---|---|---|---|---|---|---|
+| HeNe laser | HNL050LB | 632.8 nm | 5.0 mW | waist w₀ = 0.405 mm at the output (Ø0.81 mm, 1.0 mrad full: 2λ/(πw₀) = 0.995 mrad) | vertical, 500:1 | 3 lines 435 MHz apart (L = 0.345 m), weights ¼, ½, ¼ (assumed) |
+| Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | Gaussian, 0.1 nm FWHM (assumed): \|γ\| = ½ at 1.25 mm path difference |
+| Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | Gaussian, 1 nm FWHM (assumed): \|γ\| = ½ at 72 µm |
+| White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; no interference |
+
+Divergence, polarization and linewidth of the two diode modules are not on the maker's current page; those numbers are assumptions.
+
+## 7. Tracing
+
+- From each source and each spectral sample (lasers: one, at the centre λ; the lamp: 31, 400–700 nm in 10 nm steps, weighted by Planck at 2796 K), the tracer finds the nearest surface hit. That surface returns the child beams (transmitted, reflected, orders, ghosts), each with its ray, q's, Jones matrix, phase path, group delay and power.
+- Limits: at most 64 interactions on a path, stop below 10⁻⁶ of the source's power, at most 2000 segments in all.
+- A beam that leaves the table or goes back into a laser is flagged (the page shows a safety note; feedback into the laser is not modelled).
+
+## 8. Interference and coherence
+
+- On a detector face, each arriving beam is its astigmatic Gaussian, evaluated in face coordinates (x = s cos α, plus the tilt's phase k₀ s sin α), with its curvature, Gouy phase and phase path, and a factor √cos α so the face's irradiance integrates to the beam's power.
+- Intensity for beams a, b from the same laser:
+
+  I = Σ_a tr(M_a J₀ M_a†)|u_a|² + 2 Re Σ_(a<b) tr(G_ab M_a J₀ M_b†)·u_a u_b*·γ(τ_ab)
+
+  with G_ab = diag(k̂_a·k̂_b, 1) (h vectors of two beams meet at their angle) and τ_ab the difference of group delays. Different sources, and every lamp beam, add as intensities.
+- **Temporal coherence** from the spectrum (Wiener–Khinchin): γ(τ) = Σ_l w_l e^(i2π(ν_l − ν₀)τ)·envelope_l(τ). The carrier comes from the phase path, the envelope from the group delay (right to first order in dispersion). For the HeNe this gives |γ| = cos²(πΔν·OPD/c): ½ at 17.2 cm, 0 at 34.5 cm, 1 again at 68.9 cm.
+- **Spatial coherence:** lasers are fully coherent. The lamp interferes with nothing (white-light fringes at zero path difference are left out).
+- A plate splitter makes one Michelson arm pass its glass three times and the other once, so white or short-coherence light needs a compensator plate. A cube is balanced: both arms cross 4 × 12.7 mm of glass.
+
+## 9. Diffraction at hard apertures
+
+- The field behind a slit, pinhole or small iris is the **Collins integral** of the clipped beam through the ABCD system from the aperture to the detector, per axis:
+
+  u₂(x₂) = (iλ₀B)^(−1/2) ∫ u₁(x₁) exp[iπ(A x₁² − 2x₁x₂ + D x₂²)/(λ₀B)] dx₁
+
+  (reduced A, B, D). Lenses between the aperture and the detector are included, so a lens gives the far-field pattern at its focus.
+- The kernel separates in h and v, so:
+  - a slit is a product of two 1-D integrals (closed form with the complex error function, or quadrature);
+  - a round aperture is a 1-D integral over one axis of the closed-form integral over the other.
+- Only the last hard aperture on a path is diffracted exactly; earlier ones are replaced by their fitted Gaussian.
+- The beam drawn after an aperture goes on as the Gaussian with the largest overlap with the clipped field, carrying all the transmitted power. For a uniformly lit round hole of radius a that is w = 0.892a (81.5 % overlap); for a slit of width b, w = 0.505b (89 %).
+
+## 10. Detectors
+
+- **Screen** (white card): shows the irradiance as an eye would, brightness compressed (logarithmic), in the light's colours (the laser page's `materials.beam(λ)`).
+- **Camera** (like CS165MU): 1440 × 1080 pixels of 3.45 µm (4.97 × 3.73 mm), 10-bit, full well 11 000 e⁻, exposure 0.040 ms – 26.8 s, no noise in the model. Electrons = energy on the pixel / hν × QE(λ); QE: 52.5 % (405 nm), 65.4 (450), 68.7 (500), 69.5 (550), 67.2 (600), 59.5 (650), 49.6 (700). It saturates: a bare 5 mW HeNe gives 1.8×10⁷ e⁻ on its centre pixel in 40 µs, 1700× full well, so it needs OD ≥ 3.3, as in the lab.
+- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared.
+- **Beam block:** absorbs and shows the spot.
+
+## 11. The parts (reference values)
+
+| Part | Modelled on | Numbers used |
+|---|---|---|
+| Mirror | BB1-E02 in a kinematic mount | Ø1", R = 0.99 at 0–45° |
+| Mirror on a stage | the same on MT1-type stage | 12.7 mm travel, 10 µm per division |
+| Plate splitter | BSW10 | Ø1", 5 mm UV fused silica, 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
+| Cube splitter | BS013 | 1" N-BK7, R = T = 0.47 (coating absorbs ~6 %) |
+| Polarizing cube | PBS251 | 1" N-SF1, §4 |
+| Polarizer | LPVISE100-A | §5 |
+| λ/2, λ/4 | WPH10M-, WPQ10M- (405, 532, 633) | zero-order quartz, §5 |
+| Lens | LA1xxx / LC1xxx, N-BK7, AR | R_s = f(n − 1) at 587.6 nm; f = 25.3 … 996.7 mm (plano-convex), −50, −75, −100 mm (plano-concave); real thickness |
+| Iris | ID25 | Ø1.4–25 mm |
+| Slits | mounted slits | 5–500 µm wide, 3 mm long |
+| Pinholes | P25D, P50D, P100D | 25, 50, 100 µm |
+| ND filters | NE-A series, uncoated | OD 0.1–4.0 |
+| Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
+| Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
+| Detectors | screen, CS165MU, S120C, beam block | §10 |
+
+## 12. Test values
+
+| Check | Value |
+|---|---|
+| N-BK7 at 632.8 nm: Brewster, critical angle, normal reflection | 56.57°, 41.30°, 4.194 % |
+| N-BK7 at 45°, 632.8 nm | R_s 9.557 %, R_p 0.914 %, R + T = 1 |
+| TIR at 45° inside N-BK7 | \|r\| = 1, phase difference 39.48° |
+| Plano-convex R_s 51.5 mm, 3.6 mm thick | EFL 99.65 mm, BFL 97.28 mm (maker 99.7, 97.3) |
+| HeNe focused by a thin f = 100 mm lens at its waist | w = 49.36 µm at 98.51 mm (far-field estimate λf/πw: 49.7 µm) |
+| Expander 50 + 200 mm | width ×4, divergence ÷4 |
+| Gouy phase through a focus | π/2 per axis |
+| Prism minimum deviation, N-SF11 | 65.57° at 632.8 nm (maker 65.5°), 67.64° at 532, 74.16° at 405; per face at that angle R_s 29.4 %, R_p 0.10 % |
+| Grating 300 /mm, normal incidence, first order | 10.94° (632.8 nm), 9.18° (532), 6.98° (405) |
+| Slit 100 µm, 1 m, 632.8 nm | first zero at 6.33 mm |
+| Pinhole 50 µm | first dark ring at 1.22λ/D = 15.4 mrad |
+| Michelson | one fringe per λ/2 = 316.4 nm; lossless outputs add up to the input |
+| Two beams crossing at α | fringe period λ/(2 sin(α/2)) (36.3 µm at 1°) |
+| Malus, λ/2, λ/4 | cos²; λ/2 at θ turns by 2θ; λ/4 at 45° on vertical: S₃ = +1; vertical through λ/2 turned t, then a PBS: transmitted sin²2t |
+| λ/4 at 45° + mirror + back | vertical comes back horizontal |
+| Lamp | 7.2 % of its power in 400–700 nm; focus radius θf = 3.5 mm at f = 100 mm |
+| Plate splitter offset (5 mm, 45°, 632.8 nm) | 1.57 mm |
+
+## 13. Stated approximations
+
+- All beams stay in one horizontal plane.
+- Gaussians are paraxial about an exactly traced central ray.
+- Coated faces reflect nothing; mirrors have no s–p phase.
+- The grating's efficiencies are scalar and polarization-free.
+- The lamp gives no fringes and is traced only in 400–700 nm.
+- No noise, heating, nonlinear effects or feedback into a laser.

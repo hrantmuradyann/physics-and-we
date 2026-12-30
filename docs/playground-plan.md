@@ -1,0 +1,94 @@
+# Optics playground: the plan
+
+The second lab: a realistic optical table where visitors build setups from real-looking parts. Physics: `docs/playground-physics.md`.
+
+## Decisions (owner, 2026-12-30)
+
+- 3D with three.js, vendored in `vendor/three/` (like KaTeX: no npm, no build step, a README with version and sha256), downloaded only when the playground first comes on screen.
+- One big view with a Top / Angled switch; the camera glides between them.
+- Looks first: page and table, then every part's model; then the physics engine; then light on the table.
+- Branch `feature/playground`. One commit per stage; never push without asking.
+- **Placing, dragging, turning and deleting parts is left out** until the owner asks for its own plan. Until then visitors load ready setups and change settings.
+
+Decided by me: name "Optics playground", hidden route `?view=playground`, reached from a second banner on the Labs page; a stainless optical table top 1200 × 900 mm with M6 holes on a 25 mm grid; beam height 100 mm; parts look like Thorlabs hardware, but no logo or brand name on the site.
+
+## The parts (19)
+
+Sources: HeNe 632.8 nm, green 532 nm, violet 405 nm, white lamp. Mirrors and splitters: mirror, mirror on a translation stage, plate splitter, cube splitter, polarizing cube. Polarization: polarizer, λ/2, λ/4. Lenses and apertures: lens (f from the catalogue list), iris, slit / pinhole, ND filter. Colour: prism, grating. Detectors: screen, power meter, camera, beam block. Each optic comes on its post, post holder and base. Numbers: physics doc §11.
+
+## Page layout
+
+```
+┌ page head: eyebrow · "Optics playground" · one-line lead ─────────────┐
+├──────────────┬─────────────────────────────────────┬──────────────────┤
+│ PARTS        │        [ Top | Angled ]             │ SELECTED PART    │
+│ by group     │        the table (three.js)         │ name, what it    │
+│              │                                     │ does, settings,  │
+│              │                                     │ readouts         │
+├──────────────┴─────────────────────────────────────┴──────────────────┤
+│ READY SETUPS: Malus's law · λ/2 + PBS · Beam expander · Michelson ·   │
+│ Prism spectrum · Grating orders · Single slit · Pinhole filter        │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+Three columns from 1100 px; below that the inspector drops under the view; under 640 px the parts are a sideways strip under the view. Words in `data/playground.json` (hy, en; the Armenian drafted and marked for the owner).
+
+## Files
+
+```
+sections/playground.html, data/playground.json, css/playground.css
+data/site.json                       + hidden route "playground"
+sections/labs.html, data/labs.json   + a second banner; images/playground-banner.svg
+vendor/three/                        three.module.min.js (+ three.core.min.js), OrbitControls, RoomEnvironment, LICENSE, README
+js/playground/engine/                physics, global OpticsEngine, the laser engine's rules (plain scripts, SI, frozen, no DOM/clock/random)
+  complex.js glass.js gauss.js polar.js surfaces.js sources.js parts.js trace.js detect.js table.js
+js/playground/ui/                    drawing (three), no physics
+  finishes.js (physical colours: the one colour-literal exception) models.js scene.js beams.js inspector.js
+js/playground/page.js                section:ready / view:shown for "playground"; loads three once; builds, tears down
+tests/playground/*.test.js           Node runner, reusing tests/laser/helpers.js; tests/playground/mutations.js
+```
+
+Reused: `LaserEngine.check`, `constants`, `units`; `LaserUI.materials.beam` and `readable`; `LaserUI.format`; `Content.bind`; the router's `view:shown`; the mutation checker.
+
+Gotchas: WebGL contexts are limited (about 16 a page), so every rebuild disposes the renderer and calls `forceContextLoss()`; frames are drawn on demand only, with `data-running` as on the laser page.
+
+## Recipe
+
+Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first, mutation check, review, docs, one commit), with this file for the scope cards and `feature/playground` for the commit.
+
+## Traps written down in P0
+
+| # | Trap | Rule |
+|---|---|---|
+| G1 | Siegman's q uses e^(+iωt): the sign of Im(1/q) flips | Use the physics doc's e^(−iωt) form everywhere |
+| G2 | Books differ on the sign of r_p | r_h = Hecht's r_∥ with h = ẑ × k̂; test the normal and grazing limits |
+| G3 | A part passed from its back | its axis is seen at 180° − θ; test the λ/4 isolator |
+| G4 | "Left" and "right" circular differ between books | name the turning sense only |
+| G5 | Fresnel t on a power-normalised beam | use √(n′cos θ′/(n cos θ))·t |
+| G6 | Reflection as A = D = −1 | keep A = D = +1 (a false ±i otherwise) |
+| G7 | The first plan said the cube needs a compensator | the plate does; the cube is balanced |
+| G8 | λ/2 + PBS with vertical input | transmitted is sin²2θ, not cos²2θ |
+| G9 | λf/πw = 49.7 µm is a far-field estimate | exact 49.36 µm at 98.51 mm |
+| G10 | Grating K and the entrance ghost | count the face's Fresnel loss once |
+| G11 | Diode modules' divergence, polarization, linewidth not found | marked as assumptions |
+
+## Stages
+
+| Stage | What | What the owner sees |
+|---|---|---|
+| **P0** ✅ | this file and the physics doc | the physics, to read |
+| P1 | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
+| P2 | `finishes.js`, `models.js`: all 19 parts in a row on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
+| P3 | engine core: complex, glass, gauss, polar, surfaces | tests only |
+| P4 | tracer and every part's optics | tests only |
+| P5 | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
+| P6 | light on the table: beams and spots, settings and readouts, detector images, the eight ready setups | the playground working |
+| later | placing parts (its own plan) | |
+
+## Status
+
+P0 done (2026-12-30). Next: P1.
+
+## Verification (UI stages)
+
+`node --test` passes. In the browser: opens from the Labs banner and a direct URL; both views and the glide work; works at 375 px; no console errors; scrolling away stops rendering; two language switches leave one renderer; three is downloaded once; the laser lab and the other labs still work.
