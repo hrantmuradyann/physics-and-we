@@ -4,7 +4,8 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label }) → { setView(name), destroy(), canvas }
+//   createScene({ host, view, reducedMotion, label, onPick }) → { setView(name), select(id), destroy(), canvas }
+//   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //
 // - The scene is in metres: the table top is the plane y = 0, the table's
 //   x along three's x, its y along three's −z. Optics will sit 0.1 m up.
@@ -16,7 +17,10 @@
 // - Matte, evenly lit: no shine or reflections on the table (the owner's
 //   choice, 2026-12-30).
 // - Two views: "top" (an orthographic camera straight down) and "angled"
-//   (a perspective camera 30–45° above the table, turned by dragging).
+//   (a perspective camera 15–75° above the table, turned by dragging).
+// - Every part stands on the table in a showroom (stage P2): a row per
+//   group, each post on a hole. A click on one (no drag) calls onPick(id);
+//   select(id) rings the chosen one in red.
 //   Between them the camera glides (at once for reduced motion).
 // - Frames are drawn on demand only: after a drag, a zoom, a resize or
 //   during a glide. The canvas carries data-running="true" only while a
@@ -26,7 +30,9 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
+import { createKit, disposeKit, buildPart, disposePart, BEAM_HEIGHT } from "./models.js";
 
 // A stainless optical table top: M6 holes on a 25 mm grid, the first row
 // 12.5 mm from the edge. Its half length and half width are whole numbers
@@ -43,15 +49,15 @@ export const TABLE = Object.freeze({
 
 // The part of the table a visitor works on: what the views frame, and how
 // far a pan may take the middle of the view.
-const WORK = Object.freeze({ length: 1.2, width: 0.9, roamX: 1.6, roamZ: 0.7 });
+const WORK = Object.freeze({ length: 1.5, width: 1.1, roamX: 1.6, roamZ: 0.7 });
 
 const ANGLED = Object.freeze({
   fov: 35,
   polar: THREE.MathUtils.degToRad(55),    // 35° above the table
   azimuth: THREE.MathUtils.degToRad(18),
-  minPolar: THREE.MathUtils.degToRad(45), // 45° above the table
-  maxPolar: THREE.MathUtils.degToRad(60), // 30° above it
-  radius: 1.6
+  minPolar: THREE.MathUtils.degToRad(15), // 75° above the table
+  maxPolar: THREE.MathUtils.degToRad(75), // 15° above it (the owner's choice)
+  radius: 1.45
 });
 
 const TOP_FOV = 10;          // the glide narrows the lens so the end meets the orthographic view
@@ -95,8 +101,23 @@ export function createScene(options) {
   ceiling.position.set(0.6, 3, 0.9);
   scene.add(ceiling);
 
+  // The room's soft reflections, for the parts' metal and glass only: the
+  // table is matte (Lambert), which does not take them.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04).texture;
+  room.dispose();
+  scene.environment = environment;
+  scene.environmentIntensity = 0.5;
+
   const brush = makeBrushTexture();
   scene.add(makeTable(brush));
+
+  const kit = createKit();
+  const showroom = makeShowroom(kit);
+  scene.add(showroom.group);
+  const ring = makeSelectionRing();
+  scene.add(ring);
 
   // ----- Cameras and controls -----
 
@@ -108,7 +129,7 @@ export function createScene(options) {
   angledControls.minPolarAngle = ANGLED.minPolar;
   angledControls.maxPolarAngle = ANGLED.maxPolar;
   angledControls.minDistance = 0.25;
-  angledControls.maxDistance = 2.4;
+  angledControls.maxDistance = 3.0;
   angledControls.screenSpacePanning = false;   // a pan slides along the table
 
   const topControls = new OrbitControls(orthographic, canvas);
@@ -320,6 +341,40 @@ export function createScene(options) {
     startGlide(next);
   }
 
+  // ----- Choosing a part -----
+
+  const raycaster = new THREE.Raycaster();
+  let pressed = null;
+
+  function onPointerDown(event) {
+    pressed = { x: event.clientX, y: event.clientY };
+  }
+
+  function onPointerUp(event) {
+    if (!pressed) return;
+    const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
+    pressed = null;
+    if (moved > 5 || !options.onPick) return;     // a drag, not a click
+    const box = canvas.getBoundingClientRect();
+    const pointer = new THREE.Vector2(
+      ((event.clientX - box.left) / box.width) * 2 - 1,
+      -((event.clientY - box.top) / box.height) * 2 + 1
+    );
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObject(showroom.group, true);
+    if (hits.length) options.onPick(hits[0].object.userData.partId);
+  }
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointerup", onPointerUp);
+
+  function select(id) {
+    const part = showroom.byId[id];
+    ring.visible = !!part;
+    if (part) ring.position.set(part.position.x, 0.0005, part.position.z);
+    requestRender();
+  }
+
   // ----- Start -----
 
   resize();
@@ -333,8 +388,13 @@ export function createScene(options) {
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     watcher.disconnect();
+    canvas.removeEventListener("pointerdown", onPointerDown);
+    canvas.removeEventListener("pointerup", onPointerUp);
     angledControls.dispose();
     topControls.dispose();
+    disposePart(showroom.group);
+    disposeKit(kit);
+    scene.remove(showroom.group);
     scene.traverse(function (object) {
       if (object.geometry) object.geometry.dispose();
       if (object.material) {
@@ -343,13 +403,115 @@ export function createScene(options) {
       }
     });
     brush.dispose();
+    environment.dispose();
+    pmrem.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
     if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     live -= 1;
   }
 
-  return { setView: setView, destroy: destroy, canvas: canvas };
+  return { setView: setView, select: select, destroy: destroy, canvas: canvas };
+}
+
+// ----- The showroom: every part on the table -----
+
+// A row per group, front to back; the beam of every part runs to the
+// right, each turned a little towards the angled camera so its face shows.
+const ROWS = [
+  ["hene", "green", "violet", "lamp"],
+  ["mirror", "stageMirror", "bsPlate", "bsCube", "pbs"],
+  ["polarizer", "halfWave", "quarterWave", "lens", "iris", "slit", "nd"],
+  ["prism", "grating", "screen", "meter", "camera", "block"]
+];
+const ROW_DEPTH = 0.2;          // m between rows
+const FACE_TURN = -0.9;         // rad: the face (+x) turned towards the viewer
+
+// The nearest hole to a distance from the table's middle.
+function onHole(distance) {
+  return (Math.round(distance / TABLE.pitch - 0.5) + 0.5) * TABLE.pitch;
+}
+
+function makeShowroom(kit) {
+  const group = new THREE.Group();
+  const byId = {};
+  ROWS.forEach(function (row, r) {
+    const z = onHole((r - (ROWS.length - 1) / 2) * ROW_DEPTH + 0.04);
+    const gap = row.length > 5 ? 0.17 : 0.24;
+    row.forEach(function (id, i) {
+      const part = buildPart(id, kit);
+      const x = onHole((i - (row.length - 1) / 2) * gap + (r === 0 ? 0.08 : 0));
+      part.position.set(x, 0, z);
+      part.rotation.y = FACE_TURN;
+      group.add(part);
+      byId[id] = part;
+    });
+  });
+  return { group: group, byId: byId };
+}
+
+function makeSelectionRing() {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.05, 0.056, 64),
+    new THREE.MeshBasicMaterial({ color: FINISHES.selection })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.visible = false;
+  return ring;
+}
+
+// ----- The drawer's pictures -----
+
+// One small picture of each part, seen from the front and a little above,
+// on a clear background. Made with one renderer of its own, freed at once.
+export function makePictures(ids, size) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(1);
+  renderer.setSize(size, size, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04).texture;
+  room.dispose();
+  scene.environment = environment;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.0));
+  const light = new THREE.DirectionalLight(0xffffff, 1.0);
+  light.position.set(1, 2, 1.5);
+  scene.add(light);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
+  const kit = createKit();
+  const pictures = {};
+  try {
+    ids.forEach(function (id) {
+      const part = buildPart(id, kit);
+      part.rotation.y = FACE_TURN;
+      scene.add(part);
+      // Framed on the optic and its mount: the post and base below are
+      // the same on every part, so only their top shows.
+      const bounds = new THREE.Box3().setFromObject(part);
+      bounds.min.y = Math.max(bounds.min.y, BEAM_HEIGHT - 0.045);
+      const middle = bounds.getCenter(new THREE.Vector3());
+      const extent = bounds.getSize(new THREE.Vector3());
+      const radius = 0.5 * Math.max(extent.x, extent.y, extent.z) * 1.25;
+      const distance = radius / Math.tan(THREE.MathUtils.degToRad(15));
+      camera.position.copy(middle).add(new THREE.Vector3(0.15, 0.25, 1).normalize().multiplyScalar(distance));
+      camera.lookAt(middle);
+      renderer.render(scene, camera);
+      pictures[id] = renderer.domElement.toDataURL("image/png");
+      scene.remove(part);
+      disposePart(part);
+    });
+  } finally {
+    disposeKit(kit);
+    environment.dispose();
+    pmrem.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  }
+  return pictures;
 }
 
 // ----- The table -----

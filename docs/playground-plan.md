@@ -78,7 +78,7 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 |---|---|---|
 | **P0** ✅ | this file and the physics doc | the physics, to read |
 | **P1** ✅ | page, route, banner, vendored three; the steel table, lighting, Top / Angled with the glide, orbiting, render on demand, teardown | an empty, real-looking table in both views |
-| P2 | `finishes.js`, `models.js`: all 19 parts in a row on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
+| P2 ✅ | `finishes.js`, `models.js`: all 22 parts (the 19 rows, the detectors four) in a showroom on the table; the parts drawer with thumbnails; clicking a part shows it in the inspector | every part, to judge the look |
 | P3 | engine core: complex, glass, gauss, polar, surfaces | tests only |
 | P4 | tracer and every part's optics | tests only |
 | P5 | detectors: interference, coherence, diffraction, meter, camera, screen | tests only |
@@ -87,7 +87,9 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 
 ## Status
 
-P0 and P1 done (2026-12-30). Next: P2, every part's model.
+P0, P1 and P2 done (2026-12-30). Next: P3, the engine core.
+
+P2 notes: the drawer shows pictures only (the owner: "simple designs, not this text"), names kept for screen readers and the tooltip; the angled view tilts 15–75° (the owner's choice, was 30–45°); the parts' metal takes RoomEnvironment's reflections, the table stays matte. The models are first drafts from primitives, to refine with the owner.
 
 P1 notes:
 - three.js 0.188 ships no minified build: `three.module.js` + `three.core.js` are about 430 KB gzipped, downloaded only when the playground first comes on screen.

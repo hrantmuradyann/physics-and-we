@@ -13,6 +13,12 @@
      screen readers), and the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
      table, which frees its WebGL context.
+   - The drawer's tiles (data-playground-part, data-id = the part's id)
+     show a picture of each part, made once from its 3D model
+     (makePictures) and kept for later builds. A click on a tile, or on a
+     part on the table, chooses it: the inspector shows its picture, name
+     and words (copied from the tile), the tile is marked aria-pressed and
+     the part is ringed on the table. The choice survives rebuilds.
    - If the 3D cannot start (no WebGL, or the files did not load), the
      page says so (data-playground-status="failed").
    ========================================================================== */
@@ -27,6 +33,9 @@
   var shown = false;                // the playground is the page on screen
   var build = null;                 // { container, scene, starting, buttons, onClick }
   var sceneModule = null;           // a promise of the module, made once
+  var chosenPart = null;            // the part shown in the inspector; survives rebuilds
+  var pictures = null;              // { id: data URL }, made once
+  var PICTURE_SIZE = 160;
 
   function reducedMotion() {
     return !!(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -56,6 +65,56 @@
     });
   }
 
+  function tileFor(container, id) {
+    var found = null;
+    each(container, "[data-playground-part]", function (tile) {
+      if (tile.getAttribute("data-id") === id) found = tile;
+    });
+    return found;
+  }
+
+  function showPictures(container) {
+    if (!pictures) return;
+    each(container, "[data-playground-part]", function (tile) {
+      var picture = tile.querySelector("[data-playground-picture]");
+      var url = pictures[tile.getAttribute("data-id")];
+      if (!picture || !url) return;
+      picture.src = url;
+      picture.hidden = false;
+      tile.classList.add("playground-part--pictured");
+    });
+  }
+
+  // Fill the inspector from the chosen tile (or empty it).
+  function showChosen(current) {
+    var container = current.container;
+    var tile = chosenPart ? tileFor(container, chosenPart) : null;
+    if (!tile) chosenPart = null;
+    each(container, "[data-playground-part]", function (other) {
+      other.setAttribute("aria-pressed", other === tile ? "true" : "false");
+    });
+    each(container, "[data-playground-inspect-empty]", function (line) { line.hidden = !!tile; });
+    each(container, "[data-playground-inspect]", function (box) { box.hidden = !tile; });
+    if (tile) {
+      var name = tile.querySelector(".playground-part__name");
+      var text = tile.querySelector("[data-playground-part-text]");
+      var from = tile.querySelector("[data-playground-picture]");
+      each(container, "[data-playground-inspect-name]", function (el) { el.textContent = name ? name.textContent : ""; });
+      each(container, "[data-playground-inspect-text]", function (el) { el.textContent = text ? text.textContent : ""; });
+      each(container, "[data-playground-inspect-picture]", function (el) {
+        var url = from && !from.hidden ? from.getAttribute("src") : "";
+        if (url) el.setAttribute("src", url);
+        el.hidden = !url;
+      });
+    }
+    if (current.scene) current.scene.select(chosenPart);
+  }
+
+  function choose(current, id) {
+    chosenPart = chosenPart === id ? null : id;     // a second click puts it back
+    showChosen(current);
+  }
+
   function loadModule() {
     if (!sceneModule) {
       sceneModule = import(SCENE_URL).catch(function (error) {
@@ -80,9 +139,25 @@
         host: host,
         view: chosenView,
         reducedMotion: reducedMotion(),
-        label: alt ? alt.textContent : ""
+        label: alt ? alt.textContent : "",
+        onPick: function (id) {
+          if (build === current && id) choose(current, id);
+        }
       });
       status(current.container, "none");
+      if (!pictures) {
+        var ids = [];
+        each(current.container, "[data-playground-part]", function (tile) {
+          ids.push(tile.getAttribute("data-id"));
+        });
+        try {
+          pictures = module.makePictures(ids, PICTURE_SIZE);
+        } catch (error) {
+          if (global.console) global.console.error(error);   // the names stay
+        }
+      }
+      showPictures(current.container);
+      showChosen(current);
     }).catch(function (error) {
       current.starting = false;
       if (build === current) status(current.container, "failed");
@@ -102,6 +177,11 @@
     teardown();
     var current = { container: event.detail.container, scene: null, starting: false };
     current.onClick = function (click) {
+      var tile = click.target.closest ? click.target.closest("[data-playground-part]") : null;
+      if (tile) {
+        choose(current, tile.getAttribute("data-id"));
+        return;
+      }
       var button = click.target.closest ? click.target.closest("[data-playground-eye]") : null;
       if (!button) return;
       chosenView = chosenView === "top" ? "angled" : "top";
@@ -111,6 +191,8 @@
     current.container.addEventListener("click", current.onClick);
     build = current;
     markButtons(current.container);
+    showPictures(current.container);
+    showChosen(current);
     if (shown) startScene(current);   // a language switch while the page is on screen
   });
 

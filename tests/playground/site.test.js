@@ -54,7 +54,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 22, "the plan's 19 rows, its detectors row being four parts");
   for (const item of data.setups.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\""]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-empty", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-inspect-picture"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -103,4 +103,22 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(scene, /renderer\.dispose\(\)/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
   assert.match(read("js/playground/ui/finishes.js"), /#[0-9a-fA-F]{6}/);
+});
+
+test("data/playground.json: every part has an id that js/playground/ui/models.js builds, and words in both languages", () => {
+  const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data/playground.json"), "utf8"));
+  const models = fs.readFileSync(path.join(ROOT, "js/playground/ui/models.js"), "utf8");
+  const listed = models.match(/PART_IDS = Object\.freeze\(\[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+  const ids = [];
+  for (const group of data.parts.groups) {
+    for (const item of group.items) {
+      ids.push(item.id);
+      for (const key of ["name", "text"]) {
+        assert.ok(item[key] && item[key].hy && item[key].en, item.id + " has its " + key + " in hy and en");
+      }
+      assert.ok(new RegExp("\\n  " + item.id + ": function").test(models), item.id + " has a builder");
+    }
+  }
+  assert.deepEqual([...ids].sort(), [...listed].sort());
+  assert.equal(new Set(ids).size, ids.length, "no id twice");
 });

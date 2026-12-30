@@ -29,17 +29,25 @@
     <h1 class="playground-hidden" data-text="page.title"></h1>
     <div class="playground-stage">
 
-      <!-- The parts, by group. They are only names for now; each will get
-           a picture of its own model (stage P2). -->
+      <!-- The parts, by group: a picture of each, made from its own 3D
+           model by js/playground/page.js once the 3D has loaded. Each tile
+           is a button (data-playground-part, its id from the JSON as
+           data-id); its name is for screen readers and the tooltip. -->
       <aside class="playground-parts" aria-labelledby="playground-parts-title">
         <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
-        <div data-list="parts.groups">
+        <div class="playground-parts__groups" data-list="parts.groups">
           <template>
             <div class="playground-parts__group">
               <h3 class="playground-parts__group-title" data-text="title"></h3>
               <ul class="playground-parts__list" data-list="items">
                 <template>
-                  <li class="playground-parts__item" data-text="name"></li>
+                  <li class="playground-parts__item">
+                    <button class="playground-part" type="button" data-playground-part data-route-id="id">
+                      <img class="playground-part__picture" alt="" data-playground-picture hidden>
+                      <span class="playground-part__name" data-text="name"></span>
+                      <span data-playground-part-text data-text="text" hidden></span>
+                    </button>
+                  </li>
                 </template>
               </ul>
             </div>
@@ -71,10 +79,17 @@
         </div>
       </div>
 
-      <!-- The part chosen on the table (stage P2 and later). -->
-      <aside class="playground-inspect" aria-labelledby="playground-inspect-title">
+      <!-- The part chosen, in the drawer or on the table. page.js fills
+           its picture, name and words from the chosen tile; the empty line
+           shows until something is chosen. -->
+      <aside class="playground-inspect" aria-labelledby="playground-inspect-title" aria-live="polite">
         <h2 class="playground-box__title" id="playground-inspect-title" data-text="inspector.title"></h2>
-        <p class="playground-inspect__empty" data-text="inspector.empty"></p>
+        <p class="playground-inspect__empty" data-playground-inspect-empty data-text="inspector.empty"></p>
+        <div class="playground-inspect__part" data-playground-inspect hidden>
+          <img class="playground-inspect__picture" alt="" data-playground-inspect-picture hidden>
+          <h3 class="playground-inspect__name" data-playground-inspect-name></h3>
+          <p class="playground-inspect__text" data-playground-inspect-text></p>
+        </div>
       </aside>
 
     </div>
