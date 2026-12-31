@@ -41,61 +41,64 @@ test("what leaves each end: the light that does not come back is all the light m
   assert.deepEqual(plain(ruby.ends({ front: 0.99, back: 0 })), { front: 0, back: 0 });
 });
 
-const CAVITY = { front: 0.99, back: 0.5, gap: 0.325 };
-const flash = (energy, change) => deepFreeze(Object.assign({}, CAVITY, { energy }, change));
+const kW = 1e3;
+const lampOf = (power, change) => deepFreeze(Object.assign({ front: 0.99, back: 0.5, power }, change));
 
-test("does it lase? No mirror, too much loss, too weak a flash, or yes", () => {
-  assert.equal(ruby.judge(flash(400, { back: 0 })).says, "open");
+test("does it lase? No mirror, too much loss, too weak a lamp, or yes", () => {
+  assert.equal(ruby.judge(lampOf(100 * kW, { back: 0 })).says, "open");
   // 1/√(0.01·0.01) = 100 times in one pass: more than its 20.
-  assert.equal(ruby.judge(flash(1000, { front: 0.01, back: 0.01 })).says, "loss");
-  const weak = ruby.judge(flash(150));
+  assert.equal(ruby.judge(lampOf(200 * kW, { front: 0.01, back: 0.01 })).says, "loss");
+  const weak = ruby.judge(lampOf(50 * kW));
   assert.equal(weak.says, "weak");
-  assertClose(weak.threshold, 181, 0.01);
+  assert.equal(weak.made, 0);
+  assertClose(weak.threshold, 61.5 * kW, 0.01);
   assertClose(weak.loss, 1 - 0.99 * 0.5, 1e-12);
-  assert.equal(ruby.judge(flash(400)).says, "lases");
-  assert.ok(ruby.judge(flash(400, { back: 0.9 })).threshold < weak.threshold, "a better mirror, a lower threshold");
-  assert.equal(ruby.judge(flash(400, { front: 0.5, back: 0.99 })).threshold, weak.threshold, "either way round");
+  assert.equal(ruby.judge(lampOf(1.001 * weak.threshold)).says, "lases");
+  assert.equal(ruby.judge(lampOf(0.999 * weak.threshold)).says, "weak");
+  assert.ok(ruby.judge(lampOf(100 * kW, { back: 0.9 })).threshold < weak.threshold, "a better mirror, a weaker lamp");
+  assertClose(ruby.judge(lampOf(100 * kW, { front: 0.5, back: 0.99 })).threshold, weak.threshold, 1e-12, "either way round");
 });
 
-test("the flash that judge says is enough is enough: 1 % under it nothing, 3 % over it a pulse", () => {
-  const threshold = ruby.judge(flash(400)).threshold;
-  const under = ruby.shoot(flash(0.99 * threshold));
-  assert.equal(under.starts, null);
-  assert.equal(under.energy, 0);
-  const over = ruby.shoot(flash(1.03 * threshold));
-  assert.ok(over.starts > 0 && over.energy > 0);
+test("while it lases, one pass makes up for the loss, and its power grows evenly with the lamp's", () => {
+  const at = (power) => ruby.judge(lampOf(power));
+  const { threshold, up } = at(100 * kW);
+  assertClose(ruby.pass({ up: up }), 1 / Math.sqrt(0.99 * 0.5), 1e-9, "the gain is held at the loss");
+  assert.ok(at(1.0001 * threshold).made < 1, "nothing at the threshold");
+  assertClose(at(threshold + 100 * kW).made, 2 * at(threshold + 50 * kW).made, 1e-9);
+  // Each laser photon needs one green photon that lifted an ion: never more
+  // light than 12 % (absorbed) × 70 % (lifted) × 550/694.3 of the lamp's.
+  assert.ok(at(200 * kW).made > 0 && at(200 * kW).made < 200 * kW * 0.12 * 0.7 * 550 / 694.3);
 });
 
-test("the pulse: it waits for the inversion, comes in spikes, and holds the gain at the loss", () => {
-  const shot = ruby.shoot(flash(400));
-  assertClose(shot.starts, 0.35e-3, 0.05);
-  assertClose(shot.peak, 0.21e6, 0.05);
-  assertClose(shot.energy, 5.5, 0.03);
-  assert.equal(shot.times.length, shot.powers.length);
-  assertClose(shot.times[shot.times.length - 1], ruby.DURATION, 1e-9);
-  // One pass must grow the light by 1/√(0.99·0.5) = 1.42: 55.9 % of the ions up.
-  const needed = (1 + Math.log(1 / Math.sqrt(0.99 * 0.5)) / 3) / 2;
-  const at = shot.times.findIndex((t) => t > 0.8e-3);
-  assertClose(shot.up[at], needed, 3e-3, "the ions up while it lases");
-  // Never more light than the lamp's photons that lifted an ion could make.
-  assert.ok(shot.energy < 400 * 0.12 * 0.7 * 550 / 694.3);
-  let spikes = 0;
-  for (let i = 1; i < shot.powers.length - 1; i++) {
-    if (shot.powers[i] > 1e3 && shot.powers[i] > shot.powers[i - 1] && shot.powers[i] >= shot.powers[i + 1]) spikes += 1;
+test("a steady lamp's numbers are the laser lab's own rate equations standing still", () => {
+  const loadLab = require("../laser/helpers.js").loadEngine;
+  const lab = loadLab();
+  const medium = lab.media.get("ruby");
+  // The gain one pass needs, in the lab's units: n_t = σ·N_t·l over the loss.
+  const n_t = medium.sigma * medium.N_t * ruby.ROD.length / Math.log(1 / Math.sqrt(0.99 * 0.5));
+  const wThreshold = (n_t + 1) / (n_t - 1);
+  const threshold = ruby.judge(lampOf(100 * kW)).threshold;
+  for (const times of [0.5, 1.5, 3]) {
+    const steady = lab.rates.threeLevel.steadyState({ w: times * wThreshold, n_t: n_t, beta: 0 });
+    const found = ruby.judge(lampOf(times * threshold));
+    assertClose(2 * found.up - 1, steady.y / n_t, 1e-9, times + " times the threshold: the ions up", 1e-12);
+    // Each photon made takes two off the inversion: made = hν·V·N_c·y·p/(2τ).
+    const volume = Math.PI * ruby.ROD.radius ** 2 * ruby.ROD.length;
+    const made = lab.constants.h * lab.constants.c / medium.lam * volume * (medium.N_t / n_t) * steady.y * steady.p / (2 * medium.tau);
+    assertClose(found.made, made, 1e-6, times + " times the threshold: the light", 1e-6);
   }
-  assert.ok(spikes > 30, spikes + " spikes");
 });
 
-test("without a mirror the flash still lifts the ions, and nothing lases", () => {
-  const shot = ruby.shoot(flash(400, { back: 0 }));
-  assert.equal(shot.starts, null);
-  assert.equal(shot.peak, 0);
-  assert.ok(Math.max(...shot.up) > 0.7, "more of them up than any laser leaves there");
+test("without a mirror the lamp still lifts the ions, and nothing lases", () => {
+  const found = ruby.judge(lampOf(100 * kW, { back: 0 }));
+  assert.equal(found.made, 0);
+  assert.equal(found.threshold, null);
+  assert.ok(found.up > ruby.judge(lampOf(100 * kW)).up, "more of them up than its laser would leave there");
 });
 
 test("impossible inputs are refused by name", () => {
-  assert.throws(() => ruby.shoot(flash(5000)), /OpticsEngine\.ruby\.shoot: energy/);
-  assert.throws(() => ruby.judge(flash(400, { back: 1.2 })), /OpticsEngine\.ruby\.judge: back/);
+  assert.throws(() => ruby.judge(lampOf(500 * kW)), /OpticsEngine\.ruby\.judge: power/);
+  assert.throws(() => ruby.judge(lampOf(100 * kW, { back: 1.2 })), /OpticsEngine\.ruby\.judge: back/);
   assert.throws(() => ruby.ends({ front: 0.5 }), /OpticsEngine\.ruby\.ends/);
   assert.throws(() => ruby.pass({ up: 2 }), /OpticsEngine\.ruby\.pass: up/);
 });
@@ -125,13 +128,11 @@ test("light through the rod on the table: the HeNe passes, green stops, white li
   assert.ok(power(610, 701) > 20 * power(500, 600), "red over green and yellow");
 });
 
-test("the cavity: each mirror sends back the share it reflects, and the light path is there and back", () => {
+test("the cavity: each mirror sends back the share it reflects", () => {
   const found = cavityOf([mirrorAt(), ROD, partMirror(0.5), CARD]);
   assert.equal(found.missing, null);
   assertClose(found.back.share, 0.99, 1e-3);
   assertClose(found.front.share, 0.5, 1e-3);
-  // 20 cm from the rod's middle, less half its length: 16.25 cm on each side.
-  assertClose(found.gap, 2 * 0.1625, 1e-4);
   // The splitter's back turned to the rod changes nothing but 5 mm of glass on the way.
   const turned = Object.assign(partMirror(0.5), { angle: 0 });
   assertClose(cavityOf([mirrorAt(), ROD, turned]).front.share, 0.5, 1e-3);
@@ -161,7 +162,7 @@ test("the laser's light: out through the partly reflecting mirror, the circulati
   const table = [mirrorAt(), ROD, partMirror(0.8), CARD];
   const found = cavityOf(table);
   const each = ruby.ends({ front: found.front.share, back: found.back.share });
-  const result = O.trace.run({ parts: table, bounds: BOUNDS, pulse: { id: "rod", front: each.front, back: each.back } });
+  const result = O.trace.run({ parts: table, bounds: BOUNDS, rods: [{ id: "rod", front: each.front, back: each.back }] });
   const onCard = result.hits.filter((hit) => hit.partId === "card");
   assert.equal(onCard.length, 1);
   assertClose(onCard[0].lam, 694.3e-9, 1e-9);
@@ -170,5 +171,5 @@ test("the laser's light: out through the partly reflecting mirror, the circulati
   assertClose(onCard[0].power, 0.955, 1e-3);
   assertClose(O.trace.lightOut({ segments: result.segments, id: "rod" }), onCard[0].power, 1e-9);
   assert.equal(result.segments.filter((s) => s.finish.kind === "into-rod").length, 2);
-  assert.throws(() => O.trace.run({ parts: table, bounds: BOUNDS, pulse: { id: "card", front: 1, back: 1 } }), /must be a ruby rod/);
+  assert.throws(() => O.trace.run({ parts: table, bounds: BOUNDS, rods: [{ id: "card", front: 1, back: 1 }] }), /must be a ruby rod/);
 });

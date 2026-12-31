@@ -1,32 +1,28 @@
 /* ============================================================================
-   ruby.js — the ruby rod: light going through it, its gain, its laser pulse.
+   ruby.js — the ruby rod: light going through it, its gain, its laser light.
 
    PART OF THE OPTICS PLAYGROUND'S ENGINE (docs/playground-physics.md §14).
-   The rod's laser physics is the laser lab's own: its numbers come from
-   LaserEngine.media ("ruby") and its pulse from LaserEngine.bench (the
-   three-level rate equations, docs/laser-physics.md §2.2, §4.1). Here are
-   only the rod's size, its colour, and what the table's mirrors mean for it.
+   The rod's numbers are the laser lab's own (LaserEngine.media, "ruby", and
+   the lamp of its ruby bench), and so is its physics: the three-level rate
+   equations (docs/laser-physics.md §2.2, §4.1), here with a lamp that stays
+   on, so they stand still. Here are only the rod's size, its colour, and
+   what the table's mirrors mean for it.
 
      OpticsEngine.ruby.ROD                     { length, radius, spot }, m
      OpticsEngine.ruby.LAM                     694.3 nm, its laser line
-     OpticsEngine.ruby.LIFETIME, FLASH_TIME    how long an ion stays up, and the
-                                               flash's time to its peak, s
+     OpticsEngine.ruby.POWER                   { min, max }, the lamp's, W
      OpticsEngine.ruby.absorption({ lam })     1/m, the rod unpumped
      OpticsEngine.ruby.pass({ up })            how many times stronger 694.3 nm
                                                light leaves the rod than it came
                                                in, with this share of its ions up
      OpticsEngine.ruby.ends({ front, back })   { front, back }: the power each
                                                end sends out for 1 W made in all
-     OpticsEngine.ruby.judge({ front, back, gap, energy })
-                                               { loss, threshold, says }
-     OpticsEngine.ruby.shoot({ front, back, gap, energy })
-                                               the pulse: { times, powers, up,
-                                               energy, peak, starts }
+     OpticsEngine.ruby.judge({ front, back, power })
+                                               { loss, threshold, says, up, made }
 
    front, back: the share of the light leaving that end that comes back into
    the rod as the same beam (trace.js finds them; 1 would be a perfect mirror
-   right at the end). gap: how far the mirrors are from the rod's ends, both
-   together (m, as light counts it). energy: the flash's (J).
+   right at the end). power: the electrical power the lamp takes (W).
 
    Tests: tests/playground/ruby.test.js
    ========================================================================== */
@@ -59,12 +55,15 @@
   var LINE_WIDTH = LAM * LAM * MEDIUM.dnu / LIGHT;
   var LINE_PEAK = MEDIUM.sigma * MEDIUM.N_t;
 
-  var ENERGY = Object.freeze({ min: 0, max: 1000 });   // J, the flash's slider
+  // The lamp, as on the laser lab's ruby bench: of its electrical power the
+  // rod absorbs `share`, as green light, and `eta` of the photons absorbed
+  // leave an ion up.
+  var BENCH = E.bench.configFor({ medium: "ruby", pump: "flashlamp" });
+  var LAMP = Object.freeze({ share: BENCH.flashShare, lam: BENCH.pumpLam, eta: BENCH.eta });
+  var POWER = Object.freeze({ min: 10e3, max: 200e3 });   // W, the lamp's slider
+  var IONS = MEDIUM.N_t * Math.PI * ROD.radius * ROD.radius * ROD.length;
+  var PLANCK = E.constants.h;
   var LEAST_RETURN = 1e-6;              // less than this back from an end is no mirror
-  var DURATION = 2e-3;                  // s: how long a shot is followed
-  var PIECES = 4000;                    // points of the pulse, 0.5 µs apart
-  var MOST_STEPS = 5000;                // the solver's, in one piece
-  var DARK = 1;                         // W: less than this is not lasing yet
 
   function absorption(params) {
     var where = "OpticsEngine.ruby.absorption";
@@ -92,8 +91,6 @@
     check.params(where, params, ["front", "back"].concat(others));
     check.between(where, "front", params.front, 0, 1);
     check.between(where, "back", params.back, 0, 1);
-    if (others.indexOf("gap") !== -1) check.atLeast(where, "gap", params.gap, 0);
-    if (others.indexOf("energy") !== -1) check.between(where, "energy", params.energy, ENERGY.min, ENERGY.max);
   }
 
   function closed(params) {
@@ -112,67 +109,41 @@
     return { front: front, back: front * ratio };
   }
 
-  // The laser lab's ruby bench, with this rod and the table's mirrors. The
-  // lab's light goes out through mirror 2, so that is the leakier end.
-  function configOf(params) {
-    var config = E.bench.configFor({ medium: "ruby", pump: "flashlamp" });
-    config.l_g = ROD.length;
-    config.aperture = ROD.radius;
-    config.area = Math.PI * ROD.radius * ROD.radius;
-    config.L = ROD.length + params.gap;
-    config.refl1 = Math.max(params.front, params.back);
-    config.refl2 = Math.min(params.front, params.back);
-    config.flashEnergy = params.energy;
-    return config;
+  // How often the lamp lifts each ion that is down, times the 3 ms it then
+  // stays up: 1 would hold half of them up.
+  function lifts(power) {
+    var photons = power * LAMP.share * LAMP.eta * LAMP.lam / (PLANCK * LIGHT);
+    return photons / IONS * MEDIUM.tau;
   }
 
-  // Will it lase? loss: the share of the light lost in one round trip;
-  // threshold: the smallest flash that starts it (J), null if none can.
-  // says: "open" (an end without a mirror), "loss" (more is lost than the
-  // rod can ever make up for), "weak" (the flash is too weak) or "lases".
+  // The lamp stays on, so every ion lifted comes down again: by itself, or
+  // by laser light. Will it lase? loss: the share of the light lost in one
+  // round trip; threshold: the weakest lamp that starts it (W), null if none
+  // here can. says: "open" (an end without a mirror), "loss" (more is lost
+  // than the rod can make up for), "weak" (the lamp is too weak) or "lases".
+  // up: the share of the ions up; made: the laser light made in all (W).
   function judge(params) {
-    readEnds("OpticsEngine.ruby.judge", params, ["gap", "energy"]);
+    var where = "OpticsEngine.ruby.judge";
+    readEnds(where, params, ["power"]);
+    var lifted = lifts(check.between(where, "power", params.power, POWER.min, POWER.max));
     var loss = 1 - params.front * params.back;
-    if (!closed(params)) return { loss: loss, threshold: null, says: "open" };
-    var threshold = E.bench.flashThreshold(configOf(params));
-    if (threshold === null || threshold > ENERGY.max) return { loss: loss, threshold: null, says: "loss" };
-    return { loss: loss, threshold: threshold, says: params.energy > threshold ? "lases" : "weak" };
-  }
-
-  // One flash, from the moment the lamp fires. times (s), powers (W, the
-  // light made in all, the highest in each piece of time), up (the share of
-  // the ions up); energy (J, all of the pulse's light), peak (W), starts (s,
-  // when it begins to lase, null if it never does).
-  function shoot(params) {
-    readEnds("OpticsEngine.ruby.shoot", params, ["gap", "energy"]);
-    var open = !closed(params);
-    // Without two mirrors the rod is still pumped and glows: a cavity that
-    // loses nearly everything never lases.
-    var config = configOf(open ? { front: LEAST_RETURN, back: LEAST_RETURN, gap: params.gap, energy: params.energy } : params);
-    var derived = E.bench.derive(config);
-    var out2 = -Math.log(config.refl2);
-    var all = config.refl2 < 1 ? (out2 - Math.log(config.refl1)) / out2 : 1;   // all the light over mirror 2's
-    var sim = E.bench.fire({ sim: E.bench.start(config), config: config });
-    var step = DURATION / PIECES;
-    var found = { times: [], powers: [], up: [], energy: 0, peak: 0, starts: null };
-    var before = 0;
-    for (var i = 1; i <= PIECES; i++) {
-      var next = E.bench.advance({ sim: sim, config: config, seconds: step, maxSteps: MOST_STEPS });
-      sim = next.sim;
-      var now = all * derived.powerPerPhoton * Math.exp(sim.lnPhi);
-      var highest = all * next.peak.power;
-      found.times.push(i * step);
-      found.powers.push(highest);
-      found.up.push((MEDIUM.N_t + sim.N) / (2 * MEDIUM.N_t));
-      found.energy += step * (before + now) / 2;
-      found.peak = Math.max(found.peak, highest);
-      if (found.starts === null && highest > DARK) found.starts = i * step;
-      before = now;
-    }
-    if (found.starts === null) {
-      found.energy = 0;
-      found.peak = 0;
-    }
+    // Without laser light: as many lifted as fall back by themselves.
+    var alone = lifted / (1 + lifted);
+    var found = { loss: loss, threshold: null, says: "open", up: alone, made: 0 };
+    if (!closed(params)) return found;
+    // One pass must grow the light by 1/√(front·back): this share up.
+    var needed = (1 + Math.log(1 / Math.sqrt(params.front * params.back)) / (LINE_PEAK * ROD.length)) / 2;
+    var threshold = needed < 1 ? needed / (1 - needed) / lifts(1) : Infinity;
+    found.says = "loss";
+    if (threshold > POWER.max) return found;
+    found.threshold = threshold;
+    found.says = "weak";
+    if (params.power <= threshold) return found;
+    // Laser light holds the share there: every ion lifted beyond those that
+    // fall by themselves gives one photon to it.
+    found.says = "lases";
+    found.up = needed;
+    found.made = IONS / MEDIUM.tau * (lifted * (1 - needed) - needed) * PLANCK * LIGHT / LAM;
     return found;
   }
 
@@ -180,15 +151,11 @@
     LAM: LAM,
     ROD: ROD,
     BANDS: BANDS,
-    ENERGY: ENERGY,
+    POWER: POWER,
     LEAST_RETURN: LEAST_RETURN,
-    DURATION: DURATION,
-    LIFETIME: MEDIUM.tau,
-    FLASH_TIME: E.bench.configFor({ medium: "ruby", pump: "flashlamp" }).flashTime,
     absorption: absorption,
     pass: pass,
     ends: ends,
-    judge: judge,
-    shoot: shoot
+    judge: judge
   });
 })(this);

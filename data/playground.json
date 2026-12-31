@@ -47,10 +47,6 @@
       "hy": "Մաքրել սեղանը",
       "en": "Clear the table"
     },
-    "fire": {
-      "hy": "Բռնկել",
-      "en": "Fire"
-    },
     "turnOn": {
       "hy": "Միացնել",
       "en": "Turn on"
@@ -142,12 +138,12 @@
           {
             "id": "ruby",
             "name": {
-              "hy": "Ռուբինի ձող՝ բռնկման լամպով",
-              "en": "Ruby rod with a flashlamp"
+              "hy": "Ռուբինի ձող՝ լամպով",
+              "en": "Ruby rod with a lamp"
             },
             "text": {
-              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և բռնկի՛ր լամպը․ կստանաս լազեր։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։",
-              "en": "Stand it between two mirrors, one of them partly reflecting, and fire the lamp: you have built a laser. The rod absorbs green and violet light and lets red through."
+              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և միացրո՛ւ լամպը․ կստանաս լազեր։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։ Այսքան ուժեղ լամպի տաքությունից իրական ձողը կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
+              "en": "Stand it between two mirrors, one of them partly reflecting, and turn on the lamp: you have built a laser. The rod absorbs green and violet light and lets red through. A real rod would crack from the heat of so strong a lamp, so most real ruby lasers only flash."
             }
           }
         ]
@@ -493,8 +489,8 @@
           "en": "Ruby laser"
         },
         "try": {
-          "hy": "Բռնկի՛ր լամպը։ Հետո թուլացրո՛ւ բռնկումը կամ մի փոքր շրջի՛ր հայելիներից մեկը և նորից բռնկի՛ր։",
-          "en": "Fire the lamp. Then make the flash weaker, or turn one of the mirrors a little, and fire again."
+          "hy": "Միացրո՛ւ լամպը։ Հետո թուլացրո՛ւ այն կամ մի փոքր շրջի՛ր հայելիներից մեկը, և ճառագայթը կմարի։",
+          "en": "Turn on the lamp. Then make it weaker, or turn one of the mirrors a little, and the beam goes out."
         }
       }
     ],
@@ -578,13 +574,9 @@
       "hy": "Արձակել մեկ ֆոտոն",
       "en": "Shoot one photon"
     },
-    "energy": {
-      "hy": "Բռնկման էներգիա",
-      "en": "Flash energy"
-    },
-    "fire": {
-      "hy": "Բռնկել լամպը",
-      "en": "Fire the lamp"
+    "lampPower": {
+      "hy": "Լամպի հզորություն",
+      "en": "Lamp's power"
     },
     "exposure": {
       "hy": "Լուսակայում",
@@ -689,25 +681,13 @@
       "hy": "Մեկ գնալ-գալու ընթացքում կորչող լույսը",
       "en": "Light lost in one round trip"
     },
-    "flashNeeded": {
-      "hy": "Լազերն աշխատեցնող ամենաթույլ բռնկումը",
-      "en": "Weakest flash that makes it lase"
+    "lampNeeded": {
+      "hy": "Լամպի ամենափոքր հզորությունը, որով լազերն աշխատում է",
+      "en": "Weakest lamp that makes it lase"
     },
-    "pulsePower": {
+    "laserPower": {
       "hy": "Լազերի հզորությունը",
       "en": "The laser's power"
-    },
-    "pulseChart": {
-      "hy": "Բռնկումից հետո՝ 2500 անգամ դանդաղեցված",
-      "en": "After the flash, 2500 times slower"
-    },
-    "pulseEnergy": {
-      "hy": "Իմպուլսի էներգիան",
-      "en": "Energy of the pulse"
-    },
-    "pulsePeak": {
-      "hy": "Իմպուլսի ամենաբարձր հզորությունը",
-      "en": "Highest power of the pulse"
     },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",
@@ -780,20 +760,24 @@
       "en": "From one end the light does not come back into the rod. Turn the mirror there to face the rod exactly, and take away anything that blocks the light."
     },
     "loss": {
-      "hy": "Ամեն անցման ժամանակ չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ բռնկումը չի կարող այն լրացնել։ Վերցրո՛ւ ավելի շատ անդրադարձնող հայելի։",
-      "en": "Too much light is lost on every round trip: even the strongest flash cannot make up for it. Use a mirror that reflects more."
+      "hy": "Ամեն անցման ժամանակ չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ լամպը չի կարող այն լրացնել։ Վերցրո՛ւ ավելի շատ անդրադարձնող հայելի։",
+      "en": "Too much light is lost on every round trip: even the strongest lamp cannot make up for it. Use a mirror that reflects more."
     },
     "weak": {
-      "hy": "Բռնկումը շատ թույլ է. ձողն ավելի քիչ լույս է ավելացնում, քան հայելիները կորցնում են։",
-      "en": "The flash is too weak: the rod adds less light than the mirrors lose."
+      "hy": "Լամպը շատ թույլ է. ձողն ավելի քիչ լույս է ավելացնում, քան հայելիները կորցնում են։",
+      "en": "The lamp is too weak: the rod adds less light than the mirrors lose."
     },
     "closed": {
-      "hy": "Լազերն աշխատում է, բայց լույսը մնում է հայելիների միջև։ Հայելիներից մեկը փոխի՛ր մասամբ անդրադարձնողով։",
-      "en": "It lases, but the light stays between the mirrors. Change one of them for a partly reflecting mirror."
+      "hy": "Լույսը մնում է այս հայելիների միջև։ Հայելիներից մեկը փոխի՛ր մասամբ անդրադարձնողով։",
+      "en": "The light stays between these mirrors. Change one of them for a partly reflecting mirror."
+    },
+    "ready": {
+      "hy": "Հայելիները տեղում են, և լամպը բավական ուժեղ է։ Միացրո՛ւ այն։",
+      "en": "The mirrors are in place and the lamp is strong enough. Turn it on."
     },
     "lases": {
-      "hy": "Այս բռնկումը բավական ուժեղ է այս հայելիների համար․ լազերն աշխատում է։",
-      "en": "This flash is strong enough for these mirrors: it lases."
+      "hy": "Լամպը բավական ուժեղ է այս հայելիների համար․ լազերն աշխատում է։",
+      "en": "The lamp is strong enough for these mirrors: it lases."
     }
   },
   "notes": {

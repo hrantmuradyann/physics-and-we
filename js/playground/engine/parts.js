@@ -60,8 +60,8 @@
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
    diameter, size }, nd { od, size }, mirror and bsPlate { size }, screen
-   { width, height } (its card, SCREEN_SIZES), ruby { energy } (its flash,
-   J: ruby.js); the others have none. size: a round optic's diameter, its mount growing
+   { width, height } (its card, SCREEN_SIZES), ruby { on, power } (its
+   lamp's, W: ruby.js); the others have none. size: a round optic's diameter, its mount growing
    with it (SIZES; the owner's wish, 2026-12-31). Angles in rad, from h
    towards v as read on the mount (doc §0).
 
@@ -104,7 +104,7 @@
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
-    ruby: Object.freeze({ energy: 400 }),
+    ruby: Object.freeze({ on: false, power: 100e3 }),
     screen: Object.freeze({ width: 60 * mm, height: 75 * mm })
   });
 
@@ -444,7 +444,7 @@
       check.between(where, "width", settings.width, 5e-6, 500e-6);
       check.between(where, "diameter", settings.diameter, 25e-6, 100e-6);
     }
-    if (kind === "ruby") check.between(where, "energy", settings.energy, O.ruby.ENERGY.min, O.ruby.ENERGY.max);
+    if (kind === "ruby") check.between(where, "power", settings.power, O.ruby.POWER.min, O.ruby.POWER.max);
     if (kind === "nd") check.between(where, "od", settings.od, 0.1, 4);
     if (kind === "screen") {
       check.between(where, "width", settings.width, SCREEN_SIZES.width.min, SCREEN_SIZES.width.max);

@@ -8,7 +8,6 @@
 //   const light = createLight();        // add light.group to the scene
 //   light.show(segments);               // the trace's segments, those that run together added
 //                                       // up as waves (OpticsEngine.detect.beams; page.js)
-//   light.setLevel(0.5);                // all of it fainter (a ruby rod's pulse), 0 to 1
 //   light.setViewHeight(px);            // the canvas's height in CSS pixels
 //   light.dispose();
 //   paintScreen(canvas, image, dark);   // OpticsEngine.detect.image(...): as an eye sees it
@@ -382,13 +381,6 @@ export function createLight() {
     if (pixels > 0) viewHeight.value = pixels;
   }
 
-  function setLevel(level) {
-    halo.uniforms.strength.value = HALO.strength * level;
-    skirt.uniforms.strength.value = SKIRT.strength * level;
-    core.uniforms.strength.value = CORE.strength * level;
-    group.visible = level > 0;
-  }
-
   function dispose() {
     clear();
     halo.dispose();
@@ -396,7 +388,7 @@ export function createLight() {
     core.dispose();
   }
 
-  return { group: group, show: show, setLevel: setLevel, setViewHeight: setViewHeight, dispose: dispose };
+  return { group: group, show: show, setViewHeight: setViewHeight, dispose: dispose };
 }
 
 // ----- A single photon (stage P10) -----

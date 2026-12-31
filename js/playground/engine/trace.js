@@ -15,17 +15,15 @@
    asked for:
 
      OpticsEngine.trace.cavity({ parts, bounds, id })
-     → { front: { share, path, mirror }, back: { … }, gap, missing }
-     OpticsEngine.trace.run({ parts, bounds, pulse: { id, front, back } })
+     → { front: { share, mirror }, back: { … }, missing }
+     OpticsEngine.trace.run({ parts, bounds, rods: [{ id, front, back }] })
      OpticsEngine.trace.lightOut({ segments, id })
 
    cavity follows a beam out of each end of the rod `id` (front: its +u end)
    and finds the share of it that comes back into that end as the same beam
-   (doc §14), and its light path there and back; mirror: does anything there
-   reflect at all. gap: the mirrors' distances from the rod's ends, both
-   together. missing: null, "mirror" (an end with nothing that reflects) or
-   "turned" (something does, but not back into the rod). pulse adds the
-   light the rod sends out of its ends (W each) to the sources'; what comes
+   (doc §14); mirror: does anything there reflect at all. missing: null, "mirror" (an end with nothing that reflects) or
+   "turned" (something does, but not back into the rod). rods adds the
+   light each of these rods sends out of its ends (W each) to the sources'; what comes
    back to it finishes "into-rod", as those powers count it already.
    lightOut: how much of that light leaves the cavity (W).
 
@@ -301,17 +299,17 @@
 
   function run(params) {
     var where = "OpticsEngine.trace.run";
-    check.params(where, params, ["parts", "bounds", "pulse"]);
+    check.params(where, params, ["parts", "bounds", "rods"]);
     var placed = readParts(where, params.parts);
     var bounds = readBounds(where, params.bounds);
     var light = sourcesLight(placed);
-    if (params.pulse !== undefined) {
-      check.params(where + " (pulse)", params.pulse, ["id", "front", "back"]);
-      var rod = rodAt(where, placed, params.pulse.id);
+    (params.rods || []).forEach(function (one) {
+      check.params(where + " (rods)", one, ["id", "front", "back"]);
+      var rod = rodAt(where, placed, one.id);
       ["front", "back"].forEach(function (end) {
-        light.push(rodLight(rod, end, check.positive(where, end, params.pulse[end])));
+        light.push(rodLight(rod, end, check.positive(where, end, one[end])));
       });
-    }
+    });
     var found = follow(placed, bounds, light);
     return { segments: found.segments, hits: found.hits, flags: found.flags };
   }
@@ -325,18 +323,16 @@
     function lookOut(end) {
       var found = follow(placed, bounds, [rodLight(rod, end, 1)]);
       var share = 0;
-      var path = 0;
       found.returned.forEach(function (one) {
         if (one.end !== end) return;          // round a ring of mirrors, into the other end
         share += one.share;
-        path += one.share * one.path;
       });
       var mirror = found.segments.some(function (segment) {
         return placed.some(function (place) {
           return place.id === segment.finish.partId && place.built.faces.some(function (face) { return REFLECTS.indexOf(face.type) !== -1; });
         });
       });
-      return { share: Math.min(1, share), path: share > 0 ? path / share : 0, mirror: mirror };
+      return { share: Math.min(1, share), mirror: mirror };
     }
     var front = lookOut("front");
     var back = lookOut("back");
@@ -345,7 +341,7 @@
       var bare = [front, back].some(function (one) { return one.share < O.ruby.LEAST_RETURN && !one.mirror; });
       missing = bare ? "mirror" : "turned";
     }
-    return { front: front, back: back, gap: (front.path + back.path) / 2, missing: missing };
+    return { front: front, back: back, missing: missing };
   }
 
   // How much of the rod's light comes back into its end as the beam that
@@ -385,7 +381,7 @@
 
   // Every beam in the list followed until it ends: { segments, hits, flags,
   // returned }, returned the rod's own light back at one of its ends,
-  // [{ end, share, path }].
+  // [{ end, share }].
   function follow(placed, bounds, queue) {
     var faces = placeFaces(placed);
 
@@ -537,7 +533,7 @@
     var children = [];
     if (hit.face.rodEnd && arrived.source === place.id && arrived.medium === "air") {
       record.finish.kind = "into-rod";
-      returned.push({ end: hit.face.rodEnd, share: comesBack(arrived, hit), path: arrived.group });
+      returned.push({ end: hit.face.rodEnd, share: comesBack(arrived, hit) });
     } else {
       if (fresh && hit.face.clear && arrived.medium === "air") onPart = throughOpening(arrived, hit.face);
       children = act(onPart, hit, record, hits, flags, index);

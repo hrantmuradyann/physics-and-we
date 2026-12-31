@@ -112,8 +112,8 @@
     },
     {
       // A laser built from its parts: a ruby rod between a mirror and one
-      // that lets 20 % through. The default flash, 400 J, is well above the
-      // 160 J it needs. Dark until its lamp is fired.
+      // that lets 20 % through. The lamp's default, 100 kW, is well above
+      // the 52 kW it needs. Dark until its lamp is turned on.
       id: "rubyLaser",
       chosen: "ruby",
       parts: [

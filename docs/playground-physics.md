@@ -234,7 +234,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
-| Ruby rod | a small flashlamp-pumped rod in an open holder | 75 mm × Ø6 mm, 0.05 % Cr, ends AR-coated, §14; the flash 0–1000 J |
+| Ruby rod | a small lamp-pumped rod in an open holder | 75 mm × Ø6 mm, 0.05 % Cr, ends AR-coated, §14; the lamp 10–200 kW, always on (a real one flashes) |
 | Detectors | screen, CS165MU, S120C, beam block | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
 
 ## 12. Test values
@@ -275,7 +275,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
 ## 14. The ruby rod: a laser the visitor builds
 
-The visitor stands a ruby rod between mirrors and fires its flashlamp. The rod's laser physics is the laser lab's (`docs/laser-physics.md` §2.2, §3.1, §4.1, §5.2; `js/laser/engine/media.js`, `bench.js`); `js/playground/engine/ruby.js` only adds the rod, its colour, and what the table's mirrors mean for it.
+The visitor stands a ruby rod between mirrors and turns on its lamp, which stays on. The rod's laser physics is the laser lab's (`docs/laser-physics.md` §2.2, §3.1, §4.1, §5.2; `js/laser/engine/media.js`, `bench.js`); `js/playground/engine/ruby.js` only adds the rod, its colour, and what the table's mirrors mean for it.
 
 **The rod:** 75 mm long, 6 mm across, 0.05 % chromium: N_t = 1.6×10²⁵ m⁻³, σ = 2.5×10⁻²⁴ m² at 694.3 nm, τ = 3 ms. Its ends are AR-coated, its side ground (light that meets it from inside stops). Its optic axis lies across the rod, level, so its light is vertical (E ⊥ c).
 
@@ -295,17 +295,23 @@ The visitor stands a ruby rod between mirrors and fires its flashlamp. The rod's
 
 - One pass must make up for half of the round trip's loss: e^(σΔN_th·l) = 1/√(r_A·r_B).
 - A mirror turned by δ sends the light back at 2δ. With w = 1.5 mm that is down to 1/e at δ = λ/(2πw) = 0.074 mrad = 0.004°; at 0.5° nothing is left. Real flat mirrors need aligning to a small fraction of a degree too.
-- The cavity's length is half of the light's group path outside the rod, plus the rod.
 
-**The pulse.** The lab's rate equations with these two numbers and length; the lamp as in the lab: t_p = 0.3 ms, 12 % of the flash absorbed at 550 nm, 70 % of that reaching the upper level. The light made leaves by both ends: with G = 1/√(r_A·r_B), what comes out of the back is √(r_A/r_B) times what comes out of the front, and (1 − r_A)P_A + (1 − r_B)P_B is all of it.
+**The light.** The lamp stays on (the owner's wish), so the lab's rate equations stand still, and the cavity's length does not matter. The lamp as in the lab: 12 % of its electrical power P absorbed at λ_p = 550 nm, η = 70 % of those photons lifting an ion. With V the rod's volume:
 
-| Cavity (mirrors 40 cm apart) | Threshold | 400 J flash |
-|---|---|---|
-| 99 % and 50 % | 181 J | lases from 0.35 ms, spikes up to 0.21 MW, 5.5 J |
-| 99 % and 80 % | 160 J | from 0.32 ms, 0.23 MW, 6.6 J |
-| 99 % and 10 % | 275 J | from 0.49 ms, 0.10 MW, 1.9 J |
+- each ion that is down is lifted W = 0.12·η·P·λ_p/(hc·N_t·V) times a second, and one that is up falls by itself after τ = 3 ms;
+- without laser light the share of the ions up is u = Wτ/(1 + Wτ);
+- to lase, the share must reach u_th = ½·(1 + ln(1/√(r_A·r_B))/(σN_t·l)), so W_th·τ = u_th/(1 − u_th). That is the lab's w_th = (n_t + 1)/(n_t − 1);
+- above that the laser light holds the share at u_th, and every ion lifted beyond those that fall by themselves gives it one photon: (N_t·V/τ)·(Wτ·(1 − u_th) − u_th)·hν made.
 
-That is more than a real rod of this size gives: the lab's model has no heat, no scattering in the crystal and pumps every ion alike.
+It leaves by both ends: with G = 1/√(r_A·r_B), what comes out of the back is √(r_A/r_B) times what comes out of the front, and (1 − r_A)P_A + (1 − r_B)P_B is all of it.
+
+| Mirrors | Weakest lamp | Light made at 100 kW | at 200 kW |
+|---|---|---|---|
+| 99 % and 80 % | 52.6 kW | 1.52 kW | 4.71 kW |
+| 99 % and 50 % | 61.5 kW | 1.13 kW | 4.07 kW |
+| 99 % and 10 % | 109.6 kW | none | 1.85 kW |
+
+No real rod of this size could do it: about 12 kW of a 100 kW lamp would go into the rod, and the heat would crack it. The card says so. Real ruby lasers flash (this rod would need a flash of about 160 J), and the few that ran without a break had much thinner rods. The model has no heat and no scattering in the crystal, and pumps every ion alike.
 
 Simplified: no gain for another laser's light while the rod is pumped (none of the others is at 694.3 nm); a ring of mirrors that brings the light back into the rod's other end does not lase; curved wavefronts (a lens in the cavity) count as loss, where a real cavity would find a beam of its own; both polarizations see the ordinary index.
 

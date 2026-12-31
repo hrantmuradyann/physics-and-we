@@ -21,13 +21,13 @@ function traced(setup, change) {
   return O.trace.run({ parts: parts, bounds: S.BOUNDS });
 }
 
-// The ruby laser as the page fires it: what its mirrors make of the rod,
+// The ruby laser with its lamp on, as the page does it: what its mirrors make of the rod,
 // and the table lit by 1 W of its light.
-function firedRuby(setup) {
+function litRuby(setup) {
   const table = { parts: setup.parts, bounds: S.BOUNDS };
   const cavity = O.trace.cavity(Object.assign({ id: "ruby" }, table));
   const each = O.ruby.ends({ front: cavity.front.share, back: cavity.back.share });
-  const result = O.trace.run(Object.assign({ pulse: { id: "ruby", front: each.front, back: each.back } }, table));
+  const result = O.trace.run(Object.assign({ rods: [{ id: "ruby", front: each.front, back: each.back }] }, table));
   return { cavity: cavity, result: result };
 }
 
@@ -89,8 +89,8 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     assert.equal(new Set(ids).size, ids.length, setup.id + ": no id twice");
     for (const part of setup.parts) assert.ok(O.parts.KINDS.includes(part.kind), part.kind);
     if (setup.chosen) assert.ok(ids.includes(setup.chosen), setup.id + " chooses one of its parts");
-    // The ruby laser is dark until its lamp is fired: here with its light on.
-    const result = setup.id === "rubyLaser" ? firedRuby(setup).result : traced(setup);
+    // The ruby laser is dark until its lamp is turned on: here with its light.
+    const result = setup.id === "rubyLaser" ? litRuby(setup).result : traced(setup);
     assert.equal(result.flags.truncated, false, setup.id);
     assert.ok(result.hits.length > 0, setup.id + " lights a detector");
     // Nothing but weak ghosts leaves the table.
@@ -209,15 +209,15 @@ test("BB84: plates set alike, the same detector nearly always clicks; set unlike
   }
 });
 
-test("the ruby laser: it lases as it opens, its light on the screen; not with a mirror turned or a weak flash", () => {
+test("the ruby laser: its lamp turned on, it lases, its light on the screen; not with a mirror turned or a weak lamp", () => {
   const setup = S.byId("rubyLaser");
-  assert.equal(traced(setup).segments.length, 0, "no light before the lamp is fired");
-  const { cavity, result } = firedRuby(setup);
+  assert.equal(traced(setup).segments.length, 0, "no light before its lamp is turned on");
+  const { cavity, result } = litRuby(setup);
   assert.equal(cavity.missing, null);
-  const inputs = { front: cavity.front.share, back: cavity.back.share, gap: cavity.gap };
-  const energy = O.parts.DEFAULTS.ruby.energy;
-  assert.equal(O.ruby.judge(Object.assign({ energy: energy }, inputs)).says, "lases");
-  assert.equal(O.ruby.judge(Object.assign({ energy: 100 }, inputs)).says, "weak");
+  const inputs = { front: cavity.front.share, back: cavity.back.share };
+  const power = O.parts.DEFAULTS.ruby.power;
+  assert.equal(O.ruby.judge(Object.assign({ power: power }, inputs)).says, "lases");
+  assert.equal(O.ruby.judge(Object.assign({ power: 50e3 }, inputs)).says, "weak");
   let onScreen = 0;
   on(result, "card").forEach((hit) => { onScreen += hit.power; });
   assert.ok(onScreen > 0.9, "nearly all of its light reaches the screen: " + onScreen);
