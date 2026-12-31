@@ -71,9 +71,9 @@
 //   one glowing dot along the table's points ({ x, y }, at the beam's
 //   height), slowed down to PHOTON.speed, and calls onArrive() at the end;
 //   flash(id) lights a photon detector's lamp for a moment (a click).
-// - A sticky note (kind "note") lies flat: it moves in 5 mm steps, off the
-//   holes, and keeps clear of other parts' bases too. Its writing, size and
-//   colour are the part's page ({ text, size, colour }), painted by note.js;
+// - The notes (models.js "note" and three more) lie flat: they move in 5 mm
+//   steps, off the holes, and keep clear of other parts' bases too. Their
+//   writing and looks are the part's page (page.js), painted by note.js;
 //   noteText(page) (an option) gives the words to write.
 // - Frames are drawn on demand only: after a drag, a zoom, a resize,
 //   while photons fly or during a glide. The canvas carries data-running="true" only while a
@@ -1003,7 +1003,7 @@ export function createScene(options) {
     group.userData.kind = part.kind;
     group.traverse(function (object) { object.userData.partId = part.id; });
     showSettings(group, part.kind, part.settings);
-    if (part.kind === "note") writeNote(group, part.page);
+    if (group.userData.flat) writeNote(group, part.page);
     measurePart(group);
     stand(group, part);
     table.group.add(group);
@@ -1177,7 +1177,7 @@ export function createScene(options) {
   function updatePart(id, settings, page) {
     const group = table.byId[id];
     if (!group) return;
-    if (group.userData.kind === "note") {
+    if (group.userData.flat) {
       if (writeNote(group, page)) {
         measurePart(group);
         showMarker();
@@ -1197,10 +1197,10 @@ export function createScene(options) {
     requestRender();
   }
 
-  // A sticky note's size, colour and writing (note.js). True if its size
+  // A note's size, paper and writing (note.js). True if its size
   // changed.
   function writeNote(group, page) {
-    const resized = shapeNote(group, page.size);
+    const resized = shapeNote(group, page);
     if (resized) dropExtra(group, "writing");       // its picture had the old size
     let writing = group.userData.writing;
     if (!writing) {
@@ -1214,7 +1214,9 @@ export function createScene(options) {
       group.userData.handles.paper.material = look;
       table.extras.push(writing);
     }
-    paintNote(writing.canvas, { text: options.noteText ? options.noteText(page) : page.text, size: page.size, colour: page.colour });
+    paintNote(writing.canvas, Object.assign({}, page, {
+      kind: group.userData.kind, text: options.noteText ? options.noteText(page) : page.text
+    }));
     writing.texture.needsUpdate = true;
     return resized;
   }
@@ -1471,10 +1473,17 @@ const PICTURE_TURN = -0.9;      // rad: the part turned so its face and side bot
 
 const FLAT_TURN = -0.2;
 
-// The note in the drawer has something written on it, the same in every language.
-function sampleNote(group) {
+// The notes in the drawer have something written on them, the same in every language.
+const SAMPLES = Object.freeze({
+  note: { text: "E=hν" },
+  notePage: { text: "c = λν" },
+  noteTape: { text: "λ=h/p" },
+  noteArrow: { text: "HeNe", colour: "pink" }
+});
+
+function sampleNote(group, kind) {
   const canvas = document.createElement("canvas");
-  paintNote(canvas, { text: "E=hν", size: "small", colour: "yellow" });
+  paintNote(canvas, Object.assign({ kind: kind }, SAMPLES[kind]));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const look = paperMaterial({ map: texture });
@@ -1505,8 +1514,8 @@ export function makePictures(ids, size) {
   try {
     ids.forEach(function (id) {
       const part = buildPart(id, kit);
-      const flat = !!part.userData.flat;           // the sticky note: seen from above, with a word on it
-      const writing = flat ? sampleNote(part) : null;
+      const flat = !!part.userData.flat;           // a note: seen from above, with a word on it
+      const writing = flat ? sampleNote(part, id) : null;
       part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN;
       scene.add(part);
       // Framed on the optic and its mount: the post and base below are

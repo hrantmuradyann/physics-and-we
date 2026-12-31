@@ -19,7 +19,7 @@
 
 import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
-import { noteSize, noteColour, curl } from "./note.js";
+import { noteSize, curl, paintShadow, SHADOW_EDGE } from "./note.js";
 
 export const BEAM_HEIGHT = 0.1;
 
@@ -32,7 +32,7 @@ export const PART_IDS = Object.freeze([
   "lens", "iris", "slit", "nd",
   "prism", "grating",
   "screen", "meter", "camera", "photonDetector", "block",
-  "note"
+  "note", "notePage", "noteTape", "noteArrow"
 ]);
 
 const INCH = 0.0254;
@@ -67,7 +67,7 @@ export function createKit() {
     });
   };
   const scale = makeScaleTexture();
-  const shadow = makeShadowTexture();
+  const shadows = [shadowMaterial("note"), shadowMaterial("noteTape"), shadowMaterial("noteArrow")];
   return {
     anodized: standard(FINISHES.anodized, 0.35, 0.55),     // black anodized aluminium
     anodizedEdge: standard(FINISHES.anodizedEdge, 0.4, 0.5),
@@ -123,9 +123,14 @@ export function createKit() {
     powerOn: lit(FINISHES.powerOn),                        // the button's ring, lit while the light is on
     emissionOff: standard(FINISHES.emissionOff, 0.1, 0.4),
     emissionOn: lit(FINISHES.emissionOn),                  // the "light out" lamp beside it
-    paper: paperMaterial({ color: noteColour("yellow").plain }),   // a sticky note nothing is written on
-    paperShadow: new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }),
-    textures: [scale, shadow]
+    paper: paperMaterial({ color: FINISHES.notes.yellow.plain }),   // a note not painted yet
+    clearTape: new THREE.MeshStandardMaterial({
+      color: FINISHES.clearTape, metalness: 0, roughness: 0.35, transparent: true, opacity: 0.5, depthWrite: false
+    }),
+    sheetShadow: shadows[0],
+    tapeShadow: shadows[1],
+    arrowShadow: shadows[2],
+    textures: [scale].concat(shadows.map(function (look) { return look.map; }))
   };
 }
 
@@ -136,30 +141,19 @@ export function disposeKit(kit) {
   kit.textures.forEach(function (texture) { texture.dispose(); });
 }
 
-// A sticky note's matte paper, seen from both sides: plain, or (scene.js)
-// with its writing on it as the map.
+// A note's matte paper, seen from both sides: plain, or (scene.js) with its
+// writing on it as the map; where the map is clear there is no paper.
 export function paperMaterial(look) {
-  return new THREE.MeshStandardMaterial(Object.assign({ metalness: 0, roughness: 0.95, side: THREE.DoubleSide }, look));
+  return new THREE.MeshStandardMaterial(Object.assign({
+    metalness: 0, roughness: 0.95, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02
+  }, look));
 }
 
-// The soft shadow a sticky note throws on the table: a blurred dark square
-// in the middle of a clear picture, SHADOW_EDGE of it blurred on each side.
-const SHADOW_EDGE = 0.14;
-
-function makeShadowTexture() {
-  const size = 256;
+// The soft shadow a note throws on the table (note.js).
+function shadowMaterial(kind) {
   const picture = document.createElement("canvas");
-  picture.width = size;
-  picture.height = size;
-  const c = picture.getContext("2d");
-  const edge = SHADOW_EDGE * size;
-  // Only the square's shadow falls on the picture, not the square itself.
-  c.shadowColor = FINISHES.noteShadow;
-  c.shadowBlur = edge;
-  c.shadowOffsetX = 2 * size;
-  c.globalAlpha = 0.42;
-  c.fillRect(edge - 2 * size, edge, size - 2 * edge, size - 2 * edge);
-  return new THREE.CanvasTexture(picture);
+  paintShadow(picture, kind);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(picture), transparent: true, depthWrite: false });
 }
 
 // The 360° scale of a rotation mount: white ticks every 2°, longer every 10°.
@@ -745,43 +739,74 @@ const BUILDERS = {
     return group;
   },
 
-  // A sticky note, flat on the table, its writing read from the table's
-  // near side (−y). flat: it covers all it lies on, and stands on no post.
+  // The notes to write on (note.js).
   note: function (kit) {
-    const group = new THREE.Group();
-    const shadow = mesh(new THREE.PlaneGeometry(1, 1), kit.paperShadow);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.renderOrder = -1;               // under the light, not over it
-    shadow.userData.shade = true;
-    const paper = mesh(new THREE.BufferGeometry(), kit.paper);
-    group.add(shadow, paper);
-    group.userData.flat = true;
-    group.userData.handles = { paper: paper, shadow: shadow, size: null };
-    shapeNote(group, "small");
-    return group;
+    return paperNote(kit, "note", kit.sheetShadow);
+  },
+
+  notePage: function (kit) {
+    // Held down by a piece of clear tape across each far corner.
+    const tapes = [-1, 1].map(function () {
+      const tape = mesh(new THREE.PlaneGeometry(0.036, 0.015), kit.clearTape);
+      tape.renderOrder = -4;               // over the paper
+      return tape;
+    });
+    return paperNote(kit, "notePage", kit.sheetShadow, tapes);
+  },
+
+  noteTape: function (kit) {
+    return paperNote(kit, "noteTape", kit.tapeShadow);
+  },
+
+  noteArrow: function (kit) {
+    return paperNote(kit, "noteArrow", kit.arrowShadow);
   }
 };
 
-// A sticky note's sheet in one of its sizes (note.js NOTE_SIZES), its near
-// edge curling up, and its shadow, a little towards the viewer. True if
-// that changed it.
-export function shapeNote(group, name) {
+// A note, flat on the table, its writing read from the table's near side
+// (−y). flat: it covers all it lies on, and stands on no post.
+function paperNote(kit, kind, shadowLook, tapes) {
+  const group = new THREE.Group();
+  const shadow = mesh(new THREE.PlaneGeometry(1, 1), shadowLook);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.renderOrder = -6;                 // see-through, so drawn in order: under the light (light.js, −2 on)
+  shadow.userData.shade = true;
+  const paper = mesh(new THREE.BufferGeometry(), kit.paper);
+  paper.renderOrder = -5;
+  group.add(shadow, paper);
+  (tapes || []).forEach(function (tape) { group.add(tape); });
+  group.userData.flat = true;
+  group.userData.handles = { note: kind, paper: paper, shadow: shadow, tapes: tapes || [], size: null };
+  shapeNote(group, {});
+  return group;
+}
+
+// A note's sheet in the size its card says (note.js NOTES), its near edge
+// curling up, its tape, and its shadow, a little towards the viewer. page:
+// { size, points }. True if its size changed.
+export function shapeNote(group, page) {
   const handles = group.userData.handles;
-  const size = noteSize(name);
+  const size = noteSize(handles.note, page.size);
+  const wider = 1 / (1 - 2 * SHADOW_EDGE);
+  const mirrored = page.points === "left" ? -1 : 1;
+  handles.shadow.scale.set(mirrored * size.width * wider, size.height * wider, 1);
   if (handles.size === size) return false;
   handles.size = size;
   const sheet = new THREE.PlaneGeometry(size.width, size.height, 20, 20);
   sheet.rotateX(-Math.PI / 2);
   const at = sheet.attributes.position;
   for (let i = 0; i < at.count; i += 1) {
-    at.setY(i, curl(at.getX(i) / size.width + 0.5, 0.5 - at.getZ(i) / size.height, size));
+    at.setY(i, curl(handles.note, at.getX(i) / size.width + 0.5, 0.5 - at.getZ(i) / size.height, size));
   }
   sheet.computeVertexNormals();
   handles.paper.geometry.dispose();
   handles.paper.geometry = sheet;
-  const wider = 1 / (1 - 2 * SHADOW_EDGE);
-  handles.shadow.scale.set(size.width * wider, size.height * wider, 1);
   handles.shadow.position.set(0.0015, 0.0003, 0.003);
+  handles.tapes.forEach(function (tape, i) {
+    const side = i ? 1 : -1;
+    tape.rotation.set(-Math.PI / 2, 0, -side * Math.PI / 5);
+    tape.position.set(side * (size.width / 2 - 0.004), 0.0012, -size.height / 2 + 0.005);
+  });
   return true;
 }
 

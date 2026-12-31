@@ -11,7 +11,7 @@ node tests/playground/part-checks.js            # all of them
 
 It also runs in `node --test` for every part in the engine's list, so a wrong part cannot get through. What it checks, and what only a person can see, is under "The check" near the end.
 
-The sticky note is the one thing on the table that is not a part in this sense: it lies flat, 10 cm under the beams, so light never meets it. The engine does not know it (`optics` in page.js keeps it out of every trace), and these rules do not touch it.
+The notes to write on (sticky note, notebook page, lab tape, arrow) are the only things on the table that are not parts in this sense: they lie flat, 10 cm under the beams, so light never meets them. The engine does not know them (`optics` in page.js keeps them out of every trace), and these rules do not touch them.
 
 The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The code is in `js/playground/engine/trace.js` (`interact`, `outlineOf`, `pastPart`, `throughWindows`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `extentOf`, `SIZES`).
 

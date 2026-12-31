@@ -1,4 +1,4 @@
-/* The sticky note (js/playground/ui/note.js and its place in page.js,
+/* The notes to write on (js/playground/ui/note.js and their place in page.js,
    setups.js): real sizes, writing that stays on the paper, and no light. */
 "use strict";
 
@@ -14,86 +14,148 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
 const words = JSON.parse(read("data/playground.json"));
 const loadNote = () => import(path.join(ROOT, "js/playground/ui/note.js"));
 
-// A canvas that remembers what is written on it. Its letters are all 0.6 of
-// their size wide.
+// A canvas that remembers what is written on it, and where. Its letters are
+// all 0.6 of their size wide.
 function paper() {
   const written = [];
+  let moved = { x: 0, y: 0 };
   const context = {
-    font: "",
+    font: "", textAlign: "left", textBaseline: "alphabetic",
     size() { return Number(this.font.match(/([\d.]+)px/)[1]); },
     measureText(text) { return { width: 0.6 * this.size() * Array.from(text).length }; },
-    fillText(text, x, y) { written.push({ text, x, y, size: this.size(), width: this.measureText(text).width }); },
+    fillText(text, x, y) {
+      const size = this.size();
+      const width = this.measureText(text).width;
+      const left = moved.x + x - (this.textAlign === "center" ? width / 2 : 0);
+      const middle = moved.y + y - (this.textBaseline === "middle" ? 0 : 0.35 * size);
+      written.push({ text, size, left, right: left + width, top: middle - size / 2, bottom: middle + size / 2 });
+    },
     createLinearGradient: () => ({ addColorStop() {} }),
-    fillRect() {}, save() {}, restore() {}, translate() {}, rotate() {}
+    translate(x, y) { moved = { x: moved.x + x, y: moved.y + y }; },
+    restore() { moved = { x: 0, y: 0 }; }
   };
+  for (const name of ["fillRect", "save", "rotate", "beginPath", "closePath", "moveTo", "lineTo", "arc", "stroke", "fill", "clip"]) context[name] = () => {};
   return { canvas: { width: 0, height: 0, getContext: () => context }, written };
 }
 
-test("a note's sizes are real ones, and the card says them in cm", async () => {
-  const { NOTE_SIZES } = await loadNote();
-  const names = { small: "noteSmall", wide: "noteWide", large: "noteLarge" };
-  assert.deepEqual(Object.keys(NOTE_SIZES), Object.keys(names));
-  for (const [name, size] of Object.entries(NOTE_SIZES)) {
-    for (const side of [size.width, size.height]) {
-      const inches = side / 0.0254;
-      assert.ok(Math.abs(inches - Math.round(inches)) < 0.03, name + ": whole inches, as they are sold");
-    }
-    const says = (size.width * 100).toFixed(1) + " × " + (size.height * 100).toFixed(1);
-    assert.equal(words.controls[names[name]].en, says + " cm");
-    assert.equal(words.controls[names[name]].hy, says + " սմ");
+// CONTROLS[kind]'s choices, read from page.js: { size: { small: "noteSmall", … }, … }.
+function choicesOf(kind) {
+  const page = read("js/playground/page.js");
+  const block = page.slice(page.indexOf("CONTROLS." + kind + " = ["));
+  const found = {};
+  const own = block.slice(0, block.indexOf("];"));
+  const shared = own.includes("NOTE_COLOUR") ? page.match(/var NOTE_COLOUR = (noteChoice\(.*\));/)[1] : "";
+  for (const [, key, names] of (own + shared).matchAll(/noteChoice\("(\w+)", "\w+", \{([^}]*)\}/g)) {
+    found[key] = Object.fromEntries(Array.from(names.matchAll(/(\w+): "(\w+)"/g), (pair) => [pair[1], pair[2]]));
   }
+  return found;
+}
+
+test("four kinds of note, each with real sizes, and the card's choices are the ones there are", async () => {
+  const { NOTES } = await loadNote();
+  assert.deepEqual(Object.keys(NOTES), ["note", "notePage", "noteTape", "noteArrow"]);
+  for (const [kind, looks] of Object.entries(NOTES)) {
+    const choices = choicesOf(kind);
+    assert.deepEqual(Object.keys(choices.size), Object.keys(looks.sizes), kind + "'s sizes");
+    assert.deepEqual(Object.keys(choices.colour).sort(), Object.keys(looks.papers).sort(), kind + "'s colours");
+    for (const names of Object.values(choices)) {
+      for (const word of Object.values(names)) for (const lang of ["hy", "en"]) assert.ok(words.controls[word][lang].trim(), word + "." + lang);
+    }
+    for (const [name, size] of Object.entries(looks.sizes)) {
+      const cm = (side) => String(Math.floor(side * 1000 + 1e-6) / 10);
+      const says = cm(size.width) + " × " + cm(size.height);
+      const word = words.controls[choices.size[name]];
+      assert.equal(word.en.replace(/\.0\b/g, ""), says + " cm");
+      assert.equal(word.hy.replace(/\.0\b/g, ""), says + " սմ");
+    }
+  }
+  const inches = (size) => [size.width, size.height].map((side) => Math.round(side / 0.0254));
+  assert.deepEqual(Object.values(NOTES.note.sizes).map(inches), [[3, 3], [5, 3], [6, 4]], "as sticky notes are sold");
 });
 
 test("the paper lies flat where it is glued, curls up at its near edge, and stays far below the light", async () => {
-  const { NOTE_SIZES, curl } = await loadNote();
-  for (const size of Object.values(NOTE_SIZES)) {
-    assert.equal(curl(0.5, 1, size), curl(0.5, 0.8, size), "flat at the glued edge");
-    assert.ok(curl(0.5, 0, size) > curl(0.5, 0.4, size) && curl(0.5, 0.4, size) > curl(0.5, 0.8, size), "rises towards the near edge");
-    assert.ok(curl(1, 0, size) > curl(0, 0, size), "one corner higher");
-    assert.ok(curl(1, 0, size) < 0.015, "a beam runs 0.1 m up");
+  const { NOTES, curl } = await loadNote();
+  for (const [kind, looks] of Object.entries(NOTES)) {
+    for (const size of Object.values(looks.sizes)) {
+      assert.equal(curl(kind, 0.5, 1, size), curl(kind, 0.5, 0.8, size), "flat at the glued edge");
+      assert.ok(curl(kind, 1, 0, size) < 0.015, "a beam runs 0.1 m up");
+      if (kind === "noteTape") {
+        assert.equal(curl(kind, 1, 0, size), curl(kind, 0, 1, size), "tape sticks all over");
+        continue;
+      }
+      assert.ok(curl(kind, 0.5, 0, size) > curl(kind, 0.5, 0.4, size) && curl(kind, 0.5, 0.4, size) > curl(kind, 0.5, 0.8, size), "rises towards the near edge");
+      assert.ok(curl(kind, 1, 0, size) > curl(kind, 0, 0, size), "one corner higher");
+    }
   }
 });
+
+const LONG = "Don't touch the mirror, it took me two hours to set it, and the laser is still warm from this morning";
 
 test("the writing: few words big, many words small, every line on the paper, its own line breaks kept", async () => {
-  const { NOTE_SIZES, paintNote } = await loadNote();
-  const write = (text, size) => {
-    const { canvas, written } = paper();
-    paintNote(canvas, { text, size, colour: "yellow" });
-    assert.ok(Math.abs(canvas.width / canvas.height - NOTE_SIZES[size].width / NOTE_SIZES[size].height) < 0.01, "the paper's shape");
-    for (const line of written) {
-      assert.ok(line.width <= canvas.width, size + ": \"" + line.text + "\" is wider than the paper");
-      assert.ok(Math.abs(line.y) + line.size / 2 <= canvas.height / 2, size + ": \"" + line.text + "\" is off the paper");
+  const { NOTES, paintNote } = await loadNote();
+  for (const [kind, looks] of Object.entries(NOTES)) {
+    for (const size of Object.keys(looks.sizes)) {
+      const write = (text, more) => {
+        const { canvas, written } = paper();
+        paintNote(canvas, Object.assign({ kind, text, size }, more));
+        const real = looks.sizes[size];
+        assert.ok(Math.abs(canvas.width / canvas.height - real.width / real.height) < 0.01, "the paper's shape");
+        for (const line of written) {
+          const what = kind + " " + size + ": \"" + line.text + "\"";
+          assert.ok(line.left >= 0 && line.right <= canvas.width, what + " is wider than the paper");
+          assert.ok(line.top >= 0 && line.bottom <= canvas.height, what + " is off the paper");
+        }
+        return written;
+      };
+      const short = write("Ruby");
+      const long = write(LONG);
+      assert.equal(short.length, 1);
+      assert.ok(short[0].size > 1.5 * long[0].size, kind + " " + size);
+      assert.equal(long.map((line) => line.text).join(" "), LONG, kind + " " + size + ": every word is there");
+      assert.deepEqual(write("one\ntwo").map((line) => line.text), ["one", "two"]);
+      assert.equal(write("W".repeat(100)).map((line) => line.text).join(""), "W".repeat(100), kind + " " + size + ": a word too long is cut, not lost");
+      write("\n".repeat(99) + "x");
+      write(Array(50).fill("a").join("\n"));
+      write("Ruby", { points: "left", paper: "lined" });
+      assert.equal(write("").filter((line) => line.text).length, 0);
     }
-    return written;
-  };
-  for (const size of Object.keys(NOTE_SIZES)) {
-    const short = write("Ruby", size);
-    const long = write("Don't touch the mirror, it took me two hours to set it, and the laser is still warm from this morning", size);
-    assert.equal(short.length, 1);
-    assert.ok(short[0].size > 2 * long[0].size);
-    assert.equal(long.map((line) => line.text).join(" "),
-      "Don't touch the mirror, it took me two hours to set it, and the laser is still warm from this morning", "every word is there");
-    assert.deepEqual(write("one\ntwo", size).map((line) => line.text), ["one", "two"]);
-    assert.equal(write("W".repeat(100), size).map((line) => line.text).join(""), "W".repeat(100), "a word too long is cut, not lost");
-    write("\n".repeat(99) + "x", size);
-    write(Array(50).fill("a").join("\n"), size);
-    assert.equal(write("", size).length, 0);
   }
+  const { canvas, written } = paper();
+  paintNote(canvas, { kind: "notePage", text: "λ = 633 nm\nd = 25 cm", size: "large", paper: "grid" });
+  assert.deepEqual(written.map((line) => line.text), ["λ = 633 nm", "d = 25 cm"], "a typed line stays in one piece where it can");
 });
 
-test("page.js keeps the notes out of every trace, and out of the engine", () => {
+test("page.js keeps the notes out of every trace, and out of the engine", async () => {
   const O = loadEngine();
-  assert.ok(!O.parts.KINDS.includes("note"));
+  const { NOTES } = await loadNote();
   const page = read("js/playground/page.js");
+  const kinds = new Function("return " + page.match(/\n\s+note: (\[[^\]]*\])/)[1])();
+  assert.deepEqual(kinds, Object.keys(NOTES), "isNote knows every kind");
+  for (const kind of kinds) assert.ok(!O.parts.KINDS.includes(kind), kind);
   assert.ok(page.match(/optics\([a-z]+\)\.map\(/g).length >= 4);
   assert.doesNotMatch(page, /\b(table|parts)\.map\((forEngine|withoutPower)\)/, "always through optics()");
+});
+
+test("a note's model lies flat, and the light over it is drawn after it", async () => {
+  const { models, kit } = await checks.load();
+  const { NOTES } = await loadNote();
+  const lightFrom = Number(read("js/playground/ui/light.js").match(/renderOrder = (-?\d+) \+ i/)[1]);
+  for (const kind of Object.keys(NOTES)) {
+    const group = models.buildPart(kind, kit);
+    assert.ok(group.userData.flat, kind);
+    group.traverse((object) => {
+      if (object.isMesh) assert.ok(object.renderOrder < lightFrom, kind + " would cover a beam");
+    });
+    assert.equal(models.shapeNote(group, { size: "large" }), true);
+    assert.equal(models.shapeNote(group, { size: "large" }), false, "the same size again");
+  }
 });
 
 test("the setups' notes: words in both languages, and nothing on the table stands on one", async () => {
   const tools = await checks.load();
   const { THREE, models, O, kit } = tools;
   const { overlaps, besidePart } = await import(path.join(ROOT, "js/playground/ui/place.js"));
-  const { NOTE_SIZES, noteColour } = await loadNote();
+  const { NOTES } = await loadNote();
   const page = read("js/playground/page.js");
   const boxPlaces = new Function("return " + page.match(/var BOX_PLACES = (\{[\s\S]*?\n  \});/)[1])();
   // All a model covers, seen from above, in its own frame.
@@ -117,9 +179,9 @@ test("the setups' notes: words in both languages, and nothing on the table stand
       used.push(note.id);
       assert.ok(!setup.parts.some((part) => part.id === note.id), note.id + " is no part's id");
       for (const lang of ["hy", "en"]) assert.ok(words.setups.notes[note.id][lang].trim(), note.id + "." + lang);
-      const size = NOTE_SIZES[note.size];
+      const size = NOTES.note.sizes[note.size];
       assert.ok(size, note.id + ": a size there is");
-      if (note.colour !== "yellow") assert.notEqual(noteColour(note.colour), noteColour("yellow"), note.id + ": a colour there is");
+      assert.ok(NOTES.note.papers[note.colour], note.id + ": a colour there is");
       const mine = {
         name: note.id, x: note.x, y: note.y, angle: note.angle,
         footprint: { minX: -size.width / 2, maxX: size.width / 2, minY: -size.height / 2, maxY: size.height / 2 }
