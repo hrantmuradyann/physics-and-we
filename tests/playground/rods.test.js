@@ -188,6 +188,53 @@ test("light.js: with its usual pump, every medium's beam still grows from 80 to 
   }
 });
 
+// The owner, 2026-12-31, a ruby pumped with green light behind a one-way mirror:
+// its faint red glow, drawn over the green left over, looked olive, and past a
+// mirror of 99 % the red went on alone, though it was far weaker than the green.
+test("light.js: beams that run the same way: much stronger light hides a rod's glow, others add up their colours", async () => {
+  const nodeModule = require("node:module");
+  const { pathToFileURL } = require("node:url");
+  const here = (file) => pathToFileURL(require("node:path").join(__dirname, "../..", file)).href;
+  // "three" is a name in the page's import map.
+  const hooks = nodeModule.registerHooks({
+    resolve: (name, context, next) => name === "three" ? { url: here("vendor/three/three.module.js"), shortCircuit: true } : next(name, context)
+  });
+  const drawing = await import(here("js/playground/ui/light.js"));
+  hooks.deregister();
+  const beam = (lam) => ({ color: lam > 600 * nm ? "#ff0000" : "#00ff00", band: "visible" });
+  globalThis.window = { OpticsEngine: O, LaserUI: { materials: { beam: beam } } };
+  const glowsDrawn = (parts) => {
+    const { rod, result } = traced(parts);
+    assert.notEqual(rod.says, "lases");
+    const glow = (kind) => kind === "rubyGlow";
+    assert.ok(result.segments.some((one) => glow(one.sourceKind)), "the rod still gives light");
+    return drawing.piecesOf(result.segments, {}).filter((piece) => glow(piece.segment.sourceKind)).length;
+  };
+  try {
+    [0.8, 0.99].forEach((refl) => {
+      const byGreen = [part("pump", "pumpGreen", -0.4, { on: true, power: 15 }), part("in", "oneWayMirror", -0.1),
+        part("rod", "ruby", 0), part("out", "partMirror", 0.125, { refl: refl }, Math.PI)];
+      assert.equal(glowsDrawn(byGreen), 0, "only green at " + refl);
+    });
+    assert.ok(glowsDrawn([part("rod", "ruby", 0), lamp(100e3)]) > 0, "a lamp's rod still shows its glow");
+    const apart = [part("pump", "pumpGreen", -0.4, { on: true, power: 15 }), part("rod", "ruby", 0),
+      part("turn", "dichroic", 0.2, { line: RUBY }, 0.75 * Math.PI)];
+    assert.ok(glowsDrawn(apart) > 0, "sent aside by a dichroic mirror, without the green");
+    // A ruby that lases, and the green its short rod leaves over: one colour
+    // for both, of red and green light added up, bright and not olive.
+    const { rod, result } = traced(endPumped("ruby", "pumpGreen", { power: 15, length: 10 * mm, refl: 0.9, lens: 0.125 }));
+    assert.equal(rod.says, "lases");
+    const leaving = drawing.piecesOf(result.segments, { rod: "laser" }).filter((piece) => piece.segment.finish.kind === "leaves" && piece.segment.dir.x > 0);
+    assert.deepEqual(leaving.map((piece) => piece.segment.sourceKind), ["pumpGreen", "ruby"]);
+    leaving.forEach((piece) => {
+      const green = piece.colour[1] / piece.colour[0];
+      assert.ok(green > 0.1 && green < 0.8, piece.segment.sourceKind + ": red with some green, " + green);
+    });
+  } finally {
+    delete globalThis.window;
+  }
+});
+
 test("the rod's light is counted once: what leaves is no more than what is made", () => {
   const parts = [part("rod", "ndYag", 0), lamp(100e3)].concat(mirrors(0.8, 0.2), part("card", "screen", 0.5));
   const { rod, result } = traced(parts);

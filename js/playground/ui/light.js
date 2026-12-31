@@ -22,7 +22,8 @@
 // - Its colour is its wavelength's (LaserUI.materials.beam), its
 //   strength grows with the log of its power. The lamp's 31 wavelengths
 //   that run together are drawn as one beam of their mixed colour, so its
-//   light is white until a prism or a grating parts it. How strongly a beam
+//   light is white until a prism or a grating parts it. The light of two
+//   sources that runs the same way adds up too (colourTogether). How strongly a beam
 //   shows goes, on a log scale, with its power over its width: haze seen
 //   from the side glows with the light it scatters across the beam, so a
 //   beam spread wide by a lens is fainter than a thin one, a focus bright,
@@ -62,6 +63,12 @@ const LEFT_OVER = Object.freeze({ none: 1e-4, full: 1e-2 });   // shares of the 
 // mirrors make it a laser (the owner, 2026-12-31), and as faint for every
 // medium, though a helium-neon tube's is a billionth of a ruby's.
 const GLOW = 0.13;
+// But it does not show in a beam this many times stronger that runs the same
+// way: the eye sees only the green where a green pump laser's leftover light
+// runs with a ruby's glow (the owner, 2026-12-31: the red drawn over the green
+// looked olive, and went on alone past a mirror that weakened both alike).
+const OUTSHINES = 100;
+const SAME_WAY = 3e-3;         // m: beams closer than this run together
 // The lasers the visitor builds go from a milliwatt (the gas tube) to tens of
 // kilowatts (a rod beside a flashlamp), so on the common scale most would look
 // the same: each has its own, from about the glow's look at 0 W to nearly
@@ -168,7 +175,7 @@ function place(point) {
 // into one piece of their summed power and mixed colour. A built laser's light
 // going there and back between its mirrors is one piece too: drawn one over
 // the other, a mirror's 10 % coming back made the beam look twice as strong.
-function piecesOf(segments, pumps) {
+export function piecesOf(segments, pumps) {
   const pieces = [];
   const byPlace = new Map();
   const round = function (v) { return Math.round(v / SAME_PLACE); };
@@ -211,7 +218,50 @@ function piecesOf(segments, pumps) {
   });
   // A rod's own light last, over the pump's that runs along the same way.
   const last = function (piece) { return isOwnLight(piece.segment.sourceKind) ? 1 : 0; };
-  return pieces.sort(function (a, b) { return last(a) - last(b); });
+  const shown = pieces.filter(function (piece) {
+    return !isGlow(piece.segment.sourceKind) || !outshone(piece, pieces);
+  });
+  const together = shown.map(function (piece) { return colourTogether(piece, shown); });
+  shown.forEach(function (piece, i) { piece.colour = together[i]; });
+  return shown.sort(function (a, b) { return last(a) - last(b); });
+}
+
+// Does the other beam run all along this piece?
+function runsAlong(other, piece) {
+  return distanceTo(other.segment, piece.segment.start) < SAME_WAY &&
+    distanceTo(other.segment, piece.segment.end) < SAME_WAY;
+}
+
+// Does much stronger light run all along this piece of a rod's glow?
+function outshone(glow, pieces) {
+  return pieces.some(function (other) {
+    return other.power > OUTSHINES * glow.power && runsAlong(other, glow);
+  });
+}
+
+// The piece's colour with the light of other sources that runs along it:
+// light adds up, so a red laser and the green left of its pump make one
+// orange beam. Drawn one over the other they were a dark olive.
+function colourTogether(piece, pieces) {
+  const sum = piece.colour.slice();
+  const r = radii(piece.segment, piece.segment.length / 2);
+  pieces.forEach(function (other) {
+    if (other.segment.source === piece.segment.source || !runsAlong(other, piece)) return;
+    const wide = radii(other.segment, other.segment.length / 2);
+    // Of a wider beam only its middle is in this one; a much thinner one
+    // runs down the middle and leaves the rest as it is.
+    const share = wide < r / 2 ? 0 : Math.min(1, r * r / (wide * wide));
+    for (let i = 0; i < 3; i += 1) sum[i] += share * other.colour[i];
+  });
+  return sum;
+}
+
+// How far a point is from the nearest place on a segment (m).
+function distanceTo(segment, point) {
+  const x = point.x - segment.start.x;
+  const y = point.y - segment.start.y;
+  const along = Math.min(segment.length, Math.max(0, x * segment.dir.x + y * segment.dir.y));
+  return Math.hypot(x - along * segment.dir.x, y - along * segment.dir.y);
 }
 
 // The beam's 1/e² radius on one axis a distance z along its segment (the
