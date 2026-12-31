@@ -2,9 +2,10 @@
    helpers.js — shared by the optics playground's engine tests.
 
    The engine files in js/playground/engine/ are plain browser scripts, like
-   the laser's. They use LaserEngine.check (js/laser/engine/check.js, loaded
-   on every page before them), so the sandbox loads that first, then the
-   playground's files in ENGINE_FILES order, and hands back OpticsEngine.
+   the laser's. They use LaserEngine.check, and ruby.js the laser's media and
+   bench (js/laser/engine/, loaded on every page before them), so the sandbox
+   loads the laser's engine first, then the playground's files in
+   ENGINE_FILES order, and hands back OpticsEngine.
 
    plain, deepFreeze and assertClose are the laser tests' own
    (tests/laser/helpers.js).
@@ -17,7 +18,6 @@ const vm = require("node:vm");
 const laser = require("../laser/helpers.js");
 
 const ENGINE_DIR = path.join(laser.ROOT, "js", "playground", "engine");
-const CHECK_FILE = path.join(laser.ENGINE_DIR, "check.js");
 
 // The load order: a file that uses another comes after it.
 const ENGINE_FILES = [
@@ -26,6 +26,7 @@ const ENGINE_FILES = [
   "gauss.js",
   "polar.js",
   "surfaces.js",
+  "ruby.js",
   "sources.js",
   "parts.js",
   "trace.js",
@@ -38,7 +39,10 @@ const ENGINE_FILES = [
 function loadEngineWithSandbox(mistake) {
   const sandbox = {};
   vm.createContext(sandbox);
-  vm.runInContext(fs.readFileSync(CHECK_FILE, "utf8"), sandbox, { filename: CHECK_FILE });
+  for (const file of laser.ENGINE_FILES) {
+    const fullPath = path.join(laser.ENGINE_DIR, file);
+    vm.runInContext(fs.readFileSync(fullPath, "utf8"), sandbox, { filename: fullPath });
+  }
   for (const file of ENGINE_FILES) {
     const fullPath = path.join(ENGINE_DIR, file);
     let code = fs.readFileSync(fullPath, "utf8");

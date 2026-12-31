@@ -10,8 +10,8 @@
 
    Glasses (glass.NAMES): nbk7 (lenses, cube, windows), nsf11 (prism), nsf1
    (polarizing cube), fusedSilica (plate splitter), quartzO and quartzE
-   (wave plates: the ordinary and extraordinary indices), b270 (the
-   grating's substrate: only a table is published, so it is a Cauchy fit
+   (wave plates: the ordinary and extraordinary indices), ruby (the laser
+   rod: sapphire's ordinary index), b270 (the grating's substrate: only a table is published, so it is a Cauchy fit
    n = A + B/λ² to it).
 
    Tests: tests/playground/glass.test.js
@@ -29,7 +29,8 @@
     nsf1: { a: 1, terms: [[1.60865158, 0.0119654879], [0.237725916, 0.0590589722], [1.51530653, 135.521676]] },
     fusedSilica: { a: 1, terms: [[0.6961663, 0.0684043 * 0.0684043], [0.4079426, 0.1162414 * 0.1162414], [0.8974794, 9.896161 * 9.896161]] },
     quartzO: { a: 1.28604141, terms: [[1.07044083, 1.00585997e-2], [1.10202242, 100]] },
-    quartzE: { a: 1.28851804, terms: [[1.09509924, 1.02101864e-2], [1.15662475, 100]] }
+    quartzE: { a: 1.28851804, terms: [[1.09509924, 1.02101864e-2], [1.15662475, 100]] },
+    ruby: { a: 1, terms: [[1.4313493, 0.0726631 * 0.0726631], [0.65054713, 0.1193242 * 0.1193242], [5.3414021, 18.028251 * 18.028251]] }
   };
 
   // B270: the maker's table, fitted by least squares with n = A + B/λ².

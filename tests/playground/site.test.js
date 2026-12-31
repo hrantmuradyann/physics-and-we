@@ -94,12 +94,12 @@ test("index.html: the stylesheet, the import map and page.js; three.js is not lo
   assert.doesNotMatch(html, /<script[^>]*vendor\/three/);
 });
 
-test("index.html: the playground's engine, in ENGINE_FILES' order, after the laser's check.js and before page.js", () => {
+test("index.html: the playground's engine, in ENGINE_FILES' order, after the laser's engine and before page.js", () => {
   const html = noComments(read("index.html"));
   const { ENGINE_FILES } = require("./helpers.js");
   const found = Array.from(html.matchAll(/<script src="js\/playground\/engine\/([^"]+)"><\/script>/g), (m) => m[1]);
   assert.deepEqual(found, ENGINE_FILES);
-  assert.ok(html.indexOf("js/laser/engine/check.js") < html.indexOf("js/playground/engine/"));
+  assert.ok(html.lastIndexOf("js/laser/engine/") < html.indexOf("js/playground/engine/"));
   assert.ok(html.lastIndexOf("js/playground/engine/") < html.indexOf("js/playground/page.js"));
 });
 

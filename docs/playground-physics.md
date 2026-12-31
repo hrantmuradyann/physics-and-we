@@ -73,6 +73,7 @@ Sellmeier: n² − 1 = Σ B_i λ²/(λ² − C_i), λ in µm.
 | N-SF11 | prism | 1.73759695, 0.313747346, 1.89878101 | 0.013188707, 0.0623068142, 155.23629 | Schott |
 | N-SF1 | polarizing cube | 1.60865158, 0.237725916, 1.51530653 | 0.0119654879, 0.0590589722, 135.521676 | Schott |
 | UV fused silica | plate splitter | 0.6961663, 0.4079426, 0.8974794 | 0.0684043², 0.1162414², 9.896161² | Malitson 1965 |
+| Ruby (sapphire, n_o) | laser rod | 1.4313493, 0.65054713, 5.3414021 | 0.0726631², 0.1193242², 18.028251² | Malitson & Dodge 1972 |
 | Quartz, n_o | wave plates | n² = 1.28604141 + 1.07044083λ²/(λ² − 1.00585997×10⁻²) + 1.10202242λ²/(λ² − 100) | | Ghosh 1999 |
 | Quartz, n_e | wave plates | n² = 1.28851804 + 1.09509924λ²/(λ² − 1.02101864×10⁻²) + 1.15662475λ²/(λ² − 100) | | Ghosh 1999 |
 
@@ -269,4 +270,42 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - The one-way mirror is thin, lossless along its axis, and works for every colour and angle.
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
-- No noise, heating, nonlinear effects or feedback into a laser.
+- No noise, heating, nonlinear effects or feedback into a laser (the ruby rod's own mirrors are its feedback, §14).
+
+## 14. The ruby rod: a laser the visitor builds
+
+The visitor stands a ruby rod between mirrors and fires its flashlamp. The rod's laser physics is the laser lab's (`docs/laser-physics.md` §2.2, §3.1, §4.1, §5.2; `js/laser/engine/media.js`, `bench.js`); `js/playground/engine/ruby.js` only adds the rod, its colour, and what the table's mirrors mean for it.
+
+**The rod:** 75 mm long, 6 mm across, 0.05 % chromium: N_t = 1.6×10²⁵ m⁻³, σ = 2.5×10⁻²⁴ m² at 694.3 nm, τ = 3 ms. Its ends are AR-coated, its side ground (light that meets it from inside stops). Its optic axis lies across the rod, level, so its light is vertical (E ⊥ c).
+
+**Light through it.** Power falls as e^(−α(λ)·l), with
+
+- two broad bands, as bell curves: 66.5 m⁻¹ at 420 nm (σ = 20 nm) and 116.7 m⁻¹ at 553 nm (σ = 31 nm). The peaks are Cutler et al.'s for a 0.05 % crystal; the widths are read from their Fig. 6. Other measurements put the blue band's top nearer 405 nm;
+- the laser line itself, 0.53 nm wide (330 GHz): σN_t = 40 m⁻¹ in an unpumped rod.
+
+| λ (nm) | 405 | 532 | 550 | 632.8 | 650 | 694.3 |
+|---|---|---|---|---|---|---|
+| α (1/m) | 50 | 93 | 116 | 4.2 | 0.9 | 40 |
+| through 75 mm | 2 % | 0.1 % | 0.02 % | 73 % | 94 % | 5 % |
+
+**Gain.** At 694.3 nm the light changes as e^(σ·ΔN·l), ΔN = N₂ − N₁. With a share u of the ions up, ΔN = (2u − 1)N_t, and σN_t·l = 3: the rod passes e⁻³ = 5 % with every ion down, all of it at u = ½, and e³ = 20 times as much with every ion up. Three levels: more than half the ions must go up before there is any gain (laser doc §2.2).
+
+**The cavity.** The tracer sends a beam out of each end of the rod (vertical, waist 1.5 mm at the end, half the rod's radius, M² = 1) and follows it through whatever stands there. What comes back into the same end counts as far as it is the same beam: its vertical part, times the overlap of the two beams, times e^(−(πwθ/λ)²) for one that comes back at an angle θ. These shares are r_A and r_B, in place of the mirrors' reflectivities, so an iris, a filter or a polarizer between the mirrors counts too.
+
+- One pass must make up for half of the round trip's loss: e^(σΔN_th·l) = 1/√(r_A·r_B).
+- A mirror turned by δ sends the light back at 2δ. With w = 1.5 mm that is down to 1/e at δ = λ/(2πw) = 0.074 mrad = 0.004°; at 0.5° nothing is left. Real flat mirrors need aligning to a small fraction of a degree too.
+- The cavity's length is half of the light's group path outside the rod, plus the rod.
+
+**The pulse.** The lab's rate equations with these two numbers and length; the lamp as in the lab: t_p = 0.3 ms, 12 % of the flash absorbed at 550 nm, 70 % of that reaching the upper level. The light made leaves by both ends: with G = 1/√(r_A·r_B), what comes out of the back is √(r_A/r_B) times what comes out of the front, and (1 − r_A)P_A + (1 − r_B)P_B is all of it.
+
+| Cavity (mirrors 40 cm apart) | Threshold | 400 J flash |
+|---|---|---|
+| 99 % and 50 % | 181 J | lases from 0.35 ms, spikes up to 0.21 MW, 5.5 J |
+| 99 % and 80 % | 160 J | from 0.32 ms, 0.23 MW, 6.6 J |
+| 99 % and 10 % | 275 J | from 0.49 ms, 0.10 MW, 1.9 J |
+
+That is more than a real rod of this size gives: the lab's model has no heat, no scattering in the crystal and pumps every ion alike.
+
+Simplified: no gain for another laser's light while the rod is pumped (none of the others is at 694.3 nm); a ring of mirrors that brings the light back into the rod's other end does not lase; curved wavefronts (a lens in the cavity) count as loss, where a real cavity would find a beam of its own; both polarizations see the ordinary index.
+
+Sources: W. Cutler, J. Donaghue, H. Kumarakuru, D. Heiman, *Absorption and Fluorescence of Ruby Crystal* (ASEE, peer.asee.org/55148), Fig. 6; I. H. Malitson, M. J. Dodge, *J. Opt. Soc. Am.* 62, 1405 (1972); the rest from the laser doc's sources.
