@@ -18,7 +18,8 @@
      the knob on its red ring or the card's "Turned" row (stage P8;
      scene.js); the light is traced again as it moves (schedule(quick)).
    - A click on a part on the table chooses it: the board's card shows its
-     name and words (copied from its tile), its settings (CONTROLS), what
+     name and words (copied from its tile), its settings (CONTROLS), each
+     with a "?" that says what it does (helpFor), what
      reaches it (showReadouts) and Remove, and the part is ringed on the
      table. A second click or the × lets it go.
    - Adding and removing (stage P9): a click on a tile puts a new part of
@@ -88,8 +89,8 @@
   // degrees: dragged near one it snaps to it (SNAP), and the ‹ › buttons
   // beside its value jump to the one before or after (the owner's wish:
   // 45°, 90°, 135° easy to set, and 22.5° for the wave plates).
-  var TURN = { key: "theta", type: "angle", word: "angle", step: 0.5, marks: 45 };
-  var TURN_PLATE = { key: "theta", type: "angle", word: "angle", step: 0.5, marks: 22.5 };
+  var TURN = { key: "theta", type: "angle", word: "polarAngle", step: 0.5, marks: 45 };
+  var TURN_PLATE = { key: "theta", type: "angle", word: "plateAngle", step: 0.5, marks: 22.5 };
   var SNAP = 2;                   // degrees
   // Every part's last row: which way it points on the table (part.angle,
   // stage P8), not one of its settings.
@@ -167,6 +168,25 @@
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
+  // Each setting has a "?" that says what it does (the owner's wish,
+  // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
+  // for one kind, "turned-mirror" for a group of kinds, else "diameter".
+  var HELP_GROUPS = {
+    source: ["hene", "green", "violet", "lamp", "photonSource", "pumpDiode", "pumpGreen"],
+    mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate"],
+    medium: ["ruby", "ndYag", "heneTube"]
+  };
+
+  // The names a setting's help may have, the closest first.
+  function helpNames(kind, control, isBox) {
+    if (isBox) return [control.word + "-box"];
+    var names = [control.word + "-" + kind];
+    Object.keys(HELP_GROUPS).forEach(function (group) {
+      if (HELP_GROUPS[group].indexOf(kind) !== -1) names.push(control.word + "-" + group);
+    });
+    return names.concat(control.word);
+  }
+
   var SCREEN_STEP = 1 * MM;
   var EXPOSURE = 1e-3;            // s: the camera's exposure when a setup puts it down
   var SLIDER_STEPS = 1000;
@@ -208,6 +228,7 @@
   var setupId = null;             // the setup on the table, null once the visitor places parts
   var table = [];                 // its parts: { id, kind, x, y, angle, settings, page, box }
   var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
+  var openHelp = null;            // the setting whose "?" is open: { part: its part's id, word }
   var seen = null;                // the last trace and what the detectors saw
   var pending = false;            // a trace waits for the next frame
   var pendingQuick = false;       // ... during a drag (schedule)
@@ -1316,6 +1337,10 @@
       var value = valueOf(part, control);
       var label = make("label", "playground-control__name", word(current, "controls." + control.word));
       label.setAttribute("for", id);
+      var title = make("span", "playground-control__title");
+      title.appendChild(label);
+      var help = helpFor(current, part, control, id + "-help");
+      if (help) title.appendChild(help.button);
       var input;
       if (control.type === "switch") {
         input = make("input", "playground-control__switch");
@@ -1323,7 +1348,7 @@
         input.checked = !!value;
         row.className += " playground-control--switch";
         row.appendChild(input);
-        row.appendChild(label);
+        row.appendChild(title);
       } else if (control.type === "choice") {
         input = make("select", "playground-control__choice");
         control.values.forEach(function (option, i) {
@@ -1332,7 +1357,7 @@
           if (same(option, value)) item.selected = true;
           input.appendChild(item);
         });
-        row.appendChild(label);
+        row.appendChild(title);
         row.appendChild(input);
       } else {
         input = make("input", "playground-control__slider");
@@ -1348,7 +1373,7 @@
         }
         var shows = make("output", "playground-control__value", valueText(current, control, value));
         shows.setAttribute("for", id);
-        row.appendChild(label);
+        row.appendChild(title);
         if (control.marks) {
           var steps = make("span", "playground-control__steps");
           steps.appendChild(markButton(current, -1, id));
@@ -1372,7 +1397,45 @@
       }
       input.id = id;
       input.setAttribute("data-playground-setting", control.key);
+      if (help) row.appendChild(help.text);
       box.appendChild(row);
+    });
+  }
+
+  // ----- What a setting does: its "?" -----
+
+  // The "?" beside a setting's name and the words it opens under the
+  // setting: { button, text }, or null for a setting without words.
+  function helpFor(current, part, control, id) {
+    var says = "";
+    helpNames(part.kind, control, !!control.table && boxChosen(part)).forEach(function (name) {
+      if (!says) says = word(current, "help." + name);
+    });
+    if (!says) return null;
+    var open = !!openHelp && openHelp.part === part.id && openHelp.word === control.word;
+    var button = make("button", "playground-control__help", "?");
+    button.type = "button";
+    button.setAttribute("data-playground-help", control.word);
+    button.setAttribute("aria-label", word(current, "controls." + control.word) + ". " + word(current, "controls.explain"));
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-controls", id);
+    var text = make("p", "playground-control__help-text", says);
+    text.id = id;
+    text.hidden = !open;
+    return { button: button, text: text };
+  }
+
+  // A click on a "?" opens its words and closes the ones open before, or
+  // closes its own.
+  function toggleHelp(current, pressed) {
+    var opens = pressed.getAttribute("aria-expanded") !== "true";
+    openHelp = opens && chosen ? { part: chosen.id, word: pressed.getAttribute("data-playground-help") } : null;
+    each(current.container, "[data-playground-help]", function (button) {
+      var open = opens && button === pressed;
+      button.setAttribute("aria-expanded", String(open));
+      var text = current.container.querySelector("#" + button.getAttribute("aria-controls"));
+      if (text) text.hidden = !open;
+      if (text && open) text.scrollIntoView({ block: "nearest" });   // on a phone the card shows only a part of itself
     });
   }
 
@@ -1748,6 +1811,11 @@
       var mark = closest(click.target, "[data-playground-mark]");
       if (mark) {
         stepToMark(current, mark);
+        return;
+      }
+      var help = closest(click.target, "[data-playground-help]");
+      if (help) {
+        toggleHelp(current, help);
         return;
       }
       if (closest(click.target, "[data-playground-action=shoot]")) {

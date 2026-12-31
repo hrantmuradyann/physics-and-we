@@ -660,6 +660,66 @@ html.playground-open #site-footer {
   font-weight: 600;
 }
 
+/* A setting's name and its "?", which opens the words under the setting. */
+.playground-control__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.playground-control__help {
+  position: relative;
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background-color: var(--bg);
+  color: var(--red);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Easier to hit with a finger than the circle looks. */
+.playground-control__help::after {
+  content: "";
+  position: absolute;
+  inset: -0.35rem;
+}
+
+.playground-control__help:hover {
+  border-color: var(--red);
+}
+
+.playground-control__help[aria-expanded="true"] {
+  border-color: var(--red);
+  background-color: var(--red);
+  color: var(--card-bg);
+}
+
+.playground-control__help:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
+.playground-control__help-text {
+  grid-column: 1 / -1;
+  margin: 0.15rem 0 0.2rem;
+  padding: 0.35rem 0.55rem;
+  border-radius: 4px;
+  background-color: var(--bg-2);
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.playground-control__help-text[hidden] {
+  display: none;
+}
+
 .playground-control__value {
   color: var(--text);
   font-variant-numeric: tabular-nums;
