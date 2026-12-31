@@ -73,20 +73,22 @@ export function curl(kind, u, v, size) {
 
 const PIXELS = 8;             // a millimetre of paper
 const LINE = 1.12;            // from one line to the next, in letter sizes
-const TALL = 1.5;             // letters drawn at most this much taller than wide: the table is seen at a slant, which flattens them
+const TALL = 1.3;             // letters drawn at most this much taller than wide: the table is seen at a slant, which flattens them
 
-// The site's own letters, bold: clear from afar, Armenian too, and the same
-// on every computer (the owner: "the text on them to look very clear").
-const LETTERS = '"Noto Sans", sans-serif';
+// Written by hand with a marker (the owner's wish), yet very clear: a marker
+// font the computer already has (macOS and iOS; Windows; Android), and the
+// site's own letters for what it lacks, Armenian first of all. writeLine
+// makes either look written by hand.
+const LETTERS = '"Marker Felt", "Segoe Print", "Comic Sans MS", "Noto Sans", sans-serif';
 
 function setLetters(c, pixels) {
-  c.font = "700 " + pixels.toFixed(1) + "px " + LETTERS;
+  c.font = "400 " + pixels.toFixed(1) + "px " + LETTERS;
 }
 
 // The browser fetches a font only when it is needed: a promise once the
 // letters of this text are here, or null if they already are.
 export function lettersFor(text) {
-  const font = "700 20px " + LETTERS;
+  const font = "400 20px " + LETTERS;
   if (!document.fonts || document.fonts.check(font, text)) return null;
   return document.fonts.load(font, text);
 }
@@ -160,17 +162,51 @@ function fitText(c, text, space) {
   return best;
 }
 
+// A number between −1 and 1 that looks random, the same for the same place,
+// so a note does not change its handwriting when it is painted again.
+function uneven(place) {
+  const wild = Math.sin(place * 127.1 + 311.7) * 43758.5453;
+  return 2 * (wild - Math.floor(wild)) - 1;
+}
+
+// One line round x = 0, letter by letter: each a little turned, higher or
+// lower and bigger or smaller than the last, its strokes made thicker with
+// round ends, as a marker's felt tip leaves them.
+function writeLine(c, line, y, pixels, seed) {
+  let x = -c.measureText(line).width / 2;
+  c.save();
+  c.textAlign = "center";
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  c.lineWidth = 0.04 * pixels;
+  Array.from(line).forEach(function (letter, i) {
+    const width = c.measureText(letter).width;
+    const place = seed + 7 * i;
+    const size = 1 + 0.035 * uneven(place);
+    c.save();
+    c.translate(x + width / 2, y + 0.028 * pixels * uneven(place + 1));
+    c.rotate(0.05 * uneven(place + 2));
+    c.scale(size, size);
+    c.fillText(letter, 0, 0);
+    c.strokeText(letter, 0, 0);
+    c.restore();
+    x += width;
+  });
+  c.restore();
+}
+
 // Lines in the middle of (x, y), as tall as the space allows.
 function writeInMiddle(c, text, x, y, space, ink) {
   const fitted = fitText(c, text, space);
   c.save();
   c.translate(x, y);
+  c.rotate(-0.012);                        // not quite level
   c.scale(1, tallness(fitted.lines, fitted.pixels, space));
   c.fillStyle = ink || FINISHES.ink;
-  c.textAlign = "center";
+  c.strokeStyle = c.fillStyle;
   c.textBaseline = "middle";
   fitted.lines.forEach(function (line, i) {
-    c.fillText(line, 0, (i - (fitted.lines.length - 1) / 2) * fitted.pixels * LINE);
+    writeLine(c, line, (i - (fitted.lines.length - 1) / 2) * fitted.pixels * LINE, fitted.pixels, 1 + 31 * i);
   });
   c.restore();
 }
