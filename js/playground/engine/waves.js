@@ -2,7 +2,7 @@
    waves.js — light as a wave across one axis, for the light that goes round
    and round between mirrors (lasers.js).
 
-   PART OF THE OPTICS PLAYGROUND'S ENGINE (docs/playground-physics.md §14).
+   PART OF THE OPTICS PLAYGROUND'S ENGINE (docs/playground-physics.md §15).
    A Gaussian beam (gauss.js) is enough for light that passes a part once.
    Light that passes a rod a hundred times takes the shape that survives,
    and between flat mirrors that shape is made by the rod's sharp edge, so
@@ -13,7 +13,7 @@
      way.through([[1, 0.4], [0, 1]], 0);      // 40 cm of air: a matrix of gauss.js,
                                               // and how far it moves the light aside
      way.cut(-2.7e-3, 2.7e-3);                // an opening
-     var f = W.gaussian(0, 1.5e-3);           // the wave across x, its power 1
+     var f = W.gaussian(0, 1.5e-3, 0);        // the wave across x, its power 1
      way.follow(f);                           // the same way any number of times
      W.power(f)                               // what is left
 
@@ -107,9 +107,16 @@
       perMetre.push((i < N / 2 ? i : i - N) / width);
     }
 
-    function gaussian(centre, w) {
+    // A Gaussian beam: its middle, its 1/e² radius, and how fast it opens
+    // (bend, 1/m: the light at x goes at the angle bend·(x − centre)).
+    function gaussian(centre, w, bend) {
       var f = { re: new Float64Array(N), im: new Float64Array(N) };
-      for (var i = 0; i < N; i++) f.re[i] = Math.exp(-Math.pow((xs[i] - centre) / w, 2));
+      for (var i = 0; i < N; i++) {
+        var x = xs[i] - centre;
+        var size = Math.exp(-Math.pow(x / w, 2));
+        f.re[i] = size * Math.cos(k * bend * x * x / 2);
+        f.im[i] = size * Math.sin(k * bend * x * x / 2);
+      }
       return scaled(f, 1 / Math.sqrt(power(f)));
     }
 

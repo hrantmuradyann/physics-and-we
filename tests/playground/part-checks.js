@@ -14,7 +14,7 @@
    across it, and the engine traces it. Each piece of light is then compared
    with the part's 3D MODEL (js/playground/ui/models.js), the one the board
    shows. The engine and the model are written apart, so a mistake in one of
-   them shows here. The checks, `check(kind)`:
+   them shows here. The checks, `check(tools, kind)`:
 
      listed      the engine, the 3D models and data/playground.json have it
      stands      the model stands on the table, its optic at the beam's
@@ -32,6 +32,15 @@
                  A splitter or a one-way mirror also gets light from both
                  sides at once
 
+   and, without the model, on tables thrown together at random
+   (laser-checks.js, laser-checks.test.js), `checkInLight(O, kind)`:
+
+     beside      anywhere in a wide beam, the part does with it what it does
+                 with the thin beams the wide one is made of
+     laser       with the part anywhere in a ruby rod's light, turned any
+                 way, and mirrors to send the light back, a laser is there
+                 exactly when the light comes back strong enough
+
    What code cannot see is on the checklist in docs/playground-part-rules.md.
    ========================================================================== */
 "use strict";
@@ -42,6 +51,7 @@ const nodeModule = require("node:module");
 const { pathToFileURL } = require("node:url");
 const laser = require("../laser/helpers.js");
 const { loadEngine, DEG } = require("./helpers.js");
+const { laserProblems, besideProblems } = require("./laser-checks.js");
 
 // vendor/ is read from the real repo: the mutation check does not copy it.
 const THREE_FILE = path.join(__dirname, "..", "..", "vendor", "three", "three.module.js");
@@ -513,7 +523,22 @@ function check(tools, kind, build) {
   ];
 }
 
-module.exports = { load: load, check: check, settingsOf: settingsOf };
+// The part on tables thrown together at random: the same kind of list.
+function checkInLight(O, kind) {
+  const beside = [];
+  const lasers = [];
+  settingsOf(O, kind).forEach(function (settings) {
+    const named = function (text) { return nameOf(settings) + ", " + text; };
+    beside.push(...besideProblems(O, kind, settings).map(named));
+    lasers.push(...laserProblems(O, kind, settings).problems.map(named));
+  });
+  return [
+    { id: "beside", says: "a wide beam does what its thin beams do", problems: beside },
+    { id: "laser", says: "between mirrors, a laser exactly when a real one would be", problems: lasers }
+  ];
+}
+
+module.exports = { load: load, check: check, checkInLight: checkInLight, settingsOf: settingsOf };
 
 // ----- Run by hand: a report -----
 
@@ -523,7 +548,8 @@ async function report(kinds) {
   let wrong = 0;
   wanted.forEach(function (kind) {
     console.log("\n" + kind);
-    check(tools, kind).forEach(function (one) {
+    const known = tools.O.parts.KINDS.includes(kind);
+    check(tools, kind).concat(known ? checkInLight(tools.O, kind) : []).forEach(function (one) {
       console.log((one.problems.length ? "  ✗ " : "  ✓ ") + one.says);
       one.problems.slice(0, 5).forEach(function (text) { console.log("      " + text); });
       if (one.problems.length > 5) console.log("      and " + (one.problems.length - 5) + " more");

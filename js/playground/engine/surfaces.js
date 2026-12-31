@@ -119,24 +119,34 @@
     };
   }
 
-  // Where the ray origin + s·dir (s > 0) crosses the segment from a to b:
-  // { distance: s, point, along (0 at a, 1 at b), normal (unit, to the left
-  // of a → b) }, or null if it misses.
-  function hitSegment(origin, dir, a, b) {
+  // How far the ray origin + s·dir goes to the segment from a to b, or
+  // Infinity if it misses. The tracer asks this for every face.
+  function toSegment(origin, dir, a, b) {
     var ex = b.x - a.x;
     var ey = b.y - a.y;
     var cross = dir.x * ey - dir.y * ex;
-    if (Math.abs(cross) < 1e-15) return null;            // parallel
+    if (Math.abs(cross) < 1e-15) return Infinity;        // parallel
     var ox = a.x - origin.x;
     var oy = a.y - origin.y;
-    var s = (ox * ey - oy * ex) / cross;
     var along = (ox * dir.y - oy * dir.x) / cross;
-    if (s <= EPS || along < 0 || along > 1) return null;
+    if (along < 0 || along > 1) return Infinity;
+    var s = (ox * ey - oy * ex) / cross;
+    return s > EPS ? s : Infinity;
+  }
+
+  // Where it crosses the segment: { distance: s, point, along (0 at a, 1 at
+  // b), normal (unit, to the left of a → b) }, or null if it misses.
+  function hitSegment(origin, dir, a, b) {
+    var s = toSegment(origin, dir, a, b);
+    if (s === Infinity) return null;
+    var ex = b.x - a.x;
+    var ey = b.y - a.y;
     var length = Math.sqrt(ex * ex + ey * ey);
+    var point = { x: origin.x + s * dir.x, y: origin.y + s * dir.y };
     return {
       distance: s,
-      point: { x: origin.x + s * dir.x, y: origin.y + s * dir.y },
-      along: along,
+      point: point,
+      along: ((point.x - a.x) * ex + (point.y - a.y) * ey) / (length * length),
       normal: { x: -ey / length, y: ex / length }
     };
   }
@@ -170,6 +180,7 @@
     fresnel: fresnel,
     reflect: reflect,
     refract: refract,
+    toSegment: toSegment,
     hitSegment: hitSegment,
     hitCircle: hitCircle
   });

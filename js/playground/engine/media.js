@@ -35,7 +35,8 @@
      level       the gain for level light, as a share of the gain for upright
                  light. Ruby amplifies and absorbs its line mostly for light
                  polarized across its optic axis, which lies level here,
-                 across the rod: level light gets about a tenth. The others
+                 across the rod: level light gets about a tenth, an assumption
+                 without a source (doc §15). The others
                  treat both the same
      eta         the share of the absorbed photons that leave an ion up
      lampLam     the colour that stands for the flashlamp's absorbed light, m

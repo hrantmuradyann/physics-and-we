@@ -85,25 +85,25 @@
    parts straight ahead; a part that stands in the beam beside it, or whose
    opening does while the ray falls on its metal, still gets the light that
    falls on it: a detector the beam as it is, an optic the piece of it on its
-   opening, a beam of its own from there (partBeside, meetBeside).
+   opening, a beam of its own from there (partBeside, meetBeside). Where a
+   wide beam meets a part, rays across it (windowsOf) find the stretches that
+   get through its optic, each by one way: so a cube turned by 30° sends a
+   wide beam off in three directions, and its cage stops the rest, as for the
+   thin beams the wide one is made of. laser-checks.js compares the two for
+   every part.
 
    What is simple on purpose:
    - Thin parts (polarizer, wave plates, filter, one-way mirror, apertures,
      detectors) are planes; a beam passes them where its central ray crosses.
-   - An optic passes its whole beam if the central ray is inside its clear
-     aperture; the iris, slit and pinhole
-     clip a beam (1 − e^(−2a²/w²) and the like), after which it goes on as
-     the fitted Gaussian of doc §9, 1/w² + 1/w_fit². A beam wider than a
-     part (the owner, 2026-12-31: "should work for everything"): the light
-     outside the whole part (its reach, parts.js) goes on past it unchanged
-     (a beam that skips the part's faces, `skip`), and an optic with a
-     clear opening (a lens's glass, a mirror, a polarizer's window, a
-     cage's window) acts only on the middle, cut to that opening as by a
-     hole; what falls on the metal between stops. A part's outline is that
-     of a tube round all of it (its reach, `from` and `to` in parts.js) as
-     seen along the beam, so a mount met at an angle, or a laser from its
-     side, is as wide as it really is. The screen's card is a rectangle
-     instead, as wide and as high as it is set.
+   - A beam that is cut, by a hole or by the edge of an optic's opening,
+     goes on as the fitted Gaussian of doc §9, 1/w² + 1/w_fit². The light
+     outside the whole part goes on past it unchanged (the owner,
+     2026-12-31: "should work for everything"; a beam that skips the part's
+     faces, `skip`); what falls on the metal between stops. A part's outline
+     is that of a tube round all of its walls as seen along the beam, so a
+     mount met at an angle, or a laser from its side, is as wide as it really
+     is. The screen's card is a rectangle instead, as wide and as high as it
+     is set.
    - A grating's orders carry their efficiency but not the phase of the
      grooves; a ghost is reflected off a flat face.
 
@@ -123,7 +123,7 @@
   var MAX_SEGMENTS = 2000;
   var MIN_SHARE = 1e-6;
   var CLIP = 1e-3;              // a part cuts a beam with more than this share outside its opening
-  var RAYS = 40;                // the rays across a wide beam that find a part's windows
+  var RAYS = 24;                // the rays across a wide beam that find a part's windows
   var NEAR_GRAZING = Math.PI / 2 - 1e-6;
   var IDENTITY = [[1, 0], [0, 1]];
   var FAN = 4;                  // open()'s search: 9 beams, 2° apart
@@ -168,6 +168,8 @@
         id: part.id,
         kind: part.kind,
         built: built,
+        // no face is further from its middle
+        size: 1.001 * Math.hypot(built.reach, Math.max(Math.abs(built.from), Math.abs(built.to))),
         x: check.finite(label, "x", part.x),
         y: check.finite(label, "y", part.y),
         c: Math.cos(angle),
@@ -213,30 +215,42 @@
 
   // The nearest face the ray origin + s·dir meets: { face, distance, point }.
   // skip: the parts whose faces it passes (light going on past a lens).
+  // The engine's busiest loop: it only works out distances, and the point
+  // once at the end.
   function nearest(faces, origin, dir, skip) {
     var best = null;
-    faces.forEach(function (face) {
-      if (skip.indexOf(face.part.id) !== -1) return;
-      var found = null;
-      if (face.shape === "arc") {
-        var hits = S.hitCircle(origin, dir, face.centre, face.radius);
-        for (var i = 0; i < hits.length; i++) {
-          var h = hits[i];
-          var fromCentre = minus(h.point, face.centre);
-          var w = dot(minus(h.point, { x: face.part.x, y: face.part.y }), face.across);
-          if (dot(fromCentre, face.vertexDir) > 0 && Math.abs(w) <= face.half) {
-            found = h;
-            break;
-          }
-        }
-      } else {
-        found = S.hitSegment(origin, dir, face.a, face.b);
+    var least = Infinity;
+    var part = null;
+    var missed = false;
+    for (var i = 0; i < faces.length; i++) {
+      var face = faces[i];
+      if (face.part !== part) {
+        // The faces of a part follow each other: one look says whether the
+        // ray comes near it at all.
+        part = face.part;
+        missed = skip.indexOf(part.id) !== -1 ||
+          Math.abs(dir.x * (part.y - origin.y) - dir.y * (part.x - origin.x)) > part.size;
       }
-      if (found && (!best || found.distance < best.distance)) {
-        best = { face: face, distance: found.distance, point: found.point };
+      if (missed) continue;
+      var distance = face.shape === "arc" ? toArc(face, origin, dir) : S.toSegment(origin, dir, face.a, face.b);
+      if (distance < least) {
+        least = distance;
+        best = face;
       }
-    });
-    return best;
+    }
+    if (!best) return null;
+    return { face: best, distance: least, point: { x: origin.x + least * dir.x, y: origin.y + least * dir.y } };
+  }
+
+  // How far the ray goes to a lens's curved face, Infinity if it misses.
+  function toArc(face, origin, dir) {
+    var hits = S.hitCircle(origin, dir, face.centre, face.radius);
+    for (var i = 0; i < hits.length; i++) {
+      var point = hits[i].point;
+      var w = dot(minus(point, { x: face.part.x, y: face.part.y }), face.across);
+      if (dot(minus(point, face.centre), face.vertexDir) > 0 && Math.abs(w) <= face.half) return hits[i].distance;
+    }
+    return Infinity;
   }
 
   // How far the ray goes before it leaves the bounds.
@@ -662,7 +676,7 @@
       children = act(arrived, hit, record, hits, flags, index);
     }
     children.forEach(function (child) { child.came = place.id; });
-    var past = fresh && !options.pencil ? pastPart(arrived, place, outline, record, parted ? parted.gaps : 0) : null;
+    var past = fresh && !options.pencil ? pastPart(arrived, place, outline, record, parted) : null;
     if (past) children.push(past);
     return children;
   }
@@ -691,7 +705,7 @@
   }
 
   // The ends of all of a part's walls and flat faces, on the table; for a
-  // curved face its middle, and the edges of its opening (throughOpening's:
+  // curved face its middle, and the edges of its opening (a disc
   // round the part's middle).
   function cornersOf(place) {
     if (!place.corners) {
@@ -709,14 +723,19 @@
 
   // The light outside a part's outline: it goes on past the part as it
   // came, with the part's shadow in it. null when all but CLIP of the beam
-  // is on the part. gaps: the share of it inside the outline that goes
-  // through gaps in the part (between a cage's windows, beside its glass).
-  function pastPart(arrived, place, outline, record, gaps) {
+  // is on the part. parted: what throughWindows found, or null; some light
+  // inside the outline goes through gaps in the part (between a cage's
+  // windows, beside its glass).
+  function pastPart(arrived, place, outline, record, parted) {
     var lam = arrived.lam;
     var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
     var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
+    // All of it well inside the outline: nothing goes past.
+    var room = Math.min(outline.radius, outline.middle + outline.cos * outline.radius) - Math.abs(outline.centre);
+    if (room > 2.8 * Math.max(wh, wv)) return null;
     var onPart = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, arrived.shadows);
-    var outside = Math.min(1, 1 - onPart / arrived.lit + gaps);
+    var outside = 1 - onPart / arrived.lit;
+    if (parted) outside = Math.min(outside + parted.gaps, 1 - parted.taken);
     if (outside < CLIP) return null;
     record.finish.share = 1 - outside;
     return onward(arrived, {
@@ -755,10 +774,9 @@
       var deep = along * (place.built.to - place.built.from) / 2 + Math.sqrt(Math.max(0, 1 - along * along)) * place.built.reach;
       var starts = Math.max(0, distance - deep);
       if (starts >= length || (first && starts >= first.starts)) return;
-      var there = G.space({ length: distance, n: 1 });
-      var wh = G.describe({ q: G.propagate(beam.qh, there).q, lam: beam.lam, m2: beam.m2h, n: 1 }).w;
+      var wh = radiusAfter(beam.qh, distance, beam.lam, beam.m2h);
       if (Math.abs(outline.centre) - half > 1.6 * wh) return;      // under 10⁻³ of it
-      var wv = G.describe({ q: G.propagate(beam.qv, there).q, lam: beam.lam, m2: beam.m2v, n: 1 }).w;
+      var wv = radiusAfter(beam.qv, distance, beam.lam, beam.m2v);
       var share = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, beam.shadows) / beam.lit;
       if (share < CLIP) return;
       // Most of it goes through a gap in the part: all of it does.
@@ -767,6 +785,13 @@
     });
     if (first) first.drawnTo = nearestCorner(beam, first.place);
     return first;
+  }
+
+  // The 1/e² radius of a beam in air this much further on (gauss.js, without
+  // its checks: it is asked for every part of the table).
+  function radiusAfter(q, distance, lam, m2) {
+    var re = q.re + distance;
+    return Math.sqrt(m2 * lam / Math.PI * (re * re + q.im * q.im) / Math.abs(q.im));
   }
 
   // Do rays this far to both sides of the beam's middle miss the part?
@@ -835,8 +860,8 @@
     record.finish.outline = { centre: outline.centre, across: outline.middle + outline.cos * outline.radius, up: outline.radius };
     var own = facesAt(place);
     var children = [];
-    function goingPast(gaps) {
-      var past = pastPart(arrived, place, outline, record, gaps);
+    function goingPast(parted) {
+      var past = pastPart(arrived, place, outline, record, parted);
       if (past) children.push(past);
     }
     var wh = G.describe({ q: arrived.qh, lam: arrived.lam, m2: arrived.m2h, n: 1 }).w;
@@ -854,12 +879,12 @@
           opl: arrived.opl + distance, group: arrived.group + distance,
           abcd: arrived.abcd ? { h: G.multiply(space, arrived.abcd.h), v: G.multiply(space, arrived.abcd.v) } : null
         }), { face: flat, point: there }, record, hits, flags, index);
-        goingPast(0);
+        goingPast(null);
         return children;
       }
     }
     var parted = throughWindows(arrived, place, index);
-    goingPast(parted.gaps);
+    goingPast(parted);
     if (!parted.beside.length) record.finish.kind = "stopped";
     return children.concat(parted.beside);
   }
@@ -870,11 +895,13 @@
   //   beside   its other pieces, beams of their own that begin just before
   //            the part
   //   gaps     the share of the light that goes through gaps in the part
+  //   taken    the share of it in middle and beside
   function throughWindows(arrived, place, index) {
     var w = widthsOf(arrived);
     var middle = null;
     var beside = [];
     var gaps = 0;
+    var taken = 0;
     windowsOf(arrived, place, w, index).forEach(function (one) {
       if (!one.face) {
         gaps += G.part(one.from, one.to, w.h).share * G.part(-place.built.reach, place.built.reach, w.v).share;
@@ -882,6 +909,7 @@
       }
       var share = shareIn(arrived, place, one, w);
       if (share < CLIP) return;
+      taken += share;
       var round = one.from < 0 && one.to > 0 && Math.abs(one.from + one.to) < 0.5 * (one.to - one.from);
       if (one.face.type === "aperture" && one.whole && one.from < 0 && one.to > 0) {
         middle = arrived;              // aperture() cuts it
@@ -900,13 +928,12 @@
       light.before = { qh: arrived.qh, qv: arrived.qv, m2h: arrived.m2h, m2v: arrived.m2v };
       beside.push(light);
     });
-    return { middle: middle, beside: beside, gaps: gaps };
+    return { middle: middle, beside: beside, gaps: gaps, taken: taken };
   }
 
   // The windows of a part for light that comes this way: [{ from, to, face }],
   // the stretches across the beam (m, beside its middle, along h) where the
-  // rays get to the part's optic before its metal, and take the same way
-  // through the part; face: the one it meets first, null for a gap, where it meets
+  // rays get through the part's optic, all by the same way; face: the one it meets first, null for a gap, where it meets
   // nothing at all. Found with rays across the beam.
   function windowsOf(arrived, place, w, index) {
     var own = facesAt(place);
@@ -926,13 +953,13 @@
       var first = nearest(own, ray.origin, ray.dir, []);
       if (!first) return { face: null, name: "gap" };
       var way = wayThrough(own, ray.origin, ray.dir, "air", arrived.lam, index, 0);
-      return way === "metal" ? null : { face: first.face, name: way };
+      return way.out ? { face: first.face, name: way.name } : null;
     }
     function same(a, b) { return a ? !!b && a.name === b.name : !b; }
 
     // Where the way changes between two rays.
     function edge(x1, way1, x2) {
-      for (var i = 0; i < 6; i++) {
+      for (var i = 0; i < 5; i++) {
         var x = (x1 + x2) / 2;
         if (same(wayAt(x), way1)) x1 = x;
         else x2 = x;
@@ -965,7 +992,7 @@
     });
     places.sort(function (a, b) { return a - b; });
 
-    var near = (high - low) / RAYS / 32;    // how closely an edge is found
+    var near = (high - low) / RAYS / 16;    // how closely an edge is found
     var windows = [];
     var from = low;
     var way = wayAt(low);
@@ -981,21 +1008,29 @@
     return windows;
   }
 
-  // One ray through a part: the faces it meets on its way out, as text
-  // ("metal" where it ends on some). A bare face's faint reflection is left
-  // out: it takes the same faces as long as the ray itself does.
+  // Does this face send some of this colour back? A dichroic one (`edge`, m)
+  // lets all shorter waves through.
+  function splits(face, lam) {
+    return face.type === "split" && !(face.edge && lam < face.edge);
+  }
+
+  // One ray through a part: { name, out }. name: the faces it meets, as text;
+  // out: does any of it get out again? (After a bare face some always may:
+  // its reflections, which are not followed here.)
   function wayThrough(own, origin, dir, medium, lam, index, depth) {
     var hit = depth < 10 ? nearest(own, origin, dir, []) : null;
-    if (!hit) return "out";
+    if (!hit) return { name: "out", out: true };
     var face = hit.face;
+    var metal = { name: "metal", out: false };
     function on(newDir, newMedium) {
-      return own.indexOf(face) + ">" + wayThrough(own, hit.point, newDir, newMedium, lam, index, depth + 1);
+      var rest = wayThrough(own, hit.point, newDir, newMedium, lam, index, depth + 1);
+      return { name: own.indexOf(face) + ">" + rest.name, out: rest.out || face.type === "bare" };
     }
-    if (face.type === "stop" || face.type === "detector" || face.type === "absorb") return "metal";
-    if (face.type === "mirror") return dot(dir, face.normal) < 0 ? on(S.reflect(dir, face.normal), medium) : "metal";
+    if (face.type === "stop" || face.type === "detector" || face.type === "absorb") return metal;
+    if (face.type === "mirror") return dot(dir, face.normal) < 0 ? on(S.reflect(dir, face.normal), medium) : metal;
     if (face.type === "oneway") return on(dot(dir, face.axis) >= 0 ? dir : S.reflect(dir, face.normal), medium);
     if (face.type === "aperture") {
-      return Math.abs(dot(minus(hit.point, face.mid), face.along)) < (face.radius || face.width / 2) ? on(dir, medium) : "metal";
+      return Math.abs(dot(minus(hit.point, face.mid), face.along)) < (face.radius || face.width / 2) ? on(dir, medium) : metal;
     }
     if (face.inside === undefined) return on(dir, medium);
     var normal = normalAt(face, hit.point);
@@ -1003,7 +1038,9 @@
     var bent = S.refract(dir, normal, index(entering ? face.outside : face.inside, lam).n, index(entering ? face.inside : face.outside, lam).n);
     if (bent.tir) return on(S.reflect(dir, normal), medium);
     var through = on(bent.dir, entering ? face.inside : face.outside);
-    return face.type === "split" ? "(" + through + "|" + on(S.reflect(dir, normal), medium) + ")" : through;
+    if (!splits(face, lam)) return through;
+    var back = on(S.reflect(dir, normal), medium);
+    return { name: "(" + through.name + "|" + back.name + ")", out: through.out || back.out };
   }
 
   // How squarely light falls on the opening of a part with this face (a
@@ -1299,7 +1336,7 @@
     var children = [];
     var split = null;
     // A dichroic mirror's coating lets shorter wavelengths through whole.
-    if (face.type === "split" && !(face.edge && lam < face.edge)) {
+    if (splits(face, lam)) {
       split = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV, n1: n1, n2: n2 });
     }
 

@@ -1,7 +1,7 @@
 /* ============================================================================
    lasers.js — do the rods on the table make a laser? For any table.
 
-   PART OF THE OPTICS PLAYGROUND'S ENGINE (docs/playground-physics.md §14).
+   PART OF THE OPTICS PLAYGROUND'S ENGINE (docs/playground-physics.md §15).
    It does not look for "the right" setup. It asks what a real table asks:
    does light that left a rod come back into one and grow more on its way
    round than it loses? So two mirrors, a folded path, a ring, a lens or a
@@ -378,6 +378,23 @@
     return wave;
   }
 
+  // The narrow beam that comes back as itself after one round, where lenses
+  // or bent mirrors keep the light together: { w, bend }, or null where
+  // nothing does or where it would be wider than the rod.
+  function ownBeam(loop, upright) {
+    var rod = loop[0].rod;
+    var m = loop.reduce(function (sofar, way) {
+      var sign = upright ? 1 : way.swaps;
+      var next = G.multiply([[1, way.rod.inside], [0, 1]], G.multiply(upright ? way.v : way.h, sofar));
+      return [[sign * next[0][0], sign * next[0][1]], [sign * next[1][0], sign * next[1][1]]];
+    }, [[1, 0], [0, 1]]);
+    var half = (m[0][0] + m[1][1]) / 2;
+    var b = m[0][1];
+    if (Math.abs(half) > 0.9999 || Math.abs(b) < 1e-6) return null;
+    var w = Math.sqrt(rod.lam * Math.abs(b) / (Math.PI * Math.sqrt(1 - half * half)));
+    return w < rod.half ? { w: w, bend: (m[1][1] - m[0][0]) / (2 * b) } : null;
+  }
+
   // The wave that a loop keeps, along one axis: at the start of each way
   // (its power 1), and the share of its power that each way keeps.
   function settle(loop, axis, upright) {
@@ -387,11 +404,15 @@
       var next = axis[(j + 1) % loop.length];
       return waveWay(way, axis[j].angle, next.angle, upright);
     });
-    var f = W.gaussian(upright ? 0 : axis[0].x, 0.6 * rod.half);
+    // It settles soonest from a wave that is nearly right.
+    var own = ownBeam(loop, upright) || { w: 0.6 * rod.half, bend: 0 };
+    var f = W.gaussian(upright ? 0 : axis[0].x, own.w, own.bend);
     var fields = [];
     var before = null;
-    // Some rounds at a time, until they keep what the ones before kept: the
-    // light that is left may swing to and fro a little for ever.
+    var later = [];
+    // Some rounds at a time, until they keep what the ones before kept.
+    // Light that a lens only just holds together swings to and fro for long:
+    // then the mean of the later turns.
     for (var turn = 0; turn < MOST_TURNS; turn++) {
       var logs = loop.map(function () { return 0; });
       for (var i = 0; i < TURN; i++) {
@@ -405,10 +426,19 @@
         }
       }
       var all = logs.reduce(function (sum, one) { return sum + one; }, 0);
-      if (before !== null && Math.abs(all - before) < 0.003 * (1 - all)) break;
+      if (before !== null && Math.abs(all - before) < 0.003 * (1 - all)) {
+        later = [logs];
+        break;
+      }
       before = all;
+      if (turn >= MOST_TURNS / 3) later.push(logs);
     }
-    return { fields: fields, kept: logs.map(Math.exp) };
+    return {
+      fields: fields,
+      kept: loop.map(function (way, j) {
+        return Math.exp(later.reduce(function (sum, one) { return sum + one[j]; }, 0) / later.length);
+      })
+    };
   }
 
   // ----- 1. The loops of a table -----

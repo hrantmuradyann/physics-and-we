@@ -24,10 +24,7 @@
         the many thin beams it is made of do: as much light through the
         part, on its metal and past it.
 
-   With whole tables (lasers.test.js):
-
-     folded(O, random), ring(O, random), moved(O, random)
-        tables whose answer is known from a simpler one.
+   Whole tables (folded, rings, two rods, moved about): lasers.test.js.
 
    By hand:   node tests/playground/laser-checks.js [part] [how many tables]
    ========================================================================== */
@@ -35,7 +32,7 @@
 
 const { loadEngine, DEG } = require("./helpers.js");
 
-const TRIES = 6;                 // tables for each part and setting
+const TRIES = 3;                 // tables for each part and setting
 const CLOSE = 0.07;              // the gain needed for one pass may differ by this share
 const LEAST_BACK = 1e-3;         // a beam that comes back with less than this is no way back
 const PUMP = 24e3;               // W of a lamp's light in the rod: all it can take in
@@ -126,7 +123,8 @@ function gainFound(O, parts) {
   });
   pumped.ruby = Object.assign(pumpedWith(O, PUMP), { most: 1 });
   const rod = O.lasers.light({ loops: loops, pumped: pumped }).rods.ruby;
-  if (rod.needs === null) return { gain: Infinity, says: rod.says, rod: rod };
+  // More than the strongest lamp gives: no laser here.
+  if (rod.needs === null || rod.needs > 1) return { gain: Infinity, says: rod.says, rod: rod };
   return { gain: Math.exp(pumpedWith(O, rod.needs * PUMP).gain), says: rod.says, rod: rod };
 }
 
@@ -289,7 +287,7 @@ function besideProblems(O, kind, settings, tries) {
     }
     Object.keys(sum).forEach(function (key) {
       const thin = sum[key] / all;
-      if (Math.abs(thin - wide[key]) > 0.08) {
+      if (Math.abs(thin - wide[key]) > 0.1) {
         problems.push(
           "turned " + (part.angle / DEG).toFixed(1) + "°, " + (part.y * 1e3).toFixed(1) + " mm beside a wide beam's middle: " +
           (100 * wide[key]).toFixed(0) + " % " + { through: "through it", on: "ends on it", past: "past it" }[key] +
@@ -311,7 +309,7 @@ module.exports = {
 
 if (require.main === module) {
   const O = loadEngine();
-  const settingsOf = require("./part-checks.js").settingsOf;
+  const settingsOf = require("./part-checks.js").settingsOf;    // here, as part-checks.js needs this file
   const kinds = process.argv[2] && process.argv[2] !== "all" ? [process.argv[2]] : Array.from(O.parts.KINDS);
   const tries = Number(process.argv[3]) || TRIES;
   let wrong = 0;

@@ -140,7 +140,8 @@ test("the beam expander: 4 times wider on the screen than the laser's beam", () 
 test("the Michelson: both arms on the screen, rings there, one fringe per λ/2 of travel at its middle", () => {
   const setup = S.byId("michelson");
   const result = traced(setup);
-  const hits = on(result, "card");
+  // (A little of the wide beams also goes between the cube and its cage.)
+  const hits = on(result, "card").filter((hit) => hit.power > 1e-5);
   assert.equal(hits.length, 2);
   const row = O.detect.image({ hits: hits, grid: { xMin: 0, xMax: 0.025, nx: 500, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
   const values = row.layers[0].irradiance;
