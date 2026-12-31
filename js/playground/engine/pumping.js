@@ -45,7 +45,7 @@
    area A, held at the mirrors' loss while it lases; every ion lifted beyond
    that gives one photon.
 
-   Tests: tests/playground/pumping.test.js
+   Tests: tests/playground/media.test.js, rods.test.js
    ========================================================================== */
 (function (root) {
   "use strict";

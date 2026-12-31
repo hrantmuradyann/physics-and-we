@@ -163,7 +163,11 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | ND filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |
 | grating | 17.5 | 12.5 | — |
-| ruby rod (76 long; its lamp lies lower, out of the light) | 11, the rings that hold it | 3 (both ends) | — |
+| dichroic mirror | 16.5 | 12.7 (both faces) | 15–75 |
+| ruby rod, Nd:YAG rod (1 mm longer than the crystal, 5–75) | 11, the rings that hold it | 3 (both ends) | — |
+| helium-neon tube (301 long) | 12.5 | 1.2, its bore (both ends) | — |
+| flashlamp (111 long with its cable's end) | 6 | none | — |
+| pump laser 808 nm, 532 nm (115, 175 long) | 16, 18 | none | — |
 | screen | 30, half its width (and 37.5 up and down) | none (detector) | width 40–500, height 40–160 |
 | power meter | 16.5 | none (detector) | — |
 | camera | 20.9 | none (detector) | — |
