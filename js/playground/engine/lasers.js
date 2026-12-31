@@ -362,14 +362,18 @@
     var rod = way.rod;
     var wave = waveTools(rod).way();
     var before = [[1, 0], [0, 1]];
-    cutsThatMatter(seen, upright).forEach(function (cut) {
+    var all = upright ? seen.v : seen.h;
+    var aside = upright ? 0 : seen.swaps * seen.x;
+    var cuts = cutsThatMatter(seen, upright);
+    if (cuts.length) wave.aim(all, aside, rod.half);
+    cuts.forEach(function (cut) {
       var here = upright ? cut.v : cut.h;
       wave.through(G.multiply(here, inverse(before)), 0);
       if (upright) wave.cut(-cut.up, cut.up);
       else wave.cut(cut.from, cut.to);
       before = here;
     });
-    wave.through(G.multiply(upright ? seen.v : seen.h, inverse(before)), upright ? 0 : seen.swaps * seen.x);
+    wave.through(G.multiply(all, inverse(before)), aside);
     if (!upright && seen.swaps < 0) wave.flip();
     wave.cut(-rod.half, rod.half);
     if (!upright) wave.tilt(seen.angle - ends);

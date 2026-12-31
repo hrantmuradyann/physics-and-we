@@ -329,6 +329,21 @@ test("a polarizer between the mirrors: upright light grows; level light, which r
   assert.ok(ray[1][1].re > 0.99 * (ray[0][0].re + ray[1][1].re), "its light is upright");
 });
 
+// The wave's picture (waves.js) is as if bent round: light that walks out of
+// it on one side comes in on the other. Several short pieces of a way can do
+// that together (found by laser-checks.js with 12 tables a part; it takes
+// this table to the last digit).
+test("light that walks far aside on its way round does not come back from the picture's other edge", () => {
+  const at = (O2, aside) => gainFound(O2, [
+    part("end", "mirror", -0.2218088055960834, 0, 0), rod(), part("plate", "partMirror", 0.1743386626057327, -0.003970927385892719 + aside, 286.62823752500117, { refl: 0.99 }),
+    part("back", "mirror", 0.4081723723586433, 0.15364931934238196, -146.7408676887183)
+  ]).gain;
+  const smooth = (O2) => Math.abs(at(O2, 0) / at(O2, 0.5e-3) - 1) < 0.1;
+  assert.ok(smooth(O), "half a millimetre changes little");
+  const without = loadEngine({ file: "lasers.js", from: "if (cuts.length) wave.aim(all, aside, rod.half);", to: "" });
+  assert.ok(!smooth(without), "and this test sees the mistake");
+});
+
 test("a splitter with two mirrors as one end: arms of different lengths, and the laser picks a colour that comes back; of one length, no colour does", () => {
   const michelson = (second) => rubyOf([
     part("end", "mirror", -0.2, 0, 0), rod(), part("cube", "bsCube", 0.15, 0, 0),

@@ -207,6 +207,19 @@
         }
       }
 
+      // Of light from an opening 2·half wide, only the directions in which it
+      // can end up in one as wide after all of `m` and `aside` (as through's).
+      // For a way of several pieces: each may keep the light inside the
+      // picture, and all of them together carry it out and round to the
+      // other edge.
+      function aim(m, aside, half) {
+        var list = step("directions");
+        var most = half * (1 + Math.abs(m[0][0]));
+        for (var i = 0; i < N; i++) {
+          if (Math.abs(lam * perMetre[i] * m[0][1] + aside) > most) weaken(list, i, 0);
+        }
+      }
+
       // Left and right change places.
       function flip() { steps.push({ kind: "flip" }); }
 
@@ -252,7 +265,7 @@
         });
       }
 
-      return { cut: cut, tilt: tilt, travel: travel, flip: flip, through: through, follow: follow };
+      return { cut: cut, tilt: tilt, travel: travel, aim: aim, flip: flip, through: through, follow: follow };
     }
 
     function multiply(f, list, by) {
