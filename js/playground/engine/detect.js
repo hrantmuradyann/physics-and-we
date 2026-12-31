@@ -108,7 +108,7 @@
   var SPREAD = 5;
   var FULL = 0.9999;                 // a hole passing more than this is not diffracted
   var EDGE = 3;                      // the light within 3 w counts
-  var CLOSE_UPS = [40, 30, 20, 15, 10, 7, 5, 3, 2].map(function (size) { return size * 1e-3; });   // m wide
+  var CLOSE_UPS = [400, 300, 200, 150, 100, 60, 40, 30, 20, 15, 10, 7, 5, 3, 2].map(function (size) { return size * 1e-3; });   // m wide
 
   function dot(a, b) { return a.x * b.x + a.y * b.y; }
 
@@ -782,13 +782,16 @@
   // ----- A close-up -----
 
   // The part of a face that shows its light large: { xMin, xMax, zMin,
-  // zMax }, a window of one of the sizes CLOSE_UPS round the light, with the
-  // sides of the whole face `within`, which it never passes.
+  // zMax }, a square window of one of the sizes CLOSE_UPS round the light,
+  // cut to the whole face `within`, which it never passes. The whole face
+  // when there is no light on it.
   function closeUp(params) {
     var where = "OpticsEngine.detect.closeUp";
     check.params(where, params, ["hits", "within"]);
     var hits = readHits(where, params.hits);
     var within = params.within;
+    var whole = { xMin: within.xMin, xMax: within.xMax, zMin: within.zMin, zMax: within.zMax };
+    if (!hits.length) return whole;
     var halfX = (within.xMax - within.xMin) / 2;
     var halfZ = (within.zMax - within.zMin) / 2;
     var most = 0;
@@ -805,13 +808,15 @@
       to = Math.max(to, shape.centre + widths * shape.wFace);
       up = Math.max(up, widths * shape.wv);
     });
-    var wanted = Math.max((to - from) / 2, up * halfX / halfZ);
-    var half = halfX;
+    // Light wider than the face is seen only on the face.
+    var wanted = Math.max(Math.min((to - from) / 2, halfX), Math.min(up, halfZ));
+    var side = Infinity;
     CLOSE_UPS.forEach(function (size) {
-      if (size / 2 >= wanted && size / 2 < half) half = size / 2;
+      if (size / 2 >= wanted) side = size / 2;      // the smallest that holds it
     });
-    if (!(half < halfX)) return { xMin: within.xMin, xMax: within.xMax, zMin: within.zMin, zMax: within.zMax };
-    var tall = half * halfZ / halfX;
+    var half = Math.min(side, halfX);
+    var tall = Math.min(side, halfZ);
+    if (half === halfX && tall === halfZ) return whole;
     var x = Math.min(within.xMax - half, Math.max(within.xMin + half, (from + to) / 2));
     var z = Math.min(within.zMax - tall, Math.max(within.zMin + tall, 0));
     return { xMin: x - half, xMax: x + half, zMin: z - tall, zMax: z + tall };
@@ -860,7 +865,9 @@
       if (!byKey[key]) byKey[key] = [];
       var found = null;
       byKey[key].forEach(function (way) {
-        if (!found && runTogether(way[0], one)) found = way;
+        // With any of them, not only the first: between two half-mirrors each
+        // round trip's beam is a little wider than the last.
+        if (!found && way.some(function (other) { return runTogether(other, one); })) found = way;
       });
       if (found) {
         found.push(one);

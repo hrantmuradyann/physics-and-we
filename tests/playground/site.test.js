@@ -51,8 +51,8 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 24,
-    "the plan's 19 rows, its detectors row being four parts, and stage P10's photon source and detector");
+  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 26,
+    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, and the partly reflecting and one-way mirrors");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
   for (const group of ["controls", "readouts", "meeting"]) {
@@ -73,7 +73,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.ok(messages.length >= 3);
   for (const key of messages) for (const lang of ["hy", "en"]) assert.ok(data.notes[key] && data.notes[key][lang].trim(), "notes." + key + "." + lang);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-shoot-word", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -164,6 +164,30 @@ test("the board's corner says how far apart the holes are, the engine's pitch in
   assert.match(noComments(read("sections/playground.html")), /<p class="playground-view__scale" data-playground-scale>[\s\S]*?data-text="view\.holes"/);
 });
 
+test("the screen has a width and a height slider, their ranges the engine's; the table keeps both", () => {
+  const { loadEngine } = require("./helpers.js");
+  const parts = loadEngine().parts;
+  const page = read("js/playground/page.js");
+  for (const key of ["width", "height"]) {
+    assert.match(page, new RegExp('\\{ key: "' + key + '", type: "range", word: "screen[A-Z][a-z]+", unit: "cm", digits: 3, screen: true \\}'));
+    assert.ok(parts.SCREEN_SIZES[key].min < parts.DEFAULTS.screen[key] && parts.DEFAULTS.screen[key] < parts.SCREEN_SIZES[key].max, key);
+  }
+  assert.match(page, /engine\(\)\.parts\.SCREEN_SIZES\[control\.key\]/);
+});
+
+test("the photon source shoots by itself, so many a second, or once for a click on the card or on the table", () => {
+  const page = read("js/playground/page.js");
+  const rows = page.slice(page.indexOf("photonSource: SWITCH_ON.concat(["));
+  assert.match(rows, /key: "auto", type: "switch", word: "auto", page: true/);
+  assert.match(rows, /key: "rate", type: "range", word: "rate", min: 0\.5, max: 20, steps: 39,[^}]*only: \{ key: "auto", is: true \}/);
+  assert.match(rows, /key: "shoot", type: "button", word: "shoot", action: "shoot", only: \{ key: "auto", is: false \}/);
+  assert.match(page, /touched\.control === "shoot"\) shootOne\(current, id\)/, "the trigger on the table");
+  assert.match(page, /\[data-playground-action=shoot\]/, "the button on the card");
+  assert.match(read("js/playground/ui/models.js"), /userData\.control = "shoot"/);
+  const view = readJSON("data/playground.json").view;
+  for (const lang of ["hy", "en"]) assert.ok(view.shoot[lang].trim());
+});
+
 test("no footer under the playground: hidden while it is on screen, back on every other page", () => {
   const css = read("css/playground.css");
   assert.match(css, /html\.playground-open #site-footer \{\s*display: none;\s*\}/);
@@ -178,7 +202,7 @@ test("every round optic has a size slider on its card, its range the engine's; a
   const parts = loadEngine().parts;
   const page = read("js/playground/page.js");
   assert.match(page, /var SIZE = \{ key: "size", type: "range", word: "diameter", unit: "cm", digits: 3, sized: true \};/);
-  assert.match(page, /var range = engine\(\)\.parts\.SIZES\[part\.kind\];/, "the range from the engine");
+  assert.match(page, /engine\(\)\.parts\.SIZES\[part\.kind\]/, "the range from the engine");
   for (const kind of Object.keys(parts.SIZES)) {
     // The kind's entry in CONTROLS: one line, or up to its closing "    ]".
     const start = page.indexOf("\n    " + kind + ": [");

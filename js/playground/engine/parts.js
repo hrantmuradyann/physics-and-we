@@ -14,7 +14,8 @@
    - A transmitting part (lens, polarizer, iris, filter, prism, grating,
      cube) is used with its light going along +u (either way works).
    - A mirror or a plate splitter faces +u: its coated face is at u = 0,
-     with the glass, or the mount, behind it.
+     with the glass, or the mount, behind it. A one-way mirror lets light
+     through along +u and reflects light that comes the other way.
    - A detector's face is at u = 0 and takes light from either side.
 
    A FACE is a flat segment from a to b ({ u, w } points) or, for a lens, a
@@ -31,6 +32,7 @@
                    grating, whose measured efficiency includes that face)
        "split"     a coated splitter: reflH, reflV, transH, transV
        "mirror"    refl; from behind it is the mount
+       "oneway"    thin, its axis theta: a one-way mirror (polar.oneWay)
        "polarizer" thin, tPass and tBlock at the wavelength, axis theta
        "waveplate" thin, its fast axis at theta, made for design, kind
        "aperture"  a hole (round: radius; slit: width × length) in an
@@ -54,10 +56,11 @@
 
    Settings (DEFAULTS, every one checked): sources { on }, stageMirror
    { travel } (m), polarizer { theta }, halfWave/quarterWave { theta,
-   design, size }, lens { focal, flip, size } (the size at most
+   design, size }, partMirror { refl, size } (refl: the share it reflects),
+   oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
-   diameter, size }, nd { od, size }, mirror and bsPlate { size }; the
-   others have none. size: a round optic's diameter, its mount growing
+   diameter, size }, nd { od, size }, mirror and bsPlate { size }, screen
+   { width, height } (its card, SCREEN_SIZES); the others have none. size: a round optic's diameter, its mount growing
    with it (SIZES; the owner's wish, 2026-12-31). Angles in rad, from h
    towards v as read on the mount (doc §0).
 
@@ -74,7 +77,7 @@
 
   var KINDS = Object.freeze([
     "hene", "green", "violet", "lamp", "photonSource",
-    "mirror", "stageMirror", "bsPlate", "bsCube", "pbs",
+    "mirror", "stageMirror", "partMirror", "oneWayMirror", "bsPlate", "bsCube", "pbs",
     "polarizer", "halfWave", "quarterWave",
     "lens", "iris", "slit", "nd",
     "prism", "grating",
@@ -89,6 +92,8 @@
     photonSource: Object.freeze({ on: true }),
     stageMirror: Object.freeze({ travel: 0 }),
     mirror: Object.freeze({ size: INCH }),
+    partMirror: Object.freeze({ refl: 0.8, size: INCH }),
+    oneWayMirror: Object.freeze({ theta: Math.PI / 2, size: INCH }),
     bsPlate: Object.freeze({ size: INCH }),
     polarizer: Object.freeze({ theta: 0, size: INCH }),
     halfWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
@@ -96,20 +101,23 @@
     lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
-    nd: Object.freeze({ od: 1, size: INCH })
+    nd: Object.freeze({ od: 1, size: INCH }),
+    screen: Object.freeze({ width: 60 * mm, height: 75 * mm })
   });
 
   // The round optics' sizes (m, the optic's diameter), 1 inch by default:
   // the card's slider. Each mount grows with its optic, so the biggest
   // still stands on a post above the table (a rotation mount is the
   // widest for its optic). A lens is also no wider than lensMaxDiameter;
-  // a narrower plate splitter's mount would cut light crossing it at 45°.
+  // a narrower plate's mount would cut light crossing it at 45°.
   function sizes(max, min) {
     return Object.freeze({ min: min || 10 * mm, max: max });
   }
   var SIZES = Object.freeze({
     lens: sizes(100 * mm),
     mirror: sizes(75 * mm),
+    partMirror: sizes(75 * mm, 15 * mm),
+    oneWayMirror: sizes(75 * mm, 15 * mm),
     bsPlate: sizes(75 * mm, 15 * mm),
     nd: sizes(75 * mm),
     slit: sizes(75 * mm),
@@ -118,10 +126,25 @@
     quarterWave: sizes(50 * mm)
   });
 
+  // The viewing screen's card, as wide and as high as the visitor sets it
+  // (the owner's wish, 2026-12-31). Its middle is at the beam's height,
+  // 100 mm, so the highest still ends above its own base on the table.
+  var SCREEN_SIZES = Object.freeze({
+    width: Object.freeze({ min: 40 * mm, max: 500 * mm }),
+    height: Object.freeze({ min: 40 * mm, max: 160 * mm })
+  });
+
   // ----- The parts' numbers (doc §11) -----
 
   var MIRROR_R = 0.99;
   var PLATE = { glass: "fusedSilica", thickness: 5 * mm, reflV: 0.6, reflH: 0.4, ring: 16.5 * mm };
+  // The partly reflecting mirror: the same plate, its coating alike for h
+  // and v, reflecting the share the visitor sets, 10:90 to 90:10 as the
+  // makers offer. Between two better ones light goes to and fro more often
+  // than the tracer follows it (trace.js MAX_DEPTH), and some would be lost.
+  var PART_REFL = { min: 0.1, max: 0.9 };
+  // The one-way mirror's ring, open on both sides like the plate's.
+  var ONE_WAY = { half: 3 * mm, ring: 16.5 * mm };
   var CUBE = { glass: "nbk7", side: INCH, refl: 0.47, trans: 0.47 };
   var PBS = { glass: "nsf1", side: INCH, transH: 0.95, reflH: 0.05, transV: 0.0009, reflV: 0.9991 };
   // ring: the mount's metal round the glass (16.5 mm round a Ø1" lens);
@@ -230,6 +253,25 @@
   function thin(type, half, outer, extra, clear) {
     var face = Object.assign({}, extra, clear ? { clear: half } : {});
     return [segment(type, point(0, -half), point(0, half), point(-1, 0), face)].concat(mountAt(0, half, outer));
+  }
+
+  // A coated glass plate, its coating at u = 0 and the glass behind it, k
+  // times its 1-inch size but always as thick, in a ring no deeper than the
+  // glass, open on both sides, so light crosses it at 45° from any of the
+  // four ways. The plate splitter and the partly reflecting mirror.
+  function coatedPlate(k, reflH, reflV) {
+    var r = k * INCH / 2;
+    return [
+      segment("split", point(0, -r), point(0, r), point(1, 0), {
+        inside: PLATE.glass, outside: "air", clear: r,
+        reflH: reflH, reflV: reflV, transH: 1 - reflH, transV: 1 - reflV
+      }),
+      segment("refract", point(-PLATE.thickness, -r), point(-PLATE.thickness, r), point(-1, 0),
+        { inside: PLATE.glass, outside: "air", clear: r })
+    ].concat(mountAt(-PLATE.thickness, r, k * PLATE.ring), body({
+      from: -PLATE.thickness - LIP, to: LIP, half: k * PLATE.ring,
+      holeFrom: r, holeTo: r, holeSides: 0
+    }));
   }
 
   // A square block of glass, side s, centred, its four faces AR-coated.
@@ -366,6 +408,7 @@
       var widest = kind === "lens" ? lensMaxDiameter(settings.focal) : SIZES[kind].max;
       check.between(where, "size", settings.size, SIZES[kind].min, widest);
     }
+    if (kind === "partMirror") check.between(where, "refl", settings.refl, PART_REFL.min, PART_REFL.max);
     if (kind === "iris") check.between(where, "diameter", settings.diameter, 1.4 * mm, 25 * mm);
     if (kind === "slit") {
       if (settings.shape !== "slit" && settings.shape !== "pinhole") {
@@ -375,6 +418,10 @@
       check.between(where, "diameter", settings.diameter, 25e-6, 100e-6);
     }
     if (kind === "nd") check.between(where, "od", settings.od, 0.1, 4);
+    if (kind === "screen") {
+      check.between(where, "width", settings.width, SCREEN_SIZES.width.min, SCREEN_SIZES.width.max);
+      check.between(where, "height", settings.height, SCREEN_SIZES.height.min, SCREEN_SIZES.height.max);
+    }
     return settings;
   }
 
@@ -400,19 +447,12 @@
         }));
       }
       case "bsPlate":
-        return [
-          segment("split", point(0, -r), point(0, r), point(1, 0), {
-            inside: PLATE.glass, outside: "air", clear: r,
-            reflH: PLATE.reflH, reflV: PLATE.reflV, transH: 1 - PLATE.reflH, transV: 1 - PLATE.reflV
-          }),
-          segment("refract", point(-PLATE.thickness, -r), point(-PLATE.thickness, r), point(-1, 0),
-            { inside: PLATE.glass, outside: "air", clear: r })
-        ].concat(mountAt(-PLATE.thickness, r, k * PLATE.ring), body({
-          // A ring no deeper than the glass, open on both sides, so light
-          // crosses it at 45° from any of the four ways. A wider plate is
-          // no thicker.
-          from: -PLATE.thickness - LIP, to: LIP, half: k * PLATE.ring,
-          holeFrom: r, holeTo: r, holeSides: 0
+        return coatedPlate(k, PLATE.reflH, PLATE.reflV);
+      case "partMirror":
+        return coatedPlate(k, s.refl, s.refl);
+      case "oneWayMirror":
+        return thin("oneway", r, k * ONE_WAY.ring, { theta: s.theta }, true).concat(body({
+          from: -ONE_WAY.half, to: ONE_WAY.half, half: k * ONE_WAY.ring, holeFrom: r, holeTo: r, holeSides: 0
         }));
       case "bsCube":
       case "pbs": {
@@ -464,8 +504,8 @@
       }
       case "screen":
         // The card's thin edges too, so light along it stops on them.
-        return [segment("detector", point(0, -30 * mm), point(0, 30 * mm), point(-1, 0), { detector: "screen" })].concat(body({
-          from: -0.75 * mm, to: 0.75 * mm, half: 30 * mm, holeFrom: Infinity, holeTo: Infinity, holeSides: 0
+        return [segment("detector", point(0, -s.width / 2), point(0, s.width / 2), point(-1, 0), { detector: "screen" })].concat(body({
+          from: -0.75 * mm, to: 0.75 * mm, half: s.width / 2, holeFrom: Infinity, holeTo: Infinity, holeSides: 0
         }));
       case "meter":
         // Its cable's strain relief behind it.
@@ -567,7 +607,10 @@
       // Where the part begins and ends along its axis (m): a beam that
       // meets it at an angle sees its depth too, and a laser is long.
       from: extent.from,
-      to: extent.to
+      to: extent.to,
+      // How far up and down it goes, for a rectangle (the screen's card);
+      // null for a round part, which goes up as far as it reaches across.
+      halfHeight: params.kind === "screen" ? settings.height / 2 : null
     };
   }
 
@@ -613,6 +656,7 @@
     DEFAULTS: DEFAULTS,
     build: build,
     SIZES: SIZES,
+    SCREEN_SIZES: SCREEN_SIZES,
     lensMaxDiameter: lensMaxDiameter,
     polarizerAt: polarizerAt,
     gratingEfficiency: gratingEfficiency

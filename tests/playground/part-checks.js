@@ -24,10 +24,13 @@
      nothing     light stops, turns or is split only where the model shows
                  something, never in empty air
      works       light down the middle reaches the optic, and light crosses a
-                 beam splitter at 45° from all four sides
+                 beam splitter or a one-way mirror at 45° from all four sides;
+                 an opening too fine to cut into the model shows from both
      energy      no face sends on more light than it gets, narrow or wide
      waves       in one arm of an interferometer the light going out stays the
-                 same in all, whatever the phase: none is made, none is lost
+                 same in all, whatever the phase: none is made, none is lost.
+                 A splitter or a one-way mirror also gets light from both
+                 sides at once
 
    What code cannot see is on the checklist in docs/playground-part-rules.md.
    ========================================================================== */
@@ -105,6 +108,16 @@ function settingsOf(O, kind) {
   if (kind === "stageMirror") list.push({ travel: 12e-3 });
   if (kind === "iris") list.push({ diameter: 5e-3 });
   if (kind === "slit") list.push({ shape: "pinhole" });
+  // The screen's card at its smallest, its widest and its highest.
+  if (kind === "screen") {
+    const card = O.parts.SCREEN_SIZES;
+    list.push({ width: card.width.min, height: card.height.min });
+    list.push({ width: card.width.max, height: card.height.min });
+    list.push({ width: card.width.min, height: card.height.max });
+  }
+  if (kind === "partMirror") list.push({ refl: 0.1 }, { refl: 0.9 });
+  // Its axis across the laser's polarization, and halfway: it splits the light.
+  if (kind === "oneWayMirror") list.push({ theta: 0 }, { theta: 45 * DEG });
   return list;
 }
 
@@ -154,12 +167,15 @@ function modelOf(tools, kind, settings, build) {
       const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       return {
         distance: hit.distance, slope: Math.abs(normal.dot(way)), piece: hit.object.id,
+        opening: hit.object.userData.opening === true,
         spread: hit.object.userData.spread || TOUCH
       };
     });
   }
   return {
     box: new THREE.Box3().setFromObject(group, true),
+    fineOpening: all.some(function (object) { return object.userData.hasOpening; }),
+    all: function (from, to) { return surfaces(all, from, to); },
     metal: function (from, to) { return surfaces(metal, from, to); },
     touches: function (point, dir) {
       const reachOut = 3 * TOUCH;
@@ -297,12 +313,17 @@ function atAnEdge(model, piece, dir) {
   });
 }
 
+// A face that both reflects light and lets it through, used at 45°.
+function isSplitter(face) {
+  return face.type === "split" || face.type === "oneway";
+}
+
 // Light down the middle of the part's front must reach its optic, not its
 // mount; a splitter is used at 45°, from all four sides.
 function worksProblems(O, kind, settings) {
   if (O.sources.KINDS.includes(kind)) return [];
   const faces = O.parts.build({ kind: kind, settings: settings }).faces;
-  const splits = faces.some(function (face) { return face.type === "split"; });
+  const splits = faces.some(isSplitter);
   const caged = faces.some(function (face) { return face.cage; });
   const front = faces.some(function (face) { return face.type === "mirror"; }) ? 180 : 0;
   let turns = [front];
@@ -317,6 +338,20 @@ function worksProblems(O, kind, settings) {
       return splits && segment.finish.partId === "part" && segment.finish.kind === "stopped";
     });
     if (lost) problems.push(where + "falls on the mount");
+  });
+  return problems;
+}
+
+// A slit or a pinhole is too fine to cut into the model's foil: it is drawn
+// as a light line or dot. Light goes through it both ways, so it must be
+// the first thing seen in the middle from the front and from behind, not
+// solid foil (the owner found that, 2026-12-31).
+function openingProblems(model, settings) {
+  if (!model.fineOpening) return [];
+  const problems = [];
+  [[-1, "the front"], [1, "behind"]].forEach(function (side) {
+    const seen = model.all({ x: side[0] * 0.1, y: 0 }, { x: -side[0] * 0.1, y: 0 });
+    if (!seen.length || !seen[0].opening) problems.push(nameOf(settings) + ", from " + side[1] + ": solid metal where its opening is");
   });
   return problems;
 }
@@ -352,25 +387,42 @@ function energyProblems(O, kind, settings) {
 
 // The part in one arm of a Michelson (a beam splitter is the Michelson's own
 // splitter instead), the other arm's mirror moved by parts of a wave: all
-// the light that ends somewhere, added up.
+// the light that ends somewhere, added up. A splitter also brings the two
+// arms of a Mach–Zehnder together, so light meets it from both sides at once
+// (a one-way mirror that sent both the same way would make light there).
 function waveProblems(O, kind, settings) {
   const faces = O.parts.build({ kind: kind, settings: settings }).faces;
-  const splits = faces.some(function (face) { return face.type === "split"; });
+  const splits = faces.some(isSplitter);
   const caged = faces.some(function (face) { return face.cage; });
   const middle = splits
     ? [{ id: "part", kind: kind, x: 0, y: 0, angle: caged ? 0 : 135 * DEG, settings: settings }]
     : [{ id: "cube", kind: "bsCube", x: 0, y: 0, angle: 0 }, { id: "part", kind: kind, x: 0.15, y: 0, angle: 0, settings: settings }];
+  const laserHere = { id: "laser", kind: "hene", x: -0.3, y: 0, angle: 0 };
+  function michelson(step) {
+    return [laserHere].concat(middle, [
+      { id: "arm1", kind: "mirror", x: 0.3, y: 0, angle: Math.PI },
+      { id: "arm2", kind: "mirror", x: 0, y: 0.3 + step * 632.8e-9 / 8, angle: -Math.PI / 2 },
+      { id: "card", kind: "screen", x: 0, y: -0.3, angle: Math.PI / 2 }
+    ]);
+  }
+  function machZehnder(step) {
+    return [
+      laserHere,
+      { id: "cube", kind: "bsCube", x: 0, y: 0, angle: 0 },
+      { id: "arm1", kind: "mirror", x: 0.3, y: 0, angle: 135 * DEG },
+      { id: "arm2", kind: "mirror", x: 0, y: 0.3 + step * 632.8e-9 / 4, angle: -45 * DEG },
+      { id: "part", kind: kind, x: 0.3, y: 0.3, angle: caged ? 0 : 135 * DEG, settings: settings }
+    ];
+  }
+  const problems = wavesIn(O, michelson, nameOf(settings));
+  return splits ? problems.concat(wavesIn(O, machZehnder, nameOf(settings) + ", lit from both sides")) : problems;
+}
+
+// All the light that comes out of an interferometer, table(step) its parts
+// with one arm longer by step quarters of a wave: it must stay the same.
+function wavesIn(O, table, name) {
   const totals = [0, 1, 2, 3].map(function (step) {
-    const result = O.trace.run({
-      parts: [
-        { id: "laser", kind: "hene", x: -0.3, y: 0, angle: 0 }
-      ].concat(middle, [
-        { id: "arm1", kind: "mirror", x: 0.3, y: 0, angle: Math.PI },
-        { id: "arm2", kind: "mirror", x: 0, y: 0.3 + step * 632.8e-9 / 8, angle: -Math.PI / 2 },
-        { id: "card", kind: "screen", x: 0, y: -0.3, angle: Math.PI / 2 }
-      ]),
-      bounds: O.setups.LIGHT_BOUNDS
-    });
+    const result = O.trace.run({ parts: table(step), bounds: O.setups.LIGHT_BOUNDS });
     return O.detect.beams({ segments: result.segments }).reduce(function (sum, beam) {
       return result.segments[beam.index].finish.kind === "optic" ? sum : sum + beam.power;
     }, 0);
@@ -379,9 +431,9 @@ function waveProblems(O, kind, settings) {
   const least = Math.min.apply(null, totals);
   const sent = O.sources.SOURCES.hene.power;
   const problems = [];
-  if (most > sent * (1 + 1e-9)) problems.push(nameOf(settings) + ": " + (100 * most / sent).toFixed(2) + " % of the light comes out");
+  if (most > sent * (1 + 1e-9)) problems.push(name + ": " + (100 * most / sent).toFixed(2) + " % of the light comes out");
   if (most - least > 2e-3 * sent) {
-    problems.push(nameOf(settings) + ": between " + (100 * least / sent).toFixed(2) + " and " + (100 * most / sent).toFixed(2) + " % comes out as the phase turns");
+    problems.push(name + ": between " + (100 * least / sent).toFixed(2) + " and " + (100 * most / sent).toFixed(2) + " % comes out as the phase turns");
   }
   return problems;
 }
@@ -432,6 +484,7 @@ function check(tools, kind, build) {
       const model = modelOf(tools, kind, settings, build);
       found.stands = found.stands.concat(standsProblems(tools, kind, settings, model));
       const light = lightAgainstModel(tools, kind, settings, model);
+      found.works = found.works.concat(openingProblems(model, settings));
       model.dispose();
       found.metal = found.metal.concat(light.through);
       found.nothing = found.nothing.concat(light.empty);

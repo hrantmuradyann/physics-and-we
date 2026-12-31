@@ -399,7 +399,7 @@ export function photonTexture(lam) {
 const EYE_FLOOR = 0.05;        // W/m²
 const EYE_FULL = 2;            // the brightest shown, in units of the light without interference
 
-const GLARE = Object.freeze({ from: 0.3, spot: 14, radius: 9 });   // points of the picture; from: how bright
+const GLARE = Object.freeze({ from: 0.3, spot: 3.5e-3, radius: 2.25e-3 });   // m on the card; from: how bright
 
 function lightness(share) {
   return share > 0.008856 ? 1.16 * Math.cbrt(share) - 0.16 : 9.033 * share;
@@ -449,12 +449,15 @@ export function paintScreen(canvas, image, dark) {
     }
   }
   context.putImageData(picture, 0, 0);
-  if (!dark) glare(context, looks, sums, nx, nz);
+  if (!dark) glare(context, looks, sums, nx, nz, image.xs[1] - image.xs[0]);
 }
 
 // A soft glow behind each small bright spot: a run of lit columns (every
-// beam lies at the same height) less than GLARE.spot points wide and tall.
-function glare(context, looks, sums, nx, nz) {
+// beam lies at the same height) less than GLARE.spot wide and tall. point:
+// how wide one point of the picture is on the card (m).
+function glare(context, looks, sums, nx, nz, point) {
+  const spot = GLARE.spot / point;
+  const radius = GLARE.radius / point;
   let start = -1;
   for (let i = 0; i <= nx; i += 1) {
     let lit = false;
@@ -474,18 +477,18 @@ function glare(context, looks, sums, nx, nz) {
         if (looks[k] > looks[best]) best = k;
       }
     }
-    if (i - start < GLARE.spot && high - low < GLARE.spot) {
+    if (i - start < spot && high - low < spot) {
       const x = (start + i) / 2;
       const y = nz - (low + high + 1) / 2;
       const colour = mixed([sums[3 * best], sums[3 * best + 1], sums[3 * best + 2]])
         .map(function (c) { return Math.round(255 * c); }).join(",");
-      const glow = context.createRadialGradient(x, y, 0, x, y, GLARE.radius);
+      const glow = context.createRadialGradient(x, y, 0, x, y, radius);
       glow.addColorStop(0, "rgba(" + colour + "," + looks[best] + ")");
       glow.addColorStop(0.4, "rgba(" + colour + "," + 0.8 * looks[best] + ")");
       glow.addColorStop(1, "rgba(" + colour + ",0)");
       context.globalCompositeOperation = "destination-over";
       context.fillStyle = glow;
-      context.fillRect(x - GLARE.radius, y - GLARE.radius, 2 * GLARE.radius, 2 * GLARE.radius);
+      context.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
       context.globalCompositeOperation = "source-over";
     }
     start = -1;

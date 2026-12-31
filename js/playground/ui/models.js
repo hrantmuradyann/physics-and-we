@@ -24,7 +24,7 @@ export const BEAM_HEIGHT = 0.1;
 
 export const PART_IDS = Object.freeze([
   "hene", "green", "violet", "lamp", "photonSource",
-  "mirror", "stageMirror", "bsPlate", "bsCube", "pbs",
+  "mirror", "stageMirror", "partMirror", "oneWayMirror", "bsPlate", "bsCube", "pbs",
   "polarizer", "halfWave", "quarterWave",
   "lens", "iris", "slit", "nd",
   "prism", "grating",
@@ -33,11 +33,11 @@ export const PART_IDS = Object.freeze([
 
 const INCH = 0.0254;
 
-// The viewing screen's white card, in the part's frame (m): across the
-// beam ±halfWidth (the engine's screen face, parts.js), from bottom to top
-// about the beam height, halfThickness either side of x = 0. The page
-// draws the light's picture over exactly this (scene.js).
-export const SCREEN_CARD = Object.freeze({ halfWidth: 0.03, bottom: -0.0325, top: 0.0425, halfThickness: 0.00075 });
+// The viewing screen's white card (m): as wide and as high as its settings
+// say (the engine's parts.js SCREEN_SIZES), its middle at the beam's
+// height, half its thickness either side of x = 0. scene.js draws the
+// light's picture over exactly this.
+export const SCREEN_HALF_THICKNESS = 0.00075;
 
 // N-BK7 at 587.6 nm, as js/playground/engine/parts.js makes its lenses:
 // R = |f|(n − 1).
@@ -73,6 +73,7 @@ export function createKit() {
     lampBody: standard(FINISHES.lampBody, 0.25, 0.6),
     mirror: standard(FINISHES.mirrorCoat, 1, 0.08),
     halfMirror: glass(FINISHES.halfMirrorCoat, 0.7),
+    partMirror: glass(FINISHES.mirrorCoat, 0.8),           // a partly reflecting mirror, silvery
     glass: glass(FINISHES.glass, 0.35),
     polarizerGlass: glass(FINISHES.polarizerGlass, 0.75),
     ndGlass: glass(FINISHES.ndGlass, 0.85),
@@ -96,6 +97,7 @@ export function createKit() {
     }),
     supply: standard(FINISHES.supply, 0.3, 0.55),          // a source's box
     button: standard(FINISHES.button, 0, 0.5),             // its push button's cap
+    trigger: standard(FINISHES.trigger, 0, 0.5),           // the photon source's trigger
     powerOff: standard(FINISHES.powerOff, 0.1, 0.4),
     powerOn: lit(FINISHES.powerOn),                        // the button's ring, lit while the light is on
     emissionOff: standard(FINISHES.emissionOff, 0.1, 0.4),
@@ -400,23 +402,40 @@ const BUILDERS = {
     return group;
   },
 
-  bsPlate: function (kit) {
-    // The coated plate (its coating at x = 0, where the light meets it) in
-    // a ring no deeper than the glass, open on both sides: light crosses it
-    // at 45° without touching the metal (the engine's parts.js PLATE).
+  partMirror: function (kit) {
+    return coatedPlate(kit, kit.partMirror);
+  },
+
+  oneWayMirror: function (kit) {
+    // A thin mirror in a bright ring magnet, as open on both sides as the
+    // plate splitter's (the engine's parts.js ONE_WAY). Silvery in front
+    // (+x), clear behind; the white arrow lying on top points the way the
+    // light goes through, as on a real optical isolator. Two marks on the
+    // ring's front show its axis, and turn with it (handles.turning,
+    // rotation.x = θ, from h towards v).
     const group = new THREE.Group();
-    const middle = -0.0025;
     const y = BEAM_HEIGHT;
-    group.add(ringX(0.0165, INCH / 2, 0.006, kit.anodized, middle, y));
-    group.add(ringX(0.0145, INCH / 2, 0.0004, kit.anodizedEdge, 0.0006, y));   // holds the glass in
-    group.add(cylinderX(INCH / 2, 0.005, kit.halfMirror, middle, y, 0));
-    group.add(cylinderY(0.0016, 0.004, kit.brass, middle, y + 0.0155, 0));     // its locking screw, on top
-    group.add(box(0.006, 0.008, 0.012, kit.anodized, middle, y - 0.019, 0));   // the boss on the post
-    const post = postAssembly(kit, y - 0.023);
-    post.position.x = middle;
-    group.add(post);
-    group.userData.sameDepth = true;                                           // a wider plate is no thicker
+    group.add(ringX(0.0165, INCH / 2, 0.006, kit.silver, 0, y));
+    const turning = new THREE.Group();
+    turning.position.y = y;
+    turning.rotation.x = Math.PI / 2;                                          // as it comes: the axis upright
+    turning.add(cylinderX(INCH / 2, 0.001, kit.partMirror, 0.0005, 0, 0));
+    turning.add(cylinderX(INCH / 2, 0.001, kit.glass, -0.0005, 0, 0));
+    for (const side of [-1, 1]) turning.add(box(0.0004, 0.0014, 0.0032, kit.anodized, 0.0031, 0, side * 0.0146));
+    group.add(turning);
+    group.userData.handles = { turning: turning };
+    group.add(box(0.0056, 0.003, 0.008, kit.anodized, 0, y + 0.0175, 0));      // the block the arrow lies on
+    const arrow = arrowX(0.036, 0.016, 0.001, kit.label);
+    arrow.position.y = y + 0.019;
+    group.add(arrow);
+    group.add(box(0.0056, 0.008, 0.012, kit.anodized, 0, y - 0.019, 0));       // the boss on the post
+    group.add(postAssembly(kit, y - 0.023));
+    group.userData.sameDepth = true;
     return group;
+  },
+
+  bsPlate: function (kit) {
+    return coatedPlate(kit, kit.halfMirror);
   },
 
   bsCube: function (kit) {
@@ -468,13 +487,17 @@ const BUILDERS = {
   slit: function (kit) {
     const group = ringMount(kit, BEAM_HEIGHT);
     const foil = cylinderX(INCH / 2 - 0.001, 0.0005, kit.foil, 0.0005, BEAM_HEIGHT, 0);
-    const line = box(0.0008, 0.006, 0.0006, kit.card, 0.0012, BEAM_HEIGHT, 0);          // the slit, seen as a light line
-    const dot = cylinderX(0.0005, 0.0008, kit.card, 0.0012, BEAM_HEIGHT, 0, 16);       // or the pinhole
+    // The slit, seen as a light line, or the pinhole. Right through the
+    // foil, so it shows on both sides, as light goes through either way.
+    const line = box(0.0014, 0.006, 0.0006, kit.card, 0.0005, BEAM_HEIGHT, 0);
+    const dot = cylinderX(0.0005, 0.0014, kit.card, 0.0005, BEAM_HEIGHT, 0, 16);
     dot.visible = false;
     // The opening itself is too fine to cut into the foil: the foil and the
-    // line drawn on it let light through where the engine says so.
+    // line drawn in it let light through where the engine says so.
+    // (part-checks.js sees to it that `opening` shows from both sides.)
     [foil, line, dot].forEach(function (piece) {
       piece.userData.hasOpening = true;
+      piece.userData.opening = piece !== foil;
       group.add(piece);
     });
     group.userData.handles = { slitLine: line, pinholeDot: dot };
@@ -522,12 +545,9 @@ const BUILDERS = {
 
   screen: function (kit) {
     const group = new THREE.Group();
-    // A white card held in a clamp on its post.
-    group.add(box(2 * SCREEN_CARD.halfThickness, SCREEN_CARD.top - SCREEN_CARD.bottom, 2 * SCREEN_CARD.halfWidth, kit.card,
-      0, BEAM_HEIGHT + (SCREEN_CARD.top + SCREEN_CARD.bottom) / 2, 0));
-    group.add(box(0.008, 0.012, 0.03, kit.anodized, 0, BEAM_HEIGHT - 0.035, 0));
-    group.add(cylinderZ(0.002, 0.012, kit.blackOxide, 0, BEAM_HEIGHT - 0.035, 0.021, 12));
-    group.add(postAssembly(kit, BEAM_HEIGHT - 0.041));
+    const assembly = screenAssembly(kit, { width: 0.06, height: 0.075 });
+    group.add(assembly);
+    group.userData.handles = { card: assembly, kit: kit };
     return group;
   },
 
@@ -546,7 +566,8 @@ const BUILDERS = {
   camera: function (kit) {
     const group = new THREE.Group();
     // A small square camera, its lens thread towards the beam (which comes
-    // along +x), a cable at the back.
+    // along +x), a cable at the back, to its monitor, which lies on the
+    // table and shows its picture (SATELLITES).
     group.add(box(0.024, 0.0418, 0.0418, kit.anodized, 0.012, BEAM_HEIGHT, 0));
     group.add(ringX(0.0145, 0.0115, 0.006, kit.anodizedEdge, -0.003, BEAM_HEIGHT));   // an open tube
     group.add(cylinderX(0.0105, 0.001, kit.sensor, -0.0002, BEAM_HEIGHT, 0));          // the sensor's window at its bottom
@@ -706,7 +727,8 @@ function lampHousing(kit) {
 }
 
 // The single-photon source's box (stage P10): the button, the lamp, the
-// fibre's port.
+// fibre's port, and a small trigger: a click on it sends one photon
+// (userData.control = "shoot"; handles.trigger, where its label points).
 function photonBox(kit) {
   const group = new THREE.Group();
   const handles = { lights: [] };
@@ -715,6 +737,15 @@ function photonBox(kit) {
   group.add(box(0.106, 0.003, 0.071, kit.anodizedEdge, 0, top - 0.0015, 0));
   powerButton(kit, handles, 0.0, top, 0.014, 0.01).forEach(function (piece) { group.add(piece); });
   group.add(emissionLamp(kit, handles, -0.032, top, 0.014));
+  const trigger = [
+    cylinderY(0.0085, 0.0012, kit.silver, -0.032, top, -0.016, 32),
+    cylinderY(0.0068, 0.004, kit.trigger, -0.032, top, -0.016, 32)
+  ];
+  trigger.forEach(function (piece) {
+    piece.userData.control = "shoot";
+    group.add(piece);
+  });
+  handles.trigger = trigger[1];
   group.add(socket(kit, 0.036, top, -0.02));
   group.userData.handles = handles;
   return group;
@@ -730,6 +761,20 @@ function meterConsole(kit) {
   group.add(display);
   for (let i = 0; i < 4; i += 1) group.add(box(0.012, 0.003, 0.012, kit.anodized, -0.027 + i * 0.018, 0.031, 0.035));
   group.add(socket(kit, -0.03, 0.03, -0.069));
+  group.userData.handles = { display: display };
+  return group;
+}
+
+// The camera's monitor: a flat screen lying on its back on the table (the
+// owner's wish, 2026-12-31), 16 × 12 cm like the camera's 4 : 3 sensor. The
+// picture the camera gets is drawn on its display (scene.js); the cable's
+// socket is at the far edge, beyond the display.
+function cameraMonitor(kit) {
+  const group = new THREE.Group();
+  group.add(box(0.18, 0.012, 0.16, kit.anodizedEdge, 0, 0.006, 0));
+  const display = box(0.16, 0.001, 0.12, kit.display, 0, 0.0125, 0.01);
+  group.add(display);
+  group.add(socket(kit, -0.06, 0.012, -0.066));
   group.userData.handles = { display: display };
   return group;
 }
@@ -771,6 +816,12 @@ export const SATELLITES = Object.freeze({
     part: { at: [0.018, BEAM_HEIGHT, 0], dir: [1, 0, 0] },
     box: { at: [-0.03, 0.03 + SOCKET_HEIGHT, -0.069], dir: UP }, top: 0.03,
     length: 1.2, radius: 0.002, jacket: "rubber", build: meterConsole
+  }),
+  camera: Object.freeze({
+    offset: { x: 0.03, y: -0.15, angle: 0 },
+    part: { at: [0.044, BEAM_HEIGHT - 0.01, 0], dir: [1, 0, 0] },
+    box: { at: [-0.06, 0.012 + SOCKET_HEIGHT, -0.066], dir: UP }, top: 0.013,
+    length: 1.0, radius: 0.0025, jacket: "rubber", build: cameraMonitor
   })
 });
 
@@ -853,6 +904,45 @@ function cube(kit, coat) {
   diagonal.position.set(0, middle, 0);
   group.add(diagonal);
   return group;
+}
+
+// A coated plate (the plate splitter, the partly reflecting mirror; its
+// coating at x = 0, where the light meets it) in a ring no deeper than the
+// glass, open on both sides: light crosses it at 45° without touching the
+// metal (the engine's parts.js PLATE).
+function coatedPlate(kit, coat) {
+  const group = new THREE.Group();
+  const middle = -0.0025;
+  const y = BEAM_HEIGHT;
+  group.add(ringX(0.0165, INCH / 2, 0.006, kit.anodized, middle, y));
+  group.add(ringX(0.0145, INCH / 2, 0.0004, kit.anodizedEdge, 0.0006, y));   // holds the glass in
+  group.add(cylinderX(INCH / 2, 0.005, coat, middle, y, 0));
+  group.add(cylinderY(0.0016, 0.004, kit.brass, middle, y + 0.0155, 0));     // its locking screw, on top
+  group.add(box(0.006, 0.008, 0.012, kit.anodized, middle, y - 0.019, 0));   // the boss on the post
+  const post = postAssembly(kit, y - 0.023);
+  post.position.x = middle;
+  group.add(post);
+  group.userData.sameDepth = true;                                           // a wider plate is no thicker
+  return group;
+}
+
+// A flat arrow lying level, pointing along +x, its middle at x = 0.
+function arrowX(length, width, thickness, material) {
+  const tip = length / 2;
+  const neck = tip - width * 0.8;         // where the head begins
+  const shaft = width / 5;                // half the shaft's width
+  const shape = new THREE.Shape();
+  shape.moveTo(-tip, -shaft);
+  shape.lineTo(neck, -shaft);
+  shape.lineTo(neck, -width / 2);
+  shape.lineTo(tip, 0);
+  shape.lineTo(neck, width / 2);
+  shape.lineTo(neck, shaft);
+  shape.lineTo(-tip, shaft);
+  shape.lineTo(-tip, -shaft);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+  geometry.rotateX(-Math.PI / 2);         // it lies flat, its top looking up
+  return mesh(geometry, material);
 }
 
 // A polarizer or wave plate in a rotation mount on its post.
@@ -968,11 +1058,39 @@ function openIris(group, diameter) {
   group.userData.diameter = diameter;
 }
 
+// The viewing screen: its white card, held from behind by a block on a
+// post, so a wide or a high one still stands and nothing covers its front.
+// The post ends below the beam, near the card's lower edge.
+function screenAssembly(kit, s) {
+  const group = new THREE.Group();
+  const hold = BEAM_HEIGHT - Math.min(0.05, s.height / 2 - 0.008);          // the block's height
+  const behind = SCREEN_HALF_THICKNESS;
+  group.add(box(2 * SCREEN_HALF_THICKNESS, s.height, s.width, kit.card, 0, BEAM_HEIGHT, 0));
+  group.add(box(0.014, 0.012, 0.03, kit.anodized, behind + 0.007, hold, 0));
+  const post = postAssembly(kit, hold - 0.006, Math.min(0.05, hold - 0.0195));
+  post.position.x = behind + 0.007;
+  group.add(post);
+  group.userData.key = [s.width, s.height].join(" ");
+  group.userData.card = { width: s.width, height: s.height };
+  return group;
+}
+
+// A piece of a part made again in another size, put in the old one's place.
+// Its meshes keep the part's id, so a click still finds it.
+function swapPiece(group, old, fresh) {
+  fresh.traverse(function (object) {
+    if (group.userData.partId !== undefined) object.userData.partId = group.userData.partId;
+  });
+  group.remove(old);
+  disposePart(old);
+  group.add(fresh);
+}
+
 // Show a part's settings on its model: the stage's travel, a rotation
 // mount's angle, the lens's shape, size and side, a round optic's size,
-// the iris's opening, a slit or a pinhole. Settings the model does not
-// show are ignored. True when the model's size changed, so the scene
-// measures its footprint again.
+// the screen's width and height, the iris's opening, a slit or a pinhole.
+// Settings the model does not show are ignored. True when the model's size
+// changed, so the scene measures its footprint again.
 export function updatePart(group, kind, settings) {
   const handles = group.userData.handles || {};
   const s = settings || {};
@@ -980,8 +1098,7 @@ export function updatePart(group, kind, settings) {
   if (handles.turning) handles.turning.rotation.x = s.theta || 0;
   let reshaped = false;
   if (handles.lens && typeof s.focal === "number") {
-    // A new focal length, size or side: the lens and its mount made again
-    // (its meshes keep the part's id, so a click still finds it).
+    // A new focal length, size or side: the lens and its mount made again.
     const wanted = {
       focal: s.focal,
       size: typeof s.size === "number" ? s.size : INCH,
@@ -989,13 +1106,16 @@ export function updatePart(group, kind, settings) {
     };
     if (handles.lens.userData.key !== [wanted.focal, wanted.size, wanted.flip].join(" ")) {
       const fresh = lensAssembly(handles.kit, wanted);
-      fresh.traverse(function (object) {
-        if (group.userData.partId !== undefined) object.userData.partId = group.userData.partId;
-      });
-      group.remove(handles.lens);
-      disposePart(handles.lens);
-      group.add(fresh);
+      swapPiece(group, handles.lens, fresh);
       handles.lens = fresh;
+      reshaped = true;
+    }
+  }
+  if (handles.card && typeof s.width === "number" && typeof s.height === "number") {
+    if (handles.card.userData.key !== [s.width, s.height].join(" ")) {
+      const fresh = screenAssembly(handles.kit, s);
+      swapPiece(group, handles.card, fresh);
+      handles.card = fresh;
       reshaped = true;
     }
   }
@@ -1012,18 +1132,14 @@ export function updatePart(group, kind, settings) {
     const top = BEAM_HEIGHT - k * (BEAM_HEIGHT - grow.top);
     const post = postAssembly(grow.kit, top, Math.min(0.05, top - 0.0135));
     post.position.x = depth * grow.x;
-    post.traverse(function (object) {
-      if (group.userData.partId !== undefined) object.userData.partId = group.userData.partId;
-    });
-    group.remove(grow.post);
-    disposePart(grow.post);
-    group.add(post);
+    swapPiece(group, grow.post, post);
     grow.post = post;
     grow.size = s.size;
-    // The slit and the pinhole keep their own size.
+    // The slit and the pinhole keep their own size, but go through the
+    // foil, however thick it is now.
     if (handles.slitLine) {
-      handles.slitLine.scale.setScalar(1 / k);
-      handles.pinholeDot.scale.setScalar(1 / k);
+      handles.slitLine.scale.set(1, 1 / k, 1 / k);
+      handles.pinholeDot.scale.set(1, 1 / k, 1 / k);
     }
     reshaped = true;
   }
@@ -1055,7 +1171,7 @@ export function lightBulb(group, lit) {
 // The round optics whose size can be set (the engine's parts.js SIZES,
 // but the lens, which makes its own ring): their head, everything but the
 // post, goes in a group of its own that updatePart scales.
-const GROWS = ["mirror", "bsPlate", "polarizer", "halfWave", "quarterWave", "nd", "slit"];
+const GROWS = ["mirror", "partMirror", "oneWayMirror", "bsPlate", "polarizer", "halfWave", "quarterWave", "nd", "slit"];
 
 function growable(group, kit) {
   const head = new THREE.Group();

@@ -262,6 +262,55 @@ test("the plate splitter's thin ring lets light cross at 45° from all four ways
   }
 });
 
+test("the partly reflecting mirror reflects the share that is set, whatever the polarization, and lets the rest through", () => {
+  for (const refl of [0.1, 0.8, 0.9]) {
+    for (const kind of ["hene", "violet", "lamp"]) {
+      for (const turned of [135, 315]) {
+        const result = run([hene({ kind }), { id: "m", kind: "partMirror", x: 0.05, y: 0, angle: turned * DEG, settings: { refl, size: 75e-3 } }]);
+        const out = result.segments.filter((s) => s.medium === "air" && s.parent >= 0);
+        const sum = (list) => list.reduce((total, s) => total + s.power, 0);
+        assertClose(sum(out.filter((s) => s.dir.y > 0.99)) / sum(out), refl, 1e-3, kind + " at " + turned + "°, " + refl);
+      }
+    }
+  }
+  assert.equal(O.parts.DEFAULTS.partMirror.refl, 0.8);
+  assert.throws(() => run([{ id: "m", kind: "partMirror", x: 0, y: 0, angle: 0, settings: { refl: 0.95 } }]), /refl/);
+});
+
+test("the one-way mirror: the lasers go through along its arrow and are reflected from the front, at 45° and head on; nothing leaks the wrong way", () => {
+  // The one beam that leaves it: its share of the laser, and which way it goes.
+  const after = (kind, theta, turned) => {
+    const result = run([hene({ kind }), { id: "m", kind: "oneWayMirror", x: 0.2, y: 0, angle: turned * DEG, settings: { theta: theta * DEG } }]);
+    const out = result.segments.filter((s) => s.depth === 1);
+    assert.equal(out.length, 1, kind + ", turned " + turned + "°: one beam");
+    return { share: out[0].power / result.segments[0].power, through: out[0].dir.x > 0.99 };
+  };
+  // [the laser, the mirror's axis, how pure the laser's polarization is]
+  for (const [kind, theta, pure] of [["hene", 90, 500 / 501], ["green", 90, 100 / 101], ["violet", 0, 100 / 101]]) {
+    for (const turned of [0, 45, 315, 180, 135, 225]) {
+      const seen = after(kind, theta, turned);
+      const name = kind + " turned " + turned + "°";
+      assert.equal(seen.through, [0, 45, 315].includes(turned), name);
+      assertClose(seen.share, pure, 1e-9, name);
+    }
+  }
+  assertClose(after("violet", 90, 0).share, 1 / 101, 1e-9, "across its axis: absorbed");
+});
+
+test("light that went through the one-way mirror never comes back through it: reflected once, turned by 90°, then absorbed", () => {
+  const result = run([
+    hene(),
+    { id: "m", kind: "oneWayMirror", x: 0.2, y: 0, angle: 0 },
+    { id: "end", kind: "mirror", x: 0.4, y: 0, angle: 180 * DEG }
+  ]);
+  const strong = result.segments.filter((s) => s.power > 1e-4 * HENE_MW);
+  assert.equal(JSON.stringify(strong.map((s) => Math.round(s.dir.x))), "[1,1,-1,1,-1]", "in, to the mirror, back, to the mirror, back");
+  const azimuth = (s) => Math.abs(P.ellipse(P.transform(s.jones, s.J0)).azimuth) / DEG;
+  assertClose(azimuth(strong[1]), 90, 0, "vertical going in", 1e-6);
+  assertClose(azimuth(strong[3]), 0, 0, "horizontal off the one-way mirror", 1e-6);
+  assert.equal(result.flags.intoLaser.length, 0, "none gets back to the laser");
+});
+
 test("a Michelson with the cube: both arms reach the screen with R·T·0.99 each, balanced; the stage adds 2Δ", () => {
   function michelson(travel) {
     return run([
@@ -514,7 +563,7 @@ test("a beam wider than a polarizer or a screen: the polarizer's window cuts the
 // and every part added later: one that misses its reach or an opening
 // fails here.
 test("the part rules hold for every part: a reach, an opening on every optic face light meets from the air, 1 inch by default", () => {
-  const OPTIC = ["mirror", "polarizer", "waveplate", "filter"];
+  const OPTIC = ["mirror", "oneway", "polarizer", "waveplate", "filter"];
   const GLASS = ["refract", "bare", "split", "grating"];
   for (const kind of O.parts.KINDS) {
     const built = O.parts.build({ kind });
@@ -548,9 +597,51 @@ test("a wide beam goes on past every part, from every side: one beam straight on
         Math.abs(s.dir.x - arriving.dir.x) < 1e-12 && Math.abs(s.qStart.h.im - arriving.qEnd.h.im) < 1e-9);
       assert.equal(past.length, 1, name + ": one beam past it");
       assertClose(past[0].power, arriving.power * (1 - arriving.finish.share), 1e-9, name);
-      assert.ok(arriving.finish.share < 0.95, name + ": light past it, " + arriving.finish.share);
+      assert.ok(arriving.finish.share < 0.96, name + ": light past it, " + arriving.finish.share);
       assert.equal(past[0].finish.kind, "leaves", name);
     }
+  }
+});
+
+// The owner's wish (2026-12-31): the screen wider and higher, each by itself.
+test("the screen's card is as wide and as high as it is set: a rectangle, and only the light outside it goes past", () => {
+  const onto = (settings, angle) => {
+    const result = run([
+      hene({ x: -0.9 }),
+      { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.02, size: 12e-3 } },
+      { id: "card", kind: "screen", x: 0.6, y: 0, angle: (angle || 0) * DEG, settings: settings }
+    ]);
+    return result.segments.find((s) => s.finish.partId === "card");
+  };
+  const inside = (seen, w, h) => G.shareInSlit(w / 2, 0, width(seen.qEnd.h, seen.lam)) * G.shareInSlit(h / 2, 0, width(seen.qEnd.v, seen.lam));
+  const small = onto({ width: 40e-3, height: 40e-3 });
+  const wide = onto({ width: 200e-3, height: 40e-3 });
+  const high = onto({ width: 40e-3, height: 160e-3 });
+  assertClose(small.finish.share, inside(small, 40e-3, 40e-3), 2e-3, "40 × 40 mm");
+  assertClose(wide.finish.share, inside(wide, 200e-3, 40e-3), 2e-3, "200 × 40 mm");
+  assertClose(high.finish.share, inside(high, 40e-3, 160e-3), 2e-3, "40 × 160 mm");
+  assert.ok(wide.finish.share > small.finish.share + 0.1 && high.finish.share > small.finish.share + 0.1);
+  assertClose(onto(undefined).finish.share, inside(small, 60e-3, 75e-3), 2e-3, "60 × 75 mm by default");
+  // Turned by 60° it looks half as wide (and its 1.5 mm of thickness shows).
+  const turned = onto({ width: 100e-3, height: 160e-3 }, 60);
+  assertClose(turned.finish.share, inside(turned, 100e-3 * 0.5 + 1.5e-3 * Math.sin(60 * DEG), 160e-3), 2e-3, "turned by 60°");
+  // A beam 20 cm beside the middle lands on a 50 cm card and misses the first one.
+  const beside = (settings) => hitOn(run([hene({ y: 0.2 }), { id: "card", kind: "screen", x: 0.5, y: 0, angle: 0, settings: settings }]), "card");
+  assertClose(beside({ width: 0.5, height: 75e-3 })[0].offset, 0.2, 1e-9);
+  assert.equal(beside(undefined).length, 0);
+  for (const settings of [{ width: 0.51 }, { width: 0.03 }, { height: 0.17 }, { height: 0.03 }]) {
+    assert.throws(() => O.parts.build({ kind: "screen", settings }), /OpticsEngine\.parts\.build/, JSON.stringify(settings));
+  }
+});
+
+test("the slit and the pinhole work the same from both sides", () => {
+  for (const settings of [{ width: 100e-6 }, { shape: "pinhole", diameter: 100e-6 }]) {
+    const through = [0, 180].map((angle) => run([
+      hene(), { id: "slit", kind: "slit", x: 0.01, y: 0, angle: angle * DEG, settings: settings }, { id: "card", kind: "screen", x: 0.5, y: 0, angle: 0 }
+    ]));
+    const powers = through.map((result) => hitOn(result, "card")[0].power);
+    assert.ok(powers[0] > 0.01 * HENE_MW);
+    assertClose(powers[1], powers[0], 1e-9, JSON.stringify(settings));
   }
 });
 

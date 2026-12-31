@@ -94,6 +94,21 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 
 P0–P10 done (2026-12-30). Left for later: the "later" row above.
 
+Two new mirrors (2026-12-31, the owner: "mirror that let light go through one side, and from other reflects, mirror that lets only some light go through and reflects the rest"):
+- `partMirror`: the plate splitter's glass and ring with its own share reflected, a slider from 10 to 90 %.
+- `oneWayMirror`: an ideal optical isolator with an arrow on top (physics doc §4). A mirror that does it for every polarization would make light, so it has an axis: 90° for the red and green lasers, 0° for the violet one and the photon source. Light across the axis is absorbed; the first version let it through the other way, and the green laser's impure 1 % showed as a beam.
+- Between two half-mirrors each round trip's beam is a little wider. `detect.beams` left those 1.5 times wider than the first out of the wave sum, so up to a quarter of the light was lost or made; now a beam joins when it runs with any of them.
+- `part-checks.js` also lights a splitter or a one-way mirror from both sides at once (a Mach–Zehnder's second splitter).
+- The Armenian of their words is a draft, for the owner to check.
+
+Four wishes about the detectors and the photon source (2026-12-31, the owner):
+- "on slit and pinhole its only on one side, on other its solid metal": the light line and dot that stand for the opening lay on the foil's back only; they now go right through it. The light always went through both ways. `part-checks.js` missed it because it skips that foil; it now looks for the opening from both sides.
+- "to the camera, add screen that will be placed horizontally, with image that camera gets on it": a flat monitor lying on the table, 16 × 12 cm like the sensor's 4 : 3, joined by a cable (`SATELLITES.camera`); the same picture as on the card.
+- "on single photon source add option to choose how frequently it shoots photons, and switch between auto shooting, and click to shoot 1 time": 0.5 to 20 a second, or "Shoots by itself" off and one photon for each click on the card's button or on the red trigger of its box, which has a "Shoot" label. Kept by the page (`part.page.auto`, `rate`), as the chances don't depend on it.
+- "add option to increase viewing screen size in two ways, length and width": the card's width and height. Light past it goes past a rectangle, not a disc. The card is held from behind, so nothing covers its front.
+- Found on the way: choosing a screen with no light on it threw an error (its close-up was at NaN); it now shows a dark screen.
+- The Armenian of the new words is a draft, for the owner to check.
+
 Every part checked (2026-12-31, the owner: "I need this to be checked"): `tests/playground/part-checks.js` compares the engine's light with each part's 3D model (docs/playground-part-rules.md, "The check"). Its first run found, and these are fixed:
 - the green and violet lasers' bodies stood in front of where their light starts;
 - a part counted as a flat disc from every side, so a thin beam on a mount's corner went on past it; now it is as deep as it is (`from`, `to` in parts.js);

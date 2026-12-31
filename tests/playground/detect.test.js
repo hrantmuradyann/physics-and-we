@@ -276,6 +276,35 @@ test("a Mach–Zehnder: all the light out of one side; which way it went marked,
   assertClose(marked[1], all / 2, 0.02);
 });
 
+test("two partly reflecting mirrors facing each other: a resonator, nearly all the light through or nearly none, none lost", () => {
+  // The round trips' beams get wider one by one; all of them add as waves
+  // (until 2026-12-31 those 1.5 times wider than the first did not, and up
+  // to a quarter of the light was lost or made).
+  const R = 0.8;
+  const through = [];
+  for (let i = 0; i < 40; i++) {
+    const result = run([
+      laser("hene", { x: -0.3 }),
+      { id: "one", kind: "partMirror", x: 0, y: 0, angle: 0, settings: { refl: R } },
+      { id: "two", kind: "partMirror", x: 0.05 + i * HENE / 80, y: 0, angle: 180 * DEG, settings: { refl: R } },
+      { id: "meter", kind: "meter", x: 0.4, y: 0, angle: 0 }
+    ]);
+    let all = 0;
+    let after = 0;
+    for (const beam of D.beams({ segments: result.segments })) {
+      const finish = result.segments[beam.index].finish;
+      if (finish.kind === "optic") continue;
+      all += beam.power / 5e-3;
+      if (finish.partId === "meter") after += beam.power / 5e-3;
+    }
+    assertClose(all, 1, 0.01, "all the light comes out, step " + i);
+    assertClose(D.meter({ hits: on(result, "meter") }).power / 5e-3, after, 0.01, "the meter reads the beam that is drawn");
+    through.push(after);
+  }
+  assert.ok(Math.max(...through) > 0.9, "in step: " + Math.max(...through));
+  assertClose(Math.min(...through), Math.pow((1 - R) / (1 + R), 2), 0.05, "out of step: ((1 − R)/(1 + R))²");
+});
+
 test("a meeting in numbers: the paths, the contrast, in step or not", () => {
   const equal = D.meeting({ hits: on(plainMichelson({}), "card") });
   assertClose(equal.step, 1, 1e-3);
@@ -294,6 +323,17 @@ test("a close-up: round the light, on the face; the whole face for wide light", 
   assertClose((near.xMax + near.xMin) / 2, 0, 1, "", 1e-4);
   const lamp = run([{ id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 }, { id: "card", kind: "screen", x: 0.3, y: 0, angle: 0 }]);
   assert.deepEqual(plain(D.closeUp({ hits: on(lamp, "card"), within: within })), within);
+  // No light: the whole face (it was a window at NaN).
+  assert.deepEqual(plain(D.closeUp({ hits: [], within: within })), within);
+  // A wide, low card: a square piece of it, cut to the card's height.
+  const low = { xMin: -0.25, xMax: 0.25, zMin: -0.02, zMax: 0.02 };
+  const piece = D.closeUp({ hits: on(lamp, "card"), within: low });
+  assertClose(piece.zMax - piece.zMin, 0.04, 1e-9);
+  assert.ok(piece.xMax - piece.xMin >= 0.04 && piece.xMax - piece.xMin < 0.2, "not the whole half metre");
+  // Light far from a wide card's middle is found there.
+  const beside = run([Object.assign(laser(), { y: 0.2 }), { id: "card", kind: "screen", x: 0.3, y: 0, angle: 0, settings: { width: 0.5, height: 0.04 } }]);
+  const there = D.closeUp({ hits: on(beside, "card"), within: low });
+  assertClose((there.xMin + there.xMax) / 2, 0.2, 1e-6);
 });
 
 test("the prism's spectrum is one smooth band, not a row of the lamp's 31 samples", () => {
