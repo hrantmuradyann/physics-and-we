@@ -83,7 +83,11 @@ test("the checker catches light that goes on through a mount's corner", () => {
   // Until 2026-12-31 a part counted as a flat disc from every side, so a
   // thin beam on a mount's corner went on as if the mount were not there.
   const flat = Object.assign({}, tools, {
-    O: loadEngine({ file: "parts.js", from: "from: extent.from,\n      to: extent.to", to: "from: 0,\n      to: 0" })
+    O: loadEngine({
+      file: "trace.js",
+      from: "var half = (to - from) / 2;",
+      to: "var half = Math.max(1e-6, place.built.reach * Math.abs(arrived.dir.x * place.c + arrived.dir.y * place.s));"
+    })
   });
   assert.ok(failed(checks.check(flat, "mirror")).includes("metal"));
 });

@@ -11,7 +11,7 @@ node tests/playground/part-checks.js            # all of them
 
 It also runs in `node --test` for every part in the engine's list, so a wrong part cannot get through. What it checks, and what only a person can see, is under "The check" near the end.
 
-The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The code is in `js/playground/engine/trace.js` (`interact`, `outlineOf`, `pastPart`, `throughOpening`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `extentOf`, `SIZES`).
+The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The code is in `js/playground/engine/trace.js` (`interact`, `outlineOf`, `pastPart`, `throughWindows`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `extentOf`, `SIZES`).
 
 ## 1. Light outside a part goes on past it
 
@@ -20,8 +20,8 @@ A beam can be wider than the part it meets. The part does not stop or bend the w
 The owner's words, first about a lens: "part of it should go through the lens, and part of it should go as it goes, like there is nothing on its road". Then: "should work for everything".
 
 How it works (`pastPart` in trace.js):
-- Every part, light sources too, has a **reach**, how far its faces go across its axis, and a beginning and an end along it (`from`, `to`). `build()` in parts.js works them out from the faces (`extentOf`).
-- Seen along the beam, the part counts as a tube of that radius round all of it: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). The screen's card is a rectangle from every side, as wide and as high as it is set (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
+- Every part, light sources too, has a **reach**, how far its faces go across its axis. `build()` in parts.js works it out from the faces (`extentOf`).
+- Seen along the beam, the part counts as a round tube as wide as its walls are from there: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). The screen's card is a rectangle from every side, as wide and as high as it is set (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
 - The share of the beam outside that outline is 1 − `shareOnTube(reach, middle, cos θ, offset, wh, wv)`; for a disc this is `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
 - Nothing is added when less than 10⁻³ of the beam is outside the disc (`CLIP`).
 - The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part does not interfere with the light through it. Every share of a beam must be taken with its shadows: pass `arrived.shadows` to `shareInHole`, `shareInBox` or `shareOnTube` and divide by `arrived.lit`.
@@ -42,7 +42,9 @@ The light that falls on an optic's clear opening is the only light the optic wor
 - **On the metal:** the ring that lands on the mount between the opening and the edge of the part is stopped.
 - **Outside the part:** the light goes on past it (rule 1).
 
-How it works (`throughOpening` in trace.js):
+How it works (`throughWindows` in trace.js):
+- Rays across the beam find the stretches of it that get through the optic, all of a stretch by the same way. Each stretch goes on as a beam of its own, with its share of the light. A cube turned by 30° in a wide beam sends light off in three directions, as it does with the thin beams the wide one is made of.
+- The part need not stand in the beam's middle. Whatever part of the beam falls on it, the part works on (`partBeside`, `meetBeside`).
 - Each optic face has `clear`, the radius of its opening in m.
 - The opening is a disc facing along the part's axis. A window in the side of a cage (the cubes, the prism) has `cage: true`, and its disc faces whichever side the light comes through.
 - Seen at an angle θ, the disc is an ellipse, a·cos θ wide and a high. So the share that gets through is `shareInHole(a, |offset| / cos θ, wh / cos θ, wv)`. A mirror at 45° therefore takes less of the beam's width than one facing it square on.
@@ -141,6 +143,15 @@ For example, the lamp's beam is about 14 mm wide at the slit in the prism setup.
 
 In the Michelson, half of the light comes back to the laser through the spreading lens. With the lens 15 cm away, that light was 5 cm in radius at the laser and most of it went round it. The fix was to put the laser 2 cm behind the lens, where the light still falls on the laser's front.
 
+## 11. A laser wherever a real table would have one
+
+The owner (2026-12-31): "I need the physics, the fundamental to be right, then it doesn't matter how I construct things. If in a real lab there will be a laser, I need it to be here as well. Don't focus on things to work only if the setup is 'right'."
+
+- The engine knows no right setup. It follows the light out of a rod's ends through whatever stands there and asks whether it comes back and grows (`js/playground/engine/lasers.js`, physics doc §15). Never write a condition such as "a mirror on each side".
+- A new part needs nothing extra for this, as long as its faces and Jones matrices are right: the laser finds its way through the part with the same tracer as every other light.
+- A new kind of face must also be known to `wayThrough` in trace.js, which follows one ray through a part, or a wide beam on it is cut wrongly. The check `beside` finds that.
+- **Test:** the checks `beside` and `laser` put the part anywhere in a wide beam and anywhere between a laser's mirrors, turned any way.
+
 ## The parts now
 
 The reach comes from `build()`, the opening from the faces' `clear`, both in mm at the default size. A sized part's numbers grow by k = size / 25.4 mm. For the lens, the opening is size/2 and the reach is size/2 + 3.8 mm.
@@ -183,8 +194,7 @@ The numbers that decide it all:
 ## Simplified on purpose
 
 - For rule 1 a part counts as one round tube round all of it. A square cage seen from the front counts as a disc of half its side, and light that would pass close beside a small laser's thin tube, inside its holder's radius, counts as stopped.
-- A beam whose middle misses a part passes it whole, even if the beam's edge overlaps the part.
-- A beam whose middle hits a part's metal stops there. Only its light outside the part's reach goes on.
+- A wide beam that gets through a part in several stretches goes on as that many Gaussian beams, each with the power, the middle and the width of its stretch. A stretch with under 10⁻³ of the beam is dropped (`CLIP`).
 - A beam that is cut goes on as a fitted Gaussian, not with its true cut profile. A detector behind it still shows the diffraction from the hole, as it does behind an iris.
 - Everything is in one horizontal plane. The part's reach is also how far it goes up and down, but for the screen, which has a height of its own.
 
@@ -203,6 +213,15 @@ The numbers that decide it all:
 | `waves` | in an interferometer the light going out stays the same in all, whatever the phase; a splitter or a one-way mirror is also lit from both sides at once | a splitter without its phase; a one-way mirror that works for every polarization |
 
 All the mistakes in the last column but the first and the last were really on the table until 2026-12-31. `part-checks.test.js` makes some of them again on purpose, to see that the check still catches them.
+
+Two more need no model. They put the part on tables thrown together at random, the same ones each time (`tests/playground/laser-checks.js`; `part-checks.js <part>` reports them too):
+
+| Check | What it finds | A mistake it would have caught |
+|---|---|---|
+| `beside` | the part anywhere in a wide beam, turned any way: as much light through it, on its metal and past it as for 81 thin beams side by side | a cube that did with all of a wide beam what it does with its middle |
+| `laser` | the part anywhere in a ruby rod's light, turned any way, and a mirror wherever light comes out: a laser from the lamp on that thin beams say it needs, and none where no light comes back | an engine that lost the polarization on the way round, or gave up where a splitter takes half the light |
+
+For more tables than the tests use: `node tests/playground/laser-checks.js bsCube 50`.
 
 It allows 1.5 mm where light begins and ends in a surface, and leaves out slivers under 0.6 mm. A model piece that needs more says so: `userData.spread` (the iris's tilted blades) or `userData.hasOpening` (the slit's foil, whose slit is too fine to cut; the light line that stands for the slit has `userData.opening` and must show on both sides).
 

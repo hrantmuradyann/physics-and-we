@@ -170,6 +170,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 ## 7. Tracing
 
 - From each source and each spectral sample (lasers: one, at the centre λ; the lamp: 31, 400–700 nm in 10 nm steps, weighted by Planck at 2796 K), the tracer finds the nearest surface hit. That surface returns the child beams (transmitted, reflected, orders, ghosts), each with its ray, q's, Jones matrix, phase path, group delay and power.
+- **A beam is more than its central ray.** The ray finds the parts straight ahead, but a part that stands in the beam beside the ray gets the light that falls on it too. Where a beam is wider than a part, or than one face of it, 24 rays across it find the stretches that get through the part's optic, all of a stretch by the same way (`throughWindows`). Each stretch goes on as a beam of its own, with the light that is in it: its power, its middle and its width (twice the standard deviation of the light between its edges). The metal stops the rest, and what is outside the part goes on past it. `tests/playground/laser-checks.js` compares this with 81 thin beams side by side, for every part, anywhere in the beam and turned any way.
 - Limits: at most 64 interactions on a path, stop below 10⁻⁶ of the source's power, at most 2000 segments in all.
 - A beam that leaves the table or goes back into a laser is flagged (the page shows a safety note; feedback into the laser is not modelled).
 - Every part's metal stops light (stage P10, after the owner found a beam passing through a mirror turned edge on): seen from above at the beam's height, each mount, cage and housing is a rectangle of metal walls with round holes only where the light goes in and out, as its 3D model is (`parts.js`, `body()`). It reaches 0.5 mm past each optic's face, so a beam running exactly along a face meets a wall. A mirror's back is a solid plate (the page says so: "mirror-back"); a detector's housing behind its face stops light from behind it.
@@ -271,6 +272,8 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - The one-way mirror is thin, lossless along its axis, and works for every colour and angle.
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
+- A rod's laser light has one shape at each of its ends, the one that loses least on its way round; the rod's round edge counts as a square of the same area (§15).
+- Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15).
 - No noise, heating, nonlinear effects or feedback into a laser (the ruby rod's own mirrors are its feedback, §14).
 
 ## 14. The ruby rod: a laser the visitor builds
@@ -328,3 +331,44 @@ The rest, which leaves a real rod's ends in a wide cone, is not followed. A lase
 Simplified: no gain for another laser's light while the rod is pumped (none of the others is at 694.3 nm); a ring of mirrors that brings the light back into the rod's other end does not lase; curved wavefronts (a lens in the cavity) count as loss, where a real cavity would find a beam of its own; both polarizations see the ordinary index.
 
 Sources: W. Cutler, J. Donaghue, H. Kumarakuru, D. Heiman, *Absorption and Fluorescence of Ruby Crystal* (ASEE, peer.asee.org/55148), Fig. 6; I. H. Malitson, M. J. Dodge, *J. Opt. Soc. Am.* 62, 1405 (1972); the rest from the laser doc's sources.
+
+## 15. Does the table make a laser? Any table
+
+The owner (2026-12-31): "I need the physics, the fundamental to be right, then it doesn't matter how I construct things. If in a real lab there will be a laser, I need it to be here as well." So the engine knows no right setup. It asks one question of whatever stands on the table: **does light that leaves a rod come back into one, and does it grow more on its way round than it loses?** Two mirrors, a folded path, a ring, a mirror turned a little, a lens or a splitter in between, two rods in a row are all this one question (`js/playground/engine/lasers.js`, `waves.js`).
+
+**1. The ways back.** Light is sent out of each end of each rod in nine directions 2° apart, as wide as the rod, so that together they hold every direction light can run along the rod in. All of it is traced like any light (§7). Wherever some of it enters a rod's end there is a way from end to end, and a thin beam sent down that way gives what it does to light: the ray's place and direction, the matrices for h and v (§3), the Jones matrix, the path length, and every opening it passes. A way that keeps less than 10⁻⁵ of the light is dropped.
+
+**2. The loops.** Ways that close on themselves are loops: end to end and back between two mirrors, once round a ring. The best one through each end of a rod is followed closely. Its axis is the ray that comes back onto itself. Two flat mirrors that are not quite parallel have no such ray, so there it is the one that comes nearest to it.
+
+**3. The light in a loop.** Between flat mirrors no Gaussian beam fits. The light takes the shape that survives the rod's edges, round after round, and that shape is a wave's (Fox and Li's way of finding it). So the wave across the beam is followed point by point, 1024 of them over 11 mm: through each length of air as waves of one direction each, through each lens and turned mirror as a phase, cut by every opening on the way and by the rod's edge at both ends. After some rounds its shape no longer changes, and what one round then leaves is the loop's own loss. The rod's round edge counts as a square of the same area, side √π·r = 5.32 mm, so the wave across and the wave up are followed apart; every tilt is level (§0).
+
+For the ruby laser's own cavity (mirrors 40 cm apart, 99 % and 80 %) this gives, with one mirror turned:
+
+| Turned by | One pass must make the light stronger by | Weakest lamp |
+|---|---|---|
+| 0° | 1.12 | 52.6 kW |
+| 0.05° | 2.2 | 84 kW |
+| 0.1° | 3.2 | 111 kW |
+| 0.2° | 6.1 | 198 kW |
+| 0.3° | more than any lamp here gives (6.2) | none |
+
+A wave followed by another program, in a picture four times as wide with twice the points, gives the same within 5 % up to 0.05° (`lasers.test.js`), and within 7 % at 0.2°. The same comparison holds for a lens of 1, 0.5, 0.2 or 0.15 m between the mirrors.
+
+A real cavity of flat mirrors loses its laser at a smaller angle than this. Its mirrors are usually farther apart, its gain is smaller, and its light makes many more rounds. Here the gain of one pass can reach 6, which makes up for much.
+
+**4. Does it grow?** Each rod's gain and every way's wave and Jones matrix make one matrix, from the light at all ends (level and upright) to the light one step later. Its largest eigenvalue says how the light grows. If it is over 1, the light starts from the glow and becomes a laser. Several ways that end together are added as waves, and the laser takes the colour within the ruby's line (0.53 nm) that comes back best: with a splitter and two mirrors as one end, arms of different lengths always leave such a colour, and arms of one length send nothing back.
+
+**5. How strong?** The light and the ions settle together. Light that crosses a rod takes ions down, the lamp lifts them again, and the power is where neither changes any more: each rod's gain is then exactly what its light needs. All rods on the table share this balance, so two rods between the same mirrors help each other, a rod outside the mirrors makes the laser's light stronger ("amplifies"), and an unlit rod absorbs.
+
+What the engine says of a rod: `open` (no light comes back to it), `loss` (more is lost than its strongest lamp makes up for), `weak` (its lamp is too weak), `lases`, `amplifies`.
+
+**Assumptions and limits**
+
+- **Level light.** Ruby's red line is mostly polarized across its optic axis (upright here). How much less it amplifies level light is taken as a tenth, for want of a source: an assumption. It decides only setups that force the light to be level, such as a polarizer turned to 0° between the mirrors, which here never lase.
+- One shape of light at each end, the one that loses least; a real laser often runs in several at once. The rod amplifies all of it evenly.
+- The rod does not heat up, so it does not bend its light.
+- Where a lens only just holds the light together, its shape swings for hundreds of rounds. The engine takes the mean of the later ones, good to a few percent of the gain.
+
+**How it is checked.** `tests/playground/lasers.test.js`: folded cavities and rings thrown together at random against straight ones of the same length, whole tables moved and turned, a mirror turned in small steps without a jump, the other wave program, several rods. `tests/playground/laser-checks.js`: every part between the mirrors, anywhere and turned any way, so a new part is checked as soon as it is in the engine's list (`docs/playground-part-rules.md`, rule 11).
+
+Sources: A. G. Fox, T. Li, *Bell System Technical Journal* 40, 453 (1961), for the wave between two mirrors; A. E. Siegman, *Lasers* (1986), ch. 14 to 16, for the matrices and the shapes; *Applied Optics* 8, 2241 (1969), doi 10.1364/AO.8.002241, for how a turned mirror weakens a laser.

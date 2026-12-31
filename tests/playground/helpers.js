@@ -30,6 +30,8 @@ const ENGINE_FILES = [
   "sources.js",
   "parts.js",
   "trace.js",
+  "waves.js",
+  "lasers.js",
   "detect.js",
   "setups.js"
 ];
