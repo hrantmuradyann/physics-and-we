@@ -4,12 +4,13 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, onPick, onMove, onLetGo, onRemove })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, fireLabel, area, onPick, onMove, onLetGo, onRemove })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
-//         sendPhoton(photon), flash(id), select(id, piece), destroy(), canvas }
+//         sendPhoton(photon), flash(id), showShot(shot), select(id, piece), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
-//   paintScreen, paintCamera (light.js): for page.js's pictures
+//   paintScreen, paintCamera (light.js), makeShow, momentOf, drawPulse
+//   (pulse.js): for page.js's pictures and the ruby rod's shot
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
@@ -68,6 +69,12 @@
 //   one glowing dot along the table's points ({ x, y }, at the beam's
 //   height), slowed down to PHOTON.speed, and calls onArrive() at the end;
 //   flash(id) lights a photon detector's lamp for a moment (a click).
+// - The ruby rod: over its supply's red button a "Fire" label (fireLabel),
+//   either one calls onPick(id, { piece, control: "fire" }). Its laser
+//   light is among showLight's segments (sourceKind "ruby"), drawn apart from the
+//   rest, and shows only as strongly as showShot({ id, beam, flash, glow,
+//   running }) says, each 0 to 1 (pulse.js); showShot(null) puts all of it
+//   out. No label while the shot is running.
 // - Frames are drawn on demand only: after a drag, a zoom, a resize,
 //   while photons fly or during a glide. The canvas carries data-running="true" only while a
 //   glide is moving, as the laser page's canvases do while they run.
@@ -79,15 +86,16 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
 import {
-  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, BEAM_HEIGHT,
+  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, showShot as showRod, BEAM_HEIGHT,
   SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
   besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
 } from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
+import { makeShow, momentOf, drawPulse } from "./pulse.js";
 
-export { paintScreen, paintCamera, nextId };
+export { paintScreen, paintCamera, nextId, makeShow, momentOf, drawPulse };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
 // beside it, as models.js's SATELLITES says; null for a part with no box.
@@ -205,6 +213,10 @@ export function createScene(options) {
   const area = insideArea(options.area);
   const light = createLight();
   scene.add(light.group);
+  const rodLight = createLight();      // a ruby rod's laser light, as strong as its pulse now
+  rodLight.setLevel(0);
+  scene.add(rodLight.group);
+  let shotId = null;                   // the rod whose shot is running
   let selected = null;
   let selectedPiece = "part";
   // Photons on their way (sendPhoton) and the photon detectors' lamps.
@@ -395,6 +407,7 @@ export function createScene(options) {
     height = h;
     renderer.setSize(w, h, false);
     light.setViewHeight(h);
+    rodLight.setViewHeight(h);
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     fitOrthographic();
@@ -819,13 +832,14 @@ export function createScene(options) {
     marker.material.color.set(drag && drag.blocked ? FINISHES.blocked : FINISHES.selection);
   }
 
-  // ----- "Turn on" and "Shoot" labels -----
+  // ----- "Turn on", "Shoot" and "Fire" labels -----
   // Over the button of each source that is off, a small red label (HTML,
   // css/playground.css) that turns it on too: so a visitor sees what to
   // press. Over the trigger of a photon source that is on and shot by
-  // hand, one that sends a photon. Placed again after every frame.
+  // hand, one that sends a photon; over a ruby rod's red button, one that
+  // fires its lamp. Placed again after every frame.
   const tags = {};             // by part id: the label's element
-  const TAG_WORDS = { power: options.powerLabel, shoot: options.shootLabel };
+  const TAG_WORDS = { power: options.powerLabel, shoot: options.shootLabel, fire: options.fireLabel };
 
   function makeTag(id) {
     const tag = document.createElement("button");
@@ -849,6 +863,9 @@ export function createScene(options) {
   // { control, mesh }, or null for no label.
   function tagFor(boxGroup) {
     const handles = boxGroup.userData.handles || {};
+    if (boxGroup.userData.kind === "ruby") {
+      return boxGroup.userData.partId === shotId ? null : { control: "fire", mesh: handles.trigger };
+    }
     if (handles.cap && boxGroup.userData.on === false) return { control: "power", mesh: handles.cap.mesh };
     if (handles.trigger && boxGroup.userData.byHand) return { control: "shoot", mesh: handles.trigger };
     return null;
@@ -1007,6 +1024,8 @@ export function createScene(options) {
     Object.keys(bulbs).forEach(function (id) { delete bulbs[id]; });
     parts.forEach(addPiece);
     light.show([]);
+    rodLight.show([]);
+    showShot(null);
     select(selected, selectedPiece);
   }
 
@@ -1238,9 +1257,23 @@ export function createScene(options) {
     display.texture.needsUpdate = true;
   }
 
+  // A ruby rod's shot at this moment: its beam, its lamp and its own glow.
+  function showShot(shot) {
+    if (destroyed) return;
+    Object.keys(table.byId).forEach(function (id) {
+      const its = shot && shot.id === id;
+      showRod(table.byId[id], { flash: its ? shot.flash : 0, glow: its ? shot.glow : 0 });
+    });
+    rodLight.setLevel(shot ? shot.beam : 0);
+    shotId = shot && shot.running ? shot.id : null;
+    requestRender();
+  }
+
   function showLight(seen) {
     if (destroyed) return;
-    light.show(seen.segments || []);
+    const segments = seen.segments || [];
+    light.show(segments.filter(function (segment) { return segment.sourceKind !== "ruby"; }));
+    rodLight.show(segments.filter(function (segment) { return segment.sourceKind === "ruby"; }));
     (seen.screens || []).forEach(function (one) {
       const group = table.byId[one.id];
       if (group) screenPicture(group, one.canvas);
@@ -1284,7 +1317,9 @@ export function createScene(options) {
     dropPhotons();
     photonLooks.forEach(function (look) { look.texture.dispose(); look.material.dispose(); });
     light.dispose();
+    rodLight.dispose();
     scene.remove(light.group);
+    scene.remove(rodLight.group);
     disposeKit(kit);
     ghostLook.dispose();
     scene.traverse(function (object) {
@@ -1306,7 +1341,7 @@ export function createScene(options) {
 
   return {
     setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
-    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash,
+    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash, showShot: showShot,
     select: select, destroy: destroy, canvas: canvas
   };
 }

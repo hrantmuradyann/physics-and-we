@@ -47,6 +47,14 @@
      flies a dot along the light's path to there; the detector's lamp
      flashes when it arrives (at once for reduced motion). The clicks and
      the photons sent are counted from 0 again whenever the chances change.
+   - The ruby rod: its Fire button, on the card or on its supply on the
+     table (fireRod), flashes its lamp. The parts at its two ends decide
+     whether it lases (laserOf, OpticsEngine.trace.cavity and ruby.judge),
+     and the card says why not. The shot (OpticsEngine.ruby.shoot) plays
+     slowed down (js/playground/ui/pulse.js), its beam only as strong as the
+     pulse at that moment; while there is a beam the table is traced with
+     it, at the pulse's highest power, so the screens and meters see it. Any
+     change on the table ends the shot.
    - The eye button (data-playground-eye) switches between the top view
      and the angled one; the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
@@ -116,6 +124,10 @@
       { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
       SIZE,                       // never wider than its focal length allows (fitLens)
       { key: "flip", type: "switch", word: "flip" }
+    ],
+    ruby: [
+      { key: "energy", type: "range", word: "energy", min: 0, max: 1000, steps: 100, unit: "J", digits: 3 },
+      { key: "fire", type: "button", word: "fire", action: "fire" }
     ],
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
@@ -195,6 +207,10 @@
   var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
+  var lasers = {};                // each ruby rod's laser, by part id (laserOf)
+  var shot = null;                // the shot being shown: { id, laser, show, startedAt, running, lit }
+  var shotTimer = 0;              // its next animation frame
+  var LEAST_OUT = 0.02;           // a laser that lets out less than this share of its light has no beam to use
   var sliding = null;             // the slider a pointer is dragging (it snaps to its marks)
   var searchText = "";            // typed in the parts' search box (kept across rebuilds)
 
@@ -439,17 +455,21 @@
     each(current.container, "[data-playground-empty]", function (note) { note.hidden = table.length > 0; });
   }
 
-  // A short message on the board (notes.<key>), hidden again after a while.
-  function say(current, key) {
+  // A short message on the board, hidden again after a while.
+  function showMessage(current, text) {
     var line = current.container.querySelector("[data-playground-message]");
     if (!line) return;
-    line.textContent = word(current, "notes." + key);
+    line.textContent = text;
     line.hidden = false;
     if (messageTimer) global.clearTimeout(messageTimer);
     messageTimer = global.setTimeout(function () {
       messageTimer = 0;
       line.hidden = true;
     }, MESSAGE_TIME);
+  }
+
+  function say(current, key) {
+    showMessage(current, word(current, "notes." + key));
   }
 
   // ----- Adding and removing parts -----
@@ -553,6 +573,12 @@
     return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: part.settings };
   }
 
+  // The table as the tracer takes it, `more` added to it (a rod's pulse).
+  function forTracer(more) {
+    var E = engine();
+    return Object.assign({ parts: table.map(forEngine), bounds: E.setups.LIGHT_BOUNDS }, more);
+  }
+
   // ----- Tracing, at most once a frame -----
 
   // quick: a drag is moving a part, so the beams must follow every frame;
@@ -560,6 +586,7 @@
   // trace took under QUICK_LIMIT ms (the prism's lamp and the pinhole take
   // longer: they are done at the drop).
   function schedule(quick) {
+    stopShot();
     if (pending) {
       if (!quick) pendingQuick = false;
       return;
@@ -638,7 +665,7 @@
     var E = engine();
     var started = now();
     try {
-      var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
+      var result = E.trace.run(shot && shot.lit ? withLight(shot.laser, shot.show.pulse.peak) : forTracer());
       var light = lightOf(result);
       if (quick && fullTime > QUICK_LIMIT) {
         current.scene.showLight({ segments: light });
@@ -688,6 +715,135 @@
       return;
     }
     showBoardNotes(current);
+  }
+
+  // ----- The ruby rod: a laser the visitor builds -----
+
+  // What the parts on the table make of this rod: { verdict, judged, out,
+  // each, inputs, show }. verdict: "mirror" or "turned" (what is missing at
+  // an end), "loss" or "weak" (why it will not lase), "closed" (it lases,
+  // but the light stays between its mirrors) or "lases". out: the share of
+  // the light made that leaves the cavity. each: what leaves each end of
+  // the rod for 1 W made. show: its last shot. All of it is worked out
+  // again when anything on the table changes.
+  function laserOf(part) {
+    var E = engine();
+    var key = JSON.stringify(table.map(forEngine));
+    if (lasers[part.id] && lasers[part.id].key === key) return lasers[part.id];
+    var cavity = E.trace.cavity(forTracer({ id: part.id }));
+    var inputs = { front: cavity.front.share, back: cavity.back.share, gap: cavity.gap, energy: part.settings.energy };
+    var laser = { key: key, id: part.id, inputs: inputs, judged: E.ruby.judge(inputs), out: 0, each: null, show: null };
+    laser.verdict = cavity.missing || laser.judged.says;
+    if (!cavity.missing) {
+      laser.each = E.ruby.ends({ front: inputs.front, back: inputs.back });
+      laser.out = E.trace.lightOut({ segments: E.trace.run(withLight(laser, 1)).segments, id: part.id });
+      if (laser.verdict === "lases" && laser.out < LEAST_OUT) laser.verdict = "closed";
+    }
+    lasers[part.id] = laser;
+    return laser;
+  }
+
+  // The table with the rod's light on it, `power` W of it made in all.
+  function withLight(laser, power) {
+    return forTracer({ pulse: { id: laser.id, front: laser.each.front * power, back: laser.each.back * power } });
+  }
+
+  // A phone's board, where the card covers half of it (css/playground.css).
+  function smallBoard() {
+    return !!(global.matchMedia && global.matchMedia("(max-width: 639px)").matches);
+  }
+
+  // "Fire the lamp" on the card, or the red button on the rod's supply. Its
+  // card opens: it says whether it lases, and draws the pulse. On a phone
+  // the card would hide the beam, so a message says it instead.
+  function fireRod(current, id) {
+    var part = partById(id);
+    if (!part || part.kind !== "ruby" || !current.scene || (shot && shot.running)) return;
+    stopShot();
+    var laser = laserOf(part);
+    var pulse = engine().ruby.shoot(laser.inputs);
+    laser.show = current.module.makeShow(pulse, engine().ruby, reducedMotion());
+    shot = { id: id, laser: laser, show: laser.show, startedAt: now(), running: true, lit: false };
+    var cardOpen = !!chosen && chosen.id === id;
+    if (!cardOpen && smallBoard()) {
+      chosen = null;
+      showMessage(current, word(current, "ruby." + laser.verdict));
+    } else if (!cardOpen) {
+      chosen = { kind: part.kind, id: id, piece: "part" };
+    }
+    showChosen(current);
+    shotFrame();
+  }
+
+  function shotFrame() {
+    var current = build;
+    if (!shot) return;
+    if (!shown || !current || !current.scene) {
+      stopShot();
+      return;
+    }
+    var moment = current.module.momentOf(shot.show, (now() - shot.startedAt) / 1000);
+    current.scene.showShot({ id: shot.id, beam: moment.beam, flash: moment.flash, glow: moment.glow, running: moment.running });
+    var lit = moment.beam > 0;
+    var ended = shot.running && !moment.running;
+    shot.running = moment.running;
+    if (lit !== shot.lit) {
+      shot.lit = lit;
+      recompute();                    // the screens and meters see the beam come and go
+    }
+    if (chosen && chosen.id === shot.id) {
+      if (ended) showChosen(current);
+      else drawShot(current, moment.t);
+    }
+    if (moment.over) stopShot();
+    else shotTimer = global.requestAnimationFrame(shotFrame);
+  }
+
+  // The shot is over, or something on the table changed.
+  function stopShot() {
+    if (!shot) return;
+    var was = shot;
+    shot = null;
+    global.cancelAnimationFrame(shotTimer);
+    if (!build || !build.scene) return;
+    build.scene.showShot(null);
+    if (was.lit) recompute();
+    if (was.running && chosen && chosen.id === was.id) showChosen(build);
+  }
+
+  // The pulse's power against time on the rod's card, up to the time t.
+  function drawShot(current, t) {
+    var picture = current.container.querySelector("[data-playground-figure-canvas]");
+    var laser = lasers[chosen.id];
+    if (!picture || !laser || !laser.show || !laser.show.lases) return;
+    current.module.drawPulse(picture, laser.show, t, word(current, "readouts.pulsePower"));
+  }
+
+  // The rod's card: how much light its mirrors lose, the flash it needs,
+  // its last pulse, and in words whether it lases or why not.
+  function showLaser(current, part, list) {
+    var laser = laserOf(part);
+    var says = function (key) { return word(current, "readouts." + key); };
+    if (laser.verdict !== "mirror" && laser.verdict !== "turned") addRow(list, says("roundTrip"), percent(laser.judged.loss));
+    if (laser.judged.threshold !== null) addRow(list, says("flashNeeded"), si(laser.judged.threshold, "J"));
+    each(current.container, "[data-playground-meeting]", function (line) {
+      line.textContent = word(current, "ruby." + laser.verdict);
+      line.hidden = false;
+    });
+    var show = laser.show;
+    if (!show || !show.lases) return;
+    var figure = current.container.querySelector("[data-playground-figure]");
+    var picture = current.container.querySelector("[data-playground-figure-canvas]");
+    var caption = current.container.querySelector("[data-playground-figure-caption]");
+    if (!figure || !picture) return;
+    picture.setAttribute("data-kind", "pulse");
+    if (caption) caption.textContent = says("pulseChart");
+    figure.hidden = false;
+    var running = shot && shot.id === part.id && shot.running;
+    if (running) return;              // shotFrame draws it as it goes
+    addRow(list, says("pulseEnergy"), si(show.pulse.energy * laser.out, "J"));
+    addRow(list, says("pulsePeak"), si(show.pulse.peak * laser.out, "W"));
+    drawShot(current, show.end);
   }
 
   // ----- Single photons (stage P10) -----
@@ -835,7 +991,7 @@
     var segments = seen.result.segments;
     return seen.light.filter(function (segment) {
       if (isSource(part.kind)) return segment.parent === -1 && segment.source === part.id;
-      if (segment.finish.partId !== part.id) return false;
+      if (segment.finish.partId !== part.id || segment.source === part.id) return false;
       return segment.parent === -1 || segments[segment.parent].finish.partId !== part.id;
     });
   }
@@ -914,6 +1070,11 @@
       else total += segment.power;
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
+    if (part.kind === "ruby") {
+      showLaser(current, part, list);
+      if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
+      return;
+    }
     if (part.kind === "photonSource") {
       addRow(list, says("sent"), String(counts.sent[part.id] || 0));
     } else if (part.kind === "photonDetector") {
@@ -1099,7 +1260,7 @@
       if (control.type === "button") {
         var press = make("button", "playground-control__button", word(current, "controls." + control.word));
         press.type = "button";
-        press.disabled = part.settings.on === false;
+        press.disabled = part.settings.on === false || !!(shot && shot.running && shot.id === part.id);
         press.setAttribute("data-playground-action", control.action);
         row.appendChild(press);
         box.appendChild(row);
@@ -1427,6 +1588,7 @@
       var alt = current.container.querySelector("[data-playground-alt]");
       var turnOn = current.container.querySelector("[data-playground-turn-on]");
       var shoot = current.container.querySelector("[data-playground-shoot-word]");
+      var fire = current.container.querySelector("[data-playground-fire-word]");
       current.module = module;
       current.scene = module.createScene({
         host: host,
@@ -1435,11 +1597,13 @@
         label: alt ? alt.textContent : "",
         powerLabel: turnOn ? turnOn.textContent : "",
         shootLabel: shoot ? shoot.textContent : "",
+        fireLabel: fire ? fire.textContent : "",
         area: engine().setups.LIGHT_BOUNDS,   // parts go anywhere on the table (the owner, 2026-12-31)
         onPick: function (id, touched) {
           if (build !== current || !id) return;
           if (touched && touched.control === "power") pressPower(current, id);
           else if (touched && touched.control === "shoot") shootOne(current, id);
+          else if (touched && touched.control === "fire") fireRod(current, id);
           else choosePart(current, id, touched && touched.piece);
         },
         onMove: function (id, places, done) {
@@ -1521,6 +1685,7 @@
     if (carry) endCarry(false);
     stopPhotons();
     build = null;
+    stopShot();
   }
 
   global.addEventListener("section:ready", function (event) {
@@ -1544,6 +1709,10 @@
       }
       if (closest(click.target, "[data-playground-action=shoot]")) {
         if (chosen) shootOne(current, chosen.id);
+        return;
+      }
+      if (closest(click.target, "[data-playground-action=fire]")) {
+        if (chosen) fireRod(current, chosen.id);
         return;
       }
       var tile = closest(click.target, "[data-playground-part]");

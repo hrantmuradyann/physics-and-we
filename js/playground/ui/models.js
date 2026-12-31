@@ -1254,11 +1254,12 @@ export function lightBulb(group, lit) {
 // lamp and the rod itself shine now. Parts without a rod are left alone.
 export function showShot(group, shot) {
   const handles = group.userData.handles || {};
-  if (!handles.glow) return;
+  if (!handles.glow || !handles.flash) return;
   handles.glow.visible = shot.glow > 0;
-  handles.flash.visible = shot.flash > 0;
-  handles.kit.rubyGlow.opacity = 0.6 * shot.glow;
-  handles.kit.flash.opacity = 0.75 * shot.flash;
+  handles.flash.visible = shot.flash > 0.01;
+  // The rods share these two materials: only the one that shines sets them.
+  if (shot.glow > 0) handles.kit.rubyGlow.opacity = 0.6 * shot.glow;
+  if (shot.flash > 0.01) handles.kit.flash.opacity = 0.75 * shot.flash;
 }
 
 // The round optics whose size can be set (the engine's parts.js SIZES,

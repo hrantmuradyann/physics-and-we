@@ -47,6 +47,10 @@
       "hy": "Մաքրել սեղանը",
       "en": "Clear the table"
     },
+    "fire": {
+      "hy": "Բռնկել",
+      "en": "Fire"
+    },
     "turnOn": {
       "hy": "Միացնել",
       "en": "Turn on"
@@ -563,6 +567,14 @@
       "hy": "Արձակել մեկ ֆոտոն",
       "en": "Shoot one photon"
     },
+    "energy": {
+      "hy": "Բռնկման էներգիա",
+      "en": "Flash energy"
+    },
+    "fire": {
+      "hy": "Բռնկել լամպը",
+      "en": "Fire the lamp"
+    },
     "exposure": {
       "hy": "Լուսակայում",
       "en": "Exposure"
@@ -662,6 +674,30 @@
       "hy": "Ինչ է տեսնում տեսախցիկը",
       "en": "What the camera sees"
     },
+    "roundTrip": {
+      "hy": "Մեկ գնալ-գալու ընթացքում կորչող լույսը",
+      "en": "Light lost in one round trip"
+    },
+    "flashNeeded": {
+      "hy": "Լազերն աշխատեցնող ամենաթույլ բռնկումը",
+      "en": "Weakest flash that makes it lase"
+    },
+    "pulsePower": {
+      "hy": "Լազերի հզորությունը",
+      "en": "The laser's power"
+    },
+    "pulseChart": {
+      "hy": "Բռնկումից հետո՝ 2500 անգամ դանդաղեցված",
+      "en": "After the flash, 2500 times slower"
+    },
+    "pulseEnergy": {
+      "hy": "Իմպուլսի էներգիան",
+      "en": "Energy of the pulse"
+    },
+    "pulsePeak": {
+      "hy": "Իմպուլսի ամենաբարձր հզորությունը",
+      "en": "Highest power of the pulse"
+    },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",
       "en": "Photons sent"
@@ -720,6 +756,33 @@
     "coherence": {
       "hy": "Շերտեր չկան. այս լույսի համար ճանապարհները շատ են տարբերվում։ Հավասարեցրո՛ւ դրանք և ճառագայթները դի՛ր իրար վրա։",
       "en": "No fringes: the two paths differ too much for this light. Make them equal, and lay the two beams on top of each other."
+    }
+  },
+  "ruby": {
+    "_readme": "One sentence on a ruby rod's card: whether it lases with the parts at its ends, or why not.",
+    "mirror": {
+      "hy": "Ձողի մի ծայրի դիմաց հայելի չկա, և լույսը հեռանում է մեկ անցումից հետո։ Ամեն ծայրի դիմաց դի՛ր մի հայելի, որոնցից մեկը լույսի մի մասը բաց է թողնում։",
+      "en": "One end of the rod has no mirror, so the light leaves after a single pass. Put a mirror at each end, one of them partly reflecting."
+    },
+    "turned": {
+      "hy": "Մի ծայրից լույսը հետ չի գալիս ձողի մեջ։ Հայելին շրջի՛ր ուղիղ դեպի ձողը և հեռացրո՛ւ այն, ինչ փակում է լույսի ճանապարհը։",
+      "en": "From one end the light does not come back into the rod. Turn the mirror there to face the rod exactly, and take away anything that blocks the light."
+    },
+    "loss": {
+      "hy": "Ամեն անցման ժամանակ չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ բռնկումը չի կարող այն լրացնել։ Վերցրո՛ւ ավելի շատ անդրադարձնող հայելի։",
+      "en": "Too much light is lost on every round trip: even the strongest flash cannot make up for it. Use a mirror that reflects more."
+    },
+    "weak": {
+      "hy": "Բռնկումը շատ թույլ է. ձողն ավելի քիչ լույս է ավելացնում, քան հայելիները կորցնում են։",
+      "en": "The flash is too weak: the rod adds less light than the mirrors lose."
+    },
+    "closed": {
+      "hy": "Լազերն աշխատում է, բայց լույսը մնում է հայելիների միջև։ Հայելիներից մեկը փոխի՛ր մասամբ անդրադարձնողով։",
+      "en": "It lases, but the light stays between the mirrors. Change one of them for a partly reflecting mirror."
+    },
+    "lases": {
+      "hy": "Այս բռնկումը բավական ուժեղ է այս հայելիների համար․ լազերն աշխատում է։",
+      "en": "This flash is strong enough for these mirrors: it lases."
     }
   },
   "notes": {

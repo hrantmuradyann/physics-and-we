@@ -9,6 +9,8 @@
 
      OpticsEngine.ruby.ROD                     { length, radius, spot }, m
      OpticsEngine.ruby.LAM                     694.3 nm, its laser line
+     OpticsEngine.ruby.LIFETIME, FLASH_TIME    how long an ion stays up, and the
+                                               flash's time to its peak, s
      OpticsEngine.ruby.absorption({ lam })     1/m, the rod unpumped
      OpticsEngine.ruby.pass({ up })            how many times stronger 694.3 nm
                                                light leaves the rod than it came
@@ -181,6 +183,8 @@
     ENERGY: ENERGY,
     LEAST_RETURN: LEAST_RETURN,
     DURATION: DURATION,
+    LIFETIME: MEDIUM.tau,
+    FLASH_TIME: E.bench.configFor({ medium: "ruby", pump: "flashlamp" }).flashTime,
     absorption: absorption,
     pass: pass,
     ends: ends,
