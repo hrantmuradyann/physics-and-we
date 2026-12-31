@@ -144,9 +144,16 @@ export function disposeKit(kit) {
 // A note's matte paper, seen from both sides: plain, or (scene.js) with its
 // writing on it as the map; where the map is clear there is no paper.
 export function paperMaterial(look) {
-  return new THREE.MeshStandardMaterial(Object.assign({
+  const material = new THREE.MeshStandardMaterial(Object.assign({
     metalness: 0, roughness: 0.95, side: THREE.DoubleSide, transparent: true, alphaTest: 0.02
   }, look));
+  // From afar the graphics card takes a smaller, softer copy of the writing:
+  // the −0.8 asks for a sharper one, so small letters stay clear.
+  material.onBeforeCompile = function (shader) {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>",
+      "#ifdef USE_MAP\n  diffuseColor *= texture2D( map, vMapUv, -0.8 );\n#endif");
+  };
+  return material;
 }
 
 // The soft shadow a note throws on the table (note.js).

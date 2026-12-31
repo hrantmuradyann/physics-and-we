@@ -73,14 +73,22 @@ export function curl(kind, u, v, size) {
 
 const PIXELS = 8;             // a millimetre of paper
 const LINE = 1.12;            // from one line to the next, in letter sizes
-const TILT = -0.025;          // rad: written by hand, not quite level
+const TALL = 1.5;             // letters drawn at most this much taller than wide: the table is seen at a slant, which flattens them
 
-// Handwriting fonts that computers already have (macOS and iOS, Windows);
-// without one of them, the site's own letters.
-const HAND = '"Chalkboard SE", "Segoe Print", "Comic Sans MS", "Noto Sans", sans-serif';
+// The site's own letters, bold: clear from afar, Armenian too, and the same
+// on every computer (the owner: "the text on them to look very clear").
+const LETTERS = '"Noto Sans", sans-serif';
 
 function setLetters(c, pixels) {
-  c.font = "700 " + pixels.toFixed(1) + "px " + HAND;
+  c.font = "700 " + pixels.toFixed(1) + "px " + LETTERS;
+}
+
+// The browser fetches a font only when it is needed: a promise once the
+// letters of this text are here, or null if they already are.
+export function lettersFor(text) {
+  const font = "700 20px " + LETTERS;
+  if (!document.fonts || document.fonts.check(font, text)) return null;
+  return document.fonts.load(font, text);
 }
 
 // A word too long for a line, cut into pieces that fit.
@@ -122,27 +130,43 @@ function linesOf(c, text, width, cut) {
   return fits || cut ? lines : null;
 }
 
-// The largest letters whose lines fill no more than the space: from
-// `largest` px down to `smallest`, where long words are cut and lines past
-// the bottom left out.
-function fitText(c, text, space) {
-  for (let pixels = space.largest; pixels > space.smallest; pixels *= 0.94) {
-    setLetters(c, pixels);
-    const lines = linesOf(c, text, space.width, false);
-    if (lines && lines.length * pixels * LINE <= space.height) return { pixels: pixels, lines: lines };
-  }
-  setLetters(c, space.smallest);
-  const most = Math.max(1, Math.floor(space.height / (space.smallest * LINE)));
-  return { pixels: space.smallest, lines: linesOf(c, text, space.width, true).slice(0, most) };
+// How much taller than wide the letters of so many lines may be.
+function tallness(lines, pixels, space) {
+  return Math.min(TALL, space.height / (lines.length * pixels * LINE));
 }
 
-// Lines in the middle of (x, y), written by hand, not quite level.
-function writeInMiddle(c, text, x, y, space) {
+// The lines that give the largest letters, their height and width both
+// counted (lines the visitor typed are broken only if that makes them much
+// larger: WHOLE), from `largest` px down to `smallest`, where long words are cut
+// and lines past the bottom left out.
+const WHOLE = 1.3;
+
+function fitText(c, text, space) {
+  const typed = text.split("\n").length;
+  let best = null;
+  for (let pixels = space.largest; pixels > space.smallest; pixels *= 0.96) {
+    setLetters(c, pixels);
+    const lines = linesOf(c, text, space.width, false);
+    if (!lines || lines.length * pixels * LINE > space.height) continue;
+    const size = pixels * Math.sqrt(tallness(lines, pixels, space)) * (lines.length === typed ? WHOLE : 1);
+    if (!best || size > best.size) best = { pixels: pixels, lines: lines, size: size };
+  }
+  if (!best) {
+    setLetters(c, space.smallest);
+    const most = Math.max(1, Math.floor(space.height / (space.smallest * LINE)));
+    best = { pixels: space.smallest, lines: linesOf(c, text, space.width, true).slice(0, most) };
+  }
+  setLetters(c, best.pixels);
+  return best;
+}
+
+// Lines in the middle of (x, y), as tall as the space allows.
+function writeInMiddle(c, text, x, y, space, ink) {
   const fitted = fitText(c, text, space);
   c.save();
   c.translate(x, y);
-  c.rotate(TILT);
-  c.fillStyle = FINISHES.ink;
+  c.scale(1, tallness(fitted.lines, fitted.pixels, space));
+  c.fillStyle = ink || FINISHES.ink;
   c.textAlign = "center";
   c.textBaseline = "middle";
   fitted.lines.forEach(function (line, i) {
@@ -165,19 +189,19 @@ function shaded(c, paper, height) {
 function paintSticky(c, note, paper, width, height) {
   c.fillStyle = shaded(c, paper, height);
   c.fillRect(0, 0, width, height);
-  const margin = 0.07 * Math.min(width, height);
+  const margin = 0.06 * Math.min(width, height);
   writeInMiddle(c, note.text, width / 2, height / 2, {
     width: width - 2 * margin, height: height - 2 * margin, largest: 0.36 * height, smallest: 0.06 * height
   });
 }
 
 // The notebook page: its rulings, the holes its spiral tore open along the
-// far edge, and writing that stands on the lines.
+// far edge, and writing in blue pen.
 const RULE = 5 * PIXELS;      // the grid's squares, 5 mm
 const RULED = 7.1 * PIXELS;   // the lines' distance, 7.1 mm
 const HOLES = 8.47 * PIXELS;  // three spiral holes to an inch
 const TOP = 11 * PIXELS;      // the part with the holes, left free
-const SIDE = 8 * PIXELS;
+const SIDE = 6 * PIXELS;
 
 function paintPage(c, note, paper, width, height) {
   c.fillStyle = shaded(c, paper, height);
@@ -218,34 +242,9 @@ function paintPage(c, note, paper, width, height) {
   c.fill();
   c.restore();
 
-  // Letters as high as a whole number of squares or lines, standing on the
-  // rulings: the largest that keep each line the visitor typed in one piece,
-  // and for a long text the largest that fit at all.
-  const rows = Math.floor((height - TOP - 2 * PIXELS) / pitch);
-  const typed = note.text.split("\n").length;
-  let step = 0;
-  let lines = null;
-  for (let tries = Math.max(1, Math.floor(rows / 2)); tries >= 1; tries -= 1) {
-    setLetters(c, 0.8 * tries * pitch);
-    const these = linesOf(c, note.text, width - 2 * SIDE, tries === 1);
-    // A quarter of a line more: room under the last one for the tail of a y.
-    if (!these || ((these.length + 0.25) * tries > rows && tries > 1)) continue;
-    const whole = these.length === typed;
-    if (!lines || whole) {
-      step = tries;
-      lines = these;
-    }
-    if (whole) break;
-  }
-  setLetters(c, 0.8 * step * pitch);
-  lines = lines.slice(0, Math.floor(rows / step));
-  const first = Math.floor((rows - lines.length * step) / 2) + step;
-  c.fillStyle = FINISHES.pen;
-  c.textAlign = "left";
-  c.textBaseline = "alphabetic";
-  lines.forEach(function (line, i) {
-    c.fillText(line, SIDE, TOP + (first + i * step) * pitch - 0.12 * pitch);
-  });
+  writeInMiddle(c, note.text, width / 2, (TOP + height) / 2, {
+    width: width - 2 * SIDE, height: height - TOP - 5 * PIXELS, largest: 0.36 * height, smallest: 0.05 * height
+  }, FINISHES.pen);
 }
 
 // The tape: both ends torn on a dispenser's teeth, a faint sheen of creases.

@@ -93,7 +93,7 @@ import {
   besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
 } from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
-import { paintNote } from "./note.js";
+import { paintNote, lettersFor } from "./note.js";
 
 export { paintScreen, paintCamera, nextId };
 
@@ -1214,10 +1214,21 @@ export function createScene(options) {
       group.userData.handles.paper.material = look;
       table.extras.push(writing);
     }
-    paintNote(writing.canvas, Object.assign({}, page, {
-      kind: group.userData.kind, text: options.noteText ? options.noteText(page) : page.text
-    }));
+    const text = options.noteText ? options.noteText(page) : page.text;
+    const note = Object.assign({}, page, { kind: group.userData.kind, text: text });
+    writing.said = note;
+    paintNote(writing.canvas, note);
     writing.texture.needsUpdate = true;
+    // Its letters may still be on their way: written again once they are here.
+    const letters = lettersFor(text || "");
+    if (letters) {
+      letters.then(function () {
+        if (group.userData.writing !== writing || writing.said !== note) return;
+        paintNote(writing.canvas, note);
+        writing.texture.needsUpdate = true;
+        requestRender();
+      }).catch(function () {});          // no font: the browser's own letters stay
+    }
     return resized;
   }
 

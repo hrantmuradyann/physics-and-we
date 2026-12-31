@@ -85,8 +85,8 @@ export const FINISHES = Object.freeze({
     green: Object.freeze({ dark: "#7db877", plain: "#93c98c", light: "#a5d69e" })
   }),
   clearTape: "#f6f1dc",
-  ink: "#1c2b52",
-  pen: "#22418f",            // a blue ballpoint, on a notebook's page
+  ink: "#05070d",            // a black marker
+  pen: "#0a2478",            // a blue ballpoint, on a notebook's page
   noteShadow: "#000000",
   selection: "#d40000",      // the ring round the part chosen (the site's red)
   blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)

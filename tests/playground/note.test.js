@@ -18,21 +18,22 @@ const loadNote = () => import(path.join(ROOT, "js/playground/ui/note.js"));
 // all 0.6 of their size wide.
 function paper() {
   const written = [];
-  let moved = { x: 0, y: 0 };
+  let moved = { x: 0, y: 0, tall: 1 };
   const context = {
     font: "", textAlign: "left", textBaseline: "alphabetic",
     size() { return Number(this.font.match(/([\d.]+)px/)[1]); },
     measureText(text) { return { width: 0.6 * this.size() * Array.from(text).length }; },
     fillText(text, x, y) {
-      const size = this.size();
+      const size = this.size() * moved.tall;
       const width = this.measureText(text).width;
       const left = moved.x + x - (this.textAlign === "center" ? width / 2 : 0);
-      const middle = moved.y + y - (this.textBaseline === "middle" ? 0 : 0.35 * size);
+      const middle = moved.y + y * moved.tall - (this.textBaseline === "middle" ? 0 : 0.35 * size);
       written.push({ text, size, left, right: left + width, top: middle - size / 2, bottom: middle + size / 2 });
     },
     createLinearGradient: () => ({ addColorStop() {} }),
-    translate(x, y) { moved = { x: moved.x + x, y: moved.y + y }; },
-    restore() { moved = { x: 0, y: 0 }; }
+    translate(x, y) { moved = { x: moved.x + x, y: moved.y + y, tall: moved.tall }; },
+    scale(x, y) { moved.tall *= y; },
+    restore() { moved = { x: 0, y: 0, tall: 1 }; }
   };
   for (const name of ["fillRect", "save", "rotate", "beginPath", "closePath", "moveTo", "lineTo", "arc", "stroke", "fill", "clip"]) context[name] = () => {};
   return { canvas: { width: 0, height: 0, getContext: () => context }, written };
