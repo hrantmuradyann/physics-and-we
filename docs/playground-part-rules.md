@@ -250,4 +250,5 @@ It allows 1.5 mm where light begins and ends in a surface, and leaves out sliver
    - what it does to the light, against a number from a textbook or the maker.
 5. `node --test` passes. This includes "the part rules hold for every part" in `trace.test.js`, which checks every part on its own: a reach, `clear` on every optic face light can meet from the air, and a 1-inch default size. "A wide beam goes on past every part, from every side" sends a wide beam at every part, turned six ways. It also includes the ready setups in `setups.test.js` (rule 10).
 6. If it is used at an angle other than head on or 45°, or has a setting that changes its shape, add that to `settingsOf` or `worksProblems` in part-checks.js.
-7. Update physics doc §11, `CLAUDE.md` and the table above.
+7. Every setting on its card has a "?" with words that say very simply what changing it does (the owner's wish, 2026-12-31): `help` in data/playground.json, hy and en, for this part alone where the general words do not fit (`diameter-lens`). A setting's name says what it is ("Polarization angle", not "Angle"). `site.test.js` fails for a setting without words.
+8. Update physics doc §11, `CLAUDE.md` and the table above.

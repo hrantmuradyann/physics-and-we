@@ -276,8 +276,8 @@
               "en": "One-way mirror"
             },
             "text": {
-              "hy": "Սլաքի ուղղությամբ եկող լույսն անցնում է, հակառակ կողմից եկողն անդրադառնում է, և նրա բևեռացումը պտտվում է 90°-ով։ Այդպես է հայելու առանցքով բևեռացված լույսի համար. անկյունը դի՛ր 90° կարմիր և կանաչ լազերների համար, 0°՝ մանուշակագույնի։ Առանցքին ուղղահայաց բևեռացված լույսը կլանվում է։",
-              "en": "Light that comes along the arrow goes through; light from the other side is reflected, its polarization turned by 90°. This works for light polarized along the mirror's axis: set the angle to 90° for the red and green lasers, 0° for the violet one. Light polarized across the axis is absorbed."
+              "hy": "Սլաքի ուղղությամբ եկող լույսն անցնում է, հակառակ կողմից եկողն անդրադառնում է, և նրա բևեռացումը պտտվում է 90°-ով։ Այդպես է հայելու առանցքով բևեռացված լույսի համար. բևեռացման անկյունը դի՛ր 90° կարմիր և կանաչ լազերների համար, 0°՝ մանուշակագույնի։ Առանցքին ուղղահայաց բևեռացված լույսը կլանվում է։",
+              "en": "Light that comes along the arrow goes through; light from the other side is reflected, its polarization turned by 90°. This works for light polarized along the mirror's axis: set the polarization angle to 90° for the red and green lasers, 0° for the violet one. Light polarized across the axis is absorbed."
             }
           },
           {
@@ -584,9 +584,17 @@
       "hy": "Միացված է",
       "en": "Switched on"
     },
-    "angle": {
-      "hy": "Անկյուն",
-      "en": "Angle"
+    "polarAngle": {
+      "hy": "Բևեռացման անկյուն",
+      "en": "Polarization angle"
+    },
+    "plateAngle": {
+      "hy": "Թիթեղի անկյուն",
+      "en": "Plate's angle"
+    },
+    "explain": {
+      "hy": "Ի՞նչ է սա անում",
+      "en": "What does this do?"
     },
     "design": {
       "hy": "Նախատեսված ալիքի երկարություն",
@@ -699,6 +707,153 @@
     "lineNdYag": {
       "hy": "Nd:YAG",
       "en": "Nd:YAG"
+    }
+  },
+  "help": {
+    "_readme": "What each setting on the card does, in very simple words: shown under the setting when its ? is pressed. A key is the setting's word in \"controls\"; one that ends in -polarizer, -mirror, … is only for that part, or that group of parts (HELP_GROUPS in js/playground/page.js), and -box for a part's box.",
+    "on-source": {
+      "hy": "Միացնում կամ անջատում է լույսը։",
+      "en": "Turns the light on or off."
+    },
+    "on-heneTube": {
+      "hy": "Միացնում կամ անջատում է գազի միջով անցնող հոսանքը։ Առանց դրա խողովակը լույս չի տալիս։",
+      "en": "Turns the current through the gas on or off. Without it the tube gives no light."
+    },
+    "on-flashlamp": {
+      "hy": "Միացնում կամ անջատում է լամպը։ Կողքի ձողն իր էներգիան ստանում է այս լույսից։",
+      "en": "Turns the lamp on or off. The rod beside it gets its energy from this light."
+    },
+    "auto": {
+      "hy": "Միացված՝ ֆոտոններն արձակվում են ինքնուրույն, մեկը մյուսի հետևից։ Անջատված՝ ամեն սեղմելիս արձակվում է մեկ ֆոտոն։",
+      "en": "On: photons go out by themselves, one after another. Off: one photon goes out for each click."
+    },
+    "rate": {
+      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։",
+      "en": "How many photons go out each second."
+    },
+    "polarAngle-polarizer": {
+      "hy": "Թե որ լույսն է անցնում՝ 0°՝ հորիզոնական բևեռացվածը, 90°՝ ուղղաձիգը։ Որքան լույսի բևեռացումը տարբերվում է սրանից, այնքան քիչ լույս է անցնում։ 90° տարբերության դեպքում գրեթե ոչինչ չի անցնում։",
+      "en": "Which light gets through: 0° is light polarized horizontally, 90° vertically. The more the light's own polarization differs from this, the less of it passes. At 90° apart, almost nothing passes."
+    },
+    "polarAngle-oneWayMirror": {
+      "hy": "Թե որ լույսի համար է աշխատում հայելին՝ 0°՝ հորիզոնական բևեռացված, 90°՝ ուղղաձիգ։ Դի՛ր այնպես, որ համընկնի քո լազերի հետ։ Սրան ուղղահայաց բևեռացված լույսը կլանվում է։",
+      "en": "Which light the mirror works for: 0° is light polarized horizontally, 90° vertically. Set it to match your laser. Light polarized at 90° to this is absorbed."
+    },
+    "plateAngle-halfWave": {
+      "hy": "Պտտում է թիթեղն իր օղակում։ Լույսի բևեռացումը պտտվում է կրկնակի՝ թիթեղը պտտես 10°-ով, բևեռացումը կպտտվի 20°-ով։",
+      "en": "Turns the plate in its ring. The light's polarization turns twice as much: turn the plate by 10° and the polarization turns by 20°."
+    },
+    "plateAngle-quarterWave": {
+      "hy": "Պտտում է թիթեղն իր օղակում։ Լույսի բևեռացման նկատմամբ 45°-ի տակ այն լույսը դարձնում է շրջանային բևեռացված։ 0°-ի կամ 90°-ի տակ լույսը մնում է նույնը։",
+      "en": "Turns the plate in its ring. At 45° to the light's polarization it makes the light circular. At 0° or 90° to it, the light stays as it was."
+    },
+    "design": {
+      "hy": "Թե լազերի որ գույնի համար է թիթեղը՝ 405՝ մանուշակագույն, 532՝ կանաչ, 632.8՝ կարմիր։ Այլ գույնի լույսի բևեռացումը սխալ չափով է փոխվում։",
+      "en": "The laser colour the plate is made for: 405 is violet, 532 green, 632.8 red. Light of another colour gets the wrong change of polarization."
+    },
+    "diameter": {
+      "hy": "Որքան լայն է մասը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։",
+      "en": "How wide the part is. Make it wider than the beam: light that misses it goes past its side."
+    },
+    "diameter-lens": {
+      "hy": "Որքան լայն է ոսպնյակը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։ Փոքր կիզակետային հեռավորությամբ ոսպնյակը շատ լայն լինել չի կարող։",
+      "en": "How wide the lens is. Make it wider than the beam: light that misses it goes past its side. A lens with a short focal length cannot be very wide."
+    },
+    "diameter-iris": {
+      "hy": "Որքան լայն է անցքը։ Փոքր անցքը ճառագայթի ավելի քիչ մասն է բաց թողնում։",
+      "en": "How wide the hole is. A smaller hole lets less of the beam through."
+    },
+    "diameter-slit": {
+      "hy": "Որքան լայն է կլոր թիթեղը, ոչ թե նրա բացվածքը։ Թող այն լայն լինի ճառագայթից, որ լույսը կողքով չանցնի։",
+      "en": "How wide the round plate is, not the opening in it. Make it wider than the beam, so that light does not go past its side."
+    },
+    "reflects": {
+      "hy": "Լույսի որ մասն է հայելին հետ ուղարկում։ Մնացածն անցնում է միջով։",
+      "en": "How much of the light the mirror sends back. The rest goes through."
+    },
+    "line": {
+      "hy": "Թե որ լազերի համար է հայելին։ Այն բաժանում է այդ լազերի և մղող լազերի լույսը՝ մեկն անցնում է, մյուսն անդրադառնում։",
+      "en": "Which laser the mirror is made for. It parts that laser's light from the pump laser's light: one goes through, the other is reflected."
+    },
+    "focal": {
+      "hy": "Ոսպնյակից ինչ հեռավորության վրա է լույսը հավաքվում մի կետում։ Որքան փոքր է այն, այնքան ուժեղ է թեքվում լույսը։ Մինուս նշանով ոսպնյակը լույսը ցրում է։",
+      "en": "How far behind the lens the light comes together in a point. A shorter one bends the light more. With a minus sign the lens spreads the light out instead."
+    },
+    "flip": {
+      "hy": "Շրջում է ոսպնյակը մյուս կողմով դեպի լույսը։ Մի կողմը հարթ է, մյուսը՝ կոր, դրա համար կիզակետը մի փոքր տեղաշարժվում է։",
+      "en": "Turns the lens round, so that its other side faces the light. One side is flat and the other is curved, so the focus moves a little."
+    },
+    "length": {
+      "hy": "Որքան երկար է ձողը։ Երկար ձողում լույսն ավելի երկար ճանապարհ ունի ուժեղանալու, դրա համար ուժեղ մղման դեպքում լազերն ավելի պայծառ է։",
+      "en": "How long the rod is. In a longer rod the light has more way to grow, so with a strong pump the laser is brighter."
+    },
+    "current": {
+      "hy": "Որքան հոսանք է անցնում գազի միջով։ Լավագույնը մոտ 5 × 10⁻³ Ա է։ Ավելի քիչ կամ ավելի շատ հոսանքի դեպքում գազը լույսն ավելի թույլ է ուժեղացնում։",
+      "en": "How much current runs through the gas. About 5 × 10⁻³ A is best. With less or more, the gas makes the light grow less."
+    },
+    "lampPower": {
+      "hy": "Որքան ուժեղ է լամպը։ Եթե շատ թույլ է, լազերը չի միանում։ Դրանից հետո որքան ուժեղ է լամպը, այնքան պայծառ է լազերը։",
+      "en": "How strong the lamp is. If it is too weak, the laser does not start. After that, a stronger lamp makes a brighter laser."
+    },
+    "power": {
+      "hy": "Որքան ուժեղ է այս լազերը։ Որքան շատ լույս է այն ուղարկում ձողի մեջ, այնքան շատ էներգիա է ձողը ստանում։ Եթե շատ թույլ է, ձողը լազեր չի դառնում։",
+      "en": "How strong this laser is. The more light it sends into the rod, the more energy the rod gets. If it is too weak, the rod does not become a laser."
+    },
+    "shape": {
+      "hy": "Թե ինչի միջով է անցնում լույսը։ Ճեղքը երկար ու նեղ է և լույսը տարածում է շերտերով։ Փոքր անցքը կլոր է և լույսը տարածում է օղակներով։",
+      "en": "What the light goes through. A slit is long and narrow and spreads the light into stripes. A pinhole is a tiny round hole and spreads it into rings."
+    },
+    "width": {
+      "hy": "Որքան լայն է ճեղքը։ Որքան նեղ է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
+      "en": "How wide the slit is. The narrower it is, the more the light spreads out behind it."
+    },
+    "pinholeSize": {
+      "hy": "Որքան լայն է անցքը։ Որքան փոքր է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
+      "en": "How wide the hole is. The smaller it is, the more the light spreads out behind it."
+    },
+    "od": {
+      "hy": "Որքան մուգ է ապակին։ 1-ի դեպքում անցնում է լույսի տասներորդ մասը, 2-ի դեպքում՝ հարյուրերորդը, 3-ի դեպքում՝ հազարերորդը։",
+      "en": "How dark the glass is. At 1 a tenth of the light gets through, at 2 a hundredth, at 3 a thousandth."
+    },
+    "travel": {
+      "hy": "Հայելին մի փոքր առաջ կամ հետ է շարժում, և լույսի ճանապարհը մինչև այն կարճանում կամ երկարում է։ Մայքելսոնի ինտերֆերաչափում դրանից օղակները շարժվում են։",
+      "en": "Moves the mirror a tiny bit forward or back, so the light's way to it gets shorter or longer. In the Michelson interferometer this moves the rings."
+    },
+    "screenWidth": {
+      "hy": "Որքան լայն է սպիտակ քարտը։ Լայն քարտի վրա ավելի շատ լույս է ընկնում։",
+      "en": "How wide the white card is. A wider one catches more of the light."
+    },
+    "screenHeight": {
+      "hy": "Որքան բարձր է սպիտակ քարտը։ Բարձր քարտի վրա ավելի շատ լույս է ընկնում։",
+      "en": "How high the white card is. A higher one catches more of the light."
+    },
+    "exposure": {
+      "hy": "Որքան ժամանակ է տեսախցիկը լույս հավաքում մեկ նկարի համար։ Որքան երկար, այնքան պայծառ է նկարը։ Եթե շատ երկար է, նկարը սպիտակում է։",
+      "en": "How long the camera gathers light for one picture. Longer makes the picture brighter. If it is too long, the picture turns white."
+    },
+    "turned": {
+      "hy": "Թե ուր է նայում մասը սեղանի վրա։ Նույնն է անում նրա կարմիր օղակի բռնակը։",
+      "en": "Which way the part faces on the table. The knob on its red ring does the same."
+    },
+    "turned-source": {
+      "hy": "Թե սեղանի վրա որ ուղղությամբ է դուրս գալիս լույսը։ Նույնն է անում կարմիր օղակի բռնակը։",
+      "en": "Which way the light goes out over the table. The knob on the red ring does the same."
+    },
+    "turned-mirror": {
+      "hy": "Թե ուր է նայում այն։ Նրանից անդրադարձած լույսը թեքվում է կրկնակի՝ պտտես 10°-ով, այդ լույսը կթեքվի 20°-ով։",
+      "en": "Which way it faces. The light it reflects turns twice as much: turn it by 10° and that light turns by 20°."
+    },
+    "turned-medium": {
+      "hy": "Թե ուր է ուղղված սեղանի վրա։ Լազեր ստանալու համար լույսը պետք է անցնի նրա երկայնքով՝ հայելուց հայելի։",
+      "en": "Which way it points on the table. To make a laser, the light must run along it, from mirror to mirror."
+    },
+    "turned-flashlamp": {
+      "hy": "Թե ուր է ուղղված լամպը սեղանի վրա։ Պահի՛ր այն ձողին զուգահեռ․ շրջված լամպը ձողին ավելի քիչ լույս է տալիս։",
+      "en": "Which way the lamp points on the table. Keep it parallel to the rod: turned away, it gives the rod less light."
+    },
+    "turned-box": {
+      "hy": "Պտտում է միայն տուփը, ոչ թե բուն մասը։ Լույսը չի փոխվում։",
+      "en": "Turns only the box, not the part itself. The light does not change."
     }
   },
   "readouts": {
