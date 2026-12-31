@@ -47,10 +47,13 @@
      flies a dot along the light's path to there; the detector's lamp
      flashes when it arrives (at once for reduced motion). The clicks and
      the photons sent are counted from 0 again whenever the chances change.
-   - The ruby rod's lamp is switched on and off like a source, and stays on.
-     While it is on the parts at the rod's two ends decide whether it lases
-     (laserOf: OpticsEngine.trace.cavity and ruby.judge), each time the
-     table is traced; its card says so, or why not.
+   - The laser media (a ruby or Nd:YAG rod, the helium-neon tube): what
+     pumps each one and whether the mirrors make it a laser
+     (OpticsEngine.rods.light, kept until the table changes), each time the
+     table is traced; its card says so, or why not. Turning a lamp or a pump
+     laser on opens the card of the rod it pumps.
+   - Infrared light is drawn in a false colour, with a note on the board; a
+     screen stays dark under it, as for the eye.
    - The eye button (data-playground-eye) switches between the top view
      and the angled one; the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
@@ -97,6 +100,8 @@
   // owner's wish, 2026-12-31: every round part as big as the beam needs.
   var SIZE = { key: "size", type: "range", word: "diameter", unit: "cm", digits: 3, sized: true };
   var SIZE_STEP = 0.1 * MM;
+  // A laser rod's length, in 0.5 mm steps.
+  var LENGTH = { key: "length", type: "range", word: "length", min: 5 * MM, max: 75 * MM, steps: 140, unit: "cm", digits: 3 };
   var CONTROLS = {
     hene: SWITCH_ON,
     green: SWITCH_ON,
@@ -110,7 +115,8 @@
       { key: "shoot", type: "button", word: "shoot", action: "shoot", only: { key: "auto", is: false } }
     ]),
     mirror: [SIZE],
-    partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.9, steps: 80, unit: "%", digits: 2 }, SIZE],
+    partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.99, steps: 89, unit: "%", digits: 2 }, SIZE],
+    dichroic: [{ key: "line", type: "choice", word: "line", values: [694.3e-9, 1064e-9], unit: "line" }, SIZE],
     oneWayMirror: [TURN, SIZE],
     bsPlate: [SIZE],
     polarizer: [TURN, SIZE],
@@ -121,8 +127,21 @@
       SIZE,                       // never wider than its focal length allows (fitLens)
       { key: "flip", type: "switch", word: "flip" }
     ],
-    ruby: SWITCH_ON.concat([
-      { key: "power", type: "range", word: "lampPower", min: 10e3, max: 200e3, steps: 190, unit: "W", digits: 3 }
+    // The laser media and their pumps; the ranges are the engine's (media.js,
+    // pumping.js LAMP, sources.js).
+    ruby: [LENGTH],
+    ndYag: [LENGTH],
+    heneTube: SWITCH_ON.concat([
+      { key: "current", type: "range", word: "current", min: 0.5e-3, max: 15e-3, steps: 145, unit: "A", digits: 3 }
+    ]),
+    flashlamp: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "lampPower", min: 1e3, max: 200e3, log: true, unit: "W", digits: 3 }
+    ]),
+    pumpDiode: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "power", min: 1, max: 30, steps: 58, unit: "W", digits: 3 }
+    ]),
+    pumpGreen: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "power", min: 1, max: 18, steps: 34, unit: "W", digits: 3 }
     ]),
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
@@ -202,8 +221,9 @@
   var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
-  var lasers = {};                // each ruby rod's laser, by part id (laserOf)
+  var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
   var LEAST_OUT = 0.02;           // a laser that lets out less than this share of its light has no beam to use
+  var WRONG_COLOUR = 0.05;        // a rod that takes in less than this share of its pump's beam: the wrong colour
   var sliding = null;             // the slider a pointer is dragging (it snaps to its marks)
   var searchText = "";            // typed in the parts' search box (kept across rebuilds)
 
@@ -281,7 +301,17 @@
 
   // Has it a button that turns its light on and off?
   function hasSwitch(kind) {
-    return isSource(kind) || kind === "ruby";
+    return "on" in (engine().parts.DEFAULTS[kind] || {});
+  }
+
+  // Is it a rod or a tube with a laser medium?
+  function isMedium(kind) {
+    return engine().media.KINDS.indexOf(kind) !== -1;
+  }
+
+  // Can the eye see light of this wavelength?
+  function isVisible(lam) {
+    return !global.LaserUI || !global.LaserUI.materials || global.LaserUI.materials.beam(lam).visible;
   }
 
   // The values a part's card keeps besides the engine's settings.
@@ -322,14 +352,14 @@
     });
   }
 
-  // A click on a source's button on the table (or a ruby lamp's): its
-  // light on or off.
+  // A click on the button of a source, a lamp or the gas tube on the table:
+  // its light on or off.
   function pressPower(current, id) {
     var part = partById(id);
     if (!part || !hasSwitch(part.kind)) return;
     part.settings = Object.assign({}, part.settings, { on: part.settings.on === false });
     current.scene.updatePart(part.id, part.settings, part.page);
-    if (part.kind === "ruby" && part.settings.on) tellLaser(current, part);
+    if (part.settings.on) tellLaser(current, part);
     if (chosen && chosen.id === id) showControls(current);
     settingChanged();
     schedule();
@@ -438,6 +468,10 @@
       var box = one.box && isNumber(one.box.x) && isNumber(one.box.y) && isNumber(one.box.angle)
         ? { x: one.box.x, y: one.box.y, angle: one.box.angle } : undefined;
       parts.push({ id: one.id, kind: one.kind, x: one.x, y: one.y, angle: one.angle, settings: settings, page: page, box: box });
+      if (one.kind === "ruby" && one.settings && isNumber(one.settings.power)) {
+        parts[parts.length - 1].box = null;
+        parts.push(lampOfOldRuby(one));
+      }
     }
     try {
       E.trace.run({ parts: parts.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
@@ -447,6 +481,17 @@
     table = parts;
     setupId = E.setups.byId(saved.setupId) ? saved.setupId : null;
     return true;
+  }
+
+  // Until 2026-12-31 a ruby rod had its lamp in it: a table kept from then
+  // gets a flashlamp beside the rod, set as that lamp was.
+  function lampOfOldRuby(ruby) {
+    var beside = engine().pumping.LAMP.nearest;
+    return {
+      id: ruby.id + "-lamp", kind: "flashlamp",
+      x: ruby.x - beside * Math.sin(ruby.angle), y: ruby.y + beside * Math.cos(ruby.angle), angle: ruby.angle,
+      settings: { on: ruby.settings.on === true, power: ruby.settings.power }, page: {}, box: undefined
+    };
   }
 
   function showTableButtons(current) {
@@ -573,7 +618,7 @@
     return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: part.settings };
   }
 
-  // The table as the tracer takes it, `more` added to it (a ruby rod's light).
+  // The table as the tracer takes it, `more` added to it (the rods' light).
   function forTracer(more) {
     var E = engine();
     return Object.assign({ parts: table.map(forEngine), bounds: E.setups.LIGHT_BOUNDS }, more);
@@ -631,13 +676,18 @@
   function closeUpOf(part) {
     if (!seen.closeUps[part.id]) {
       var detect = engine().detect;
-      var hits = seen.hits[part.id] || [];
+      var hits = visibleHits(part.id, seen.hits);
       var face = detect.closeUp({ hits: hits, within: screenFace(part) });
       var width = face.xMax - face.xMin;
       var grid = gridOn(face, Math.max(width, face.zMax - face.zMin) / CLOSE_UP_POINTS);
       seen.closeUps[part.id] = { width: width, image: detect.image({ hits: hits, grid: grid }) };
     }
     return seen.closeUps[part.id];
+  }
+
+  // The light on a screen that the eye can see.
+  function visibleHits(id, hitsOn) {
+    return (hitsOn[id] || []).filter(function (hit) { return isVisible(hit.lam); });
   }
 
   // The trace's light as it is seen: pieces of one source that run
@@ -663,10 +713,16 @@
     var E = engine();
     var started = now();
     try {
-      var result = E.trace.run(forTracer({ rods: rodsLit() }));
+      var lit = rodsNow();
+      var result = E.trace.run(forTracer({ rods: lit.forTrace }));
       var light = lightOf(result);
+      var pumps = {};
+      var glowing = Object.keys(lit.rods).map(function (id) {
+        pumps[id] = lit.rods[id].pump;
+        return { id: id, lit: pumps[id] !== null };
+      });
       if (quick && fullTime > QUICK_LIMIT) {
-        current.scene.showLight({ segments: light });
+        current.scene.showLight({ segments: light, pumps: pumps, rods: glowing });
         return;
       }
       var hitsOn = {};
@@ -682,7 +738,7 @@
       table.forEach(function (part) {
         var hits = hitsOn[part.id] || [];
         if (part.kind === "screen") {
-          var image = E.detect.image({ hits: hits, grid: screenGrid(part) });
+          var image = E.detect.image({ hits: visibleHits(part.id, hitsOn), grid: screenGrid(part) });
           current.module.paintScreen(canvasOf(part), image);
           found.images[part.id] = image;
           screens.push({ id: part.id, canvas: canvasOf(part) });
@@ -705,7 +761,9 @@
         counts = { sent: {}, clicks: {} };
         countsAt += 1;
       }
-      current.scene.showLight({ segments: light, screens: screens, meters: meters, cameras: cameras, counters: counters });
+      current.scene.showLight({
+        segments: light, pumps: pumps, rods: glowing, screens: screens, meters: meters, cameras: cameras, counters: counters
+      });
       showReadouts(current);
       fullTime = now() - started;
     } catch (error) {
@@ -715,51 +773,49 @@
     showBoardNotes(current);
   }
 
-  // ----- The ruby rod: a laser the visitor builds -----
+  // ----- The laser media: lasers the visitor builds -----
 
-  // What the parts on the table make of this rod: { verdict, judged, out,
-  // each }. verdict: "mirror" or "turned" (what is missing at an end),
-  // "loss" or "weak" (why it will not lase), "closed" (it lases, but the
-  // light stays between its mirrors), "ready" (it would, its lamp is off) or
-  // "lases". judged: OpticsEngine.ruby.judge's answer. out: the share of the
-  // light made that leaves the cavity. each: what leaves each end of the rod
-  // for 1 W made. Worked out again when anything on the table changes.
-  function laserOf(part) {
+  // The table without what only makes a pump stronger or weaker: the ways
+  // the light can go round (lasers.loops) do not depend on it.
+  function withoutPower(part) {
+    var settings = Object.assign({}, part.settings);
+    delete settings.on;
+    delete settings.power;
+    delete settings.current;
+    return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings };
+  }
+
+  // What the laser media on the table do: OpticsEngine.rods.light's answer,
+  // worked out again only when something on the table has changed.
+  function rodsNow() {
     var E = engine();
     var key = JSON.stringify(table.map(forEngine));
-    if (lasers[part.id] && lasers[part.id].key === key) return lasers[part.id];
-    var cavity = E.trace.cavity(forTracer({ id: part.id }));
-    var ends = { front: cavity.front.share, back: cavity.back.share };
-    var judged = E.ruby.judge(Object.assign({ power: part.settings.power }, ends));
-    var laser = { key: key, verdict: cavity.missing || judged.says, judged: judged, out: 0, each: null };
-    if (laser.verdict === "lases") {
-      laser.each = E.ruby.ends(ends);
-      var lit = E.trace.run(forTracer({ rods: [rodLight(part, laser, 1, 0)] }));
-      laser.out = E.trace.lightOut({ segments: lit.segments, id: part.id });
-      if (laser.out < LEAST_OUT) laser.verdict = "closed";
-      else if (!part.settings.on) laser.verdict = "ready";
+    if (rods.key === key && rods.found) return rods.found;
+    var ways = JSON.stringify(table.map(withoutPower));
+    if (rods.ways !== ways) rods = { ways: ways, loops: null };
+    if (!rods.loops && table.some(function (part) { return isMedium(part.kind); })) rods.loops = E.lasers.loops(forTracer());
+    rods.found = E.rods.light(forTracer({ loops: rods.loops }));
+    rods.key = key;
+    return rods.found;
+  }
+
+  // What one of them does, as a word of data/playground.json's laser block:
+  // whether it lases, or what is missing.
+  function verdictOf(part) {
+    var rod = rodsNow().rods[part.id];
+    if (rod.says === "noPump") return rod.kind === "heneTube" ? "off" : "noPump";
+    if (rod.says === "open") return rod.bare ? "mirror" : "turned";
+    if (rod.says === "loss" || rod.says === "weak") {
+      if (rod.pump === "laser" && rod.takes < WRONG_COLOUR) return "wrongColour";
+      if (rod.pump === "laser" && rod.gain < 0) return "absorbs";
     }
-    lasers[part.id] = laser;
-    return laser;
+    if (rod.says === "lases" && seen && laserPower(part) < LEAST_OUT * rod.made) return "closed";
+    return rod.says;
   }
 
-  // The light this rod sends out of its ends: laser light, `power` W of it
-  // made in all, and its red glow, `glow` W out of each end.
-  function rodLight(part, laser, power, glow) {
-    var each = laser.each || { front: 0, back: 0 };
-    return { id: part.id, front: each.front * power, back: each.back * power, glow: glow };
-  }
-
-  // Every ruby rod whose lamp is on: its light, for the tracer. It glows
-  // whether it lases or not (the owner's wish, 2026-12-31).
-  function rodsLit() {
-    var rods = [];
-    table.forEach(function (part) {
-      if (part.kind !== "ruby" || !part.settings.on) return;
-      var laser = laserOf(part);
-      rods.push(rodLight(part, laser, laser.judged.made, laser.judged.glow));
-    });
-    return rods;
+  // Its laser light that leaves the mirrors, W.
+  function laserPower(part) {
+    return engine().trace.lightOut({ segments: seen.result.segments, id: part.id });
   }
 
   // A phone's board, where the card covers half of it (css/playground.css).
@@ -767,32 +823,57 @@
     return !!(global.matchMedia && global.matchMedia("(max-width: 639px)").matches);
   }
 
-  // The lamp was turned on by its button on the table: the rod's card opens,
-  // as it says whether it lases, or why not. On a phone the card would hide
-  // the beam, so a message says it instead.
-  function tellLaser(current, part) {
-    if (chosen && chosen.id === part.id) return;
+  // A lamp, a pump laser or the gas tube was turned on by its button on the
+  // table: the card of what it pumps opens, as it says whether that lases, or
+  // why not. On a phone the card would hide the beam, so a message says it.
+  function tellLaser(current, pump) {
+    var media = table.filter(function (part) {
+      return isMedium(part.kind) && rodsNow().rods[part.id].pumps.some(function (one) { return one.id === pump.id; });
+    });
+    if (!media.length || (chosen && chosen.id === media[0].id)) return;
     if (smallBoard()) {
-      showMessage(current, word(current, "ruby." + laserOf(part).verdict));
+      showMessage(current, word(current, "laser." + verdictOf(media[0])));
       return;
     }
-    chosen = { kind: part.kind, id: part.id, piece: "part" };
+    chosen = { kind: media[0].kind, id: media[0].id, piece: "part" };
     showChosen(current);
   }
 
-  // The rod's card: how much light its mirrors lose, the lamp it needs, its
-  // laser's power, and in words whether it lases or why not.
-  function showLaser(current, part, list) {
-    var laser = laserOf(part);
-    var says = function (key) { return word(current, "readouts." + key); };
-    if (laser.verdict !== "mirror" && laser.verdict !== "turned") addRow(list, says("roundTrip"), percent(laser.judged.loss));
-    if (laser.judged.threshold !== null) addRow(list, says("lampNeeded"), si(laser.judged.threshold, "W"));
-    if (laser.verdict === "lases") addRow(list, says("laserPower"), si(laser.judged.made * laser.out, "W"));
-    else if (part.settings.on) addRow(list, says("glowPower"), si(laser.judged.glow, "W"));
+  // A sentence on the card, under its numbers.
+  function sayOnCard(current, text) {
     each(current.container, "[data-playground-meeting]", function (line) {
-      line.textContent = word(current, "ruby." + laser.verdict);
+      line.textContent = text;
       line.hidden = false;
     });
+  }
+
+  // The card of a rod or tube: the pump light it takes in and needs, how much
+  // its mirrors lose, its laser's power, and in words whether it lases or why
+  // not.
+  function showLaser(current, part, list) {
+    var rod = rodsNow().rods[part.id];
+    var verdict = verdictOf(part);
+    var says = function (key) { return word(current, "readouts." + key); };
+    if (rod.light > 0) addRow(list, says("pumpLight"), si(rod.light, "W"));
+    if (rod.light > 0 && rod.needs !== null) addRow(list, says("pumpNeeded"), si(rod.needs * rod.light, "W"));
+    if (rod.pump === "current") addRow(list, says("gainTrip"), percent(Math.exp(2 * rod.unloaded) - 1));
+    if (rod.says !== "open") addRow(list, says("roundTrip"), percent(rod.loss));
+    if (rod.says === "lases") addRow(list, says("laserPower"), si(laserPower(part), "W"));
+    else if (rod.glow > 0) addRow(list, says("glowPower"), si(rod.glow, "W"));
+    sayOnCard(current, word(current, "laser." + verdict));
+  }
+
+  // The flashlamp's card: how much of its light the rods beside it take in.
+  function showLamp(current, part, list) {
+    var found = rodsNow().rods;
+    var light = 0;
+    Object.keys(found).forEach(function (id) {
+      found[id].pumps.forEach(function (one) {
+        if (one.id === part.id) light += one.light;
+      });
+    });
+    if (light > 0) addRow(list, word(current, "readouts.intoRod"), si(light, "W"));
+    else if (part.settings.on) sayOnCard(current, word(current, "laser.lampAlone"));
   }
 
   // ----- Single photons (stage P10) -----
@@ -1019,9 +1100,13 @@
       else total += segment.power;
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
-    if (part.kind === "ruby") {
+    if (isMedium(part.kind)) {
       showLaser(current, part, list);
       if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
+      return;
+    }
+    if (part.kind === "flashlamp") {
+      showLamp(current, part, list);
       return;
     }
     if (part.kind === "photonSource") {
@@ -1044,6 +1129,7 @@
       addRow(list, says("width"), si(beamDiameter(strongest, !isSource(part.kind)), "m"));
       var polarization = polarizationText(current, pieces);
       if (polarization) addRow(list, says("polarization"), polarization);
+      if (!isVisible(strongest.lam)) addRow(list, says("colour"), says("infrared"));
     }
 
     var reading = seen.readings[part.id];
@@ -1090,10 +1176,7 @@
     else if (meet.fringes >= 0.3) says = "fringes";
     else if (meet.step > 0.7) says = "bright";
     else if (meet.step < -0.7) says = "dark";
-    each(current.container, "[data-playground-meeting]", function (line) {
-      line.textContent = word(current, "meeting." + says);
-      line.hidden = false;
-    });
+    sayOnCard(current, word(current, "meeting." + says));
   }
 
   function showBoardNotes(current) {
@@ -1105,15 +1188,19 @@
     seen.light.forEach(function (segment) {
       if (segment.parent === -1) source += segment.power;
       Object.keys(ends).forEach(function (which) {
-        // A ruby rod always glows out of both ends: nothing to say.
-        if (which === "leaves" && segment.sourceKind === "rubyGlow") return;
+        // A pumped rod always glows out of both ends: nothing to say.
+        if (which === "leaves" && /Glow$/.test(segment.sourceKind)) return;
         // Only the light that fell on the part, not what went on past it.
         if (segment.finish.kind === ends[which]) amounts[which] += segment.power * segment.finish.share;
       });
     });
+    var infrared = seen.light.some(function (segment) {
+      return segment.parent === -1 && !isVisible(segment.lam) && !/Glow$/.test(segment.sourceKind);
+    });
     each(current.container, "[data-playground-board-note]", function (note) {
-      var amount = amounts[note.getAttribute("data-playground-board-note")] || 0;
-      note.hidden = !(source > 0 && amount > NOTE_SHARE * source);
+      var which = note.getAttribute("data-playground-board-note");
+      if (which === "infrared") note.hidden = !infrared;
+      else note.hidden = !(source > 0 && amounts[which] > NOTE_SHARE * source);
     });
   }
 
@@ -1173,6 +1260,9 @@
       return String(Math.round(value / DEG / step) * step) + "°";
     }
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
+    if (control.unit === "line") {
+      return word(current, "controls." + (value < 900e-9 ? "lineRuby" : "lineNdYag")) + ", " + valueText(current, { unit: "nm" }, value);
+    }
     if (control.unit === "cm") return centimetres(value, control.places);
     if (control.unit === "od") return value.toFixed(1);
     if (control.unit === "") return String(value);

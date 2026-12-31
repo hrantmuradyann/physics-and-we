@@ -55,7 +55,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, and the laser media and their pumps (seven)");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
-  for (const group of ["controls", "readouts", "meeting", "ruby"]) {
+  for (const group of ["controls", "readouts", "meeting", "laser"]) {
     for (const [key, value] of Object.entries(data[group])) {
       if (key === "_readme") continue;
       for (const lang of ["hy", "en"]) assert.ok(value[lang] && value[lang].trim(), group + "." + key + "." + lang);

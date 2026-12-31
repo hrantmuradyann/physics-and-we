@@ -112,13 +112,14 @@
     },
     {
       // A laser built from its parts: a ruby rod between a mirror and one
-      // that lets 20 % through. The lamp's default, 100 kW, is well above
-      // the 52 kW it needs. Dark until its lamp is turned on.
+      // that lets 20 % through, a flashlamp beside it. The lamp's default,
+      // 100 kW, is well above the 53 kW it needs. Dark until it is turned on.
       id: "rubyLaser",
       chosen: "ruby",
       parts: [
         part("mirror", "mirror", hole(-8), AXIS),
         part("ruby", "ruby", hole(0), AXIS),
+        part("lamp", "flashlamp", hole(0), AXIS + O.pumping.LAMP.nearest),
         part("output", "partMirror", hole(8), AXIS, 180 * DEG),
         part("card", "screen", hole(18), AXIS)
       ]

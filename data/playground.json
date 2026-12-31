@@ -675,6 +675,30 @@
     "markAfter": {
       "hy": "Հաջորդ նշանը",
       "en": "To the mark after"
+    },
+    "power": {
+      "hy": "Հզորություն",
+      "en": "Power"
+    },
+    "length": {
+      "hy": "Երկարություն",
+      "en": "Length"
+    },
+    "current": {
+      "hy": "Հոսանք",
+      "en": "Current"
+    },
+    "line": {
+      "hy": "Անդրադարձնում է այս լազերի լույսը",
+      "en": "Reflects the light of"
+    },
+    "lineRuby": {
+      "hy": "Ռուբին",
+      "en": "Ruby"
+    },
+    "lineNdYag": {
+      "hy": "Nd:YAG",
+      "en": "Nd:YAG"
     }
   },
   "readouts": {
@@ -759,17 +783,13 @@
       "hy": "Մեկ գնալ-գալու ընթացքում կորչող լույսը",
       "en": "Light lost in one round trip"
     },
-    "lampNeeded": {
-      "hy": "Լամպի ամենափոքր հզորությունը, որով լազերն աշխատում է",
-      "en": "Weakest lamp that makes it lase"
-    },
     "laserPower": {
       "hy": "Լազերի հզորությունը",
       "en": "The laser's power"
     },
     "glowPower": {
-      "hy": "Կարմիր ճառագայթը, որ դուրս է գալիս ամեն ծայրից",
-      "en": "Red beam out of each end"
+      "hy": "Թույլ ճառագայթը, որ դուրս է գալիս ամեն ծայրից",
+      "en": "Faint beam out of each end"
     },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",
@@ -790,6 +810,30 @@
     "ofSent": {
       "hy": "ուղարկվածների {share}-ը",
       "en": "{share} of those sent"
+    },
+    "pumpLight": {
+      "hy": "Կլանված մղող լույսը",
+      "en": "Pump light taken in"
+    },
+    "pumpNeeded": {
+      "hy": "Մղող լույս, որ պետք է՝ լազերը սկսելու համար",
+      "en": "Pump light it needs to lase"
+    },
+    "gainTrip": {
+      "hy": "Լույսը, որ կարող է ավելացնել մեկ գնալ-գալու ընթացքում",
+      "en": "Light it can add in one round trip"
+    },
+    "intoRod": {
+      "hy": "Լույսը, որ կլանում է կողքի ձողը",
+      "en": "Light the rod beside it takes in"
+    },
+    "colour": {
+      "hy": "Գույնը",
+      "en": "Colour"
+    },
+    "infrared": {
+      "hy": "ինֆրակարմիր, անտեսանելի",
+      "en": "infrared, invisible"
     }
   },
   "meeting": {
@@ -831,35 +875,55 @@
       "en": "No fringes: the two paths differ too much for this light. Make them equal, and lay the two beams on top of each other."
     }
   },
-  "ruby": {
-    "_readme": "One sentence on a ruby rod's card: whether it lases with the parts at its ends, or why not.",
+  "laser": {
+    "_readme": "One sentence on the card of a laser rod or tube: whether it lases with the parts around it, or what is missing.",
+    "noPump": {
+      "hy": "Ոչինչ չի մղում այն։ Կողքին դի՛ր բռնկման լամպ և միացրո՛ւ այն, կամ երկայնքով ուղղի՛ր մղող լազեր։",
+      "en": "Nothing pumps it. Stand a flashlamp beside it and turn it on, or send a pump laser along it."
+    },
+    "off": {
+      "hy": "Հոսանքն անջատված է։ Միացրո՛ւ այն։",
+      "en": "Its current is off. Turn it on."
+    },
+    "wrongColour": {
+      "hy": "Մղող լույսն անցնում է գրեթե առանց կլանվելու․ գույնը հարմար չէ։ Ռուբինին պետք է կանաչ լույս, Nd:YAG-ին՝ 808 նմ։",
+      "en": "The pump's light goes through almost untouched: it is the wrong colour. Ruby needs green light, Nd:YAG 808 nm."
+    },
     "mirror": {
-      "hy": "Ձողի մի ծայրի դիմաց հայելի չկա, և լույսը հեռանում է մեկ անցումից հետո։ Ամեն ծայրի դիմաց դի՛ր մի հայելի, որոնցից մեկը լույսի մի մասը բաց է թողնում։",
-      "en": "One end of the rod has no mirror, so the light leaves after a single pass. Put a mirror at each end, one of them partly reflecting."
+      "hy": "Մի ծայրի դիմաց հայելի չկա, և լույսը հեռանում է մեկ անցումից հետո։ Ամեն ծայրի դիմաց դի՛ր մի հայելի, որոնցից մեկը լույսի մի մասը բաց է թողնում։",
+      "en": "One end has no mirror, so the light leaves after a single pass. Put a mirror at each end, one of them partly reflecting."
     },
     "turned": {
-      "hy": "Մի ծայրից լույսը հետ չի գալիս ձողի մեջ։ Հայելին շրջի՛ր ուղիղ դեպի ձողը և հեռացրո՛ւ այն, ինչ փակում է լույսի ճանապարհը։",
-      "en": "From one end the light does not come back into the rod. Turn the mirror there to face the rod exactly, and take away anything that blocks the light."
+      "hy": "Մի ծայրից լույսը հետ չի գալիս։ Հայելին շրջի՛ր ուղիղ դեպի այդ ծայրը և հեռացրո՛ւ այն, ինչ փակում է լույսի ճանապարհը։",
+      "en": "From one end the light does not come back. Turn the mirror there to face that end exactly, and take away anything that blocks the light."
     },
     "loss": {
-      "hy": "Ամեն անցման ժամանակ չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ լամպը չի կարող այն լրացնել։ Վերցրո՛ւ ավելի շատ անդրադարձնող հայելի։",
-      "en": "Too much light is lost on every round trip: even the strongest lamp cannot make up for it. Use a mirror that reflects more."
+      "hy": "Ամեն գնալ-գալու ընթացքում չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ մղումը չի կարող այն լրացնել։ Հայելիները շրջի՛ր ուղիղ իրար դիմաց կամ վերցրո՛ւ ավելի շատ անդրադարձնողը։",
+      "en": "Too much light is lost on every round trip: even the strongest pump cannot make up for it. Turn the mirrors to face each other exactly, or use one that reflects more."
     },
     "weak": {
-      "hy": "Լամպը շատ թույլ է. ձողն ավելի քիչ լույս է ավելացնում, քան հայելիները կորցնում են։",
-      "en": "The lamp is too weak: the rod adds less light than the mirrors lose."
+      "hy": "Մղումը շատ թույլ է․ ավելի քիչ լույս է ավելանում, քան հայելիները կորցնում են։ Ուժեղացրո՛ւ այն․ լամպն ավելի ուժեղ է մղում հենց ձողի կողքին։",
+      "en": "The pump is too weak: less light is added than the mirrors lose. Turn it up; a lamp pumps best right beside the rod."
+    },
+    "absorbs": {
+      "hy": "Ռուբինի մի մասը քիչ մղող լույս է ստանում և այնտեղ կլանում է լազերի լույսը։ Կարճացրո՛ւ ձողը կամ ոսպնյակով բարակացրո՛ւ մղող ճառագայթը։",
+      "en": "Part of the ruby gets too little pump light, and there it absorbs the laser's own light. Make the rod shorter, or the pump's beam thinner with a lens."
     },
     "closed": {
       "hy": "Լույսը մնում է այս հայելիների միջև։ Հայելիներից մեկը փոխի՛ր մասամբ անդրադարձնողով։",
       "en": "The light stays between these mirrors. Change one of them for a partly reflecting mirror."
     },
-    "ready": {
-      "hy": "Հայելիները տեղում են, և լամպը բավական ուժեղ է։ Միացրո՛ւ այն։",
-      "en": "The mirrors are in place and the lamp is strong enough. Turn it on."
+    "amplifies": {
+      "hy": "Մեկ այլ լազերի լույսն անցնում է դրա միջով և դուրս է գալիս ուժեղացած։",
+      "en": "Another laser's light goes through it and comes out stronger."
     },
     "lases": {
-      "hy": "Լամպը բավական ուժեղ է այս հայելիների համար․ լազերն աշխատում է։",
-      "en": "The lamp is strong enough for these mirrors: it lases."
+      "hy": "Մղումը բավական ուժեղ է այս հայելիների համար․ լազերն աշխատում է։",
+      "en": "The pump is strong enough for these mirrors: it lases."
+    },
+    "lampAlone": {
+      "hy": "Այս լամպի կողքին ձող չկա։ Դի՛ր այն ձողի կողքին՝ մոտ և զուգահեռ։",
+      "en": "No rod stands close enough beside this lamp. Stand it right beside a rod, parallel to it."
     }
   },
   "notes": {
@@ -895,6 +959,10 @@
     "taken": {
       "hy": "Այդ տեղը զբաղված է. դի՛ր այն ազատ տեղում։",
       "en": "That place is taken: put it on free table."
+    },
+    "infrared": {
+      "hy": "Վարդագույն ճառագայթներն ինֆրակարմիր լույս են, որն աչքը չի տեսնում․ այստեղ դրանք գունավորված են, որ կարողանաս հետևել։",
+      "en": "The pink beams are infrared light, which the eye cannot see: they are coloured here so you can follow them."
     }
   }
 }

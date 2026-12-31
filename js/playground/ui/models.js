@@ -94,7 +94,9 @@ export function createKit() {
     pumpBody: standard(FINISHES.pumpBody, 0.45, 0.45),
     // The light of a pumped ruby, of the gas in its tube, of the flashlamp.
     rubyGlow: glowing(FINISHES.rubyGlow, 0.31),
-    neon: glowing(FINISHES.neon, 0.55),
+    // Not added to what is behind it, as the others are: over the bright
+    // table orange would turn white.
+    neon: new THREE.MeshBasicMaterial({ color: FINISHES.neon, transparent: true, opacity: 0.7, depthWrite: false }),
     xenon: glowing(FINISHES.xenon, 0.75),
     foil: standard(FINISHES.foil, 0.6, 0.5),
     card: standard(FINISHES.card, 0, 0.85),
@@ -786,9 +788,9 @@ function rodPart(kit, kind) {
 function pumpLaser(kit, length, radius, body) {
   const group = new THREE.Group();
   const y = BEAM_HEIGHT;
-  group.add(cylinderX(radius, length, body, -length / 2, y, 0));
+  group.add(cylinderX(radius, length - 0.004, body, -length / 2 - 0.002, y, 0));
   group.add(cylinderX(radius + 0.0006, 0.008, kit.anodizedEdge, -0.004, y, 0));         // the front end
-  group.add(cylinderX(0.004, 0.003, kit.aperture, -0.0012, y, 0));                      // the output
+  group.add(cylinderX(0.004, 0.003, kit.aperture, -0.0013, y, 0));                      // the output
   for (let i = 0; i < 6; i += 1) {
     group.add(cylinderX(radius + 0.0008, 0.0025, kit.anodizedEdge, -length + 0.008 + i * 0.006, y, 0));  // cooling ribs
   }

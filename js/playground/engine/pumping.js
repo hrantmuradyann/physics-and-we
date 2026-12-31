@@ -10,24 +10,28 @@
      OpticsEngine.pumping.lampShare({ lamp: { x, y, angle }, rod: { x, y, angle, length } })
        → the share of the lamp's electrical power this rod absorbs
      OpticsEngine.pumping.rod({ kind, length, lamp, beams })
-       → { light, spot, gain, needs(gain), lasing(gain) }
+     OpticsEngine.pumping.tube({ current })
+       → { light, spot, gain, needs(gain), lasing(gain), holds({ h, v }), glow(gain) }
 
    rod's lamp: the lamp's light absorbed in it, W. beams: the light that
    runs through it, [{ lam, power (W, going in), radius (1/e², m), back (true:
    it goes in at the back end) }].
-   - light   the pump light it takes in (W), not yet pumped
+   - light   the pump light it takes in (W); null for the tube
    - spot    the 1/e² radius of its own beam (m): the whole rod's when a lamp
              pumps it; as thin as the pump's beam when a laser does, since
              only that channel amplifies
    - gain    of one pass, as an exponent (the light grows e^gain times),
-             without any laser light
-   - needs(gain)   how many times as much pump would give this gain; under
+             without any laser light. A ruby pumped too little absorbs: its
+             gain is below 0
+   - needs(gain)    how many times as much pump would give this gain; under
              1: it has more than that. Infinity when no pump can
-   - lasing(gain)  the laser light it makes (W) while the light in it holds
-             the gain at this value: 0 at the gain it has without any light,
-             more the lower the gain. For a ruby that absorbs (its gain is
-             below 0) it is below 0: the light it takes in
-   tube({ current }) gives the same for the gas tube.
+   - lasing(gain)   the light it adds (W) while the laser light in it holds
+             the gain at this value: 0 at the gain it has without any, more
+             the lower the gain. Below 0 for a ruby that absorbs: the light
+             it takes in
+   - holds({ h, v })  the gain with this much laser light coming into its
+             ends in all (W; level and upright)
+   - glow(gain)     the light out of each end without a laser, W (GLOW)
 
    Three levels (ruby). A share u of the ions is up; with W·τ ions lifted per
    ion that is down in one life τ, and s the laser light's strength,
@@ -68,7 +72,16 @@
   // rod's own red or infrared light, growing on its way, uses up the ions.
   var MOST_GAIN = 6;
 
+  // An ion that is up falls by itself too, and sends its light any way it
+  // likes: the glow. Only the part that runs almost straight along the rod
+  // is followed on the table, as wide as the laser's beam (the owner's wish,
+  // 2026-12-31: a mirror more or less must not turn a thin beam into a wide
+  // cone). spread: its half angle outside, rad.
+  var GLOW = Object.freeze({ spread: 2e-3 });
+
   var SLICES = 40;
+  // Laser light in the rod, from very strong to none, as threeLevels' s.
+  var STRENGTHS = [1e6, 1e4, 1e3, 300, 100, 50, 30, 20, 14, 10, 7, 5, 4, 3, 2.3, 1.7, 1.3, 1, 0.7, 0.5, 0.35, 0.2, 0.1, 0.05, 0];
   var ROUNDS = 60;                            // at most this often are the slices worked out again
   var HALVINGS = 50;
 
@@ -174,32 +187,69 @@
     beams.forEach(function (beam) {
       beam.area = Math.PI * (beam.radius * beam.radius + spot * spot) / 2;
     });
-    var state = { medium: medium, length: length, lamp: lamp, beams: beams, whole: whole, thin: thin, spot: spot };
-    var levels = medium.levels === 3 ? threeLevels(state) : fourLevels(state);
-    return Object.assign({ light: lamp + fromBeams, spot: spot }, levels);
+    var state = {
+      medium: medium, kind: params.kind, length: length, lamp: lamp, beams: beams, spot: spot,
+      whole: whole, channel: thin ? Math.PI * spot * spot : whole
+    };
+    return medium.levels === 3 ? threeLevels(state, lamp + fromBeams) : fourLevels(state, lamp + fromBeams);
   }
 
-  function threeLevels(state) {
+  // What every medium answers. found: { gain (without laser light), needs,
+  // lasing, falling(gain): the light all its ions give that fall by
+  // themselves, W }.
+  function answer(medium, light, spot, channel, found) {
+    var top = found.gain > 0 ? Math.min(MOST_GAIN, found.gain) : found.gain;
+
+    function holds(crossing) {
+      // The light it adds falls to 0 as the gain comes near `top`; the light
+      // the crossing beams would take grows with it: one balance, halved in.
+      var low = 0;                          // of `top`
+      var high = 1;
+      for (var i = 0; i < 40; i++) {
+        var share = (low + high) / 2;
+        var gain = share * top;
+        var taken = Math.expm1(medium.level * gain) * crossing.h + Math.expm1(gain) * crossing.v;
+        if (Math.abs(found.lasing(gain)) > Math.abs(taken)) low = share;
+        else high = share;
+      }
+      return high * top;
+    }
+
+    // What is followed of the glow is the part of it that runs almost
+    // straight along the rod and comes out of an end, as wide as the laser's
+    // beam: the share of all directions in GLOW's cone (n times narrower
+    // inside), of the beam's width, grown on its way.
+    var cone = GLOW.spread / O.glass.index({ glass: medium.glass, lam: medium.lam });
+    var aimed = cone * cone / 4 * Math.min(1, Math.PI * spot * spot / channel);
+    function glow(gain) {
+      return found.falling(gain) * aimed * (Math.abs(gain) < 1e-6 ? 1 : Math.expm1(gain) / gain);
+    }
+
+    return { light: light, spot: spot, gain: top, needs: found.needs, lasing: found.lasing, holds: holds, glow: glow };
+  }
+
+  function threeLevels(state, light) {
     var medium = state.medium;
-    var dz = state.length / SLICES;
+    // A lamp pumps the rod evenly: one slice is enough.
+    var slices = state.beams.length ? SLICES : 1;
+    var dz = state.length / slices;
     var perJoule = medium.eta * medium.lampLam / HC;
     // W·τ of the lamp: the same everywhere in the rod.
     var lampLifts = state.lamp * perJoule * medium.tau / (medium.ions * state.whole * state.length);
-    var channel = state.whole;
-    if (state.thin) channel = Math.PI * state.spot * state.spot;
+    var strongest = medium.sigma * medium.ions * state.length;       // the gain with every ion up
 
     // The gain of one pass with `times` as much pump and the laser light s.
     function gainWith(times, s) {
       var up = [];
       var i;
-      for (i = 0; i < SLICES; i++) up.push(0);
+      for (i = 0; i < slices; i++) up.push(0);
       var gain = 0;
       for (var round = 0; round < ROUNDS; round++) {
         var lifts = up.map(function () { return times * lampLifts; });
         state.beams.forEach(function (beam) {
           var power = times * beam.power;
-          for (var k = 0; k < SLICES; k++) {
-            var at = beam.back ? k : SLICES - 1 - k;
+          for (var k = 0; k < slices; k++) {
+            var at = beam.back ? k : slices - 1 - k;
             var depth = beam.alpha * (1 - up[at]) * dz;
             var taken = power * -Math.expm1(-depth);
             lifts[at] += taken * beam.lifts * medium.tau / (medium.ions * Math.max(1e-9, 1 - up[at]) * beam.area * dz);
@@ -207,7 +257,7 @@
           }
         });
         var sum = 0;
-        for (i = 0; i < SLICES; i++) {
+        for (i = 0; i < slices; i++) {
           up[i] = (lifts[i] + s / 2) / (1 + lifts[i] + s);
           sum += 2 * up[i] - 1;
         }
@@ -219,50 +269,68 @@
       return gain;
     }
 
+    // The light added at each gain that laser light can hold: a list from
+    // strong light (gain near 0) to none. Between two of its places the one
+    // goes evenly with the other (exactly so in an evenly pumped rod).
+    var held = null;
+    function listed() {
+      if (held) return held;
+      held = STRENGTHS.map(function (s) {
+        var gain = gainWith(1, s);
+        return { gain: gain, light: s / (2 * medium.tau) * state.channel * gain / medium.sigma * HC / medium.lam };
+      });
+      return held;
+    }
+
     var gain = gainWith(1, 0);
-    return {
-      gain: Math.min(MOST_GAIN, gain),
+    return answer(medium, light, state.spot, state.channel, {
+      gain: gain,
       needs: function (wanted) {
         if (state.lamp === 0 && !state.beams.length) return Infinity;
         var rising = function (times) { return gainWith(times, 0); };
         var most = reaches(rising, wanted);
         return most === Infinity ? Infinity : solve(rising, wanted, most);
       },
-      lasing: function (held) {
-        if (gain * held <= 0 || Math.abs(held) >= Math.abs(gain)) return 0;
-        // Laser light brings the gain towards 0: it takes ions down where
-        // more than half are up, and lifts them where fewer are.
-        var falling = function (s) { return -Math.abs(gainWith(1, s)); };
-        var most = reaches(falling, -Math.abs(held));
-        if (most === Infinity) return 0;
-        var s = solve(falling, -Math.abs(held), most);
-        return s / (2 * medium.tau) * channel * held / medium.sigma * HC / medium.lam;
+      lasing: function (at) {
+        if (gain * at <= 0 || Math.abs(at) >= Math.abs(gain)) return 0;
+        var list = listed();
+        for (var i = 1; i < list.length; i++) {
+          if (Math.abs(list[i].gain) < Math.abs(at)) continue;
+          var share = (at - list[i - 1].gain) / (list[i].gain - list[i - 1].gain);
+          return list[i - 1].light + Math.max(0, share) * (list[i].light - list[i - 1].light);
+        }
+        return 0;
+      },
+      // Every ion that is up falls once in its 3 ms, each giving a photon.
+      falling: function (at) {
+        if (light === 0) return 0;
+        var up = (1 + at / strongest) / 2;
+        return up * medium.ions * state.channel * state.length / medium.tau * HC / medium.lam;
       }
-    };
+    });
   }
 
-  function fourLevels(state) {
+  function fourLevels(state, light) {
     var medium = state.medium;
-    var lamped = state.lamp * medium.eta * medium.lampLam / HC;
-    var lifted = lamped;
-    var perArea = lamped / state.whole;
+    var lifted = state.lamp * medium.eta * medium.lampLam / HC;
+    var perArea = lifted / state.whole;
     state.beams.forEach(function (beam) {
       lifted += beam.takes * beam.lifts;
       perArea += beam.takes * beam.lifts / beam.area;
     });
-    return simple(medium.sigma * medium.tau * perArea, lifted, medium);
+    return even(medium, light, state.spot, state.channel, medium.sigma * medium.tau * perArea, lifted);
   }
 
   // Four levels: the gain grows evenly with the pump, and every ion lifted
-  // beyond what holds the gain gives a photon.
-  function simple(gain, lifted, medium) {
-    return {
-      gain: Math.min(MOST_GAIN, gain),
+  // beyond what holds the gain gives a photon to the laser light.
+  function even(medium, light, spot, channel, gain, lifted) {
+    var each = HC / medium.lam;
+    return answer(medium, light, spot, channel, {
+      gain: gain,
       needs: function (wanted) { return gain > 0 ? wanted / gain : Infinity; },
-      lasing: function (held) {
-        return gain > held && held > 0 ? lifted * (1 - held / gain) * HC / medium.lam : 0;
-      }
-    };
+      lasing: function (at) { return gain > at && at > 0 ? lifted * (1 - at / gain) * each : 0; },
+      falling: function (at) { return gain > 0 ? lifted * Math.min(1, at / gain) * each : 0; }
+    });
   }
 
   // The helium-neon tube: its gain rises with the current, is best at a few
@@ -277,11 +345,12 @@
     });
     var gain = Math.max(0, perMetre * medium.length.usual);
     var area = Math.PI * medium.spot * medium.spot;
-    return Object.assign({ light: null, spot: medium.spot }, simple(gain, gain * area / (medium.sigma * medium.tau), medium));
+    return even(medium, null, medium.spot, area, gain, gain * area / (medium.sigma * medium.tau));
   }
 
   O.pumping = Object.freeze({
     LAMP: LAMP,
+    GLOW: GLOW,
     MOST_GAIN: MOST_GAIN,
     lampShare: lampShare,
     rod: rod,

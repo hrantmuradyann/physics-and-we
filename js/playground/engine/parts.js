@@ -5,7 +5,7 @@
    §1, §4, §5, §11). Numbers only; the tracer (trace.js) makes them act.
 
      OpticsEngine.parts.build({ kind: "lens", settings: { focal: 0.1 } })
-       → { kind, settings, faces: [...], emitter }
+       → { kind, settings, faces: [...], emitter, rodLength, ... }
 
    THE PART'S FRAME. Seen from above, in m: u along the part's own axis,
    w across it (to the left of u), the origin at the optic's centre (its
@@ -707,6 +707,8 @@
       faces: faces,
       // A source's light starts just in front of its output face.
       emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null,
+      // How long a laser medium is (media.js), else null.
+      rodLength: O.media.KINDS.indexOf(params.kind) === -1 ? null : settings.length || O.media.get(params.kind).length.usual,
       // How far the part reaches across its axis (m): a beam wider than
       // that goes on past it (trace.js).
       reach: extent.reach,

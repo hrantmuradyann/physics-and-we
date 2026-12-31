@@ -12,6 +12,9 @@
      OpticsEngine.media.get("ruby")            its row of the table (frozen)
      OpticsEngine.media.absorption({ kind: "ruby", lam: 532e-9 })
                                                1/m, the medium not pumped
+     OpticsEngine.media.along({ kind, lam, gain, length })
+       → { h, v }, 1/m: how fast light along the rod gets weaker (below 0:
+       stronger) when one pass at the laser line grows e^gain times
 
    A row:
      levels      3 (ruby: more than half of its ions must be up before it
@@ -29,6 +32,11 @@
                  (1/m) }; none for the gas: light does not pump it
      lineAbsorbs whether the unpumped medium absorbs its own line (three
                  levels: every ion is down in the laser's lower level)
+     level       the gain for level light, as a share of the gain for upright
+                 light. Ruby amplifies and absorbs its line mostly for light
+                 polarized across its optic axis, which lies level here,
+                 across the rod: level light gets about a tenth. The others
+                 treat both the same
      eta         the share of the absorbed photons that leave an ion up
      lampLam     the colour that stands for the flashlamp's absorbed light, m
      discharge   the gas: { peak (A), gain (1/m), most (A) } of its current
@@ -72,7 +80,7 @@
     // the same paper's figure.
     ruby: Object.assign(line("ruby"), lampPumped("ruby"), {
       glass: "ruby", radius: 3 * mm, length: CRYSTAL, spot: 1.5 * mm,
-      lineAbsorbs: true, discharge: null,
+      lineAbsorbs: true, level: 0.1, discharge: null,
       bands: [
         { at: 420 * nm, width: 20 * nm, peak: 66.5 },
         { at: 553 * nm, width: 31 * nm, peak: 116.7 }
@@ -83,7 +91,7 @@
     // are only roughly as strong as this: an estimate.
     ndYag: Object.assign(line("nd-yag"), lampPumped("nd-yag"), {
       glass: "yag", radius: 3 * mm, length: CRYSTAL, spot: 1.5 * mm,
-      lineAbsorbs: false, discharge: null,
+      lineAbsorbs: false, level: 1, discharge: null,
       bands: [
         { at: 530 * nm, width: 6 * nm, peak: 200 },
         { at: 585 * nm, width: 7 * nm, peak: 500 },
@@ -95,7 +103,7 @@
     // gain of the lab's own tube, in a bore three beam radii wide.
     heneTube: Object.assign(line("he-ne"), {
       glass: "gas", radius: 1.2 * mm, length: { min: TUBE.l_g, max: TUBE.l_g, usual: TUBE.l_g }, spot: 0.4 * mm,
-      lineAbsorbs: false, bands: [], eta: null, lampLam: null,
+      lineAbsorbs: false, level: 1, bands: [], eta: null, lampLam: null,
       discharge: { peak: TUBE.currentPeak, gain: TUBE.gainPeak, most: 3 * TUBE.currentPeak }
     })
   };
@@ -118,22 +126,54 @@
     return TABLE[kind];
   }
 
+  // How strongly the medium works on this colour, as a share of its line's
+  // middle.
+  function onLine(medium, lam) {
+    var off = 2 * (lam - medium.lam) / medium.lineWidth;
+    return 1 / (1 + off * off);
+  }
+
+  function inBands(medium, lam) {
+    return medium.bands.reduce(function (sum, band) {
+      var off = (lam - band.at) / band.width;
+      return sum + band.peak * Math.exp(-off * off / 2);
+    }, 0);
+  }
+
+  // The gain of one pass with nothing up, and the most there can be with
+  // every ion up (ruby only: the others start from 0 and have no such end).
+  function unpumped(params) {
+    var where = "OpticsEngine.media.unpumped";
+    check.params(where, params, ["kind", "length"]);
+    var medium = get(params.kind);
+    return medium.lineAbsorbs ? -medium.sigma * medium.ions * check.positive(where, "length", params.length) : 0;
+  }
+
   function absorption(params) {
     var where = "OpticsEngine.media.absorption";
     check.params(where, params, ["kind", "lam"]);
     var medium = get(params.kind);
     var lam = check.positive(where, "lam", params.lam);
-    var sum = 0;
-    if (medium.lineAbsorbs) {
-      var offLine = 2 * (lam - medium.lam) / medium.lineWidth;
-      sum = medium.sigma * medium.ions / (1 + offLine * offLine);
-    }
-    medium.bands.forEach(function (band) {
-      var off = (lam - band.at) / band.width;
-      sum += band.peak * Math.exp(-off * off / 2);
-    });
-    return sum;
+    return inBands(medium, lam) + (medium.lineAbsorbs ? medium.sigma * medium.ions * onLine(medium, lam) : 0);
   }
 
-  O.media = Object.freeze({ KINDS: KINDS, get: get, absorption: absorption });
+  function along(params) {
+    var where = "OpticsEngine.media.along";
+    check.params(where, params, ["kind", "lam", "gain", "length"]);
+    var medium = get(params.kind);
+    var lam = check.positive(where, "lam", params.lam);
+    var length = check.positive(where, "length", params.length);
+    var line = -check.finite(where, "gain", params.gain) / length * onLine(medium, lam);
+    // Only the ions that are down absorb the pump's colours. In the others
+    // nearly all of them are down whatever the pump.
+    var down = 1;
+    if (medium.lineAbsorbs) {
+      var least = unpumped({ kind: params.kind, length: length });
+      down = Math.max(0, Math.min(1, (1 + params.gain / least) / 2));
+    }
+    var bands = inBands(medium, lam) * down;
+    return { h: bands + medium.level * line, v: bands + line };
+  }
+
+  O.media = Object.freeze({ KINDS: KINDS, get: get, absorption: absorption, unpumped: unpumped, along: along });
 })(this);

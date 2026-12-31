@@ -32,7 +32,8 @@
    check their inputs; the functions that take physical values do. So are
    the shares of a beam through a hole (stage P4), shareInSlit(half,
    offset, w) and shareInHole(radius, offset, wh, wv), for the tracer's
-   apertures and the power meter's disc, and erf; and the share on a long
+   apertures and the power meter's disc, part(lo, hi, w), the piece of a
+   beam that meets something beside its middle, and erf; and the share on a long
    round housing seen from any side, shareOnTube(radius, middle, cos,
    offset, wh, wv), and in a slit of a finite length, shareInBox(half,
    halfUp, offset, wh, wv). The last three take the beam's shadows: light
@@ -193,6 +194,23 @@
     return 0.5 * (erf(k * (half - offset)) + erf(k * (half + offset)));
   }
 
+  // The part of a Gaussian of 1/e² radius w, centred at 0, between lo and hi:
+  // its share of the light, its middle, and its own radius (twice its
+  // standard deviation), for a beam that only partly meets something.
+  function part(lo, hi, w) {
+    var a = 2 * lo / w;
+    var b = 2 * hi / w;
+    var share = shareInSlit((hi - lo) / 2, (hi + lo) / 2, w);
+    var density = function (x) { return Math.exp(-x * x / 2) / Math.sqrt(2 * Math.PI); };
+    if (share < 1e-5) {                   // too far out in the tail: at its near edge
+      var near = lo > 0 ? lo : (hi < 0 ? hi : 0);
+      return { share: share, middle: near, w: Math.min(w, hi - lo) / 2 };
+    }
+    var middle = (density(a) - density(b)) / share;
+    var spread = 1 + (a * density(a) - b * density(b)) / share - middle * middle;
+    return { share: share, middle: middle * w / 2, w: w * Math.sqrt(Math.max(1e-6, spread)) };
+  }
+
   // The light between lo and hi across the beam at the height y, outside
   // the shadows (each a stretch of that row, joined where they overlap).
   function litBetween(lo, hi, y, wh, wv, shadows) {
@@ -292,6 +310,7 @@
     anamorphic: anamorphic,
     mirror: mirror,
     erf: erf,
+    part: part,
     shareInSlit: shareInSlit,
     shareInHole: shareInHole,
     shareOnTube: shareOnTube,

@@ -21,14 +21,19 @@ function traced(setup, change) {
   return O.trace.run({ parts: parts, bounds: S.BOUNDS });
 }
 
-// The ruby laser with its lamp on, as the page does it: what its mirrors make of the rod,
-// and the table lit by 1 W of its light.
-function litRuby(setup) {
-  const table = { parts: setup.parts, bounds: S.BOUNDS };
-  const cavity = O.trace.cavity(Object.assign({ id: "ruby" }, table));
-  const each = O.ruby.ends({ front: cavity.front.share, back: cavity.back.share });
-  const result = O.trace.run(Object.assign({ rods: [{ id: "ruby", front: each.front, back: each.back, glow: 0 }] }, table));
-  return { cavity: cavity, result: result };
+// The ruby laser with its lamp on, as the page does it. change: settings or a
+// new angle for a part, by its id.
+function litRuby(setup, change) {
+  const parts = setup.parts.map((one) => {
+    const given = Object.assign({}, change && change[one.id]);
+    const angle = given.angle === undefined ? one.angle : given.angle;
+    delete given.angle;
+    const settings = Object.assign({}, one.settings, one.kind === "flashlamp" ? { on: true } : {}, given);
+    return Object.assign({}, one, { angle: angle, settings: settings });
+  });
+  const table = { parts: parts, bounds: S.BOUNDS };
+  const found = O.rods.light(table);
+  return { rod: found.rods.ruby, result: O.trace.run(Object.assign({ rods: found.forTrace }, table)) };
 }
 
 const hole = S.hole;
@@ -212,18 +217,16 @@ test("BB84: plates set alike, the same detector nearly always clicks; set unlike
 test("the ruby laser: its lamp turned on, it lases, its light on the screen; not with a mirror turned or a weak lamp", () => {
   const setup = S.byId("rubyLaser");
   assert.equal(traced(setup).segments.length, 0, "no light before its lamp is turned on");
-  const { cavity, result } = litRuby(setup);
-  assert.equal(cavity.missing, null);
-  const inputs = { front: cavity.front.share, back: cavity.back.share };
-  const power = O.parts.DEFAULTS.ruby.power;
-  assert.equal(O.ruby.judge(Object.assign({ power: power }, inputs)).says, "lases");
-  assert.equal(O.ruby.judge(Object.assign({ power: 50e3 }, inputs)).says, "weak");
+  assert.equal(O.rods.light({ parts: setup.parts, bounds: S.BOUNDS }).rods.ruby.says, "noPump");
+  const { rod, result } = litRuby(setup);
+  assert.equal(rod.says, "lases");
+  assert.deepEqual([...rod.pumps.map((pump) => pump.id)], ["lamp"], "the flashlamp beside the rod pumps it");
+  assert.equal(litRuby(setup, { lamp: { power: 50e3 } }).rod.says, "weak");
   let onScreen = 0;
   on(result, "card").forEach((hit) => { onScreen += hit.power; });
-  assert.ok(onScreen > 0.9, "nearly all of its light reaches the screen: " + onScreen);
+  assert.ok(onScreen > 0.9 * rod.made, "nearly all of its light reaches the screen: " + onScreen + " of " + rod.made + " W");
   // Its "try" line: a mirror turned a little (one degree) ends it.
-  const turned = setup.parts.map((one) => (one.id === "mirror" ? Object.assign({}, one, { angle: 1 * DEG }) : one));
-  assert.equal(O.trace.cavity({ parts: turned, bounds: S.BOUNDS, id: "ruby" }).missing, "turned");
+  assert.notEqual(litRuby(setup, { mirror: { angle: 1 * DEG } }).rod.says, "lases");
 });
 
 // The owner's wish (2026-12-30): the light runs on past the parts, to the

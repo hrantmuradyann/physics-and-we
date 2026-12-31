@@ -208,7 +208,9 @@ function piecesOf(segments, pumps) {
     piece.full = (FULL[pumps[piece.segment.source]] || {})[piece.segment.sourceKind] || 0;
     piece.ownShare = piece.sentOut > 0 ? piece.power / piece.sentOut : 1;
   });
-  return pieces;
+  // A rod's own light last, over the pump's that runs along the same way.
+  const last = function (piece) { return isOwnLight(piece.segment.sourceKind) ? 1 : 0; };
+  return pieces.sort(function (a, b) { return last(a) - last(b); });
 }
 
 // The beam's 1/e² radius on one axis a distance z along its segment (the

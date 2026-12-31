@@ -2,7 +2,7 @@
    helpers.js — shared by the optics playground's engine tests.
 
    The engine files in js/playground/engine/ are plain browser scripts, like
-   the laser's. They use LaserEngine.check, and ruby.js the laser's media and
+   the laser's. They use LaserEngine.check, and media.js the laser's media and
    bench (js/laser/engine/, loaded on every page before them), so the sandbox
    loads the laser's engine first, then the playground's files in
    ENGINE_FILES order, and hands back OpticsEngine.
@@ -28,10 +28,12 @@ const ENGINE_FILES = [
   "gauss.js",
   "polar.js",
   "surfaces.js",
-  "ruby.js",
   "sources.js",
   "parts.js",
   "trace.js",
+  "waves.js",
+  "lasers.js",
+  "rods.js",
   "detect.js",
   "setups.js"
 ];

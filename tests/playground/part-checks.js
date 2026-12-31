@@ -285,7 +285,11 @@ function lightAgainstModel(tools, kind, settings, model) {
       if (segment.finish.partId !== "part") return;
       // Light goes through an iris's or a slit's opening: nothing is there.
       if (hasHole && segment.finish.kind === "optic") return;
-      const there = [0, SLIVER, -SLIVER].some(function (aside) {
+      // A beam whose middle passes beside the part leaves the light of its
+      // edge there: the part is that far to the side.
+      const seen = segment.finish.outline;
+      const beside = Math.max(0, Math.abs(seen.centre) - seen.across) * Math.sign(seen.centre);
+      const there = [beside, beside + SLIVER, beside - SLIVER].some(function (aside) {
         return model.touches(movedAside(segment.end, segment.dir, aside), segment.dir);
       });
       if (!there) {
@@ -509,7 +513,7 @@ function check(tools, kind, build) {
   ];
 }
 
-module.exports = { load: load, check: check };
+module.exports = { load: load, check: check, settingsOf: settingsOf };
 
 // ----- Run by hand: a report -----
 

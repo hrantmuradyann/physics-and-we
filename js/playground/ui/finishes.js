@@ -40,7 +40,7 @@ export const FINISHES = Object.freeze({
   ruby: "#d3123f",           // the ruby rod, its chromium's pink-red
   rubyGlow: "#ff2a1f",       // its own red light while it is pumped
   ndYag: "#c9a9dc",          // the Nd:YAG rod, its neodymium's pale lilac
-  neon: "#ff6a4d",           // the helium-neon tube's glow, orange-pink
+  neon: "#ff5a2e",           // the helium-neon tube's glow, orange-pink
   xenon: "#dfe9ff",          // the flashlamp's light, blue-white
   dichroic: "#a884cf",       // a dichroic coating's violet sheen
   pumpBody: "#7d848c",       // the infrared pump laser's grey housing
