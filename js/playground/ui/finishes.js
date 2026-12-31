@@ -72,7 +72,21 @@ export const FINISHES = Object.freeze({
     blue: Object.freeze({ dark: "#7cc3ea", plain: "#90d0f2", light: "#abdff9" }),
     green: Object.freeze({ dark: "#a6d665", plain: "#b5e177", light: "#c9ee93" })
   }),
-  ink: "#1c2b52",
+  // A notebook's page, white or cream, with its printed lines; lab tape
+  // (masking tape, and painter's blue and green); the clear tape on a page.
+  pages: Object.freeze({
+    white: Object.freeze({ dark: "#e9ebee", plain: "#f4f5f6", light: "#fdfdfc", rule: "#a9c3dc" }),
+    cream: Object.freeze({ dark: "#ece2c8", plain: "#f5edd8", light: "#fcf6e6", rule: "#c9b48f" })
+  }),
+  tapes: Object.freeze({
+    masking: Object.freeze({ dark: "#d9c795", plain: "#e8d9ac", light: "#efe3bd" }),
+    white: Object.freeze({ dark: "#dcdedf", plain: "#eeefee", light: "#f7f7f5" }),
+    blue: Object.freeze({ dark: "#5f9fd0", plain: "#78b3df", light: "#8bc1e8" }),
+    green: Object.freeze({ dark: "#7db877", plain: "#93c98c", light: "#a5d69e" })
+  }),
+  clearTape: "#f6f1dc",
+  ink: "#05070d",            // a black marker
+  pen: "#0a2478",            // a blue ballpoint, on a notebook's page
   noteShadow: "#000000",
   selection: "#d40000",      // the ring round the part chosen (the site's red)
   blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)

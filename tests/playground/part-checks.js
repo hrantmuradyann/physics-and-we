@@ -89,7 +89,9 @@ async function load() {
   const before = globalThis.document;
   globalThis.document = {
     createElement: function () {
-      return { getContext: function () { return { fillRect: nothing, beginPath: nothing, moveTo: nothing, lineTo: nothing, stroke: nothing }; } };
+      const context = {};
+      ["fillRect", "beginPath", "closePath", "moveTo", "lineTo", "stroke", "fill", "translate"].forEach(function (name) { context[name] = nothing; });
+      return { getContext: function () { return context; } };
     }
   };
   const kit = models.createKit();

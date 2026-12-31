@@ -517,6 +517,39 @@
               "hy": "Գրի՛ր մի քանի բառ և կպցրո՛ւ սեղանին։ Լույսն անցնում է նրա վերևով, այնպես որ փորձին չի խանգարում։",
               "en": "Write a few words and stick it on the table. The light passes above it, so it does not disturb the experiment."
             }
+          },
+          {
+            "id": "notePage",
+            "name": {
+              "hy": "Տետրի էջ",
+              "en": "Notebook page"
+            },
+            "text": {
+              "hy": "Տետրից պոկված էջ՝ կպցրած սեղանին։ Գրի՛ր վրան բանաձև կամ չափման արդյունք։ Լույսն անցնում է նրա վերևով։",
+              "en": "A page torn from a notebook and taped to the table, for a formula or a result. The light passes above it."
+            }
+          },
+          {
+            "id": "noteTape",
+            "name": {
+              "hy": "Ժապավեն՝ գրելու համար",
+              "en": "Lab tape"
+            },
+            "text": {
+              "hy": "Ժապավենի կտոր, որի վրա գրում ես, թե ինչ է կողքինը։ Այդպես են անում գրեթե բոլոր լաբորատորիաներում։ Լույսն անցնում է նրա վերևով։",
+              "en": "A strip of tape to write on, the way labs label their things. The light passes above it."
+            }
+          },
+          {
+            "id": "noteArrow",
+            "name": {
+              "hy": "Կպչուն սլաք",
+              "en": "Arrow note"
+            },
+            "text": {
+              "hy": "Կպչուն սլաք։ Ուղղի՛ր այն որևէ մասի վրա և գրի՛ր, թե ինչ է դա։ Լույսն անցնում է նրա վերևով։",
+              "en": "A sticky arrow. Point it at a part and write what it is. The light passes above it."
+            }
           }
         ]
       }
@@ -668,6 +701,74 @@
     "noteGreen": {
       "hy": "Կանաչ",
       "en": "Green"
+    },
+    "pageSmall": {
+      "hy": "10.5 × 7.4 սմ",
+      "en": "10.5 × 7.4 cm"
+    },
+    "pageLarge": {
+      "hy": "14.8 × 10.5 սմ",
+      "en": "14.8 × 10.5 cm"
+    },
+    "tapeSmall": {
+      "hy": "10 × 2.5 սմ",
+      "en": "10 × 2.5 cm"
+    },
+    "tapeWide": {
+      "hy": "15 × 3.8 սմ",
+      "en": "15 × 3.8 cm"
+    },
+    "tapeLarge": {
+      "hy": "20 × 5 սմ",
+      "en": "20 × 5 cm"
+    },
+    "arrowSmall": {
+      "hy": "10 × 5 սմ",
+      "en": "10 × 5 cm"
+    },
+    "arrowLarge": {
+      "hy": "15 × 7.6 սմ",
+      "en": "15 × 7.6 cm"
+    },
+    "noteWhite": {
+      "hy": "Սպիտակ",
+      "en": "White"
+    },
+    "noteCream": {
+      "hy": "Կրեմագույն",
+      "en": "Cream"
+    },
+    "noteMasking": {
+      "hy": "Բաց դեղնավուն",
+      "en": "Beige"
+    },
+    "notePaper": {
+      "hy": "Թուղթ",
+      "en": "Paper"
+    },
+    "paperGrid": {
+      "hy": "Վանդակավոր",
+      "en": "Squares"
+    },
+    "paperLined": {
+      "hy": "Տողավոր",
+      "en": "Lines"
+    },
+    "paperPlain": {
+      "hy": "Առանց գծերի",
+      "en": "Plain"
+    },
+    "notePoints": {
+      "hy": "Ուր է ցույց տալիս",
+      "en": "Points to the"
+    },
+    "pointsRight": {
+      "hy": "Աջ",
+      "en": "Right"
+    },
+    "pointsLeft": {
+      "hy": "Ձախ",
+      "en": "Left"
     },
     "explain": {
       "hy": "Ի՞նչ է սա անում",
@@ -946,19 +1047,31 @@
     },
     "noteText": {
       "hy": "Գրի՛ր այստեղ, և նույնը կհայտնվի թերթիկի վրա։ Որքան քիչ բառ, այնքան մեծ են տառերը։",
-      "en": "Write here and the words appear on the note. The fewer the words, the bigger the letters."
+      "en": "Write here and the words appear on it. The fewer the words, the bigger the letters."
     },
     "noteSize": {
-      "hy": "Որքան մեծ է թերթիկը։ Սրանք իրական կպչուն թերթիկների չափսեր են։",
-      "en": "How big the note is. These are sizes that real sticky notes come in."
+      "hy": "Որքան մեծ է այն։ Իրականում էլ այս չափսերի են լինում։",
+      "en": "How big it is. Real ones come in these sizes."
     },
     "noteColour": {
-      "hy": "Թղթի գույնը։ Լույսի վրա այն չի ազդում։",
-      "en": "The colour of the paper. It does nothing to the light."
+      "hy": "Նրա գույնը։ Լույսի վրա այն չի ազդում։",
+      "en": "Its colour. It does nothing to the light."
+    },
+    "noteSize-noteArrow": {
+      "hy": "Որքան մեծ է սլաքը։",
+      "en": "How big the arrow is."
+    },
+    "notePaper": {
+      "hy": "Ինչ է տպված թղթի վրա՝ վանդակներ, տողեր, թե ոչինչ։",
+      "en": "What is printed on the paper: squares, lines or nothing."
+    },
+    "notePoints": {
+      "hy": "Որ կողմն է ցույց տալիս սլաքը։ Այլ ուղղության համար պտտի՛ր այն սեղանի վրա։",
+      "en": "Which side the arrow points to, with the words the right way up. For any other direction, turn it on the table."
     },
     "turned-note": {
-      "hy": "Պտտում է թերթիկը սեղանի վրա։ Նույնն է անում նրա կարմիր օղակի բռնակը։",
-      "en": "Turns the note on the table. The knob on its red ring does the same."
+      "hy": "Պտտում է այն սեղանի վրա։ Նույնն է անում նրա կարմիր օղակի բռնակը։",
+      "en": "Turns it on the table. The knob on its red ring does the same."
     },
     "turned-box": {
       "hy": "Պտտում է միայն տուփը, ոչ թե բուն մասը։ Լույսը չի փոխվում։",

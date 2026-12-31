@@ -53,8 +53,8 @@
      (OpticsEngine.rods.light, kept until the table changes), each time the
      table is traced; its card says so, or why not. Turning a lamp or a pump
      laser on opens the card of the rod it pumps.
-   - A sticky note (NOTE) lies on the table under the light: only the page
-     knows it, never the engine (optics). What it says, its size and colour
+   - The notes (isNote) lie on the table under the light: only the page
+     knows them, never the engine (optics). What one says and its looks
      are in part.page; a ready setup's note shows the words of
      setups.notes until the visitor writes on it (noteText).
    - Infrared light is drawn in a false colour, with a note on the board; a
@@ -179,7 +179,8 @@
   var HELP_GROUPS = {
     source: ["hene", "green", "violet", "lamp", "photonSource", "pumpDiode", "pumpGreen"],
     mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate"],
-    medium: ["ruby", "ndYag", "heneTube"]
+    medium: ["ruby", "ndYag", "heneTube"],
+    note: ["note", "notePage", "noteTape", "noteArrow"]
   };
 
   // The names a setting's help may have, the closest first.
@@ -192,18 +193,43 @@
     return names.concat(control.word);
   }
 
-  // The sticky note (the owner's wish, 2026-12-31): flat on the table, far
-  // below the beams, so it is the page's alone: the engine never hears of
-  // it (optics). Its sizes and colours are ui/note.js's, by name.
-  var NOTE = "note";
+  // The notes to write on (the owner's wish, 2026-12-31): flat on the
+  // table, far below the beams, so they are the page's alone: the engine
+  // never hears of them (optics). Their sizes, papers and shapes are
+  // ui/note.js's, by name; a new note has the first of each.
   var NOTE_LENGTH = 100;          // letters
-  CONTROLS[NOTE] = [
-    { key: "text", type: "text", word: "noteText", page: true },
-    { key: "size", type: "choice", word: "noteSize", values: ["small", "wide", "large"], page: true,
-      names: { small: "noteSmall", wide: "noteWide", large: "noteLarge" } },
-    { key: "colour", type: "choice", word: "noteColour", values: ["yellow", "pink", "blue", "green"], page: true,
-      names: { yellow: "noteYellow", pink: "notePink", blue: "noteBlue", green: "noteGreen" } }
+  var NOTE_TEXT = { key: "text", type: "text", word: "noteText", page: true };
+  // A choice of one of a note's looks: names = { its name in note.js: its word }.
+  function noteChoice(key, word, names) {
+    return { key: key, type: "choice", word: word, values: Object.keys(names), names: names, page: true };
+  }
+  var NOTE_COLOUR = noteChoice("colour", "noteColour", { yellow: "noteYellow", pink: "notePink", blue: "noteBlue", green: "noteGreen" });
+  CONTROLS.note = [
+    NOTE_TEXT,
+    noteChoice("size", "noteSize", { small: "noteSmall", wide: "noteWide", large: "noteLarge" }),
+    NOTE_COLOUR
   ];
+  CONTROLS.notePage = [
+    NOTE_TEXT,
+    noteChoice("size", "noteSize", { small: "pageSmall", large: "pageLarge" }),
+    noteChoice("paper", "notePaper", { grid: "paperGrid", lined: "paperLined", plain: "paperPlain" }),
+    noteChoice("colour", "noteColour", { white: "noteWhite", cream: "noteCream" })
+  ];
+  CONTROLS.noteTape = [
+    NOTE_TEXT,
+    noteChoice("size", "noteSize", { small: "tapeSmall", wide: "tapeWide", large: "tapeLarge" }),
+    noteChoice("colour", "noteColour", { masking: "noteMasking", white: "noteWhite", blue: "noteBlue", green: "noteGreen" })
+  ];
+  CONTROLS.noteArrow = [
+    NOTE_TEXT,
+    noteChoice("points", "notePoints", { right: "pointsRight", left: "pointsLeft" }),
+    noteChoice("size", "noteSize", { small: "arrowSmall", large: "arrowLarge" }),
+    NOTE_COLOUR
+  ];
+
+  function isNote(kind) {
+    return HELP_GROUPS.note.indexOf(kind) !== -1;
+  }
 
   var SCREEN_STEP = 1 * MM;
   var EXPOSURE = 1e-3;            // s: the camera's exposure when a setup puts it down
@@ -368,11 +394,9 @@
       page.auto = true;
       page.rate = engine().sources.SOURCES.photonSource.rate;
     }
-    if (kind === NOTE) {
-      page.text = "";
+    if (isNote(kind)) {
+      CONTROLS[kind].forEach(function (control) { page[control.key] = control.values ? control.values[0] : ""; });
       page.words = "";            // a ready setup's note: its words' name in setups.notes, until the visitor writes on it
-      page.size = "small";
-      page.colour = "yellow";
     }
     return page;
   }
@@ -386,8 +410,8 @@
       var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
       return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: pageFor(part.kind) };
     }).concat((setup.notes || []).map(function (note) {
-      var page = Object.assign(pageFor(NOTE), { words: note.id, size: note.size, colour: note.colour });
-      return { id: note.id, kind: NOTE, x: note.x, y: note.y, angle: note.angle, settings: {}, page: page };
+      var page = Object.assign(pageFor("note"), { words: note.id, size: note.size, colour: note.colour });
+      return { id: note.id, kind: "note", x: note.x, y: note.y, angle: note.angle, settings: {}, page: page };
     }));
     canvases = {};
     seen = null;
@@ -395,15 +419,15 @@
     chosen = first ? { kind: first.kind, id: first.id } : null;
   }
 
-  // What a sticky note says: the visitor's own words, or a ready setup's.
+  // What a note says: the visitor's own words, or a ready setup's.
   function noteText(current, page) {
     return page.words ? word(current, "setups.notes." + page.words) : page.text;
   }
 
-  // A note kept from the last visit: a size and a colour there are, a text not too long.
-  function mendNote(page) {
-    CONTROLS[NOTE].forEach(function (control) {
-      if (control.values && control.values.indexOf(page[control.key]) === -1) page[control.key] = pageFor(NOTE)[control.key];
+  // A note kept from the last visit: looks there are, a text not too long.
+  function mendNote(kind, page) {
+    CONTROLS[kind].forEach(function (control) {
+      if (control.values && control.values.indexOf(page[control.key]) === -1) page[control.key] = control.values[0];
     });
     page.text = page.text.slice(0, NOTE_LENGTH);
   }
@@ -521,7 +545,7 @@
     for (var i = 0; i < saved.table.length; i++) {
       var one = saved.table[i];
       if (!one || typeof one.id !== "string" || ids[one.id]) return false;
-      if (one.kind !== NOTE && E.parts.KINDS.indexOf(one.kind) === -1) return false;
+      if (!isNote(one.kind) && E.parts.KINDS.indexOf(one.kind) === -1) return false;
       if (!isNumber(one.x) || !isNumber(one.y) || !isNumber(one.angle)) return false;
       ids[one.id] = true;
       // A setting the part no longer has (an older visit's) is left out.
@@ -534,7 +558,7 @@
         var was = one.page ? one.page[key] : undefined;
         if (typeof was === typeof page[key] && (typeof was !== "number" || isNumber(was))) page[key] = was;
       });
-      if (one.kind === NOTE) mendNote(page);
+      if (isNote(one.kind)) mendNote(one.kind, page);
       var box = one.box && isNumber(one.box.x) && isNumber(one.box.y) && isNumber(one.box.angle)
         ? { x: one.box.x, y: one.box.y, angle: one.box.angle } : undefined;
       parts.push({ id: one.id, kind: one.kind, x: one.x, y: one.y, angle: one.angle, settings: settings, page: page, box: box });
@@ -615,11 +639,11 @@
     chosen = { kind: kind, id: part.id, piece: "part" };
     placed(current);
     showChosen(current);
-    if (kind === NOTE && !smallBoard()) startWriting(current);
+    if (isNote(kind) && !smallBoard()) startWriting(current);
     schedule();
   }
 
-  // A new sticky note: the pen is ready in its card (not on a phone, where
+  // A new note: the pen is ready in its card (not on a phone, where
   // the keyboard would cover the board).
   function startWriting(current) {
     var box = current.container.querySelector("textarea[data-playground-setting]");
@@ -692,9 +716,9 @@
     if (carry && event.pointerId === carry.pointerId) endCarry(false);
   }
 
-  // The parts light can meet: all but the sticky notes.
+  // The parts light can meet: all but the notes.
   function optics(parts) {
-    return parts.filter(function (part) { return part.kind !== NOTE; });
+    return parts.filter(function (part) { return !isNote(part.kind); });
   }
 
   function forEngine(part) {
@@ -1172,7 +1196,7 @@
     if (over) over.hidden = true;
     each(container, "[data-playground-meeting]", function (line) { line.hidden = true; });
     var part = chosen && chosen.id ? partById(chosen.id) : null;
-    list.hidden = !part || !seen || part.kind === NOTE;    // no light comes to a note
+    list.hidden = !part || !seen || isNote(part.kind);    // no light comes to a note
     if (list.hidden) return;
     var says = function (key) { return word(current, "readouts." + key); };
 
@@ -1649,7 +1673,7 @@
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings, part.page);
     if (!control.table) settingChanged();
     else if (done) placed(current);
-    if (part.kind !== NOTE) schedule(!done);
+    if (!isNote(part.kind)) schedule(!done);
   }
 
   // ----- Choosing -----
@@ -1711,7 +1735,7 @@
     if (places.box) part.box = places.box;
     if (done && chosen && chosen.id === id) showControls(current);
     if (done) placed(current);
-    if (part.kind !== NOTE) schedule(!done);
+    if (!isNote(part.kind)) schedule(!done);
   }
 
   function showSetups(current) {
