@@ -65,15 +65,16 @@ const GLOW = 0.13;
 // The lasers the visitor builds go from a milliwatt (the gas tube) to tens of
 // kilowatts (a rod beside a flashlamp), so on the common scale most would look
 // the same: each has its own, from about the glow's look at 0 W to nearly
-// solid at FULL W, about what runs between its mirrors at its strongest (the
+// solid at FULL W, about what runs between its mirrors, the partly reflecting
+// one at its 95 to 99 % and the pump strong (the
 // owner, 2026-12-31: turning the partly reflecting mirror's share must show,
 // smoothly and all the way). least, most: how much of what is behind the beam
 // it covers.
-const LASER = Object.freeze({ least: 0.27, most: 0.97, curve: 0.4 });
+const LASER = Object.freeze({ least: 0.27, most: 0.97, curve: 0.25 });
 const FULL = Object.freeze({
-  lamp: Object.freeze({ ruby: 20000, ndYag: 100000 }),
-  laser: Object.freeze({ ruby: 50, ndYag: 50 }),
-  current: Object.freeze({ heneTube: 0.2 })
+  lamp: Object.freeze({ ruby: 200e3, ndYag: 300e3 }),
+  laser: Object.freeze({ ruby: 200, ndYag: 600 }),
+  current: Object.freeze({ heneTube: 0.04 })
 });
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
 const PUMPS_UNDER = 900e-9;    // m: infrared light of a shorter wavelength is a pump's

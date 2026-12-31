@@ -163,6 +163,31 @@ test("its power grows and falls smoothly with the mirror's share, all the way", 
   }
 });
 
+// The owner, 2026-12-31: "now the brightness changes visibly only until 20 %,
+// then it looks the same". light.js draws a laser solid from FULL on, so the
+// light between the mirrors must not reach it before the slider's end.
+test("light.js: with its usual pump, every medium's beam still grows from 80 to 90 % of the mirror's slider", () => {
+  const source = require("node:fs").readFileSync(require("node:path").join(__dirname, "../../js/playground/ui/light.js"), "utf8");
+  const text = source.match(/const FULL = Object\.freeze\((\{[\s\S]*?\})\);/)[1];
+  const full = new Function("return " + text.replace(/Object\.freeze\(|\)/g, ""))();
+  const tables = {
+    lamp: { ruby: (refl) => [part("rod", "ruby", 0), lamp(100e3)].concat(mirrors(refl, 0.2)), ndYag: (refl) => [part("rod", "ndYag", 0), lamp(100e3)].concat(mirrors(refl, 0.2)) },
+    laser: {
+      ruby: (refl) => endPumped("ruby", "pumpGreen", { power: 15, length: 10 * mm, refl: refl, lens: 0.125 }),
+      ndYag: (refl) => endPumped("ndYag", "pumpDiode", { power: 20, length: 20 * mm, refl: refl })
+    },
+    current: { heneTube: (refl) => [part("rod", "heneTube", 0, { on: true, current: 5e-3 })].concat(mirrors(0.9 + refl / 11, 0.18)) }     // 97 and 98 %: under 96 % it does not lase
+  };
+  for (const pump of Object.keys(tables)) {
+    assert.deepEqual(Object.keys(full[pump]).sort(), Object.keys(tables[pump]).sort());
+    for (const kind of Object.keys(tables[pump])) {
+      const power = (refl) => light(tables[pump][kind](refl)).rods.rod.front.power;
+      assert.ok(power(0.8) > 0 && power(0.8) < power(0.9), kind + " with a " + pump);
+      assert.ok(power(0.9) < full[pump][kind], kind + " with a " + pump + ": " + power(0.9) + " W at 90 %, solid from " + full[pump][kind]);
+    }
+  }
+});
+
 test("the rod's light is counted once: what leaves is no more than what is made", () => {
   const parts = [part("rod", "ndYag", 0), lamp(100e3)].concat(mirrors(0.8, 0.2), part("card", "screen", 0.5));
   const { rod, result } = traced(parts);
