@@ -250,6 +250,7 @@
   var chanceKey = "";             // the chances they were counted with
   var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
   var LEAST_OUT = 0.02;           // a laser that lets out less than this share of its light has no beam to use
+  var ALL_LOST = 1 - 1e-9;        // a round that loses this share of the light keeps none
   var WRONG_COLOUR = 0.05;        // a rod that takes in less than this share of its pump's beam: the wrong colour
   var sliding = null;             // the slider a pointer is dragging (it snaps to its marks)
   var searchText = "";            // typed in the parts' search box (kept across rebuilds)
@@ -833,6 +834,9 @@
     if (rod.says === "noPump") return rod.kind === "heneTube" ? "off" : "noPump";
     if (rod.says === "open") return rod.bare ? "mirror" : "turned";
     if (rod.says === "loss" || rod.says === "weak") {
+      // A one-way mirror turns what it sends back by 90°, and takes that in
+      // the next time: no laser with it as an end mirror.
+      if (rod.loss > ALL_LOST && table.some(function (one) { return one.kind === "oneWayMirror"; })) return "oneWay";
       if (rod.pump === "laser" && rod.takes < WRONG_COLOUR) return "wrongColour";
       if (rod.pump === "laser" && rod.gain < 0) return "absorbs";
     }

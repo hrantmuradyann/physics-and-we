@@ -1068,6 +1068,10 @@
       "hy": "Մի ծայրից լույսը հետ չի գալիս։ Հայելին շրջի՛ր ուղիղ դեպի այդ ծայրը և հեռացրո՛ւ այն, ինչ փակում է լույսի ճանապարհը։",
       "en": "From one end the light does not come back. Turn the mirror there to face that end exactly, and take away anything that blocks the light."
     },
+    "oneWay": {
+      "hy": "Միակողմանի հայելին լազերի հայելի լինել չի կարող․ այն պտտում է հետ ուղարկվող լույսի բևեռացումը և հաջորդ անգամ կլանում այդ լույսը։ Մղող լազերի կողմում դի՛ր երկգույն հայելի, որ բաց է թողնում մղող լույսը։",
+      "en": "A one-way mirror cannot be one of a laser's mirrors: it turns the polarization of the light it sends back, and absorbs that light the next time. On the pump's side use a dichroic mirror that lets the pump light through."
+    },
     "loss": {
       "hy": "Ամեն գնալ-գալու ընթացքում չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ մղումը չի կարող այն լրացնել։ Հայելիները շրջի՛ր ուղիղ իրար դիմաց, մոտեցրո՛ւ կամ վերցրո՛ւ ավելի շատ անդրադարձնողը։",
       "en": "Too much light is lost on every round trip: even the strongest pump cannot make up for it. Turn the mirrors to face each other exactly, bring them closer, or use one that reflects more."

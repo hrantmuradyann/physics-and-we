@@ -354,6 +354,36 @@ test("a splitter with two mirrors as one end: arms of different lengths, and the
   assert.notEqual(michelson(0.15).says, "lases");
 });
 
+// The owner's table with a second reflecting mirror after the output mirror:
+// light runs to and fro between those two for longer than trace.js follows
+// it, and that broken-off sum once gave back more light than it got (10¹¹⁷ W).
+test("two mirrors as one end give back what two mirrors do, and never more light than they get", () => {
+  const table = (first, second) => [
+    part("end", "mirror", -0.1, 0, 0), rod(), part("out", "partMirror", 0.1, 0, 180, { refl: first }), part("last", "partMirror", 0.2, 0, 180, { refl: second })
+  ];
+  const lossOf = (engine, first, second) => {
+    const parts = table(first, second);
+    return engine.lasers.light({ loops: engine.lasers.loops({ parts, bounds }), pumped: { ruby: pumpedBy(100e3) } }).rods.ruby;
+  };
+  for (const [first, second] of [[0.5, 0.5], [0.7, 0.7], [0.8, 0.99], [0.9, 0.9], [0.3, 0.99], [0.99, 0.99]]) {
+    const found = lossOf(O, first, second);
+    // Two mirrors at the distance that suits the light best: r = (r₁ + r₂)/(1 + r₁r₂).
+    const both = (Math.sqrt(first) + Math.sqrt(second)) / (1 + Math.sqrt(first * second));
+    const byHand = 1 - 0.99 * both * both;
+    assert.equal(found.says, "lases");
+    assert.ok(Math.abs(found.loss - byHand) < 0.01, first + " and " + second + ": loses " + found.loss + ", by hand " + byHand);
+    assert.ok(found.made < 100e3 * SHARE, found.made + " W made");
+  }
+  const without = loadEngine({ file: "lasers.js", from: "return kept > MOST_KEPT ? MOST_KEPT / kept : 1;", to: "return 1;" });
+  assert.ok(lossOf(without, 0.8, 0.99).made > 1e6, "and this test sees the mistake");
+});
+
+test("a one-way mirror is no end mirror: it turns the light and takes it in the next time", () => {
+  const ruby = rubyOf([part("end", "oneWayMirror", -0.2, 0, 0), rod(), part("out", "partMirror", 0.2, 0, 180, { refl: 0.99 })], { ruby: 200e3 });
+  assert.equal(ruby.says, "loss");
+  assert.ok(ruby.loss > 1 - 1e-9, "all of the light is lost: " + ruby.loss);
+});
+
 // ----- What it costs -----
 
 test("a table is worked out fast enough to turn a mirror by hand", () => {

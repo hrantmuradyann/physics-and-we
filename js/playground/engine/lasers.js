@@ -76,6 +76,7 @@
   var ROUNDS = 40;                    // times round a loop, for its rays
   var TURN = 8;                       // rounds of its waves at a time
   var MOST_TURNS = 12;
+  var MOST_KEPT = Math.sqrt(0.999);   // of the light's amplitude, by any mirrors in one way from rod to rod
   var NO_LIGHT = 1e-6;                // of all the light the rods could make: less is no laser beam
 
   // ----- A rod's numbers -----
@@ -616,6 +617,33 @@
     return m;
   }
 
+  // Mirrors give back no more light than they get. Between two good mirrors
+  // light goes to and fro for longer than trace.js follows it, and where that
+  // sum of waves is broken off it can come out as more than all the light. So
+  // here is what to multiply every link with, 1 for nearly every table: the
+  // links together (their largest singular value, without the rods' gain)
+  // then keep MOST_KEPT at most.
+  function heldBack(links, count, lam, line) {
+    var n = 2 * count;
+    var none = [];
+    for (var i = 0; i < count; i++) none.push({ h: 1, v: 1 });
+    var m = matrixAt(links, count, none, lam, line);
+    var back = [];                      // m turned round: its rows as columns, conjugated
+    for (var a = 0; a < n; a++) {
+      for (var b = 0; b < n; b++) back.push(C.conj(m[b * n + a]));
+    }
+    var both = [];
+    for (a = 0; a < n; a++) {
+      for (b = 0; b < n; b++) {
+        var sum = C.of(0);
+        for (var k = 0; k < n; k++) sum = C.add(sum, C.mul(back[a * n + k], m[k * n + b]));
+        both.push(sum);
+      }
+    }
+    var kept = Math.sqrt(growth(both, n).by);
+    return kept > MOST_KEPT ? MOST_KEPT / kept : 1;
+  }
+
   // The colour within the medium's line that the light grows most at. It only
   // matters where light meets itself again: where two ways end together.
   function bestColour(links, count, gains, medium) {
@@ -634,7 +662,7 @@
         var power = 1 / (1 + off * off);
         return { h: Math.pow(gain.h, power), v: Math.pow(gain.v, power) };
       });
-      var by = growth(matrixAt(links, count, there, lam, medium.lam), 2 * count).by;
+      var by = growth(matrixAt(links, count, there, lam, medium.lam), 2 * count).by * heldBack(links, count, lam, medium.lam);
       if (by > best.by * (1 + 1e-9)) best = { lam: lam, by: by };
     }
     look(medium.lam);
@@ -688,6 +716,8 @@
       var members = groupOf(table.links, i);
       var links = table.links.filter(function (link) { return members[link.from >> 1]; });
       var lam = links.length ? bestColour(links, count, gains, rod.medium) : rod.lam;
+      var part = heldBack(links, count, lam, rod.lam);
+      if (part < 1) links = links.map(function (link) { return Object.assign({}, link, { wave: C.scale(link.wave, part) }); });
       var group = {
         members: members, links: links, lam: lam, line: rod.lam,
         mode: growth(matrixAt(links, count, gains, lam, rod.lam), 2 * count)

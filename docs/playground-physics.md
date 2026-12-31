@@ -409,6 +409,10 @@ A real cavity of flat mirrors loses its laser at a smaller angle than this. Its 
 
 **4. Does it grow?** Each rod's gain and every way's wave and Jones matrix make one matrix, from the light at all ends (level and upright) to the light one step later. Its largest eigenvalue says how the light grows. If it is over 1, the light starts from the glow and becomes a laser. Several ways that end together are added as waves, and the laser takes the colour within its medium's line (ruby's 0.53 nm) that comes back best: with a splitter and two mirrors as one end, arms of different lengths always leave such a colour, and arms of one length send nothing back.
 
+Mirrors never give back more light than they get. Between two good mirrors (a second reflecting mirror after the output mirror) light runs to and fro for longer than the tracer follows it, and the sum of waves broken off there can come out as more than all of the light. So the ways together are held to at most 99.9 % of the power, measured by their matrix's largest singular value; nearly every table is under that and is left as it is. Two mirrors as one end then agree with r = (r₁ + r₂)/(1 + r₁r₂) within one percent of the light.
+
+A one-way mirror cannot be an end mirror: what it sends back has its polarization turned by 90°, and it absorbs that light the next time. The rod's card says so.
+
 **5. How strong?** The light and the ions settle together. Light that crosses a rod takes ions down, the pump lifts them again, and the power is where neither changes any more: each rod's gain is then exactly what its light needs. All rods of one medium on the table share this balance (light of one line goes through the others), so two rods between the same mirrors help each other, a rod outside the mirrors makes the laser's light stronger ("amplifies"), and an unlit rod absorbs.
 
 What the engine says of a rod: `open` (no light comes back to it), `loss` (more is lost than its pump at its strongest makes up for), `weak` (its pump is too weak), `lases`, `amplifies`.
