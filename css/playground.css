@@ -778,6 +778,21 @@ html.playground-open #site-footer {
   font: inherit;
 }
 
+/* What a sticky note says. */
+.playground-control__text {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  resize: none;
+}
+
 /* A button among the settings: the photon source's "Shoot one photon". */
 .playground-control__button {
   grid-column: 1 / -1;

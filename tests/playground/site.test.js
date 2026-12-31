@@ -51,8 +51,8 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 33,
-    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, and the laser media and their pumps (seven)");
+  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 34,
+    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, the laser media and their pumps (seven), and the sticky note");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
   for (const group of ["controls", "help", "readouts", "meeting", "laser"]) {
@@ -207,7 +207,8 @@ test("every setting of every part has a ? that says what it does, in both langua
   assert.ok(start > 0 && end > start);
   const { CONTROLS, TURNED, HELP_GROUPS, helpNames } = new Function(
     "var DEG = Math.PI / 180, MM = 1e-3;\n" + page.slice(start, end) + "\nreturn { CONTROLS, TURNED, HELP_GROUPS, helpNames };")();
-  for (const kind of Object.keys(CONTROLS)) assert.ok(O.parts.KINDS.includes(kind), kind);
+  const kinds = Array.from(O.parts.KINDS).concat("note");          // the page's own part, which light never meets
+  for (const kind of Object.keys(CONTROLS)) assert.ok(kinds.includes(kind), kind);
 
   const used = new Set();
   const check = (kind, control, isBox) => {
@@ -215,7 +216,7 @@ test("every setting of every part has a ? that says what it does, in both langua
     assert.ok(name, kind + ": no words in help for the setting \"" + control.word + "\"");
     used.add(name);
   };
-  for (const kind of O.parts.KINDS) {
+  for (const kind of kinds) {
     for (const control of (CONTROLS[kind] || []).concat([TURNED])) {
       if (control.type !== "button") check(kind, control, false);   // a button says itself what it does
     }
@@ -224,6 +225,10 @@ test("every setting of every part has a ? that says what it does, in both langua
   assert.deepEqual(Object.keys(data.help).filter((name) => name !== "_readme" && !used.has(name)), [], "words no part shows");
 
   // The groups are the engine's, so a new source or medium is not forgotten.
+  // A choice whose options have names has a word for each.
+  for (const control of Object.values(CONTROLS).flat()) {
+    for (const value of control.names ? control.values : []) assert.ok(data.controls[control.names[value]], control.word + ": " + value);
+  }
   assert.deepEqual(HELP_GROUPS.source.slice().sort(), Array.from(O.parts.KINDS).filter((kind) => O.sources.SOURCES[kind]).sort());
   assert.deepEqual(HELP_GROUPS.medium.slice().sort(), Array.from(O.media.KINDS).sort());
   // The two angles are not the same thing, and their names say so (the owner, 2026-12-31).

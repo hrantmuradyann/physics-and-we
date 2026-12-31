@@ -19,6 +19,7 @@
 
 import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
+import { noteSize, noteColour, curl } from "./note.js";
 
 export const BEAM_HEIGHT = 0.1;
 
@@ -30,7 +31,8 @@ export const PART_IDS = Object.freeze([
   "polarizer", "halfWave", "quarterWave",
   "lens", "iris", "slit", "nd",
   "prism", "grating",
-  "screen", "meter", "camera", "photonDetector", "block"
+  "screen", "meter", "camera", "photonDetector", "block",
+  "note"
 ]);
 
 const INCH = 0.0254;
@@ -65,6 +67,7 @@ export function createKit() {
     });
   };
   const scale = makeScaleTexture();
+  const shadow = makeShadowTexture();
   return {
     anodized: standard(FINISHES.anodized, 0.35, 0.55),     // black anodized aluminium
     anodizedEdge: standard(FINISHES.anodizedEdge, 0.4, 0.5),
@@ -120,7 +123,9 @@ export function createKit() {
     powerOn: lit(FINISHES.powerOn),                        // the button's ring, lit while the light is on
     emissionOff: standard(FINISHES.emissionOff, 0.1, 0.4),
     emissionOn: lit(FINISHES.emissionOn),                  // the "light out" lamp beside it
-    textures: [scale]
+    paper: paperMaterial({ color: noteColour("yellow").plain }),   // a sticky note nothing is written on
+    paperShadow: new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }),
+    textures: [scale, shadow]
   };
 }
 
@@ -129,6 +134,32 @@ export function disposeKit(kit) {
     if (kit[key] && kit[key].isMaterial) kit[key].dispose();
   });
   kit.textures.forEach(function (texture) { texture.dispose(); });
+}
+
+// A sticky note's matte paper, seen from both sides: plain, or (scene.js)
+// with its writing on it as the map.
+export function paperMaterial(look) {
+  return new THREE.MeshStandardMaterial(Object.assign({ metalness: 0, roughness: 0.95, side: THREE.DoubleSide }, look));
+}
+
+// The soft shadow a sticky note throws on the table: a blurred dark square
+// in the middle of a clear picture, SHADOW_EDGE of it blurred on each side.
+const SHADOW_EDGE = 0.14;
+
+function makeShadowTexture() {
+  const size = 256;
+  const picture = document.createElement("canvas");
+  picture.width = size;
+  picture.height = size;
+  const c = picture.getContext("2d");
+  const edge = SHADOW_EDGE * size;
+  // Only the square's shadow falls on the picture, not the square itself.
+  c.shadowColor = FINISHES.noteShadow;
+  c.shadowBlur = edge;
+  c.shadowOffsetX = 2 * size;
+  c.globalAlpha = 0.42;
+  c.fillRect(edge - 2 * size, edge, size - 2 * edge, size - 2 * edge);
+  return new THREE.CanvasTexture(picture);
 }
 
 // The 360° scale of a rotation mount: white ticks every 2°, longer every 10°.
@@ -712,8 +743,47 @@ const BUILDERS = {
     }
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.025));
     return group;
+  },
+
+  // A sticky note, flat on the table, its writing read from the table's
+  // near side (−y). flat: it covers all it lies on, and stands on no post.
+  note: function (kit) {
+    const group = new THREE.Group();
+    const shadow = mesh(new THREE.PlaneGeometry(1, 1), kit.paperShadow);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.renderOrder = -1;               // under the light, not over it
+    shadow.userData.shade = true;
+    const paper = mesh(new THREE.BufferGeometry(), kit.paper);
+    group.add(shadow, paper);
+    group.userData.flat = true;
+    group.userData.handles = { paper: paper, shadow: shadow, size: null };
+    shapeNote(group, "small");
+    return group;
   }
 };
+
+// A sticky note's sheet in one of its sizes (note.js NOTE_SIZES), its near
+// edge curling up, and its shadow, a little towards the viewer. True if
+// that changed it.
+export function shapeNote(group, name) {
+  const handles = group.userData.handles;
+  const size = noteSize(name);
+  if (handles.size === size) return false;
+  handles.size = size;
+  const sheet = new THREE.PlaneGeometry(size.width, size.height, 20, 20);
+  sheet.rotateX(-Math.PI / 2);
+  const at = sheet.attributes.position;
+  for (let i = 0; i < at.count; i += 1) {
+    at.setY(i, curl(at.getX(i) / size.width + 0.5, 0.5 - at.getZ(i) / size.height, size));
+  }
+  sheet.computeVertexNormals();
+  handles.paper.geometry.dispose();
+  handles.paper.geometry = sheet;
+  const wider = 1 / (1 - 2 * SHADOW_EDGE);
+  handles.shadow.scale.set(size.width * wider, size.height * wider, 1);
+  handles.shadow.position.set(0.0015, 0.0003, 0.003);
+  return true;
+}
 
 // A compact laser module in a Ø1" adapter, held in a ring mount: its light
 // comes out of its front at x = 0, all of it is behind that (the engine's

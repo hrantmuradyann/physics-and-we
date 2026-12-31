@@ -500,6 +500,25 @@
             }
           }
         ]
+      },
+      {
+        "title": {
+          "hy": "Նշումներ",
+          "en": "Notes"
+        },
+        "items": [
+          {
+            "id": "note",
+            "name": {
+              "hy": "Կպչուն թերթիկ",
+              "en": "Sticky note"
+            },
+            "text": {
+              "hy": "Գրի՛ր մի քանի բառ և կպցրո՛ւ սեղանին։ Լույսն անցնում է նրա վերևով, այնպես որ փորձին չի խանգարում։",
+              "en": "Write a few words and stick it on the table. The light passes above it, so it does not disturb the experiment."
+            }
+          }
+        ]
       }
     ],
     "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
@@ -518,6 +537,24 @@
     "title": {
       "hy": "Պատրաստի փորձեր",
       "en": "Ready setups"
+    },
+    "notes": {
+      "rubyByLamp": {
+        "hy": "Ռուբին,\nլամպով",
+        "en": "Ruby,\nflashlamp"
+      },
+      "rubyByLaser": {
+        "hy": "Ռուբին,\nկանաչ լազերով",
+        "en": "Ruby,\ngreen laser"
+      },
+      "heliumNeon": {
+        "hy": "Հելիում-\nնեոն",
+        "en": "Helium-\nneon"
+      },
+      "neodymium": {
+        "hy": "Nd:YAG",
+        "en": "Nd:YAG"
+      }
     },
     "items": [
       {
@@ -576,7 +613,7 @@
         }
       }
     ],
-    "_readme": "Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
+    "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
   },
   "controls": {
     "_readme": "The words of the chosen part's settings on the board's card (js/playground/page.js).",
@@ -591,6 +628,46 @@
     "plateAngle": {
       "hy": "Թիթեղի անկյուն",
       "en": "Plate's angle"
+    },
+    "noteText": {
+      "hy": "Ի՞նչ գրել",
+      "en": "What it says"
+    },
+    "noteSize": {
+      "hy": "Չափս",
+      "en": "Size"
+    },
+    "noteSmall": {
+      "hy": "7.6 × 7.6 սմ",
+      "en": "7.6 × 7.6 cm"
+    },
+    "noteWide": {
+      "hy": "12.7 × 7.6 սմ",
+      "en": "12.7 × 7.6 cm"
+    },
+    "noteLarge": {
+      "hy": "15.2 × 10.1 սմ",
+      "en": "15.2 × 10.1 cm"
+    },
+    "noteColour": {
+      "hy": "Գույն",
+      "en": "Colour"
+    },
+    "noteYellow": {
+      "hy": "Դեղին",
+      "en": "Yellow"
+    },
+    "notePink": {
+      "hy": "Վարդագույն",
+      "en": "Pink"
+    },
+    "noteBlue": {
+      "hy": "Կապույտ",
+      "en": "Blue"
+    },
+    "noteGreen": {
+      "hy": "Կանաչ",
+      "en": "Green"
     },
     "explain": {
       "hy": "Ի՞նչ է սա անում",
@@ -866,6 +943,22 @@
     "turned-flashlamp": {
       "hy": "Թե ուր է ուղղված լամպը սեղանի վրա։ Պահի՛ր այն ձողին զուգահեռ․ շրջված լամպը ձողին ավելի քիչ լույս է տալիս։",
       "en": "Which way the lamp points on the table. Keep it parallel to the rod: turned away, it gives the rod less light."
+    },
+    "noteText": {
+      "hy": "Գրի՛ր այստեղ, և նույնը կհայտնվի թերթիկի վրա։ Որքան քիչ բառ, այնքան մեծ են տառերը։",
+      "en": "Write here and the words appear on the note. The fewer the words, the bigger the letters."
+    },
+    "noteSize": {
+      "hy": "Որքան մեծ է թերթիկը։ Սրանք իրական կպչուն թերթիկների չափսեր են։",
+      "en": "How big the note is. These are sizes that real sticky notes come in."
+    },
+    "noteColour": {
+      "hy": "Թղթի գույնը։ Լույսի վրա այն չի ազդում։",
+      "en": "The colour of the paper. It does nothing to the light."
+    },
+    "turned-note": {
+      "hy": "Պտտում է թերթիկը սեղանի վրա։ Նույնն է անում նրա կարմիր օղակի բռնակը։",
+      "en": "Turns the note on the table. The knob on its red ring does the same."
     },
     "turned-box": {
       "hy": "Պտտում է միայն տուփը, ոչ թե բուն մասը։ Լույսը չի փոխվում։",

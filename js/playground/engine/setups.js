@@ -97,6 +97,14 @@
     ];
   }
 
+  // Sticky notes that say what stands where: flat on the table, so light
+  // never meets them, and no parts for the tracer. The page puts them there
+  // (page.js) with the words of the same id in data/playground.json's
+  // setups.notes; size and colour are ui/note.js's.
+  function note(id, x, y, angle, size, colour) {
+    return { id: id, x: x, y: y, angle: angle * DEG, size: size, colour: colour };
+  }
+
   var LIST = [
     {
       // The HeNe's light is vertical: the polarizer passes cos²(θ − 90°) of it.
@@ -167,7 +175,13 @@
       // Four lasers built from their parts, side by side, from the back of
       // the table to its front. All are dark until their pumps are turned on.
       id: "lasers",
-      parts: [].concat(rubyByLamp(hole(17)), rubyByLaser(hole(7)), heliumNeon(hole(-3)), neodymium(hole(-13)))
+      parts: [].concat(rubyByLamp(hole(17)), rubyByLaser(hole(7)), heliumNeon(hole(-3)), neodymium(hole(-13))),
+      notes: [
+        note("rubyByLamp", 0.49, hole(17), 3, "large", "yellow"),
+        note("rubyByLaser", 0.49, hole(7), -2, "large", "pink"),
+        note("heliumNeon", 0.49, hole(-3), 2, "large", "blue"),
+        note("neodymium", 0.24, -0.41, -3, "large", "green")
+      ]
     }
   ];
 

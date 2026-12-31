@@ -151,6 +151,11 @@ Laser notes (2026-12-31; physics in playground-physics.md §14 and §15):
 - Speed, found with the four lasers on: every echo of the gas tube's glow was diffracted at its bore, and a screen's picture took up to 11 s; a glow is not a single wave, so `clipped()` in detect.js leaves it out. The balance of a ruby's light looks its list up by halving (pumping.js).
 - Left for later: a Q-switch, frequency doubling.
 
+Sticky notes (2026-12-31, the owner: "something like sticky note. it has to look beautiful, with option to write few things on them, size should be realistic … use those sticky notes in four lasers, to say which is which"):
+- Real sizes (3 × 3, 5 × 3, 6 × 4 inches), four paper colours, a near edge that curls up, a soft painted shadow (the scene has no real ones). The writing takes the largest letters that fit, in a handwriting font the computer already has, so nothing is downloaded; the letters differ a little between macOS, Windows and Android.
+- Light never meets a note, so it is the page's and the scene's alone: not in the engine's `KINDS`, never in a trace. Moving one or writing on it traces nothing.
+- It lies flat, so it keeps clear of the other parts' base plates too (other parts may stand base over base). `tests/playground/note.test.js` checks that no setup's note lies under a part or a box.
+
 Lasers on any table (2026-12-31, the owner: "I need the physics, the fundamental to be right, then it doesn't matter how I construct things … write some code to check this with every new part we will add"; physics doc §15):
 - Until then `trace.cavity` sent one beam out of each end of the rod and counted what came back as the same beam. It was right for two mirrors that face the rod and wrong for much else: a ring never lased, a lens between the mirrors counted as loss, a mirror turned by 0.01° ended the laser, a turned rod or a splitter was judged by one ray.
 - Now `engine/lasers.js` finds every way light takes from rod to rod, follows the best loops as waves (`engine/waves.js`), and lets light and ions settle together, for all rods on the table at once.
