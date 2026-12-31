@@ -46,9 +46,10 @@ import { FINISHES } from "./finishes.js";
 
 const CORE = Object.freeze({ minPixels: 1.1, widen: 1, strength: 1 });
 const HALO = Object.freeze({ minPixels: 3.2, widen: 1, strength: 0.22 });   // a glow round a thin beam only
-const SIDES = 8;               // a tube's sides
+const SIDES = Object.freeze({ thin: 12, wide: 48 });   // a tube's sides: a wide beam seen end on must look round
+const WIDE = 0.5e-3;           // m: from this radius anywhere along it a beam is wide
 const SAMPLES = 24;            // places along a segment where its width is worked out
-const SPOT_SIDES = 20;
+const SPOT_SIDES = 48;
 const SPOT_PIXELS = 1.6;       // a spot is at least this much wider than its beam's core
 const FADE = 1.5;              // m: the light runs on to the table's far edge (setups.LIGHT_BOUNDS)
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
@@ -210,21 +211,24 @@ function buildGeometry(pieces) {
     const from = leaves ? Math.max(0, length - FADE) : 1e9;
     const to = leaves ? length : 2e9;
     const first = position.length / 3;
+    // Free light has one narrowest place, so it is widest at one of its ends.
+    const widest = Math.max(radii(segment, 0), radii(segment, length));
+    const sides = widest > WIDE ? SIDES.wide : SIDES.thin;
     for (let k = 0; k <= SAMPLES; k += 1) {
       const z = length * k / SAMPLES;
       const centre = start.clone().addScaledVector(axis, z);
       const r = radii(segment, z);
       const alpha = strengthOf(piece, r);
-      for (let s = 0; s < SIDES; s += 1) {
-        const angle = 2 * Math.PI * s / SIDES;
+      for (let s = 0; s < sides; s += 1) {
+        const angle = 2 * Math.PI * s / sides;
         vertex(centre, side, Math.cos(angle), Math.sin(angle), r, colour, alpha, z, from, to);
       }
     }
     for (let k = 0; k < SAMPLES; k += 1) {
-      for (let s = 0; s < SIDES; s += 1) {
-        const a = first + k * SIDES + s;
-        const b = first + k * SIDES + (s + 1) % SIDES;
-        index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+      for (let s = 0; s < sides; s += 1) {
+        const a = first + k * sides + s;
+        const b = first + k * sides + (s + 1) % sides;
+        index.push(a, a + sides, b, b, a + sides, b + sides);
       }
     }
     // A spot where it lands: a disc across the beam, at its width there.

@@ -51,8 +51,8 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 26,
-    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, and the partly reflecting and one-way mirrors");
+  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 27,
+    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, and the ruby rod");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
   for (const group of ["controls", "readouts", "meeting"]) {

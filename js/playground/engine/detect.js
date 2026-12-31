@@ -119,7 +119,7 @@
   // laser's never dies away: it is in step with itself at any delay. The
   // lamp's is that of one of its samples, a slice of its band round lam.
   function envelope(kind, delay, lam) {
-    var spectrum = O.sources.SOURCES[kind].spectrum;
+    var spectrum = O.sources.spectrumOf(kind);
     if (spectrum.kind === "line") return C.of(1);
     return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
   }
@@ -137,7 +137,7 @@
       check.fail(where, "kind must be one of " + O.sources.KINDS.join(", ") + ", got " + check.describe(params.kind) + ".");
     }
     var delay = check.finite(where, "delay", params.delay);
-    if (O.sources.SOURCES[params.kind].spectrum.kind !== "band") return envelope(params.kind, delay);
+    if (O.sources.spectrumOf(params.kind).kind !== "band") return envelope(params.kind, delay);
     // All of the lamp's samples together, each turning at its own colour's
     // rate (counted from the middle one's).
     var beams = O.sources.beamsOf(params.kind);
@@ -573,7 +573,7 @@
   // the other side's distance serves for both.
   function sliceWidth(groups, g, a) {
     var group = groups[g];
-    if (O.sources.SOURCES[group.kind].spectrum.kind !== "band") return 0;
+    if (O.sources.spectrumOf(group.kind).kind !== "band") return 0;
     var distances = [];
     [groups[g - 1], groups[g + 1]].forEach(function (other) {
       if (!other || other.source !== group.source || Math.abs(other.sample - group.sample) !== 1) return;
@@ -1024,7 +1024,7 @@
     groupsOf(hits).forEach(function (group) {
       var power = Math.max(0, powerInDisc(group, COUNTER.radius));
       var source = O.sources.SOURCES[group.kind];
-      if (source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
+      if (source && source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
       else light += power;
     });
     return { chances: chances, light: light, lit: light > COUNTER.lightFloor };

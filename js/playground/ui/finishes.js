@@ -37,6 +37,9 @@ export const FINISHES = Object.freeze({
   quartz: "#eef4f8",
   pbsCoat: "#a9c7d8",        // a polarizing cube's coated diagonal
   grating: "#b9b6d6",        // a grating's faint rainbow sheen
+  ruby: "#d3123f",           // the ruby rod, its chromium's pink-red
+  rubyGlow: "#ff2a1f",       // its own red light after a flash
+  flash: "#dfe9ff",          // the flashlamp's xenon, blue-white
   foil: "#6f7378",           // the slit's blackened steel foil
   card: "#f2f1ec",           // the viewing screen's white card
   display: "#0e2a1e",        // the meter's dark display

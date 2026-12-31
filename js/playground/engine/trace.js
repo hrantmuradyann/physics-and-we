@@ -11,6 +11,24 @@
      })
      → { segments, hits, flags }
 
+   A ruby rod (ruby.js) is a laser only between mirrors, so its light is
+   asked for:
+
+     OpticsEngine.trace.cavity({ parts, bounds, id })
+     → { front: { share, path, mirror }, back: { … }, gap, missing }
+     OpticsEngine.trace.run({ parts, bounds, pulse: { id, front, back } })
+     OpticsEngine.trace.lightOut({ segments, id })
+
+   cavity follows a beam out of each end of the rod `id` (front: its +u end)
+   and finds the share of it that comes back into that end as the same beam
+   (doc §14), and its light path there and back; mirror: does anything there
+   reflect at all. gap: the mirrors' distances from the rod's ends, both
+   together. missing: null, "mirror" (an end with nothing that reflects) or
+   "turned" (something does, but not back into the rod). pulse adds the
+   light the rod sends out of its ends (W each) to the sources'; what comes
+   back to it finishes "into-rod", as those powers count it already.
+   lightOut: how much of that light leaves the cavity (W).
+
    The table frame: x along the table, y across it (m), seen from above;
    a part's angle (rad) turns its own u axis (parts.js) from x towards y.
 
@@ -25,7 +43,8 @@
        it passed, or null), sourceKind, J0 (the light its source sent out),
        swaps, shadows, lit (below), finish { kind, partId, share, outline } }
    finish.kind: "optic" (the light goes on as new segments), "stopped" (on
-   metal: a mount, a housing), "mirror-back" (on a mirror's back, its
+   metal: a mount, a housing), "into-rod" (the rod's own light back in it),
+   "mirror-back" (on a mirror's back, its
    mount: the page says to turn the mirror round), "into-laser" (back into
    a laser's output),
    "detected" (a screen, meter or camera), "absorbed" (the beam block),
@@ -99,6 +118,7 @@
   var CLIP = 1e-3;              // a part cuts a beam with more than this share outside its opening
   var NEAR_GRAZING = Math.PI / 2 - 1e-6;
   var IDENTITY = [[1, 0], [0, 1]];
+  var REFLECTS = ["mirror", "split", "oneway"];
 
   // ----- Small helpers -----
 
@@ -222,23 +242,162 @@
     return bounds;
   }
 
+  // ----- The light the table starts with -----
+
+  // One beam leaving a part: beam as sources.js gives it, from the point
+  // `origin` along `dir` (the table's frame).
+  function startingBeam(place, beam, sample, sourcePower, origin, dir) {
+    return {
+      source: place.id, sourceKind: place.kind, sample: sample, lam: beam.lam, J0: beam.J, sourcePower: sourcePower,
+      origin: origin, dir: dir, medium: "air",
+      qh: G.fromWaist({ w0: beam.w0h, lam: beam.lam, m2: beam.m2h, distance: 0 }),
+      qv: G.fromWaist({ w0: beam.w0v, lam: beam.lam, m2: beam.m2v, distance: 0 }),
+      m2h: beam.m2h, m2v: beam.m2v,
+      fh: C.of(1), fv: C.of(1),
+      jones: C.identity(), opl: 0, group: 0,
+      depth: 0, parent: -1, aperture: null, abcd: null, mirrored: 1, swaps: 1,
+      shadows: [], lit: 1,
+      came: place.id, skip: null
+    };
+  }
+
+  // The beams every source sends out.
+  function sourcesLight(placed) {
+    var light = [];
+    placed.forEach(function (place) {
+      var emitter = place.built.emitter;
+      if (!emitter) return;
+      var beams = O.sources.beamsOf(place.kind);
+      var total = 0;
+      beams.forEach(function (b) { total += b.power; });
+      beams.forEach(function (b, sample) {
+        light.push(startingBeam(place, b, sample, total, toWorld(place, emitter), { x: place.c, y: place.s }));
+      });
+    });
+    return light;
+  }
+
+  // The ruby rod's own light out of one of its ends: vertical, its waist
+  // there (doc §14). The two ends count as two wavelength samples, so
+  // their light is not added up as waves.
+  function rodLight(place, end, power) {
+    var side = end === "front" ? 1 : -1;
+    var spot = O.ruby.ROD.spot;
+    var beam = {
+      lam: O.ruby.LAM, w0h: spot, w0v: spot, m2h: 1, m2v: 1,
+      J: [[C.of(0), C.of(0)], [C.of(0), C.of(power)]]
+    };
+    var origin = toWorld(place, { u: side * (O.ruby.ROD.length / 2 + 1e-6), w: 0 });
+    return startingBeam(place, beam, end === "front" ? 0 : 1, power, origin, { x: side * place.c, y: side * place.s });
+  }
+
+  function rodAt(where, placed, id) {
+    var rod = placed.filter(function (place) { return place.id === id && place.kind === "ruby"; })[0];
+    if (!rod) check.fail(where, "id must be a ruby rod's on the table, got " + check.describe(id) + ".");
+    return rod;
+  }
+
   // ----- The run -----
 
   function run(params) {
     var where = "OpticsEngine.trace.run";
-    check.params(where, params, ["parts", "bounds"]);
+    check.params(where, params, ["parts", "bounds", "pulse"]);
     var placed = readParts(where, params.parts);
     var bounds = readBounds(where, params.bounds);
+    var light = sourcesLight(placed);
+    if (params.pulse !== undefined) {
+      check.params(where + " (pulse)", params.pulse, ["id", "front", "back"]);
+      var rod = rodAt(where, placed, params.pulse.id);
+      ["front", "back"].forEach(function (end) {
+        light.push(rodLight(rod, end, check.positive(where, end, params.pulse[end])));
+      });
+    }
+    var found = follow(placed, bounds, light);
+    return { segments: found.segments, hits: found.hits, flags: found.flags };
+  }
+
+  function cavity(params) {
+    var where = "OpticsEngine.trace.cavity";
+    check.params(where, params, ["parts", "bounds", "id"]);
+    var placed = readParts(where, params.parts);
+    var bounds = readBounds(where, params.bounds);
+    var rod = rodAt(where, placed, params.id);
+    function lookOut(end) {
+      var found = follow(placed, bounds, [rodLight(rod, end, 1)]);
+      var share = 0;
+      var path = 0;
+      found.returned.forEach(function (one) {
+        if (one.end !== end) return;          // round a ring of mirrors, into the other end
+        share += one.share;
+        path += one.share * one.path;
+      });
+      var mirror = found.segments.some(function (segment) {
+        return placed.some(function (place) {
+          return place.id === segment.finish.partId && place.built.faces.some(function (face) { return REFLECTS.indexOf(face.type) !== -1; });
+        });
+      });
+      return { share: Math.min(1, share), path: share > 0 ? path / share : 0, mirror: mirror };
+    }
+    var front = lookOut("front");
+    var back = lookOut("back");
+    var missing = null;
+    if (Math.min(front.share, back.share) < O.ruby.LEAST_RETURN) {
+      var bare = [front, back].some(function (one) { return one.share < O.ruby.LEAST_RETURN && !one.mirror; });
+      missing = bare ? "mirror" : "turned";
+    }
+    return { front: front, back: back, gap: (front.path + back.path) / 2, missing: missing };
+  }
+
+  // How much of the rod's light comes back into its end as the beam that
+  // left it: its vertical part, times the overlap of the two beams (their
+  // widths and wavefronts, how far apart they are, the angle between them).
+  function comesBack(arrived, hit) {
+    var lam = arrived.lam;
+    var spot = O.ruby.ROD.spot;
+    var range = Math.PI * spot * spot / lam;
+    var offset = dot(minus(hit.point, hit.face.mid), hit.face.along);
+    var slant = Math.asin(Math.min(1, Math.abs(dot(arrived.dir, hit.face.along))));
+    var share = P.transform(arrived.jones, arrived.J0)[1][1].re;
+    [arrived.qh, arrived.qv].forEach(function (q) {
+      share *= 2 * Math.sqrt(range * -q.im) / Math.hypot(q.re, range - q.im);
+    });
+    var w = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
+    var both = w * w + spot * spot;
+    var tilt = Math.PI * slant * w * spot / lam;
+    return share * Math.exp(-2 * (offset * offset + tilt * tilt) / both);
+  }
+
+  function lightOut(params) {
+    var where = "OpticsEngine.trace.lightOut";
+    check.params(where, params, ["segments", "id"]);
+    var segments = params.segments;
+    // Light ends on a screen or a mount, or leaves the table, but not what
+    // went on past that part: a segment of its own.
+    var wentOn = segments.map(function () { return 0; });
+    segments.forEach(function (segment) {
+      if (segment.parent >= 0) wentOn[segment.parent] += segment.power;
+    });
+    return segments.reduce(function (out, segment, i) {
+      var goesOut = segment.source === params.id && segment.finish.kind !== "optic" && segment.finish.kind !== "into-rod";
+      return goesOut ? out + segment.power - wentOn[i] : out;
+    }, 0);
+  }
+
+  // Every beam in the list followed until it ends: { segments, hits, flags,
+  // returned }, returned the rod's own light back at one of its ends,
+  // [{ end, share, path }].
+  function follow(placed, bounds, queue) {
     var faces = placeFaces(placed);
 
     var indexCache = {};
     function index(medium, lam) {
-      if (medium === "air") return { n: 1, ng: 1 };
+      if (medium === "air") return { n: 1, ng: 1, alpha: 0 };
       var key = medium + ":" + lam;
       if (!indexCache[key]) {
         indexCache[key] = {
           n: O.glass.index({ glass: medium, lam: lam }),
-          ng: O.glass.groupIndex({ glass: medium, lam: lam })
+          ng: O.glass.groupIndex({ glass: medium, lam: lam }),
+          alpha: medium === "ruby" ? O.ruby.absorption({ lam: lam }) : 0
         };
       }
       return indexCache[key];
@@ -247,30 +406,7 @@
     var segments = [];
     var hits = [];
     var flags = { leavesTable: false, intoLaser: [], truncated: false, limited: false };
-    var queue = [];
-
-    // The beams every source sends out.
-    placed.forEach(function (place) {
-      var emitter = place.built.emitter;
-      if (!emitter) return;
-      var beams = O.sources.beamsOf(place.kind);
-      var total = 0;
-      beams.forEach(function (b) { total += b.power; });
-      beams.forEach(function (b, sample) {
-        queue.push({
-          source: place.id, sourceKind: place.kind, sample: sample, lam: b.lam, J0: b.J, sourcePower: total,
-          origin: toWorld(place, emitter), dir: { x: place.c, y: place.s }, medium: "air",
-          qh: G.fromWaist({ w0: b.w0h, lam: b.lam, m2: b.m2h, distance: 0 }),
-          qv: G.fromWaist({ w0: b.w0v, lam: b.lam, m2: b.m2v, distance: 0 }),
-          m2h: b.m2h, m2v: b.m2v,
-          fh: C.of(1), fv: C.of(1),
-          jones: C.identity(), opl: 0, group: 0,
-          depth: 0, parent: -1, aperture: null, abcd: null, mirrored: 1, swaps: 1,
-          shadows: [], lit: 1,
-          came: place.id, skip: null
-        });
-      });
-    });
+    var returned = [];
 
     while (queue.length) {
       if (segments.length >= MAX_SEGMENTS) {
@@ -316,8 +452,10 @@
         parent: index_,
         skip: null
       });
+      // Coloured glass (the ruby) has absorbed some of it on the way.
+      if (medium.alpha > 0) arrived.jones = C.matMul(scalar(Math.exp(-medium.alpha * length / 2)), beam.jones);
       record.finish = { kind: "optic", partId: hit.face.part.id, share: 1, outline: null };
-      var children = interact(arrived, hit, record, hits, flags, index);
+      var children = interact(arrived, hit, record, hits, flags, index, returned);
       children.forEach(function (child) {
         child.depth = beam.depth + 1;
         if (child.depth > MAX_DEPTH) {
@@ -331,7 +469,7 @@
       if (!children.length && record.finish.kind === "optic") record.finish.kind = "stopped";
     }
 
-    return { segments: segments, hits: hits, flags: flags };
+    return { segments: segments, hits: hits, flags: flags, returned: returned };
   }
 
   // ----- What each face does -----
@@ -389,15 +527,21 @@
   // A beam on a part's face: what the face does, and, for light coming
   // from elsewhere, the cut to its clear opening and the light that goes
   // on past the part. Every beam a part sends on knows it came from it.
-  function interact(arrived, hit, record, hits, flags, index) {
+  function interact(arrived, hit, record, hits, flags, index, returned) {
     var place = hit.face.part;
     var fresh = arrived.came !== place.id;
     var outline = outlineOf(arrived, place);
     record.finish.outline = { centre: outline.centre, across: outline.middle + outline.cos * outline.radius, up: outline.radius };
     var past = fresh ? pastPart(arrived, place, outline, record) : null;
     var onPart = arrived;
-    if (fresh && hit.face.clear && arrived.medium === "air") onPart = throughOpening(arrived, hit.face);
-    var children = act(onPart, hit, record, hits, flags, index);
+    var children = [];
+    if (hit.face.rodEnd && arrived.source === place.id && arrived.medium === "air") {
+      record.finish.kind = "into-rod";
+      returned.push({ end: hit.face.rodEnd, share: comesBack(arrived, hit), path: arrived.group });
+    } else {
+      if (fresh && hit.face.clear && arrived.medium === "air") onPart = throughOpening(arrived, hit.face);
+      children = act(onPart, hit, record, hits, flags, index);
+    }
     children.forEach(function (child) { child.came = place.id; });
     if (past) children.push(past);
     return children;
@@ -710,6 +854,8 @@
     MAX_DEPTH: MAX_DEPTH,
     MAX_SEGMENTS: MAX_SEGMENTS,
     MIN_SHARE: MIN_SHARE,
-    run: run
+    run: run,
+    cavity: cavity,
+    lightOut: lightOut
   });
 })(this);

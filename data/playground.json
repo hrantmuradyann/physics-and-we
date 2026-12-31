@@ -134,6 +134,17 @@
               "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված, որ կարողանաս հետևել ամեն մեկին։ Կարող է արձակել ինքնուրույն կամ ամեն սեղմելիս՝ մեկական։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
               "en": "Sends light one photon at a time, slowed down so you can follow each one. It can shoot by itself, or once for each click. Every photon leaves polarized horizontally."
             }
+          },
+          {
+            "id": "ruby",
+            "name": {
+              "hy": "Ռուբինի ձող՝ բռնկման լամպով",
+              "en": "Ruby rod with a flashlamp"
+            },
+            "text": {
+              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և բռնկի՛ր լամպը․ կստանաս լազեր։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։",
+              "en": "Stand it between two mirrors, one of them partly reflecting, and fire the lamp: you have built a laser. The rod absorbs green and violet light and lets red through."
+            }
           }
         ]
       },

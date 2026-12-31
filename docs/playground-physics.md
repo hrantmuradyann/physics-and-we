@@ -234,6 +234,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
+| Ruby rod | a small flashlamp-pumped rod in an open holder | 75 mm × Ø6 mm, 0.05 % Cr, ends AR-coated, §14; the flash 0–1000 J |
 | Detectors | screen, CS165MU, S120C, beam block | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
 
 ## 12. Test values
@@ -290,7 +291,7 @@ The visitor stands a ruby rod between mirrors and fires its flashlamp. The rod's
 
 **Gain.** At 694.3 nm the light changes as e^(σ·ΔN·l), ΔN = N₂ − N₁. With a share u of the ions up, ΔN = (2u − 1)N_t, and σN_t·l = 3: the rod passes e⁻³ = 5 % with every ion down, all of it at u = ½, and e³ = 20 times as much with every ion up. Three levels: more than half the ions must go up before there is any gain (laser doc §2.2).
 
-**The cavity.** The tracer sends a beam out of each end of the rod (vertical, waist 1.5 mm at the end, half the rod's radius, M² = 1) and follows it through whatever stands there. What comes back into the same end counts as far as it is the same beam: its vertical part, times the overlap of the two beams, times e^(−(πwθ/λ)²) for one that comes back at an angle θ. These shares are r_A and r_B, in place of the mirrors' reflectivities, so an iris, a filter or a polarizer between the mirrors counts too.
+**The cavity.** The tracer sends a beam out of each end of the rod (vertical, waist 1.5 mm at the end, half the rod's radius, M² = 1) and follows it through whatever stands there. What comes back into the same end counts as far as it is the same beam: its vertical part, times the overlap of the two beams (their widths and wavefronts, and e^(−(d/w)²) for one a distance d aside), times e^(−(πwθ/λ)²) for one that comes back at an angle θ (`trace.cavity`). These shares are r_A and r_B, in place of the mirrors' reflectivities, so an iris, a filter or a polarizer between the mirrors counts too.
 
 - One pass must make up for half of the round trip's loss: e^(σΔN_th·l) = 1/√(r_A·r_B).
 - A mirror turned by δ sends the light back at 2δ. With w = 1.5 mm that is down to 1/e at δ = λ/(2πw) = 0.074 mrad = 0.004°; at 0.5° nothing is left. Real flat mirrors need aligning to a small fraction of a degree too.

@@ -99,3 +99,76 @@ test("impossible inputs are refused by name", () => {
   assert.throws(() => ruby.ends({ front: 0.5 }), /OpticsEngine\.ruby\.ends/);
   assert.throws(() => ruby.pass({ up: 2 }), /OpticsEngine\.ruby\.pass: up/);
 });
+
+// ----- On the table: the rod in the tracer -----
+
+const DEG = Math.PI / 180;
+const BOUNDS = O.setups.LIGHT_BOUNDS;
+const ROD = { id: "rod", kind: "ruby", x: 0, y: 0, angle: 0 };
+const mirrorAt = (turn) => ({ id: "mirror", kind: "mirror", x: -0.2, y: 0, angle: turn || 0 });
+const partMirror = (refl) => ({ id: "out", kind: "partMirror", x: 0.2, y: 0, angle: Math.PI, settings: { refl } });
+const CARD = { id: "card", kind: "screen", x: 0.6, y: 0, angle: 0 };
+const cavityOf = (parts) => O.trace.cavity({ parts, bounds: BOUNDS, id: "rod" });
+
+test("light through the rod on the table: the HeNe passes, green stops, white light comes out red", () => {
+  const share = (kind) => {
+    const result = O.trace.run({ parts: [{ id: "light", kind, x: -0.3, y: 0, angle: 0 }, ROD, CARD], bounds: BOUNDS });
+    const sent = result.segments.filter((s) => s.parent === -1).reduce((sum, s) => sum + s.power, 0);
+    return { all: result.hits.reduce((sum, h) => sum + h.power, 0) / sent, hits: result.hits };
+  };
+  assertClose(share("hene").all, through(632.8), 1e-4);
+  assertClose(share("green").all, through(532), 5e-3);
+  // The lamp's light that went through the rod (3 mm in radius), not past it.
+  const inside = share("lamp").hits.filter((hit) => hit.aperture && hit.aperture.partId === "rod");
+  assertClose(inside[0].aperture.radius, 3e-3, 1e-9, "a wide beam is cut to the rod");
+  const power = (from, to) => inside.filter((h) => h.lam >= from * nm && h.lam < to * nm).reduce((sum, h) => sum + h.power, 0);
+  assert.ok(power(610, 701) > 20 * power(500, 600), "red over green and yellow");
+});
+
+test("the cavity: each mirror sends back the share it reflects, and the light path is there and back", () => {
+  const found = cavityOf([mirrorAt(), ROD, partMirror(0.5), CARD]);
+  assert.equal(found.missing, null);
+  assertClose(found.back.share, 0.99, 1e-3);
+  assertClose(found.front.share, 0.5, 1e-3);
+  // 20 cm from the rod's middle, less half its length: 16.25 cm on each side.
+  assertClose(found.gap, 2 * 0.1625, 1e-4);
+  // The splitter's back turned to the rod changes nothing but 5 mm of glass on the way.
+  const turned = Object.assign(partMirror(0.5), { angle: 0 });
+  assertClose(cavityOf([mirrorAt(), ROD, turned]).front.share, 0.5, 1e-3);
+});
+
+test("a mirror turned by δ returns e^(−(2πwδ/λ)²): a third at 0.0042°, nothing at half a degree", () => {
+  const delta = 0.0042 * DEG;
+  const expected = 0.99 * Math.exp(-Math.pow(2 * Math.PI * 1.5e-3 * delta / 694.3e-9, 2));
+  assertClose(cavityOf([mirrorAt(delta), ROD, partMirror(0.5)]).back.share, expected, 1e-2);
+  const far = cavityOf([mirrorAt(0.5 * DEG), ROD, partMirror(0.5)]);
+  assert.equal(far.back.share, 0);
+  assert.equal(far.missing, "turned");
+});
+
+test("what is missing: a mirror, or one that faces away; a polarizer across the light blocks it", () => {
+  assert.equal(cavityOf([ROD, partMirror(0.5), CARD]).missing, "mirror");
+  assert.equal(cavityOf([mirrorAt(), ROD, CARD]).missing, "mirror", "a screen sends nothing back");
+  assert.equal(cavityOf([mirrorAt(Math.PI), ROD, partMirror(0.5)]).missing, "turned", "its back to the rod");
+  const polarizer = (theta) => ({ id: "pol", kind: "polarizer", x: 0.1, y: 0, angle: 0, settings: { theta } });
+  assert.equal(cavityOf([mirrorAt(), ROD, polarizer(0), partMirror(0.5)]).missing, "turned");
+  const along = cavityOf([mirrorAt(), ROD, polarizer(90 * DEG), partMirror(0.5)]);
+  const passes = O.parts.polarizerAt(694.3e-9).tPass;
+  assertClose(along.front.share, 0.5 * passes * passes, 2e-3, "along it: twice through the polarizer");
+});
+
+test("the laser's light: out through the partly reflecting mirror, the circulating light back into the rod, vertical", () => {
+  const table = [mirrorAt(), ROD, partMirror(0.8), CARD];
+  const found = cavityOf(table);
+  const each = ruby.ends({ front: found.front.share, back: found.back.share });
+  const result = O.trace.run({ parts: table, bounds: BOUNDS, pulse: { id: "rod", front: each.front, back: each.back } });
+  const onCard = result.hits.filter((hit) => hit.partId === "card");
+  assert.equal(onCard.length, 1);
+  assertClose(onCard[0].lam, 694.3e-9, 1e-9);
+  assertClose(O.polar.stokes(O.polar.transform(onCard[0].jones, onCard[0].J0))[1], -onCard[0].power, 1e-6, "vertical");
+  // Of 1 W made, all but the plain mirror's 1 % and the little the beams' spreading costs.
+  assertClose(onCard[0].power, 0.955, 1e-3);
+  assertClose(O.trace.lightOut({ segments: result.segments, id: "rod" }), onCard[0].power, 1e-9);
+  assert.equal(result.segments.filter((s) => s.finish.kind === "into-rod").length, 2);
+  assert.throws(() => O.trace.run({ parts: table, bounds: BOUNDS, pulse: { id: "card", front: 1, back: 1 } }), /must be a ruby rod/);
+});

@@ -60,7 +60,8 @@
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
    diameter, size }, nd { od, size }, mirror and bsPlate { size }, screen
-   { width, height } (its card, SCREEN_SIZES); the others have none. size: a round optic's diameter, its mount growing
+   { width, height } (its card, SCREEN_SIZES), ruby { energy } (its flash,
+   J: ruby.js); the others have none. size: a round optic's diameter, its mount growing
    with it (SIZES; the owner's wish, 2026-12-31). Angles in rad, from h
    towards v as read on the mount (doc §0).
 
@@ -81,6 +82,7 @@
     "polarizer", "halfWave", "quarterWave",
     "lens", "iris", "slit", "nd",
     "prism", "grating",
+    "ruby",
     "screen", "meter", "camera", "photonDetector", "block"
   ]);
 
@@ -102,6 +104,7 @@
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
+    ruby: Object.freeze({ energy: 400 }),
     screen: Object.freeze({ width: 60 * mm, height: 75 * mm })
   });
 
@@ -153,6 +156,8 @@
   var PRISM = { glass: "nsf11", side: 25 * mm };
   var GRATING = { glass: "b270", thickness: 3 * mm, half: 12.5 * mm, period: 1e-3 / 300, blaze: 550 * nm };
   var SLIT_LENGTH = 3 * mm;
+  // The two metal rings that hold the ruby rod (ruby.js ROD) by its ends.
+  var ROD_RING = { depth: 10 * mm, half: 11 * mm };
   // A design wavelength must be one the maker offers.
   var DESIGNS = [405 * nm, 532 * nm, 632.8 * nm];
 
@@ -385,6 +390,28 @@
     ];
   }
 
+  // The ruby rod between the two rings that hold its ends. Its ends are
+  // coated, so they reflect nothing; its side is ground, so light that
+  // meets it, from inside or outside, stops there. The lamp lies lower,
+  // beside the rod, out of the light's way.
+  function rubyRod() {
+    var end = O.ruby.ROD.length / 2;
+    var r = O.ruby.ROD.radius;
+    function endFace(side, name) {
+      return segment("refract", point(side * end, -r), point(side * end, r), point(side, 0),
+        { inside: "ruby", outside: "air", clear: r, rodEnd: name });
+    }
+    function ring(from, to) {
+      return body({ from: from, to: to, half: ROD_RING.half, holeFrom: r, holeTo: r, holeSides: 0 });
+    }
+    return [
+      endFace(1, "front"),
+      endFace(-1, "back"),
+      segment("stop", point(-end, r), point(end, r), point(0, 1)),
+      segment("stop", point(-end, -r), point(end, -r), point(0, -1))
+    ].concat(ring(end - ROD_RING.depth, end + LIP), ring(-end - LIP, -end + ROD_RING.depth));
+  }
+
   // ----- Building a part -----
 
   function readSettings(where, kind, given) {
@@ -417,6 +444,7 @@
       check.between(where, "width", settings.width, 5e-6, 500e-6);
       check.between(where, "diameter", settings.diameter, 25e-6, 100e-6);
     }
+    if (kind === "ruby") check.between(where, "energy", settings.energy, O.ruby.ENERGY.min, O.ruby.ENERGY.max);
     if (kind === "nd") check.between(where, "od", settings.od, 0.1, 4);
     if (kind === "screen") {
       check.between(where, "width", settings.width, SCREEN_SIZES.width.min, SCREEN_SIZES.width.max);
@@ -502,6 +530,8 @@
           from: -7 * mm, to: 4 * mm, half: 17.5 * mm, holeFrom: g.half, holeTo: g.half, holeSides: 0
         }));
       }
+      case "ruby":
+        return rubyRod();
       case "screen":
         // The card's thin edges too, so light along it stops on them.
         return [segment("detector", point(0, -s.width / 2), point(0, s.width / 2), point(-1, 0), { detector: "screen" })].concat(body({

@@ -28,6 +28,7 @@ export const PART_IDS = Object.freeze([
   "polarizer", "halfWave", "quarterWave",
   "lens", "iris", "slit", "nd",
   "prism", "grating",
+  "ruby",
   "screen", "meter", "camera", "photonDetector", "block"
 ]);
 
@@ -57,6 +58,11 @@ export function createKit() {
   const lit = function (colour) {
     return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 1.2, roughness: 0.4 });
   };
+  const glowing = function (colour) {
+    return new THREE.MeshBasicMaterial({
+      color: colour, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+  };
   const scale = makeScaleTexture();
   return {
     anodized: standard(FINISHES.anodized, 0.35, 0.55),     // black anodized aluminium
@@ -81,6 +87,11 @@ export function createKit() {
     cubeGlass: glass(FINISHES.glass, 0.4),
     pbsCoat: glass(FINISHES.pbsCoat, 0.5),
     grating: glass(FINISHES.grating, 0.55),
+    ruby: glass(FINISHES.ruby, 0.72),
+    // A shot's own light (showShot): the flash in the lamp's tube and the
+    // red glow of the rod. One rod is fired at a time, so all share them.
+    rubyGlow: glowing(FINISHES.rubyGlow),
+    flash: glowing(FINISHES.flash),
     foil: standard(FINISHES.foil, 0.6, 0.5),
     card: standard(FINISHES.card, 0, 0.85),
     display: standard(FINISHES.display, 0.2, 0.35),
@@ -543,6 +554,48 @@ const BUILDERS = {
     return group;
   },
 
+  ruby: function (kit) {
+    // A ruby rod held by its two ends (the engine's parts.js rubyRod), and
+    // its flashlamp lying beside it, lower, in an open trough: so the rod,
+    // the lamp and the light all show. The lamp's flash and the rod's own
+    // glow are clear shells round them (handles.flash, handles.glow),
+    // hidden but during a shot (showShot).
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    const lampY = y - 0.013;
+    const lampZ = 0.012;
+    group.add(cylinderX(0.003, 0.075, kit.ruby, 0, y, 0, 32));
+    for (const side of [-1, 1]) {
+      const ring = ringX(0.011, 0.003, 0.0105, kit.silver, side * 0.03275, y);
+      group.add(ring);
+      group.add(box(0.0105, 0.012, 0.012, kit.anodizedEdge, side * 0.03275, y - 0.0165, 0));    // its foot
+      group.add(cylinderX(0.0045, 0.008, kit.silver, side * 0.041, lampY, lampZ, 24));        // the lamp's cap
+      group.add(cylinderX(0.0016, 0.012, kit.steel, side * 0.031, lampY, lampZ, 12));         // and electrode
+    }
+    group.add(cylinderX(0.0035, 0.075, kit.glass, 0, lampY, lampZ, 24));                      // the lamp's tube
+    group.add(cylinderX(0.0045, 0.02, kit.rubber, -0.055, lampY, lampZ, 16));                  // its cable's boot
+    group.add(box(0.1, 0.006, 0.05, kit.anodized, 0, y - 0.0255, 0.002));                      // the floor
+    group.add(box(0.1, 0.012, 0.003, kit.silver, 0, y - 0.0165, 0.0255));                      // the bright wall behind the lamp
+    const glow = new THREE.Group();
+    glow.add(cylinderX(0.0031, 0.075, kit.rubyGlow, 0, y, 0, 32));
+    glow.add(cylinderX(0.0055, 0.054, kit.rubyGlow, 0, y, 0, 32));
+    const flash = new THREE.Group();
+    flash.add(cylinderX(0.0036, 0.073, kit.flash, 0, lampY, lampZ, 24));
+    flash.add(cylinderX(0.007, 0.073, kit.flash, 0, lampY, lampZ, 24));
+    for (const halo of [glow, flash]) {
+      halo.visible = false;
+      group.add(halo);
+    }
+    group.userData.handles = { glow: glow, flash: flash, kit: kit };
+    for (const x of [-0.0375, 0.0375]) {
+      const post = postAssembly(kit, y - 0.0285, 0.045);
+      post.rotation.y = Math.PI / 2;          // their bases side by side, across the rod
+      post.position.x = x;
+      group.add(post);
+    }
+    return group;
+  },
+
   screen: function (kit) {
     const group = new THREE.Group();
     const assembly = screenAssembly(kit, { width: 0.06, height: 0.075 });
@@ -751,6 +804,29 @@ function photonBox(kit) {
   return group;
 }
 
+// The flashlamp's power supply: a heavy box with vents, the lamp cable's
+// socket, and the red button that fires the lamp (userData.control =
+// "fire"; handles.trigger, where its label points).
+function flashSupply(kit) {
+  const group = new THREE.Group();
+  const top = 0.06;
+  group.add(box(0.15, top - 0.003, 0.11, kit.supply, 0, (top - 0.003) / 2, 0));
+  group.add(box(0.146, 0.003, 0.106, kit.anodizedEdge, 0, top - 0.0015, 0));
+  group.add(box(0.05, 0.001, 0.02, kit.warningLabel, -0.035, top + 0.0005, 0.028));        // a high-voltage label
+  for (let i = 0; i < 5; i += 1) group.add(box(0.1, 0.003, 0.001, kit.aperture, 0, 0.015 + i * 0.007, 0.0555)); // vents
+  const trigger = [
+    cylinderY(0.016, 0.0015, kit.silver, 0.035, top, 0.012, 32),
+    cylinderY(0.013, 0.007, kit.trigger, 0.035, top, 0.012, 32)
+  ];
+  trigger.forEach(function (piece) {
+    piece.userData.control = "fire";
+    group.add(piece);
+  });
+  group.add(socket(kit, -0.05, top, -0.035));
+  group.userData.handles = { trigger: trigger[1] };
+  return group;
+}
+
 // The power meter's console: its display (handles.display, the reading
 // drawn on it by scene.js), four keys under it, and the head's socket at
 // the far end, beyond the display, so the cable never crosses the reading.
@@ -810,6 +886,12 @@ export const SATELLITES = Object.freeze({
     part: { at: [-0.048, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
     box: { at: [0.036, 0.04 + SOCKET_HEIGHT, -0.02], dir: UP }, top: 0.04,
     length: 0.8, radius: 0.0015, jacket: "singleMode", build: photonBox
+  }),
+  ruby: Object.freeze({
+    offset: { x: -0.05, y: -0.15, angle: 0 },
+    part: { at: [-0.065, BEAM_HEIGHT - 0.013, 0.012], dir: [-1, 0, 0] },
+    box: { at: [-0.05, 0.06 + SOCKET_HEIGHT, -0.035], dir: UP }, top: 0.06,
+    length: 0.7, radius: 0.003, jacket: "rubber", build: flashSupply
   }),
   meter: Object.freeze({
     offset: { x: 0.1, y: -0.13, angle: -0.5 },
@@ -1166,6 +1248,17 @@ export function lightBulb(group, lit) {
   if (!bulb) return;
   bulb.mesh.material = lit ? bulb.on : bulb.off;
   bulb.glow.visible = lit;
+}
+
+// A ruby rod's shot, seen: flash and glow, each 0 to 1, how strongly its
+// lamp and the rod itself shine now. Parts without a rod are left alone.
+export function showShot(group, shot) {
+  const handles = group.userData.handles || {};
+  if (!handles.glow) return;
+  handles.glow.visible = shot.glow > 0;
+  handles.flash.visible = shot.flash > 0;
+  handles.kit.rubyGlow.opacity = 0.6 * shot.glow;
+  handles.kit.flash.opacity = 0.75 * shot.flash;
 }
 
 // The round optics whose size can be set (the engine's parts.js SIZES,
