@@ -142,8 +142,8 @@
               "en": "Ruby rod with a lamp"
             },
             "text": {
-              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և միացրո՛ւ լամպը․ կստանաս լազեր։ Առանց հայելիների այն միայն կարմիր լուսարձակում է, և լույսը ցրվում է։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։ Այսքան ուժեղ լամպի տաքությունից իրական ձողը կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
-              "en": "Stand it between two mirrors, one of them partly reflecting, and turn on the lamp: you have built a laser. Without them it only glows red, and its light spreads. The rod absorbs green and violet light and lets red through. A real rod would crack from the heat of so strong a lamp, so most real ruby lasers only flash."
+              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և միացրո՛ւ լամպը․ կստանաս լազեր։ Առանց հայելիների այն միայն լուսարձակում է, և նրա կարմիր ճառագայթը շատ ավելի թույլ է։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։ Այսքան ուժեղ լամպի տաքությունից իրական ձողը կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
+              "en": "Stand it between two mirrors, one of them partly reflecting, and turn on the lamp: you have built a laser. Without them it only glows, and its red beam is far weaker. The rod absorbs green and violet light and lets red through. A real rod would crack from the heat of so strong a lamp, so most real ruby lasers only flash."
             }
           }
         ]
@@ -380,8 +380,8 @@
               "en": "Power meter"
             },
             "text": {
-              "hy": "Լույսի սենսոր և նրա ցուցիչը․ ցույց է տալիս, թե քանի միլիվատ է հասնում։",
-              "en": "A light sensor and its display: it tells how many milliwatts reach it."
+              "hy": "Լույսի սենսոր և նրա ցուցիչը․ ցույց է տալիս, թե քանի վատ է հասնում։",
+              "en": "A light sensor and its display: it tells how many watts reach it."
             }
           },
           {
@@ -629,10 +629,6 @@
       "hy": "լույսը շատ քիչ է չափելու համար",
       "en": "too little light to read"
     },
-    "over": {
-      "hy": "չափման սահմանից դուրս է",
-      "en": "over its range"
-    },
     "unpolarized": {
       "hy": "չբևեռացված",
       "en": "unpolarized"
@@ -690,8 +686,8 @@
       "en": "The laser's power"
     },
     "glowPower": {
-      "hy": "Կարմիր լույսը, որ դուրս է գալիս ամեն ծայրից",
-      "en": "Red light out of each end"
+      "hy": "Կարմիր ճառագայթը, որ դուրս է գալիս ամեն ծայրից",
+      "en": "Red beam out of each end"
     },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",

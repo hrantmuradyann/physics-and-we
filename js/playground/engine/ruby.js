@@ -66,13 +66,17 @@
   var BENCH = E.bench.configFor({ medium: "ruby", pump: "flashlamp" });
   var LAMP = Object.freeze({ share: BENCH.flashShare, lam: BENCH.pumpLam, eta: BENCH.eta });
   // An ion that is up falls by itself too, and sends its red light any way it
-  // likes: the glow. What is followed on the table is the part that runs along
-  // the rod, inside a cone of radius/length, and comes out of an end, where it
-  // opens n times wider: 4° to each side. spot: its 1/e² radius at the end, m;
-  // spread: its half angle, rad; slice: the line's width, m. The rest goes out
-  // of the rod's side, all round.
-  var CONE = ROD.radius / ROD.length;
-  var GLOW = Object.freeze({ spot: ROD.radius, spread: O.glass.index({ glass: "ruby", lam: LAM }) * CONE, slice: LINE_WIDTH });
+  // likes: the glow. What is followed on the table is only the part that runs
+  // almost straight along the rod and comes out of an end, as wide there as
+  // the laser's beam (the owner's wish, 2026-12-31: a mirror more or less must
+  // not turn a thin beam into a wide cone). spot: its 1/e² radius at the end,
+  // m; spread: its half angle outside, rad; slice: the line's width, m. The
+  // rest, nearly all of it, goes out all round and is not followed.
+  var GLOW = Object.freeze({ spot: ROD.spot, spread: 2e-3, slice: LINE_WIDTH });
+  // Inside the rod that cone is n times narrower. AIMED: the share of the red
+  // light made that is in it and in the beam's width, for each end.
+  var CONE = GLOW.spread / O.glass.index({ glass: "ruby", lam: LAM });
+  var AIMED = CONE * CONE / 4 * (GLOW.spot * GLOW.spot) / (ROD.radius * ROD.radius);
   var POWER = Object.freeze({ min: 10e3, max: 200e3 });   // W, the lamp's slider
   var IONS = MEDIUM.N_t * Math.PI * ROD.radius * ROD.radius * ROD.length;
   var PLANCK = E.constants.h;
@@ -130,13 +134,13 @@
   }
 
   // The glow out of each end (W), with this share of the ions up: the ions'
-  // red light, the share of it inside the cone, grown (or absorbed) on its
+  // red light, the share of it followed (AIMED), grown (or absorbed) on its
   // way along the rod.
   function glowOf(up) {
     var red = IONS * up / MEDIUM.tau * PLANCK * LIGHT / LAM;
     var growth = LINE_PEAK * (2 * up - 1) * ROD.length;
     var grown = Math.abs(growth) < 1e-6 ? 1 : (Math.exp(growth) - 1) / growth;
-    return red * CONE * CONE / 4 * grown;
+    return red * AIMED * grown;
   }
 
   // The lamp stays on, so every ion lifted comes down again: by itself, or

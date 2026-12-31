@@ -278,7 +278,7 @@
   }
 
   // The ruby rod's own light out of one of its ends: vertical, its waist
-  // there (doc §14); its laser light, or its glow, which spreads. Each end's
+  // there (doc §14); its laser light, or its glow, which spreads a little. Each end's
   // light, and the glow, counts as a wavelength sample of its own, so they
   // are not added up as waves (the glow's two not next to each other: they
   // are not neighbouring colours, detect.js sliceWidth).

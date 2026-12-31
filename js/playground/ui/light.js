@@ -14,12 +14,10 @@
 //   paintCamera(canvas, shot);          // OpticsEngine.detect.camera(...): grey counts
 //   paintMeter(canvas, text);           // the meter's display
 //
-// - A beam is a tube at its true 1/e² radius (from the segment's beam
-//   parameters, so a focus is drawn as one), but never thinner than about
+// - A beam is one tube as wide as its light on a screen looks (edgeOf, from
+//   the segment's beam parameters, so a focus is drawn as one), but never thinner than about
 //   a pixel on screen: the vertex shader widens it by its distance from
-//   the camera. Round it two fainter tubes reach out to where the light on
-//   a screen ends (edgeOf), so a wide cone is as wide as its picture there;
-//   round a thin beam the outer one reads as a little haze.
+//   the camera. A faint, wider halo round a thin one reads as a little haze.
 // - Its colour is its wavelength's (LaserUI.materials.beam), its
 //   strength grows with the log of its power. The lamp's 31 wavelengths
 //   that run together are drawn as one beam of their mixed colour, so its
@@ -39,18 +37,15 @@
 // - Light that lands on something it cannot pass makes a spot there, no
 //   bigger than the part (the light outside it goes on past).
 // - Light leaving the table fades out over its last FADE metres.
-// - Everything is one geometry (three meshes: halo, skirt and core), rebuilt on
+// - Everything is one geometry (two meshes: halo and core), rebuilt on
 //   each show(): a few hundred segments at most.
 
 import * as THREE from "three";
 import { BEAM_HEIGHT } from "./models.js";
 import { FINISHES } from "./finishes.js";
 
-// The three tubes of a beam. reach: 0 at the 1/e² radius, 1 where the last
-// light an eye still sees on a screen ends (edgeOf).
-const CORE = Object.freeze({ minPixels: 1.1, reach: 0, strength: 1 });
-const SKIRT = Object.freeze({ minPixels: 1.1, reach: 0.5, strength: 0.3 });
-const HALO = Object.freeze({ minPixels: 3.2, reach: 1, strength: 0.3 });    // also a glow round a thin beam
+const CORE = Object.freeze({ minPixels: 1.1, strength: 1 });
+const HALO = Object.freeze({ minPixels: 3.2, strength: 0.22 });   // a glow round a thin beam only
 const HOLE_FIT = 0.892;        // trace.js: the Gaussian that fits a round hole, over its radius
 const SEEN = 1.7;              // 1/e² radii: a Gaussian looks dark past this (paintScreen's cube root)
 const SIDES = Object.freeze({ thin: 12, wide: 48 });   // a tube's sides: a wide beam seen end on must look round
@@ -62,8 +57,17 @@ const FADE = 1.5;              // m: the light runs on to the table's far edge (
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
 const FAINT = 1e-5;            // W/m: and below this a beam does not show
 const LEFT_OVER = Object.freeze({ none: 1e-4, full: 1e-2 });   // shares of the source's power
+// A ruby rod's own glow: faint, so its beam turns strong only when the mirrors
+// make it a laser (the owner, 2026-12-31).
+const GLOW = 0.2;
+// A ruby laser is hundreds of watts and more, far past BRIGHT, so on the common
+// scale every one would look the same: its own scale, from about the glow's
+// look at 0 W to nearly solid at `full` W, about what runs between the mirrors
+// at its strongest (the owner, 2026-12-31: turning the partly reflecting
+// mirror's share must show, smoothly and all the way). least, most: how much
+// of what is behind the beam it covers.
+const RUBY = Object.freeze({ least: 0.27, most: 0.97, full: 20000, curve: 0.4 });
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
-const GLOW = 0.22;             // a ruby rod's own glow, a wide cone: faint, so the parts in it can be seen
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
@@ -101,11 +105,23 @@ function mixed(sum) {
   return sum.map(function (c) { return toDisplay(c / top); });
 }
 
+// The strongest a piece may show. A ruby laser's beam grows smoothly with its
+// power, from as faint as the rod's glow (RUBY).
+function mostOf(piece) {
+  const kind = piece.segment.sourceKind;
+  if (kind === "rubyGlow") return GLOW;
+  if (kind !== "ruby") return 0.9;
+  const grown = Math.pow(Math.min(1, piece.power / RUBY.full), RUBY.curve);
+  const cover = RUBY.least + (RUBY.most - RUBY.least) * grown;
+  // The eye looks through the tube's front and back, and the halo's: this
+  // much of each covers `cover` of what is behind.
+  return (1 - Math.sqrt(1 - cover)) / (1 + HALO.strength);
+}
+
 // How strongly a piece (piecesOf) shows where its 1/e² radius is r.
 function strengthOf(piece, r) {
   const width = 2 * Math.max(r, 1e-6);
-  const most = piece.segment.sourceKind === "rubyGlow" ? GLOW : 0.9;
-  return most * rise(piece.power / width, FAINT, BRIGHT) * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
+  return mostOf(piece) * rise(piece.power / width, FAINT, BRIGHT) * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
     rise(piece.ownShare / width, SPREAD.none, SPREAD.full);
 }
 
@@ -123,7 +139,9 @@ function place(point) {
 }
 
 // The segments to draw: the lamp's wavelengths that run together merged
-// into one piece of their summed power and mixed colour.
+// into one piece of their summed power and mixed colour. A ruby rod's light
+// going there and back between its mirrors is one piece too: drawn one over
+// the other, a mirror's 10 % coming back made the beam look twice as strong.
 function piecesOf(segments) {
   const pieces = [];
   const byPlace = new Map();
@@ -140,8 +158,13 @@ function piecesOf(segments) {
   });
   segments.forEach(function (segment) {
     if (!(segment.length > 0) || !(segment.power > 0)) return;
-    const key = segment.source + ":" + round(segment.start.x) + ":" + round(segment.start.y) + ":" +
-      round(segment.end.x) + ":" + round(segment.end.y);
+    const from = round(segment.start.x) + ":" + round(segment.start.y);
+    const to = round(segment.end.x) + ":" + round(segment.end.y);
+    let way = from + ":" + to;
+    if (segment.sourceKind === "ruby" || segment.sourceKind === "rubyGlow") {
+      way = [from, to].sort().join(":");      // the same for light going back
+    }
+    const key = segment.source + ":" + way;
     const colour = colourOf(segment.lam);
     let piece = byPlace.get(key);
     if (!piece) {
@@ -206,7 +229,6 @@ function buildGeometry(pieces) {
   const across = [];
   const around = [];
   const radius = [];
-  const edge = [];
   const tint = [];
   const fade = [];
   const index = [];
@@ -216,8 +238,7 @@ function buildGeometry(pieces) {
     position.push(centre.x, centre.y, centre.z);
     across.push(side.x, side.y, side.z);
     around.push(a, b);
-    radius.push(r);
-    edge.push(r * seen);
+    radius.push(r * seen);
     tint.push(colour[0], colour[1], colour[2], alpha);
     fade.push(axial, from, to);
   }
@@ -283,7 +304,6 @@ function buildGeometry(pieces) {
   geometry.setAttribute("across", new THREE.Float32BufferAttribute(across, 3));
   geometry.setAttribute("around", new THREE.Float32BufferAttribute(around, 2));
   geometry.setAttribute("radius", new THREE.Float32BufferAttribute(radius, 1));
-  geometry.setAttribute("edge", new THREE.Float32BufferAttribute(edge, 1));
   geometry.setAttribute("tint", new THREE.Float32BufferAttribute(tint, 4));
   geometry.setAttribute("fade", new THREE.Float32BufferAttribute(fade, 3));
   geometry.setIndex(index);
@@ -300,19 +320,17 @@ const VERTEX = [
   "attribute vec3 across;",
   "attribute vec2 around;",
   "attribute float radius;",
-  "attribute float edge;",
   "attribute vec4 tint;",
   "attribute vec3 fade;",
   "uniform float viewHeight;",
   "uniform float minPixels;",
-  "uniform float reach;",
   "uniform float strength;",
   "varying vec4 vTint;",
   "void main() {",
   "  vec4 centre = modelViewMatrix * vec4(position, 1.0);",
   "  float perPixel = 2.0 / (projectionMatrix[1][1] * viewHeight);",
   "  if (projectionMatrix[2][3] == -1.0) perPixel *= -centre.z;",
-  "  float r = max(mix(radius, edge, reach), minPixels * perPixel * length(around));",
+  "  float r = max(radius, minPixels * perPixel * length(around));",
   "  vec2 unit = length(around) > 0.0 ? normalize(around) : vec2(0.0);",
   "  vec3 offset = (across * unit.x + vec3(0.0, 1.0, 0.0) * unit.y) * r;",
   "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + offset, 1.0);",
@@ -333,7 +351,6 @@ function material(look, viewHeight) {
     uniforms: {
       viewHeight: viewHeight,
       minPixels: { value: look.minPixels },
-      reach: { value: look.reach },
       strength: { value: look.strength }
     },
     vertexShader: VERTEX,
@@ -346,9 +363,8 @@ function material(look, viewHeight) {
 
 export function createLight() {
   const group = new THREE.Group();
-  const viewHeight = { value: 600 };            // shared by the three materials
+  const viewHeight = { value: 600 };            // shared by both materials
   const halo = material(HALO, viewHeight);
-  const skirt = material(SKIRT, viewHeight);
   const core = material(CORE, viewHeight);
   // The beams are drawn before the parts' glass, so a plate, a lens or a
   // cube lies over the light and a mount's metal hides it: the light is
@@ -370,10 +386,10 @@ export function createLight() {
     const pieces = piecesOf(segments || []);
     if (!pieces.length) return;
     const geometry = buildGeometry(pieces);
-    [halo, skirt, core].forEach(function (look, i) {
+    [halo, core].forEach(function (look, i) {
       const mesh = new THREE.Mesh(geometry, look);
       mesh.frustumCulled = false;        // the shader moves the vertices
-      mesh.renderOrder = -3 + i;         // before the parts' glass
+      mesh.renderOrder = -2 + i;         // before the parts' glass
       group.add(mesh);
       meshes.push(mesh);
     });
@@ -386,7 +402,6 @@ export function createLight() {
   function dispose() {
     clear();
     halo.dispose();
-    skirt.dispose();
     core.dispose();
   }
 

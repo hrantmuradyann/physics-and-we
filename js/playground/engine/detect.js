@@ -11,7 +11,7 @@
      OpticsEngine.detect.image({ hits: hits, grid: { xMin: -0.01, xMax: 0.01, nx: 200,
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
        → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
-     OpticsEngine.detect.meter({ hits: hits }) → { power, underRange, overRange }
+     OpticsEngine.detect.meter({ hits: hits }) → { power, underRange }
      OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], light, lit }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
@@ -87,7 +87,9 @@
   var PLANCK = 6.62607015e-34;       // J·s, exact (SI)
   var nm = 1e-9;
 
-  var METER = Object.freeze({ radius: 4.75e-3, min: 50e-9, max: 50e-3 });
+  // The meter has no upper limit (the owner, 2026-12-31): a ruby laser's
+  // hundreds of watts are read too.
+  var METER = Object.freeze({ radius: 4.75e-3, min: 50e-9 });
   // The photon detector (stage P10): its Ø8 mm window, and the light of an
   // ordinary source that keeps its lamp lit.
   var COUNTER = Object.freeze({ radius: 4e-3, lightFloor: 1e-12 });
@@ -776,7 +778,7 @@
       power += powerInDisc(group, METER.radius);
     });
     power = Math.max(0, power);
-    return { power: power, underRange: power < METER.min, overRange: power > METER.max };
+    return { power: power, underRange: power < METER.min };
   }
 
   // ----- A close-up -----

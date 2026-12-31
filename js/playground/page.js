@@ -651,7 +651,6 @@
   function meterText(reading) {
     var M = engine().detect.METER;
     if (reading.underRange) return "< " + si(M.min, "W");
-    if (reading.overRange) return "> " + si(M.max, "W");
     return si(reading.power, "W");
   }
 
@@ -1051,7 +1050,6 @@
     if (reading) {
       var text = si(reading.power, "W");
       if (reading.underRange) text = says("under");
-      if (reading.overRange) text = says("over");
       addRow(list, says("reading"), text);
     }
     showMeeting(current, part, list);
@@ -1107,7 +1105,7 @@
     seen.light.forEach(function (segment) {
       if (segment.parent === -1) source += segment.power;
       Object.keys(ends).forEach(function (which) {
-        // A ruby rod's glow always spreads past the parts: nothing to say.
+        // A ruby rod always glows out of both ends: nothing to say.
         if (which === "leaves" && segment.sourceKind === "rubyGlow") return;
         // Only the light that fell on the part, not what went on past it.
         if (segment.finish.kind === ends[which]) amounts[which] += segment.power * segment.finish.share;

@@ -209,7 +209,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
 - **Screen** (white card): shows the irradiance as an eye would: brightness as CIE lightness (a cube root), against the brightest place there would be without interference, so a dark fringe or a dark output looks dark, in the light's colours (the laser page's `materials.beam(λ)`). Its card shows a square of it close up (`detect.closeUp`), 2 mm to 6 cm wide. Behind a prism or a grating each sample of the lamp is spread over the slice it stands for, half way to the samples beside it.
 - **Camera** (like CS165MU): 1440 × 1080 pixels of 3.45 µm (4.97 × 3.73 mm), 10-bit, full well 11 000 e⁻, exposure 0.040 ms – 26.8 s, no noise in the model. Electrons = energy on the pixel / hν × QE(λ); QE: 52.5 % (405 nm), 65.4 (450), 68.7 (500), 69.5 (550), 67.2 (600), 59.5 (650), 49.6 (700). It saturates: a bare 5 mW HeNe gives 1.8×10⁷ e⁻ on its centre pixel in 40 µs, 1700× full well, so it needs OD ≥ 3.3, as in the lab.
-- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
+- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, from 50 nW up, ±3 %; a real head stops at 50 mW, this one has no upper limit (the owner's wish, 2026-12-31), so a ruby laser's light is read too. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
 - Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
 - **Photon detector** (stage P10; an ideal single-photon counter): a Ø8 mm window. For a single-photon source, the chance that it clicks for one photon is the share of the source's light in the window, worked out like the meter's (interference included). A photon is not split: of all the detectors, at most one clicks for each photon, drawn at random by those chances (the page does that; the engine uses no random numbers); the rest are lost. Its lamp flashes at a click and stays lit while more than 1 pW of an ordinary source's light is in the window.
@@ -313,17 +313,17 @@ It leaves by both ends: with G = 1/√(r_A·r_B), what comes out of the back is 
 
 No real rod of this size could do it: about 12 kW of a 100 kW lamp would go into the rod, and the heat would crack it. The card says so. Real ruby lasers flash (this rod would need a flash of about 160 J), and the few that ran without a break had much thinner rods. The model has no heat and no scattering in the crystal, and pumps every ion alike.
 
-**The glow.** An ion that is up also falls by itself and sends its red light any way it likes, so a lit rod gives out light with no mirrors, or with mirrors that do not make a laser. Most of it leaves through the rod's side, all round (drawn as the rod's red glow only). Followed on the table is what runs along the rod inside a cone of half angle r/l = 0.04 rad (r = 3 mm, l = 75 mm) and comes out of an end:
+**The glow.** An ion that is up also falls by itself and sends its red light any way it likes, so a lit rod gives out light with no mirrors, or with mirrors that do not make a laser. Most of it leaves through the rod's side, all round (drawn as the rod's red glow only). Followed on the table is only the part that runs almost straight along the rod and comes out of an end, as wide there as the laser's beam (the owner's wish, 2026-12-31: before, everything within 4° was followed, and taking a mirror away turned a thin beam into a wide cone):
 
-- all the red light made is N_t·V·u/τ·hν (2.2 kW at 100 kW of lamp); the cone holds (r/l)²/4 = 4×10⁻⁴ of it for each end;
+- all the red light made is N_t·V·u/τ·hν (2.2 kW at 100 kW of lamp); the beam, w₀ = 1.5 mm and 2 mrad to each side outside, so 2/n = 1.13 mrad inside, holds (1.13×10⁻³)²/4 · (1.5/3)² = 8×10⁻⁸ of it for each end;
 - on its way along the rod it grows by (e^x − 1)/x on average, x = σN_t·l·(2u − 1);
-- outside it opens n = 1.76 times wider: a beam of w₀ = 3 mm and 0.071 rad (4°) to each side, M² = 957, vertical (ruby's red line is mostly polarized across its axis), 0.53 nm wide, so in step with itself for about 0.9 mm.
+- its M² is 13.6, it is vertical (ruby's red line is mostly polarized across its axis) and 0.53 nm wide, so in step with itself for about 0.9 mm.
 
 | Lamp, no laser | 20 kW | 50 kW | 100 kW | 200 kW |
 |---|---|---|---|---|
-| Red light out of each end | 0.22 W | 0.67 W | 1.5 W | 3.0 W |
+| Red beam out of each end | 0.043 mW | 0.13 mW | 0.31 mW | 0.60 mW |
 
-A laser holds u at u_th, so the glow stays at about 0.7 W beside the laser's kilowatt. On the board it is drawn fainter than a beam of its power, so the parts in it can be seen. Its light that meets the rod again is not amplified once more.
+The rest, which leaves a real rod's ends in a wide cone, is not followed. A laser holds u at u_th, so the glow stays at about 0.14 mW beside the laser's kilowatt. Its light that meets the rod again is not amplified once more.
 
 Simplified: no gain for another laser's light while the rod is pumped (none of the others is at 694.3 nm); a ring of mirrors that brings the light back into the rod's other end does not lase; curved wavefronts (a lens in the cavity) count as loss, where a real cavity would find a beam of its own; both polarizations see the ordinary index.
 

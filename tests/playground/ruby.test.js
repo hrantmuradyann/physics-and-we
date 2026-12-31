@@ -178,32 +178,32 @@ test("the glow: the rod's red light without a laser, more from a stronger lamp, 
   const glow = (power) => ruby.judge(lampOf(power, { back: 0 })).glow;
   assert.ok(glow(20 * kW) > 0 && glow(20 * kW) < glow(100 * kW) && glow(100 * kW) < glow(200 * kW));
   // Half of the ions up: the rod neither absorbs nor amplifies its line, so
-  // an end gives out all the red light made inside the cone, r²/4l² of it.
+  // an end's beam holds the red light made inside its cone (2 mrad outside,
+  // n times less inside) and its width (half the rod's radius).
   const half = 0.5;
   const power = kW * 48.6;
   const judged = ruby.judge(lampOf(power, { back: 0 }));
   assertClose(judged.up, half, 0.01);
   const ions = 1.6e25 * Math.PI * 0.003 * 0.003 * 0.075;
   const red = ions * judged.up / 3e-3 * 6.62607015e-34 * 299792458 / 694.3e-9;
-  assertClose(judged.glow, red * Math.pow(0.003 / 0.075, 2) / 4, 0.03);
+  assertClose(judged.glow, red * Math.pow(0.002 / 1.763, 2) / 4 * Math.pow(1.5 / 3, 2), 0.03);
   // A laser holds the share of the ions up at its threshold's, and the glow with it.
   assertClose(ruby.judge(lampOf(200 * kW)).glow, ruby.judge(lampOf(100 * kW)).glow, 1e-12);
 });
 
-test("the glow on the table: out of both ends, spreading 4° each way, whether the mirrors make a laser or not", () => {
+test("the glow on the table: out of both ends, nearly straight and as wide as the laser's beam, whether the mirrors make a laser or not", () => {
   const lit = (parts, front, back) => O.trace.run({ parts, bounds: BOUNDS, rods: [{ id: "rod", front, back, glow: 1 }] });
   const alone = lit([ROD], 0, 0);
   assert.equal(alone.segments.length, 2);
   assert.deepEqual(plain(alone.segments.map((s) => Math.round(s.dir.x))).sort(), [-1, 1]);
   alone.segments.forEach((segment) => {
     const far = O.gauss.describe({ q: segment.qEnd.h, lam: segment.lam, m2: segment.m2.h, n: 1 });
-    assertClose(far.w, Math.hypot(0.003, segment.length * 0.0705), 0.01);
+    assertClose(far.w, Math.hypot(ruby.ROD.spot, segment.length * 0.002), 0.01);
   });
-  // A mirror turned a little: no laser, but the light is on the card and round the mirrors.
+  // A mirror turned a little: no laser, but the light through the partial mirror is on the card.
   const turned = lit([mirrorAt(3 * DEG), ROD, partMirror(0.8), CARD], 0, 0);
   const onCard = turned.hits.filter((hit) => hit.partId === "card");
   assert.ok(onCard.length > 0 && onCard.every((hit) => hit.power > 0));
-  assert.ok(turned.segments.length > 6);
   // The laser's power counts the laser light alone.
   const table = [mirrorAt(), ROD, partMirror(0.8), CARD];
   const laser = O.trace.run({ parts: table, bounds: BOUNDS, rods: [{ id: "rod", front: 5, back: 2, glow: 0 }] });
