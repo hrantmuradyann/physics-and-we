@@ -389,6 +389,12 @@ html.playground-open #site-footer {
   }
 }
 
+/* "Shoot" over a photon source's trigger: it stays there while the source
+   is shot by hand, so it does not pulse. */
+.playground-power--shoot::before {
+  animation: none;
+}
+
 .playground-power:focus-visible {
   outline: 2px solid var(--heading);
   outline-offset: 2px;
@@ -710,6 +716,29 @@ html.playground-open #site-footer {
   background-color: var(--bg);
   color: var(--text);
   font: inherit;
+}
+
+/* A button among the settings: the photon source's "Shoot one photon". */
+.playground-control__button {
+  grid-column: 1 / -1;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 4px;
+  background-color: var(--red);
+  color: var(--card-bg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.playground-control__button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.playground-control__button:focus-visible {
+  outline: 2px solid var(--heading);
+  outline-offset: 2px;
 }
 
 .playground-control--switch {

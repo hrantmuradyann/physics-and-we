@@ -11,9 +11,9 @@
      OpticsEngine.setups) put their parts on the table; the first is on it
      when the page opens. The table (each part's place and settings) lives
      outside the build, so a language switch keeps it.
-   - A source and the power meter have a box on the table, joined by a
-     cable (part.box, its place beside the part; scene.js): a click on a
-     source's button turns its light on or off.
+   - A source, the power meter and the camera (its monitor) have a box on
+     the table, joined by a cable (part.box, its place beside the part;
+     scene.js): a click on a source's button turns its light on or off.
    - A part or its box is moved by dragging it on the table, and turned by
      the knob on its red ring or the card's "Turned" row (stage P8;
      scene.js); the light is traced again as it moves (schedule(quick)).
@@ -36,9 +36,12 @@
    - Each change of a setting traces the table again (OpticsEngine.trace),
      at most once a frame (schedule): the beams, each screen's picture
      (detect.image, painted as an eye sees it), each meter's display and
-     the camera's picture.
+     the camera's picture, on its monitor and on the card.
    - Single photons (stage P10): while a single-photon source is on, it
-     sends PHOTONS a second (the engine's rate; photonTick). For each, the
+     sends so many photons a second (part.page.rate; photonTick), or, with
+     "Shoots by itself" off (part.page.auto), one for each click on the
+     card's "Shoot one photon" or the source's trigger on the table
+     (shootOne). For each, the
      page draws which photon detector clicks, by the chances the engine
      gives (detect.counter), or none (the photon is lost), and the scene
      flies a dot along the light's path to there; the detector's lamp
@@ -65,10 +68,11 @@
   // ----- Each part's settings on the card -----
   // type: "switch" (a checkbox), "angle" (0–360°), "choice" (a dropdown of
   // values), "range" (a slider, log or linear, its value rounded to
-  // `digits`). word: its name in data/playground.json's controls. page:
-  // kept by the page, not the engine (the camera's exposure). places: how
-  // many decimals a length in cm shows. shape: shown only for that shape of
-  // the slit.
+  // `digits`), "button" (does something at once: action). word: its name in
+  // data/playground.json's controls. page: kept by the page, not the engine
+  // (the camera's exposure, how a photon source shoots). places: how many
+  // decimals a length in cm shows. only: { key, is }, shown only while
+  // another setting has that value (the slit's shape).
   var FOCALS = [25, 30, 35, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 400, 500, 750, 1000];
   var FOCAL_CHOICES = FOCALS.slice().reverse().map(function (f) { return -f * MM; })
     .concat(FOCALS.map(function (f) { return f * MM; }));
@@ -94,8 +98,16 @@
     green: SWITCH_ON,
     violet: SWITCH_ON,
     lamp: SWITCH_ON,
-    photonSource: SWITCH_ON,
+    // By itself, so many photons a second, or one for each click (the
+    // owner's wish, 2026-12-31).
+    photonSource: SWITCH_ON.concat([
+      { key: "auto", type: "switch", word: "auto", page: true },
+      { key: "rate", type: "range", word: "rate", min: 0.5, max: 20, steps: 39, unit: "", digits: 3, page: true, only: { key: "auto", is: true } },
+      { key: "shoot", type: "button", word: "shoot", action: "shoot", only: { key: "auto", is: false } }
+    ]),
     mirror: [SIZE],
+    partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.9, steps: 80, unit: "%", digits: 2 }, SIZE],
+    oneWayMirror: [TURN, SIZE],
     bsPlate: [SIZE],
     polarizer: [TURN, SIZE],
     halfWave: [TURN_PLATE, DESIGN, SIZE],
@@ -108,8 +120,8 @@
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
       { key: "shape", type: "choice", word: "shape", values: ["slit", "pinhole"] },
-      { key: "width", type: "range", word: "width", min: 5e-6, max: 500e-6, log: true, unit: "m", digits: 3, shape: "slit" },
-      { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", shape: "pinhole" },
+      { key: "width", type: "range", word: "width", min: 5e-6, max: 500e-6, log: true, unit: "m", digits: 3, only: { key: "shape", is: "slit" } },
+      { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", only: { key: "shape", is: "pinhole" } },
       SIZE
     ],
     nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }, SIZE],
@@ -118,15 +130,24 @@
       // less than a wavelength, so the rings pass one by one.
       { key: "travel", type: "range", word: "travel", min: 0, max: 12.7 * MM, steps: 127000, unit: "cm", places: 5, digits: 6 }
     ],
+    // The card's width and height, their ranges the engine's (SCREEN_SIZES).
+    screen: [
+      { key: "width", type: "range", word: "screenWidth", unit: "cm", digits: 3, screen: true },
+      { key: "height", type: "range", word: "screenHeight", unit: "cm", digits: 3, screen: true }
+    ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
+  var SCREEN_STEP = 1 * MM;
   var EXPOSURE = 1e-3;            // s: the camera's exposure when a setup puts it down
   var SLIDER_STEPS = 1000;
 
-  // The detectors' pictures: the screen's card (its size from models.js,
-  // through scene.js) and the camera's sensor, 1440 × 1080 pixels of
+  // The detectors' pictures: the screen's card, a point every 0.25 mm, or
+  // MOST_POINTS of them on a card too big for that, its close-up, 240
+  // points wide or high; and the camera's sensor, 1440 × 1080 pixels of
   // 3.45 µm seen through 192 × 144.
-  var SCREEN_PIXELS = { nx: 240, nz: 300 };
+  var SCREEN_POINT = 0.25 * MM;
+  var MOST_POINTS = 160000;
+  var CLOSE_UP_POINTS = 240;
   var CAMERA_GRID = { xMin: -2.484e-3, xMax: 2.484e-3, nx: 192, zMin: -1.863e-3, zMax: 1.863e-3, nz: 144 };
   var DARK = 1e-12;               // W: less than this, where beams cancel, is no light
   var FAINT_FRINGES = 0.1;        // two beams less alike than this show no fringes
@@ -160,7 +181,7 @@
   var pendingQuick = false;       // ... during a drag (schedule)
   var fullTime = 0;               // ms the last full trace and detectors took
   var QUICK_LIMIT = 30;
-  var screenCanvases = {};        // each screen's picture, by part id (the scene's texture)
+  var canvases = {};              // each screen's and camera's picture, by part id (the scene's textures)
   var kept = null;                // the table after the last placing: { setupId, table (JSON) }
   var undoStack = [];             // the ones before it, oldest first
   var keepTimer = 0;
@@ -168,6 +189,9 @@
   var carry = null;               // a tile being dragged towards the board
   var carriedAt = -Infinity;      // when the last drag of a tile ended (its click is not an add)
   var photonTimer = 0;            // the single-photon sources' clock (stage P10)
+  var PHOTON_TICK = 50;           // ms between two of its ticks
+  var photonAt = 0;               // ms: its last tick
+  var photonsDue = {};            // by source id: how much of its next photon's wait is over (1: it goes)
   var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
@@ -250,6 +274,10 @@
   function pageFor(kind) {
     var page = {};
     if (kind === "camera") page.exposure = EXPOSURE;
+    if (kind === "photonSource") {
+      page.auto = true;
+      page.rate = engine().sources.SOURCES.photonSource.rate;
+    }
     return page;
   }
 
@@ -262,7 +290,7 @@
       var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
       return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: pageFor(part.kind) };
     });
-    screenCanvases = {};
+    canvases = {};
     seen = null;
     var first = setup.chosen ? partById(setup.chosen) : null;
     chosen = first ? { kind: first.kind, id: first.id } : null;
@@ -285,10 +313,17 @@
     var part = partById(id);
     if (!part || !isSource(part.kind)) return;
     part.settings = Object.assign({}, part.settings, { on: part.settings.on === false });
-    current.scene.updatePart(part.id, part.settings);
+    current.scene.updatePart(part.id, part.settings, part.page);
     if (chosen && chosen.id === id) showControls(current);
     settingChanged();
     schedule();
+  }
+
+  // "Shoot one photon" on the card, or the source's trigger on the table.
+  function shootOne(current, id) {
+    var part = partById(id);
+    if (!part || part.kind !== "photonSource" || part.settings.on === false || !seen || !current.scene) return;
+    sendPhoton(current, part);
   }
 
   // ----- Keeping the table: Undo, and localStorage -----
@@ -381,7 +416,8 @@
       });
       var page = pageFor(one.kind);
       Object.keys(page).forEach(function (key) {
-        if (one.page && isNumber(one.page[key])) page[key] = one.page[key];
+        var was = one.page ? one.page[key] : undefined;
+        if (typeof was === typeof page[key] && (typeof was !== "number" || isNumber(was))) page[key] = was;
       });
       var box = one.box && isNumber(one.box.x) && isNumber(one.box.y) && isNumber(one.box.angle)
         ? { x: one.box.x, y: one.box.y, angle: one.box.angle } : undefined;
@@ -451,7 +487,7 @@
     if (!partById(id)) return;
     table = table.filter(function (part) { return part.id !== id; });
     if (current.scene) current.scene.removePart(id);
-    delete screenCanvases[id];
+    delete canvases[id];
     if (chosen && chosen.id === id) chosen = null;
     placed(current);
     showChosen(current);
@@ -462,7 +498,7 @@
     if (!table.length) return;
     table = [];
     chosen = null;
-    screenCanvases = {};
+    canvases = {};
     placed(current);
     tableReplaced(current);
   }
@@ -537,23 +573,43 @@
     return global.performance ? global.performance.now() : 0;
   }
 
-  function screenGrid(card) {
-    return {
-      xMin: -card.halfWidth, xMax: card.halfWidth, nx: SCREEN_PIXELS.nx,
-      zMin: card.bottom, zMax: card.top, nz: SCREEN_PIXELS.nz
-    };
+  // The whole face of a screen, about the beam's height.
+  function screenFace(part) {
+    var width = part.settings.width;
+    var height = part.settings.height;
+    return { xMin: -width / 2, xMax: width / 2, zMin: -height / 2, zMax: height / 2 };
   }
 
-  // The chosen screen's card shows its light close up, on a square of the
+  // A grid of points on a face, one every `point` m. An odd number of rows:
+  // the middle one lies at the beam's height, so no thin beam falls
+  // between two of them.
+  function gridOn(face, point) {
+    return Object.assign({
+      nx: Math.max(2, Math.round((face.xMax - face.xMin) / point)),
+      nz: 2 * Math.floor((face.zMax - face.zMin) / point / 2) + 1
+    }, face);
+  }
+
+  function screenGrid(part) {
+    var area = part.settings.width * part.settings.height;
+    return gridOn(screenFace(part), Math.max(SCREEN_POINT, Math.sqrt(area / MOST_POINTS)));
+  }
+
+  function canvasOf(part) {
+    if (!canvases[part.id]) canvases[part.id] = document.createElement("canvas");
+    return canvases[part.id];
+  }
+
+  // The chosen screen's card shows its light close up, on a piece of the
   // screen: worked out once a trace.
-  function closeUpOf(current, part) {
+  function closeUpOf(part) {
     if (!seen.closeUps[part.id]) {
       var detect = engine().detect;
       var hits = seen.hits[part.id] || [];
-      var half = current.module.SCREEN_CARD.halfWidth;
-      var face = detect.closeUp({ hits: hits, within: { xMin: -half, xMax: half, zMin: -half, zMax: half } });
-      var grid = Object.assign({ nx: SCREEN_PIXELS.nx, nz: SCREEN_PIXELS.nx }, face);
-      seen.closeUps[part.id] = { width: face.xMax - face.xMin, image: detect.image({ hits: hits, grid: grid }) };
+      var face = detect.closeUp({ hits: hits, within: screenFace(part) });
+      var width = face.xMax - face.xMin;
+      var grid = gridOn(face, Math.max(width, face.zMax - face.zMin) / CLOSE_UP_POINTS);
+      seen.closeUps[part.id] = { width: width, image: detect.image({ hits: hits, grid: grid }) };
     }
     return seen.closeUps[part.id];
   }
@@ -596,20 +652,22 @@
       var found = { result: result, light: light, hits: hitsOn, images: {}, closeUps: {}, readings: {}, shots: {}, counters: {} };
       var screens = [];
       var meters = [];
+      var cameras = [];
       var counters = [];
       table.forEach(function (part) {
         var hits = hitsOn[part.id] || [];
         if (part.kind === "screen") {
-          var image = E.detect.image({ hits: hits, grid: screenGrid(current.module.SCREEN_CARD) });
-          if (!screenCanvases[part.id]) screenCanvases[part.id] = document.createElement("canvas");
-          current.module.paintScreen(screenCanvases[part.id], image);
+          var image = E.detect.image({ hits: hits, grid: screenGrid(part) });
+          current.module.paintScreen(canvasOf(part), image);
           found.images[part.id] = image;
-          screens.push({ id: part.id, canvas: screenCanvases[part.id] });
+          screens.push({ id: part.id, canvas: canvasOf(part) });
         } else if (part.kind === "meter") {
           found.readings[part.id] = E.detect.meter({ hits: hits });
           meters.push({ id: part.id, text: meterText(found.readings[part.id]) });
         } else if (part.kind === "camera") {
           found.shots[part.id] = E.detect.camera({ hits: hits, grid: CAMERA_GRID, exposure: part.page.exposure });
+          current.module.paintCamera(canvasOf(part), found.shots[part.id]);
+          cameras.push({ id: part.id, canvas: canvasOf(part) });
         } else if (part.kind === "photonDetector") {
           found.counters[part.id] = E.detect.counter({ hits: hits });
           counters.push({ id: part.id, lit: found.counters[part.id].lit });
@@ -622,7 +680,7 @@
         counts = { sent: {}, clicks: {} };
         countsAt += 1;
       }
-      current.scene.showLight({ segments: light, screens: screens, meters: meters, counters: counters });
+      current.scene.showLight({ segments: light, screens: screens, meters: meters, cameras: cameras, counters: counters });
       showReadouts(current);
       fullTime = now() - started;
     } catch (error) {
@@ -733,19 +791,31 @@
     if (build && part && (part.kind === "photonSource" || part.kind === "photonDetector")) showReadouts(build);
   }
 
-  // Each tick, every single-photon source that is on sends one photon,
-  // while the playground is on screen.
+  // Every single-photon source that is on and shoots by itself sends its
+  // photons a second, evenly, while the playground is on screen. A late
+  // tick (a busy page) sends one photon at most, not a burst.
   function photonTick() {
     var current = build;
+    var passed = (now() - photonAt) / 1000;
+    photonAt = now();
     if (!shown || !current || !current.scene || !seen) return;
     if (global.document && global.document.hidden) return;
     table.forEach(function (part) {
-      if (part.kind === "photonSource" && part.settings.on !== false) sendPhoton(current, part);
+      if (part.kind !== "photonSource") return;
+      if (part.settings.on === false || !part.page.auto) {
+        photonsDue[part.id] = 0;
+        return;
+      }
+      var due = (photonsDue[part.id] || 0) + passed * part.page.rate;
+      photonsDue[part.id] = due < 1 ? due : Math.min(due - 1, 1);
+      if (due >= 1) sendPhoton(current, part);
     });
   }
 
   function startPhotons() {
-    if (!photonTimer) photonTimer = global.setInterval(photonTick, 1000 / engine().sources.SOURCES.photonSource.rate);
+    if (photonTimer) return;
+    photonAt = now();
+    photonTimer = global.setInterval(photonTick, PHOTON_TICK);
   }
 
   function stopPhotons() {
@@ -845,7 +915,6 @@
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
     if (part.kind === "photonSource") {
-      addRow(list, says("photonRate"), String(engine().sources.SOURCES.photonSource.rate));
       addRow(list, says("sent"), String(counts.sent[part.id] || 0));
     } else if (part.kind === "photonDetector") {
       var sent = 0;
@@ -885,12 +954,12 @@
     }
     if ((shot || image) && figure && picture && current.module) {
       if (shot) current.module.paintCamera(picture, shot);
-      else current.module.paintScreen(picture, closeUpOf(current, part).image, true);
+      else current.module.paintScreen(picture, closeUpOf(part).image, true);
       picture.setAttribute("data-kind", shot ? "camera" : "screen");
       if (caption) {
         caption.textContent = shot
           ? says("cameraPicture")
-          : says("screenPicture").replace("{width}", centimetres(closeUpOf(current, part).width));
+          : says("screenPicture").replace("{width}", centimetres(closeUpOf(part).width));
       }
       figure.hidden = false;
     }
@@ -941,12 +1010,14 @@
 
   function controlsFor(part) {
     return (CONTROLS[part.kind] || []).filter(function (control) {
-      return !control.shape || control.shape === part.settings.shape;
+      if (!control.only) return true;
+      var holder = control.only.key in part.page ? part.page : part.settings;
+      return holder[control.only.key] === control.only.is;
     }).map(function (control) {
-      if (!control.sized) return control;
-      var range = engine().parts.SIZES[part.kind];
+      if (!control.sized && !control.screen) return control;
+      var range = control.screen ? engine().parts.SCREEN_SIZES[control.key] : engine().parts.SIZES[part.kind];
       return Object.assign({}, control, {
-        min: range.min, max: range.max, steps: Math.round((range.max - range.min) / SIZE_STEP)
+        min: range.min, max: range.max, steps: Math.round((range.max - range.min) / (control.screen ? SCREEN_STEP : SIZE_STEP))
       });
     }).concat([TURNED]);
   }
@@ -993,6 +1064,8 @@
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
     if (control.unit === "cm") return centimetres(value, control.places);
     if (control.unit === "od") return value.toFixed(1);
+    if (control.unit === "") return String(value);
+    if (control.unit === "%") return String(Math.round(value * 100)) + " %";
     if (control.key === "shape") return word(current, "controls." + value);
     return si(value, control.unit, control.digits || 3);
   }
@@ -1022,8 +1095,17 @@
     box.hidden = controls.length === 0;
     controls.forEach(function (control) {
       var id = "playground-setting-" + control.key;
-      var value = valueOf(part, control);
       var row = make("div", "playground-control");
+      if (control.type === "button") {
+        var press = make("button", "playground-control__button", word(current, "controls." + control.word));
+        press.type = "button";
+        press.disabled = part.settings.on === false;
+        press.setAttribute("data-playground-action", control.action);
+        row.appendChild(press);
+        box.appendChild(row);
+        return;
+      }
+      var value = valueOf(part, control);
       var label = make("label", "playground-control__name", word(current, "controls." + control.word));
       label.setAttribute("for", id);
       var input;
@@ -1217,8 +1299,14 @@
       shows.textContent = valueText(current, control, value);
       input.setAttribute("aria-valuetext", shows.textContent);
     }
-    if (key === "shape" || (part.kind === "lens" && key === "focal")) showControls(current);
-    if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings);
+    // A setting that shows, hides or limits others: the rows made again,
+    // the one just used kept in focus for the keyboard.
+    if (key === "shape" || key === "auto" || key === "on" || (part.kind === "lens" && key === "focal")) {
+      showControls(current);
+      var again = current.container.querySelector("#" + input.id);
+      if (again) again.focus({ preventScroll: true });
+    }
+    if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings, part.page);
     if (!control.table) settingChanged();
     else if (done) placed(current);
     schedule(!done);
@@ -1338,6 +1426,7 @@
       if (build !== current) return;  // rebuilt while loading: the new build starts its own
       var alt = current.container.querySelector("[data-playground-alt]");
       var turnOn = current.container.querySelector("[data-playground-turn-on]");
+      var shoot = current.container.querySelector("[data-playground-shoot-word]");
       current.module = module;
       current.scene = module.createScene({
         host: host,
@@ -1345,10 +1434,12 @@
         reducedMotion: reducedMotion(),
         label: alt ? alt.textContent : "",
         powerLabel: turnOn ? turnOn.textContent : "",
+        shootLabel: shoot ? shoot.textContent : "",
         area: engine().setups.LIGHT_BOUNDS,   // parts go anywhere on the table (the owner, 2026-12-31)
         onPick: function (id, touched) {
           if (build !== current || !id) return;
           if (touched && touched.control === "power") pressPower(current, id);
+          else if (touched && touched.control === "shoot") shootOne(current, id);
           else choosePart(current, id, touched && touched.piece);
         },
         onMove: function (id, places, done) {
@@ -1449,6 +1540,10 @@
       var mark = closest(click.target, "[data-playground-mark]");
       if (mark) {
         stepToMark(current, mark);
+        return;
+      }
+      if (closest(click.target, "[data-playground-action=shoot]")) {
+        if (chosen) shootOne(current, chosen.id);
         return;
       }
       var tile = closest(click.target, "[data-playground-part]");

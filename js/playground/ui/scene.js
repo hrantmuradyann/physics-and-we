@@ -4,12 +4,12 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, area, onPick, onMove, onLetGo, onRemove })
-//     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings),
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, onPick, onMove, onLetGo, onRemove })
+//     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
 //         sendPhoton(photon), flash(id), select(id, piece), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
-//   paintScreen, paintCamera (light.js), SCREEN_CARD (models.js): for page.js's pictures
+//   paintScreen, paintCamera (light.js): for page.js's pictures
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
@@ -27,13 +27,17 @@
 // - setTable(parts) puts a setup's parts on the table (stage P6; the
 //   parts as OpticsEngine.trace.run takes them: { id, kind, x, y, angle,
 //   settings }, in the table's frame, and, for a part with a box on the
-//   table (stage P7: a source's supply, the meter's console), box: { x,
+//   table (stage P7: a source's supply, the meter's console, the camera's
+//   monitor), box: { x,
 //   y, angle }, its place, with a cable laid between them;
 //   defaultBox(part) gives the place a setup puts it); updatePart(id,
 //   settings) shows a change of settings on its model and its box. A
 //   click on a part (no drag) calls onPick(id); on a source's button,
 //   onPick(id, { piece, control: "power" }); over the button of a source
-//   that is off a "Turn on" label (powerLabel, HTML) does the same;
+//   that is off a "Turn on" label (powerLabel, HTML) does the same. A
+//   single-photon source shot by hand (page: { auto: false }) has a
+//   "Shoot" label (shootLabel) over its red trigger while it is on; either
+//   one calls onPick(id, { piece, control: "shoot" });
 //   select(id, piece) outlines the chosen part (piece "part") or its box
 //   ("box") in red.
 // - Moving (stage P8): a part or a box is dragged along the table, its
@@ -53,11 +57,11 @@
 //   (a tile dragged onto the board) and gives { place, free } (null off
 //   the board; ghost(null) hides it). Delete or Backspace on the canvas
 //   calls onRemove(id) for the chosen part.
-// - showLight({ segments, screens, meters }) draws the trace's beams
-//   (light.js), each screen's picture on its card ({ id, canvas }: on
+// - showLight({ segments, screens, meters, cameras }) draws the trace's
+//   beams (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
-//   side) and each meter's reading on its display ({ id, text }), and
-//   counters ({ id, lit }) keeps a photon detector's lamp lit while
+//   side), each meter's reading on its display ({ id, text }), each
+//   camera's picture on its monitor ({ id, canvas }), and counters ({ id, lit }) keeps a photon detector's lamp lit while
 //   ordinary light is on it.
 //   Between them the camera glides (at once for reduced motion).
 // - Single photons (stage P10): sendPhoton({ points, lam, onArrive }) sends
@@ -75,14 +79,15 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
 import {
-  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, BEAM_HEIGHT, SCREEN_CARD, SATELLITES
+  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, BEAM_HEIGHT,
+  SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
   besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
 } from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
 
-export { paintScreen, paintCamera, SCREEN_CARD, nextId };
+export { paintScreen, paintCamera, nextId };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
 // beside it, as models.js's SATELLITES says; null for a part with no box.
@@ -719,7 +724,8 @@ export function createScene(options) {
         }
         const target = touchedBy(hover);
         hover = null;
-        canvas.style.cursor = !target ? "" : target.control === "power" ? "pointer" : "grab";
+        const button = target && (target.control === "power" || target.control === "shoot");
+        canvas.style.cursor = !target ? "" : button ? "pointer" : "grab";
       });
     }
     hover = { clientX: event.clientX, clientY: event.clientY };
@@ -813,20 +819,20 @@ export function createScene(options) {
     marker.material.color.set(drag && drag.blocked ? FINISHES.blocked : FINISHES.selection);
   }
 
-  // ----- "Turn on" labels -----
+  // ----- "Turn on" and "Shoot" labels -----
   // Over the button of each source that is off, a small red label (HTML,
   // css/playground.css) that turns it on too: so a visitor sees what to
-  // press. Placed again after every frame.
+  // press. Over the trigger of a photon source that is on and shot by
+  // hand, one that sends a photon. Placed again after every frame.
   const tags = {};             // by part id: the label's element
+  const TAG_WORDS = { power: options.powerLabel, shoot: options.shootLabel };
 
   function makeTag(id) {
     const tag = document.createElement("button");
     tag.type = "button";
-    tag.className = "playground-power";
-    tag.textContent = options.powerLabel || "";
     tag.hidden = true;
     tag.addEventListener("click", function () {
-      if (options.onPick) options.onPick(id, { piece: "box", control: "power" });
+      if (options.onPick) options.onPick(id, { piece: "box", control: tag.getAttribute("data-control") });
     });
     host.appendChild(tag);
     tags[id] = tag;
@@ -839,19 +845,36 @@ export function createScene(options) {
     delete tags[id];
   }
 
+  // What the label over a box is for now, and the button it points at:
+  // { control, mesh }, or null for no label.
+  function tagFor(boxGroup) {
+    const handles = boxGroup.userData.handles || {};
+    if (handles.cap && boxGroup.userData.on === false) return { control: "power", mesh: handles.cap.mesh };
+    if (handles.trigger && boxGroup.userData.byHand) return { control: "shoot", mesh: handles.trigger };
+    return null;
+  }
+
   function placeTags() {
     Object.keys(tags).forEach(function (id) {
       if (!table.boxById[id]) dropTag(id);
     });
     Object.keys(table.boxById).forEach(function (id) {
       const boxGroup = table.boxById[id];
-      const cap = boxGroup.userData.handles && boxGroup.userData.handles.cap;
-      if (!cap || !options.powerLabel) return;
+      const wanted = tagFor(boxGroup);
+      if (!wanted || !TAG_WORDS[wanted.control]) {
+        if (tags[id]) tags[id].hidden = true;
+        return;
+      }
       const tag = tags[id] || makeTag(id);
-      const point = cap.mesh.getWorldPosition(new THREE.Vector3());
+      if (tag.getAttribute("data-control") !== wanted.control) {
+        tag.setAttribute("data-control", wanted.control);
+        tag.className = "playground-power" + (wanted.control === "shoot" ? " playground-power--shoot" : "");
+        tag.textContent = TAG_WORDS[wanted.control];
+      }
+      const point = wanted.mesh.getWorldPosition(new THREE.Vector3());
       point.y += TAG_LIFT;
       point.project(camera);
-      const seen = boxGroup.userData.on === false && !glide && point.z < 1 &&
+      const seen = !glide && point.z < 1 &&
         Math.abs(point.x) < 1 && Math.abs(point.y) < 1;
       tag.hidden = !seen;
       if (!seen) return;
@@ -944,6 +967,12 @@ export function createScene(options) {
     table.group.add(cable.mesh);
   }
 
+  // What a box's labels need to know: is its source on, is it shot by hand?
+  function noteButtons(boxGroup, settings, page) {
+    boxGroup.userData.on = !(settings && settings.on === false);
+    if (page) boxGroup.userData.byHand = page.auto === false;
+  }
+
   // One part on the table, with its box and the cable between them.
   function addPiece(part) {
     const group = buildPart(part.kind, kit);
@@ -964,7 +993,7 @@ export function createScene(options) {
     });
     stand(boxGroup, part.box);
     showSettings(boxGroup, part.kind, part.settings);
-    boxGroup.userData.on = !(part.settings && part.settings.on === false);
+    noteButtons(boxGroup, part.settings, part.page);
     table.group.add(boxGroup);
     table.boxById[part.id] = boxGroup;
     table.cableById[part.id] = { mesh: null, side: firstSide(part.id) };
@@ -987,6 +1016,16 @@ export function createScene(options) {
     requestRender();
   }
 
+  // A screen's picture or a box's display, freed.
+  function dropExtra(group, key) {
+    const extra = group.userData[key];
+    if (!extra) return;
+    if (extra.mesh) group.remove(extra.mesh);
+    extra.dispose();
+    table.extras = table.extras.filter(function (other) { return other !== extra; });
+    delete group.userData[key];
+  }
+
   // A part off the table: its model, box and cable, and its picture or display.
   function removePart(id) {
     if (destroyed || !table.byId[id]) return;
@@ -995,12 +1034,8 @@ export function createScene(options) {
       if (!thing) return;
       table.group.remove(thing);
       disposePart(thing);
-      ["picture", "screen"].forEach(function (key) {
-        const extra = thing.userData[key];
-        if (!extra) return;
-        extra.dispose();
-        table.extras = table.extras.filter(function (other) { return other !== extra; });
-      });
+      dropExtra(thing, "picture");
+      dropExtra(thing, "display");
     });
     delete table.byId[id];
     delete table.boxById[id];
@@ -1031,7 +1066,9 @@ export function createScene(options) {
   // A new part's place and its box's (beside it, inside the area).
   // A new mirror is put down at 45°, its face to light coming along +x
   // (the way every new source points): at 0° that light met its back.
-  const START_ANGLE = { mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4 };
+  const START_ANGLE = {
+    mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, oneWayMirror: 3 * Math.PI / 4
+  };
 
   function turnedFor(kind, place) {
     return Object.assign({}, place, { angle: START_ANGLE[kind] || 0 });
@@ -1108,40 +1145,41 @@ export function createScene(options) {
     return { place: withBox(kind, place), free: free };
   }
 
-  function updatePart(id, settings) {
+  // page: the settings the page keeps, not the engine (a photon source's auto).
+  function updatePart(id, settings, page) {
     const group = table.byId[id];
     if (!group) return;
     if (showSettings(group, group.userData.kind, settings)) {
+      dropExtra(group, "picture");      // a screen's picture had the old size: the next showLight draws it
       measurePart(group);
       showMarker();             // the red outline round its new size
     }
     if (table.boxById[id]) {
       showSettings(table.boxById[id], group.userData.kind, settings);
-      table.boxById[id].userData.on = !(settings && settings.on === false);
+      noteButtons(table.boxById[id], settings, page);
     }
     requestRender();
   }
 
   // A screen's picture: a quad over each face of its card, its texture
-  // the page's canvas. Made once per screen.
+  // the page's canvas. Made again only when the card or the canvas has
+  // changed its size (updatePart drops it).
   function screenPicture(group, canvas) {
-    let picture = group.userData.picture;
-    if (picture && picture.canvas === canvas) {
-      picture.texture.needsUpdate = true;
+    const old = group.userData.picture;
+    if (old && old.canvas === canvas) {
+      old.texture.needsUpdate = true;
       return;
     }
-    if (picture) {
-      group.remove(picture.mesh);
-      picture.dispose();
-    }
+    dropExtra(group, "picture");
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     const look = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     // The face's X runs along w (the model's −z), Z up; a hair off the card.
-    const x = SCREEN_CARD.halfThickness + 0.0002;
-    const w = SCREEN_CARD.halfWidth;
-    const bottom = BEAM_HEIGHT + SCREEN_CARD.bottom;
-    const top = BEAM_HEIGHT + SCREEN_CARD.top;
+    const card = group.userData.handles.card.userData.card;
+    const x = SCREEN_HALF_THICKNESS + 0.0002;
+    const w = card.width / 2;
+    const bottom = BEAM_HEIGHT - card.height / 2;
+    const top = BEAM_HEIGHT + card.height / 2;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute([
       -x, bottom, w, -x, bottom, -w, -x, top, -w, -x, top, w,
@@ -1151,7 +1189,7 @@ export function createScene(options) {
     geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     const meshPicture = new THREE.Mesh(geometry, look);
     meshPicture.renderOrder = 5;
-    picture = {
+    const picture = {
       canvas: canvas, mesh: meshPicture, texture: texture,
       dispose: function () { texture.dispose(); look.dispose(); geometry.dispose(); }
     };
@@ -1160,33 +1198,44 @@ export function createScene(options) {
     table.extras.push(picture);
   }
 
-  // A meter's display: its own material with the reading drawn on it.
+  // The display on a box (the meter's console, the camera's monitor): a
+  // canvas shown on its top face, filtered for slanted views.
+  function displayOn(group, canvas) {
+    const face = group.userData.handles.display;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const look = new THREE.MeshBasicMaterial({ map: texture });
+    // On the top face only (a box's faces: +x, −x, +y, −y, +z, −z); its
+    // thin sides keep the display's plain glass.
+    const plain = face.material;
+    face.material = [plain, plain, look, plain, plain, plain];
+    const display = { canvas: canvas, texture: texture, text: null, dispose: function () { texture.dispose(); look.dispose(); } };
+    group.userData.display = display;
+    table.extras.push(display);
+    return display;
+  }
+
+  // The meter's reading, drawn large (1024 × 880, the display's 7 × 6 cm)
+  // so it stays sharp close up.
   function meterDisplay(group, text) {
-    const display = group.userData.handles && group.userData.handles.display;
-    if (!display) return;
-    let screen = group.userData.screen;
-    if (!screen) {
-      // Drawn large (1024 × 880, the display's 7 × 6 cm) and filtered
-      // for slanted views, so the reading stays sharp close up.
+    let display = group.userData.display;
+    if (!display) {
       const canvas = document.createElement("canvas");
       canvas.width = 1024;
       canvas.height = 880;
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-      const look = new THREE.MeshBasicMaterial({ map: texture });
-      // The reading on the top face only (a box's faces: +x, −x, +y, −y,
-      // +z, −z); its thin sides keep the display's plain glass.
-      const plain = display.material;
-      display.material = [plain, plain, look, plain, plain, plain];
-      screen = { canvas: canvas, texture: texture, text: null, dispose: function () { texture.dispose(); look.dispose(); } };
-      group.userData.screen = screen;
-      table.extras.push(screen);
+      display = displayOn(group, canvas);
     }
-    if (screen.text === text) return;
-    screen.text = text;
-    paintMeter(screen.canvas, text);
-    screen.texture.needsUpdate = true;
+    if (display.text === text) return;
+    display.text = text;
+    paintMeter(display.canvas, text);
+    display.texture.needsUpdate = true;
+  }
+
+  // The camera's picture on its monitor: the page's canvas, always one size.
+  function monitorPicture(group, canvas) {
+    const display = group.userData.display || displayOn(group, canvas);
+    display.texture.needsUpdate = true;
   }
 
   function showLight(seen) {
@@ -1199,6 +1248,10 @@ export function createScene(options) {
     (seen.meters || []).forEach(function (one) {
       const holder = table.boxById[one.id];            // the reading is on the meter's console
       if (holder) meterDisplay(holder, one.text);
+    });
+    (seen.cameras || []).forEach(function (one) {
+      const monitor = table.boxById[one.id];
+      if (monitor) monitorPicture(monitor, one.canvas);
     });
     (seen.counters || []).forEach(function (one) {
       if (!bulbs[one.id]) bulbs[one.id] = { steady: false, until: 0 };

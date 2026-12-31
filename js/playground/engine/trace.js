@@ -62,8 +62,8 @@
    (the ids of the lasers hit) are for the page's safety note.
 
    What is simple on purpose:
-   - Thin parts (polarizer, wave plates, filter, apertures, detectors) are
-     planes; a beam passes them where its central ray crosses.
+   - Thin parts (polarizer, wave plates, filter, one-way mirror, apertures,
+     detectors) are planes; a beam passes them where its central ray crosses.
    - An optic passes its whole beam if the central ray is inside its clear
      aperture, and stops it on the mount if not; the iris, slit and pinhole
      clip a beam (1 − e^(−2a²/w²) and the like), after which it goes on as
@@ -76,7 +76,8 @@
      hole; what falls on the metal between stops. A part's outline is that
      of a tube round all of it (its reach, `from` and `to` in parts.js) as
      seen along the beam, so a mount met at an angle, or a laser from its
-     side, is as wide as it really is.
+     side, is as wide as it really is. The screen's card is a rectangle
+     instead, as wide and as high as it is set.
    - A grating's orders carry their efficiency but not the phase of the
      grooves; a ghost is reflected off a flat face.
 
@@ -405,16 +406,18 @@
   // A part as the beam sees it: a tube round all of it (gauss.shareOnTube),
   // a disc of its reach from the front and a rectangle from the side.
   // centre: where its middle is across the beam (along h); middle and cos:
-  // the tube's half length · sin θ, and cos θ.
+  // the tube's half length · sin θ, and cos θ. A rectangular part (the
+  // screen) is a rectangle from every side: no round ends, its own height.
   function outlineOf(arrived, place) {
     var half = (place.built.to - place.built.from) / 2;
     var axis = { x: place.c, y: place.s };
-    return {
-      centre: across(arrived, toWorld(place, { u: (place.built.from + place.built.to) / 2, w: 0 })),
-      radius: place.built.reach,
-      middle: half * Math.abs(arrived.dir.x * axis.y - arrived.dir.y * axis.x),
-      cos: Math.abs(dot(arrived.dir, axis))
-    };
+    var centre = across(arrived, toWorld(place, { u: (place.built.from + place.built.to) / 2, w: 0 }));
+    var sin = Math.abs(arrived.dir.x * axis.y - arrived.dir.y * axis.x);
+    var cos = Math.abs(dot(arrived.dir, axis));
+    if (place.built.halfHeight !== null) {
+      return { centre: centre, radius: place.built.halfHeight, middle: half * sin + place.built.reach * cos, cos: 0 };
+    }
+    return { centre: centre, radius: place.built.reach, middle: half * sin, cos: cos };
   }
 
   // The light outside a part's outline: it goes on past the part as it
@@ -518,6 +521,12 @@
       case "mirror":
         if (dot(dir, face.normal) >= 0) return finish("mirror-back");     // its back: the mount
         return [reflected(arrived, face.normal, { through: P.mirror(face.refl) })];
+
+      case "oneway": {
+        var fromBack = dot(dir, face.axis) >= 0;
+        var way = P.oneWay({ theta: face.theta, fromBack: fromBack });
+        return [fromBack ? onward(arrived, { through: way }) : reflected(arrived, face.normal, { through: way })];
+      }
 
       case "polarizer": {
         var pz = O.parts.polarizerAt(lam);

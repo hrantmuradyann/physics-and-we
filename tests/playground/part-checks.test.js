@@ -46,6 +46,17 @@ test("the checker catches a laser whose light starts inside its own body, and a 
   assert.ok(failed(checks.check(tools, "screen", moved(0.02))).includes("nothing"), "a screen drawn 2 cm behind where light stops");
 });
 
+test("the checker catches a slit whose opening shows on one side only", () => {
+  // The owner found it (2026-12-31): "its only on one side, on other its solid metal".
+  const oneSided = (kind, kit) => {
+    const group = tools.models.buildPart(kind, kit);
+    const line = group.userData.handles.slitLine;
+    line.position.x += 0.0008;             // on the foil's back only, as it was
+    return group;
+  };
+  assert.ok(failed(checks.check(tools, "slit", oneSided)).includes("works"));
+});
+
 test("the checker catches a part it does not know: no model, no words", () => {
   assert.equal(failed(checks.check(tools, "newPart")).join(), "listed");
 });
@@ -60,6 +71,12 @@ test("the checker catches a face that makes light, and one that breaks the waves
   // both outputs would be bright, light made from nothing.
   const cube = withMistake({ file: "polar.js", from: "var phase = C.of(0, 1);", to: "var phase = C.of(1);" });
   assert.ok(failed(checks.check(cube, "bsCube")).includes("waves"), "a splitter without its phase");
+  // A one-way mirror that sends light from both sides out the same way with
+  // the same polarization: nature has none, it would make light.
+  const oneWay = withMistake({
+    file: "polar.js", from: "turnsInto(alongFromFront, across)", to: "turnsInto(alongFromFront, along)"
+  });
+  assert.ok(failed(checks.check(oneWay, "oneWayMirror")).includes("waves"), "a one-way mirror without the turn");
 });
 
 test("the checker catches light that goes on through a mount's corner", () => {

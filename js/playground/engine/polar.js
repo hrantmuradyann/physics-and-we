@@ -119,6 +119,36 @@
     };
   }
 
+  // A one-way mirror (an ideal optical isolator; docs/playground-physics.md
+  // §4): light polarized along its axis θ goes through from the back, and is
+  // reflected from the front with its polarization turned by 90°. Light
+  // polarized across the axis is absorbed, as in a polarizer. The turn is
+  // not a choice: light from the back and light from the front leave by the
+  // same way, and only at right angles can they do that with none made. So
+  // no such mirror can work for every polarization at once.
+  // One matrix: through for light from the back (along the part's own axis
+  // +u, fromBack true), reflected for light from the front.
+  function oneWay(params) {
+    var where = "OpticsEngine.polar.oneWay";
+    check.params(where, params, ["theta", "fromBack"]);
+    var theta = check.finite(where, "theta", params.theta);
+    if (typeof params.fromBack !== "boolean") check.fail(where, "fromBack must be true or false.");
+    var along = [Math.cos(theta), Math.sin(theta)];
+    var across = [-Math.sin(theta), Math.cos(theta)];
+    // Light from the front sees the axis at 180° − θ (h turns round with the beam).
+    var alongFromFront = [-along[0], along[1]];
+    return params.fromBack ? turnsInto(along, along) : turnsInto(alongFromFront, across);
+  }
+
+  // The matrix that takes the part of a field along `from` and sends it out
+  // along `to` (unit vectors [h, v]).
+  function turnsInto(from, to) {
+    return C.matrix(
+      C.of(to[0] * from[0]), C.of(to[0] * from[1]),
+      C.of(to[1] * from[0]), C.of(to[1] * from[1])
+    );
+  }
+
   // ----- The light itself -----
 
   // Linearly polarized light at angle, partly: ratio is the power along the
@@ -187,6 +217,7 @@
     retardance: retardance,
     mirror: mirror,
     splitter: splitter,
+    oneWay: oneWay,
     coherency: coherency,
     fromField: fromField,
     transform: transform,

@@ -89,6 +89,31 @@ test("a lossless splitter: whatever two beams come in, the two outputs carry all
   assert.throws(() => P.splitter({ reflH: 0.6, reflV: 0.5, transH: 0.5, transV: 0.5, n1: 1, n2: 1.5 }), /at most 1/);
 });
 
+test("a one-way mirror: along its axis through from the back, turned back from the front; it never makes light", () => {
+  for (const theta of [0, 90 * DEG, 30 * DEG]) {
+    const back = P.oneWay({ theta: theta, fromBack: true });
+    const front = P.oneWay({ theta: theta, fromBack: false });
+    // Light coming from the front sees the axis at 180° − θ (h turns round).
+    const pure = (angle) => P.coherency({ power: 1, angle: angle, ratio: 1e12 });
+    assertClose(P.power(chain(pure(theta), back)), 1, 1e-9, "from the back: through");
+    assertClose(P.power(chain(pure(Math.PI - theta), front)), 1, 1e-9, "from the front: reflected");
+    assertClose(P.power(chain(pure(theta + Math.PI / 2), back)), 0, 0, "across the axis: absorbed", 1e-9);
+    assertClose(P.power(chain(pure(Math.PI / 2 - theta), front)), 0, 0, "from the front too", 1e-9);
+    // Both leave by the front: whatever comes from the two sides at once,
+    // with any phase, no more light leaves than came.
+    const act = (m, e) => [C.add(C.mul(m[0][0], e[0]), C.mul(m[0][1], e[1])), C.add(C.mul(m[1][0], e[0]), C.mul(m[1][1], e[1]))];
+    const size = (e) => C.abs2(e[0]) + C.abs2(e[1]);
+    for (const phase of [0, 1, 2, 3, 4, 5]) {
+      const a = [C.of(Math.cos(theta)), C.of(Math.sin(theta))];
+      const b = [C.scale(C.expi(phase), -Math.cos(theta)), C.scale(C.expi(phase), Math.sin(theta))];
+      const through = act(back, a);
+      const turned = act(front, b);
+      assertClose(size([C.add(through[0], turned[0]), C.add(through[1], turned[1])]), size(a) + size(b), 1e-12, "phase " + phase);
+    }
+  }
+  assert.throws(() => P.oneWay({ theta: 0, fromBack: 1 }), /fromBack/);
+});
+
 test("sources: the HeNe's 500:1, the unpolarized lamp, a pure field", () => {
   const hene = P.coherency({ power: 5e-3, angle: 90 * DEG, ratio: 500 });
   assertClose(P.power(hene), 5e-3, 1e-12, "power");

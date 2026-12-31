@@ -14,10 +14,10 @@
 //   paintCamera(canvas, shot);          // OpticsEngine.detect.camera(...): grey counts
 //   paintMeter(canvas, text);           // the meter's display
 //
-// - A beam is a tube at its true 1/e² radius (from the segment's beam
-//   parameters, so a focus is drawn as one), but never thinner than about
+// - A beam is one tube as wide as its light on a screen looks (edgeOf, from
+//   the segment's beam parameters, so a focus is drawn as one), but never thinner than about
 //   a pixel on screen: the vertex shader widens it by its distance from
-//   the camera. A faint, wider halo round it reads as a little haze.
+//   the camera. A faint, wider halo round a thin one reads as a little haze.
 // - Its colour is its wavelength's (LaserUI.materials.beam), its
 //   strength grows with the log of its power. The lamp's 31 wavelengths
 //   that run together are drawn as one beam of their mixed colour, so its
@@ -44,11 +44,14 @@ import * as THREE from "three";
 import { BEAM_HEIGHT } from "./models.js";
 import { FINISHES } from "./finishes.js";
 
-const CORE = Object.freeze({ minPixels: 1.1, widen: 1, strength: 1 });
-const HALO = Object.freeze({ minPixels: 3.2, widen: 1, strength: 0.22 });   // a glow round a thin beam only
-const SIDES = 8;               // a tube's sides
+const CORE = Object.freeze({ minPixels: 1.1, strength: 1 });
+const HALO = Object.freeze({ minPixels: 3.2, strength: 0.22 });   // a glow round a thin beam only
+const HOLE_FIT = 0.892;        // trace.js: the Gaussian that fits a round hole, over its radius
+const SEEN = 1.7;              // 1/e² radii: a Gaussian looks dark past this (paintScreen's cube root)
+const SIDES = Object.freeze({ thin: 12, wide: 48 });   // a tube's sides: a wide beam seen end on must look round
+const WIDE = 0.5e-3;           // m: from this radius anywhere along it a beam is wide
 const SAMPLES = 24;            // places along a segment where its width is worked out
-const SPOT_SIDES = 20;
+const SPOT_SIDES = 48;
 const SPOT_PIXELS = 1.6;       // a spot is at least this much wider than its beam's core
 const FADE = 1.5;              // m: the light runs on to the table's far edge (setups.LIGHT_BOUNDS)
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
@@ -178,6 +181,19 @@ function radii(segment, z) {
   return 0.5 * (h + v);
 }
 
+// Where a segment's visible light ends, in units of its 1/e² radius: SEEN,
+// or the edge of the last round hole or lens it came through, if that cut
+// it closer. So the drawn cone is as wide as its picture on a screen.
+export function edgeOf(segment) {
+  const hole = segment.aperture;
+  if (!hole) return SEEN;
+  if (!(hole.radius > 0)) return 1;          // a slit: its light is not round
+  // The beam's radius just behind the hole, fitted as trace.js does (cutTo).
+  const fit = HOLE_FIT * hole.radius;
+  const w = 1 / Math.sqrt(1 / (hole.wh * hole.wh) + 1 / (fit * fit));
+  return Math.min(SEEN, Math.max(1, hole.radius / w));
+}
+
 function buildGeometry(pieces) {
   const position = [];
   const across = [];
@@ -188,11 +204,11 @@ function buildGeometry(pieces) {
   const index = [];
   const up = new THREE.Vector3(0, 1, 0);
 
-  function vertex(centre, side, a, b, r, colour, alpha, axial, from, to) {
+  function vertex(centre, side, a, b, r, seen, colour, alpha, axial, from, to) {
     position.push(centre.x, centre.y, centre.z);
     across.push(side.x, side.y, side.z);
     around.push(a, b);
-    radius.push(r);
+    radius.push(r * seen);
     tint.push(colour[0], colour[1], colour[2], alpha);
     fade.push(axial, from, to);
   }
@@ -210,27 +226,31 @@ function buildGeometry(pieces) {
     const from = leaves ? Math.max(0, length - FADE) : 1e9;
     const to = leaves ? length : 2e9;
     const first = position.length / 3;
+    // Free light has one narrowest place, so it is widest at one of its ends.
+    const widest = Math.max(radii(segment, 0), radii(segment, length));
+    const seen = edgeOf(segment);
+    const sides = widest > WIDE ? SIDES.wide : SIDES.thin;
     for (let k = 0; k <= SAMPLES; k += 1) {
       const z = length * k / SAMPLES;
       const centre = start.clone().addScaledVector(axis, z);
       const r = radii(segment, z);
       const alpha = strengthOf(piece, r);
-      for (let s = 0; s < SIDES; s += 1) {
-        const angle = 2 * Math.PI * s / SIDES;
-        vertex(centre, side, Math.cos(angle), Math.sin(angle), r, colour, alpha, z, from, to);
+      for (let s = 0; s < sides; s += 1) {
+        const angle = 2 * Math.PI * s / sides;
+        vertex(centre, side, Math.cos(angle), Math.sin(angle), r, seen, colour, alpha, z, from, to);
       }
     }
     for (let k = 0; k < SAMPLES; k += 1) {
-      for (let s = 0; s < SIDES; s += 1) {
-        const a = first + k * SIDES + s;
-        const b = first + k * SIDES + (s + 1) % SIDES;
-        index.push(a, a + SIDES, b, b, a + SIDES, b + SIDES);
+      for (let s = 0; s < sides; s += 1) {
+        const a = first + k * sides + s;
+        const b = first + k * sides + (s + 1) % sides;
+        index.push(a, a + sides, b, b, a + sides, b + sides);
       }
     }
     // A spot where it lands: a disc across the beam, at its width there.
     if (SPOT_KINDS.indexOf(segment.finish.kind) !== -1) {
       const width = radii(segment, length);
-      const spot = spotOf(width * SPOT_PIXELS, segment.finish.outline);
+      const spot = spotOf(width * Math.min(SPOT_PIXELS, seen), segment.finish.outline);
       const r = spot.r;
       const alpha = strengthOf(piece, width);
       const spotAt = place({
@@ -238,10 +258,10 @@ function buildGeometry(pieces) {
         y: segment.end.y + spot.centre * segment.dir.x
       });
       const middle = position.length / 3;
-      vertex(spotAt, side, 0, 0, 0, colour, alpha, 0, 1e9, 2e9);
+      vertex(spotAt, side, 0, 0, 0, 1, colour, alpha, 0, 1e9, 2e9);
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         const angle = 2 * Math.PI * s / SPOT_SIDES;
-        vertex(spotAt, side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, r, colour, alpha, 0, 1e9, 2e9);
+        vertex(spotAt, side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, r, 1, colour, alpha, 0, 1e9, 2e9);
       }
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         index.push(middle, middle + 1 + s, middle + 1 + (s + 1) % SPOT_SIDES);
@@ -274,14 +294,13 @@ const VERTEX = [
   "attribute vec3 fade;",
   "uniform float viewHeight;",
   "uniform float minPixels;",
-  "uniform float widen;",
   "uniform float strength;",
   "varying vec4 vTint;",
   "void main() {",
   "  vec4 centre = modelViewMatrix * vec4(position, 1.0);",
   "  float perPixel = 2.0 / (projectionMatrix[1][1] * viewHeight);",
   "  if (projectionMatrix[2][3] == -1.0) perPixel *= -centre.z;",
-  "  float r = max(radius * widen, minPixels * perPixel * length(around));",
+  "  float r = max(radius, minPixels * perPixel * length(around));",
   "  vec2 unit = length(around) > 0.0 ? normalize(around) : vec2(0.0);",
   "  vec3 offset = (across * unit.x + vec3(0.0, 1.0, 0.0) * unit.y) * r;",
   "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + offset, 1.0);",
@@ -302,7 +321,6 @@ function material(look, viewHeight) {
     uniforms: {
       viewHeight: viewHeight,
       minPixels: { value: look.minPixels },
-      widen: { value: look.widen },
       strength: { value: look.strength }
     },
     vertexShader: VERTEX,
@@ -399,7 +417,7 @@ export function photonTexture(lam) {
 const EYE_FLOOR = 0.05;        // W/m²
 const EYE_FULL = 2;            // the brightest shown, in units of the light without interference
 
-const GLARE = Object.freeze({ from: 0.3, spot: 14, radius: 9 });   // points of the picture; from: how bright
+const GLARE = Object.freeze({ from: 0.3, spot: 3.5e-3, radius: 2.25e-3 });   // m on the card; from: how bright
 
 function lightness(share) {
   return share > 0.008856 ? 1.16 * Math.cbrt(share) - 0.16 : 9.033 * share;
@@ -449,12 +467,15 @@ export function paintScreen(canvas, image, dark) {
     }
   }
   context.putImageData(picture, 0, 0);
-  if (!dark) glare(context, looks, sums, nx, nz);
+  if (!dark) glare(context, looks, sums, nx, nz, image.xs[1] - image.xs[0]);
 }
 
 // A soft glow behind each small bright spot: a run of lit columns (every
-// beam lies at the same height) less than GLARE.spot points wide and tall.
-function glare(context, looks, sums, nx, nz) {
+// beam lies at the same height) less than GLARE.spot wide and tall. point:
+// how wide one point of the picture is on the card (m).
+function glare(context, looks, sums, nx, nz, point) {
+  const spot = GLARE.spot / point;
+  const radius = GLARE.radius / point;
   let start = -1;
   for (let i = 0; i <= nx; i += 1) {
     let lit = false;
@@ -474,18 +495,18 @@ function glare(context, looks, sums, nx, nz) {
         if (looks[k] > looks[best]) best = k;
       }
     }
-    if (i - start < GLARE.spot && high - low < GLARE.spot) {
+    if (i - start < spot && high - low < spot) {
       const x = (start + i) / 2;
       const y = nz - (low + high + 1) / 2;
       const colour = mixed([sums[3 * best], sums[3 * best + 1], sums[3 * best + 2]])
         .map(function (c) { return Math.round(255 * c); }).join(",");
-      const glow = context.createRadialGradient(x, y, 0, x, y, GLARE.radius);
+      const glow = context.createRadialGradient(x, y, 0, x, y, radius);
       glow.addColorStop(0, "rgba(" + colour + "," + looks[best] + ")");
       glow.addColorStop(0.4, "rgba(" + colour + "," + 0.8 * looks[best] + ")");
       glow.addColorStop(1, "rgba(" + colour + ",0)");
       context.globalCompositeOperation = "destination-over";
       context.fillStyle = glow;
-      context.fillRect(x - GLARE.radius, y - GLARE.radius, 2 * GLARE.radius, 2 * GLARE.radius);
+      context.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
       context.globalCompositeOperation = "source-over";
     }
     start = -1;

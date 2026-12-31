@@ -42,7 +42,7 @@
   var DEG = Math.PI / 180;
   var PLANCK = 6.62607015e-34;          // J·s, exact (SI)
   var LIGHT = 299792458;                // m/s, exact (SI)
-  var PHOTONS_A_SECOND = 2;
+  var PHOTONS_A_SECOND = 2;             // to begin with: the visitor may change it (page.js), the chances stay
   var ONE_COLOUR = Object.freeze({ kind: "line" });
 
   var SOURCES = Object.freeze({

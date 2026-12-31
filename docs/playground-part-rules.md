@@ -21,7 +21,7 @@ The owner's words, first about a lens: "part of it should go through the lens, a
 
 How it works (`pastPart` in trace.js):
 - Every part, light sources too, has a **reach**, how far its faces go across its axis, and a beginning and an end along it (`from`, `to`). `build()` in parts.js works them out from the faces (`extentOf`).
-- Seen along the beam, the part counts as a tube of that radius round all of it: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
+- Seen along the beam, the part counts as a tube of that radius round all of it: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). The screen's card is a rectangle from every side, as wide and as high as it is set (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
 - The share of the beam outside that outline is 1 − `shareOnTube(reach, middle, cos θ, offset, wh, wv)`; for a disc this is `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
 - Nothing is added when less than 10⁻³ of the beam is outside the disc (`CLIP`).
 - The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part does not interfere with the light through it. Every share of a beam must be taken with its shadows: pass `arrived.shadows` to `shareInHole`, `shareInBox` or `shareOnTube` and divide by `arrived.lit`.
@@ -82,7 +82,7 @@ Every round optic has a **Diameter** slider on its card, in cm, and starts at 1 
 |---|---|---|
 | lens | 10–100 mm | also no wider than `lensMaxDiameter(focal)` = 0.99·2R_s, since its curved face is part of a sphere of radius R_s = \|f\|(n − 1) |
 | mirror, ND filter, slit/pinhole mount | 10–75 mm | a bigger mount would no longer stand on a post above the table |
-| plate splitter | 15–75 mm | the same; under 15 mm its ring would cut light that crosses its 5 mm of glass at 45° |
+| plate splitter, partly reflecting mirror, one-way mirror | 15–75 mm | the same; under 15 mm a plate's ring would cut light that crosses its 5 mm of glass at 45° |
 | polarizer, half-wave plate, quarter-wave plate | 10–50 mm | a rotation mount is the widest mount for its optic |
 
 What a new round optic needs:
@@ -95,7 +95,7 @@ Not sized, on purpose:
 - the mirror on the moving stage (the stage would have to grow too);
 - the iris (it has its own opening slider, up to 25 mm);
 - the cubes and the prism (in cages);
-- the grating, the detectors and the light sources.
+- the grating, the detectors and the light sources. The screen isn't round: it has a **Width** (4–50 cm) and a **Height** (4–16 cm) of its own (`SCREEN_SIZES` in parts.js; the owner's wish, 2026-12-31). The beam is 10 cm above the table and the card's middle is at the beam, so a higher one would reach the table.
 
 ## 6. Narrow beams in wide holes
 
@@ -128,6 +128,7 @@ Interference works with every part, not only in the ready setups (the owner, 202
 What a new part needs, so that this stays right:
 - Its beams come from `onward()` or `reflected()` in trace.js, which carry the phase path, the group delay, the Jones matrix and the beam's width. A part that delays the light must add to both paths. A mirror face uses `reflected()`, which also swaps the beam's left and right.
 - Its Jones matrices keep the phases between its outputs. A lossless splitter's matrix must be unitary (§5 of the physics doc): otherwise light is made or lost where two beams meet. What is on each side of its coating sets the phase of a reflection (`polar.splitter`): the same glass on both sides, a quarter wave from either side; air and glass, half a wave from the air and none from the glass.
+- Two ways in must not share one way out unless the light in them is at right angles. A mirror that passed all light from one side and reflected all light from the other would send both out together, up to twice what came in. The one-way mirror (`polar.oneWay`) is an optical isolator instead: it works for light polarized along its axis, turns what it reflects by 90°, and absorbs the rest.
 - A new laser has the spectrum `ONE_COLOUR` in `SOURCES`; only a lamp has a band.
 - A face that reflects some of the light must let that much less through. The grating's flat face did not until 2026-12-31: it reflected 4 % and still passed all of it.
 - **Test:** the check puts it in one arm of an interferometer (a splitter: as its splitter) and adds up the outputs.
@@ -151,6 +152,8 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | lamp (106 long) | 15.3 | none | — |
 | mirror | 19 | 12.7 | 10–75 |
 | mirror on a stage | 19 | 12.7 | — |
+| partly reflecting mirror | 16.5 | 12.7 (both faces) | 15–75 |
+| one-way mirror | 16.5 | 12.7 | 15–75 |
 | plate splitter | 16.5 | 12.7 (both faces) | 15–75 |
 | cube splitter, polarizing cube | 20.5 | 15.5, cage window | — |
 | polarizer, λ/2, λ/4 | 27 | 11 | 10–50 |
@@ -160,7 +163,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | ND filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |
 | grating | 17.5 | 12.5 | — |
-| screen | 30 | none (detector) | — |
+| screen | 30, half its width (and 37.5 up and down) | none (detector) | width 40–500, height 40–160 |
 | power meter | 16.5 | none (detector) | — |
 | camera | 20.9 | none (detector) | — |
 | photon detector | 17 | none (detector) | — |
@@ -182,7 +185,7 @@ The numbers that decide it all:
 - A beam whose middle misses a part passes it whole, even if the beam's edge overlaps the part.
 - A beam whose middle hits a part's metal stops there. Only its light outside the part's reach goes on.
 - A beam that is cut goes on as a fitted Gaussian, not with its true cut profile. A detector behind it still shows the diffraction from the hole, as it does behind an iris.
-- Everything is in one horizontal plane. The part's reach is also how far it goes up and down.
+- Everything is in one horizontal plane. The part's reach is also how far it goes up and down, but for the screen, which has a height of its own.
 
 ## The check
 
@@ -194,13 +197,13 @@ The numbers that decide it all:
 | `stands` | it stands on the table with its optic at the beam's height; its box is lower than the beam | a wide mount's post 2 mm below the table top |
 | `metal` | no light is drawn through its metal, from outside or on its way out of a source | the plate splitter in a mirror's mount; the green laser, drawn with its body in front of where its light starts |
 | `nothing` | light stops, turns or splits only where the model shows something | the polarizer's glass drawn 4 mm from where it works |
-| `works` | light down the middle reaches the optic; a splitter passes light at 45° from all four sides | a 10 mm plate splitter, too narrow for its thickness |
+| `works` | light down the middle reaches the optic; a splitter or a one-way mirror takes light at 45° from all four sides; a slit's or a pinhole's opening shows from the front and from behind | a 10 mm plate splitter, too narrow for its thickness; the slit, drawn on one side of its foil only |
 | `energy` | no face sends on more light than it gets, narrow beam or wide | the grating's flat face |
-| `waves` | in an interferometer the light going out stays the same in all, whatever the phase | a splitter without its phase |
+| `waves` | in an interferometer the light going out stays the same in all, whatever the phase; a splitter or a one-way mirror is also lit from both sides at once | a splitter without its phase; a one-way mirror that works for every polarization |
 
 All the mistakes in the last column but the first and the last were really on the table until 2026-12-31. `part-checks.test.js` makes some of them again on purpose, to see that the check still catches them.
 
-It allows 1.5 mm where light begins and ends in a surface, and leaves out slivers under 0.6 mm. A model piece that needs more says so: `userData.spread` (the iris's tilted blades) or `userData.hasOpening` (the slit's foil, whose slit is too fine to cut).
+It allows 1.5 mm where light begins and ends in a surface, and leaves out slivers under 0.6 mm. A model piece that needs more says so: `userData.spread` (the iris's tilted blades) or `userData.hasOpening` (the slit's foil, whose slit is too fine to cut; the light line that stands for the slit has `userData.opening` and must show on both sides).
 
 **What the code cannot see**, so a person looks at it in the browser, in the angled and the top view:
 

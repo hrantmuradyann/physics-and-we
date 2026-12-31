@@ -50,6 +50,10 @@
     "turnOn": {
       "hy": "Միացնել",
       "en": "Turn on"
+    },
+    "shoot": {
+      "hy": "Արձակել",
+      "en": "Shoot"
     }
   },
   "parts": {
@@ -127,8 +131,8 @@
               "en": "Single-photon source"
             },
             "text": {
-              "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված մինչև վայրկյանում երկու, որ կարողանաս հետևել ամեն մեկին։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
-              "en": "Sends light one photon at a time, slowed down to two a second so you can follow each one. Every photon leaves polarized horizontally."
+              "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված, որ կարողանաս հետևել ամեն մեկին։ Կարող է արձակել ինքնուրույն կամ ամեն սեղմելիս՝ մեկական։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
+              "en": "Sends light one photon at a time, slowed down so you can follow each one. It can shoot by itself, or once for each click. Every photon leaves polarized horizontally."
             }
           }
         ]
@@ -159,6 +163,28 @@
             "text": {
               "hy": "Նույն հայելին հարթակի վրա․ միկրոմետրը այն տեղաշարժում է միլիմետրի հազարերորդականներով։",
               "en": "The same mirror on a stage: the micrometer moves it by a few thousandths of a millimetre."
+            }
+          },
+          {
+            "id": "partMirror",
+            "name": {
+              "hy": "Կիսաթափանցիկ հայելի",
+              "en": "Partly reflecting mirror"
+            },
+            "text": {
+              "hy": "Լույսի մի մասն անդրադարձնում է, մնացածը՝ բաց թողնում։ Թե որքան՝ ընտրում ես դու՝ 10-ից 90 %։",
+              "en": "Reflects part of the light and lets the rest through. You choose how much it reflects, from 10 to 90 %."
+            }
+          },
+          {
+            "id": "oneWayMirror",
+            "name": {
+              "hy": "Միակողմանի հայելի",
+              "en": "One-way mirror"
+            },
+            "text": {
+              "hy": "Սլաքի ուղղությամբ եկող լույսն անցնում է, հակառակ կողմից եկողն անդրադառնում է, և նրա բևեռացումը պտտվում է 90°-ով։ Այդպես է հայելու առանցքով բևեռացված լույսի համար. անկյունը դի՛ր 90° կարմիր և կանաչ լազերների համար, 0°՝ մանուշակագույնի։ Առանցքին ուղղահայաց բևեռացված լույսը կլանվում է։",
+              "en": "Light that comes along the arrow goes through; light from the other side is reflected, its polarization turned by 90°. This works for light polarized along the mirror's axis: set the angle to 90° for the red and green lasers, 0° for the violet one. Light polarized across the axis is absorbed."
             }
           },
           {
@@ -332,8 +358,8 @@
               "en": "Viewing screen"
             },
             "text": {
-              "hy": "Սպիտակ քարտ՝ տեսնելու, թե ուր է ընկնում ճառագայթը և ինչ տեսք ունի։",
-              "en": "A white card to see where the beam lands and what it looks like."
+              "hy": "Սպիտակ քարտ՝ տեսնելու, թե ուր է ընկնում ճառագայթը և ինչ տեսք ունի։ Կարող ես այն դարձնել ավելի լայն կամ ավելի բարձր։",
+              "en": "A white card to see where the beam lands and what it looks like. You can make it wider or higher."
             }
           },
           {
@@ -354,8 +380,8 @@
               "en": "Camera"
             },
             "text": {
-              "hy": "1,5 միլիոն պիքսելանոց սենսոր։ Լազերի ուղիղ ճառագայթը այն լցնում է․ նախ թուլացրո՛ւ լույսը։",
-              "en": "A sensor of 1.5 million pixels. A bare laser beam fills it: dim the light first."
+              "hy": "1,5 միլիոն պիքսելանոց սենսոր։ Նրա պատկերը երևում է սեղանին դրված մոնիտորին։ Լազերի ուղիղ ճառագայթը այն լցնում է․ նախ թուլացրո՛ւ լույսը։",
+              "en": "A sensor of 1.5 million pixels. Its picture shows on the monitor lying on the table. A bare laser beam fills it: dim the light first."
             }
           },
           {
@@ -478,6 +504,10 @@
       "hy": "Տրամագիծ",
       "en": "Diameter"
     },
+    "reflects": {
+      "hy": "Անդրադարձնում է",
+      "en": "Reflects"
+    },
     "shape": {
       "hy": "Բացվածք",
       "en": "Opening"
@@ -501,6 +531,26 @@
     "od": {
       "hy": "Օպտիկական խտություն",
       "en": "Optical density"
+    },
+    "screenWidth": {
+      "hy": "Լայնություն",
+      "en": "Width"
+    },
+    "screenHeight": {
+      "hy": "Բարձրություն",
+      "en": "Height"
+    },
+    "auto": {
+      "hy": "Արձակում է ինքնուրույն",
+      "en": "Shoots by itself"
+    },
+    "rate": {
+      "hy": "Ֆոտոններ վայրկյանում",
+      "en": "Photons a second"
+    },
+    "shoot": {
+      "hy": "Արձակել մեկ ֆոտոն",
+      "en": "Shoot one photon"
     },
     "exposure": {
       "hy": "Լուսակայում",
@@ -600,10 +650,6 @@
     "cameraPicture": {
       "hy": "Ինչ է տեսնում տեսախցիկը",
       "en": "What the camera sees"
-    },
-    "photonRate": {
-      "hy": "Ֆոտոններ վայրկյանում",
-      "en": "Photons a second"
     },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",

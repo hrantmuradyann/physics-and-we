@@ -120,6 +120,10 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
   - a plate has air on one side and glass on the other: s = 1 from the air (half a wave lost, like a mirror), s = −1 from the glass (nothing lost). At equal optical paths a Michelson's screen is dark and the light goes back to the laser.
 
   With R + T = 1 both are unitary for each axis, so a Michelson's two outputs add up to its input. A real coating of many layers can lie between the two cases; these are the textbook ones.
+- **Partly reflecting mirror:** the plate splitter's form with R_h = R_v = R, set on its card from 10 to 90 % (80 % at first), T = 1 − R. Two of them facing each other are a resonator: T is 1 in step and ((1 − R)/(1 + R))² out of step for a plane wave. Above 90 % light would go to and fro more often than the tracer's 64 interactions.
+- **One-way mirror** (an ideal optical isolator, for every colour and angle): light polarized along its axis θ goes through from the back (matrix e e†) and is reflected from the front with its polarization turned by 90° (e⊥ e†); light polarized across the axis is absorbed.
+  - Why not a mirror that does it for all light: light passing from the back and light reflected from the front leave by the same way. With the same polarization they would add as waves, up to twice the power that came in. At right angles they cannot, so one polarization can be served, no more.
+  - What does it in a lab: the Faraday effect. A crystal in a magnet turns light the same way round whichever way it goes, so between polarizers light gets through one way only. Real isolators are a tube a few centimetres long, made for one colour; ours is a thin plate. The "one-way" windows of police stations are something else: a partly reflecting mirror between a bright room and a dark one.
 - **Polarizing cube:** the same form with T_p = 0.95, R_p = 0.05, T_s = 0.0009, R_s = 0.9991 (spec: T_p > 90 %, R_s > 95 %, T_p:T_s > 1000:1, the reflected port only 20:1 to 100:1).
 - **ND filter (absorbing glass):** total T = 10^(−OD), including both uncoated faces; inside, T_i = 10^(−OD)/(1 − R₀)². OD is taken as flat over 400–700 nm.
 - **Grating** (transmission, 300 grooves/mm, flat entrance, grooved exit):
@@ -130,7 +134,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
   - no polarization dependence (the maker calls it "relatively polarization-insensitive").
 - **Hard apertures** (iris, slit, pinhole): the power through a centred round hole of radius a is 1 − e^(−2a²/w²); off centre, a numerical integral (over the beam's own height ±6w when that is less than the hole: steps over the whole hole miss a narrow beam). The field behind is §9.
 - **A beam wider than a part** (the owner, 2026-12-31, first for a lens, then "for everything"; the rules for every part, now and later, with the checklist for a new one: `docs/playground-part-rules.md`): every part reaches a distance R across its axis (its mount, cage or housing). It is a tube of that radius and of length L, from its first face to its last: seen at an angle θ to its axis, a rectangle L·sin θ wide between two round ends R·cos θ wide, 2R high (a disc from the front). The share of the beam outside it goes on past the part with its beam unchanged. An optic with a clear opening of radius a (a lens's glass, a mirror, the plate splitter, a polarizer's or wave plate's window, the ND filter, the grating; a cube's or the prism's cage window) acts only on the middle: the opening is a disc facing along the part's axis (a cage's window: the side the light comes through), seen at θ an ellipse a·cos θ wide and a high, so its share is the round hole's with the beam's width and offset divided by cos θ, and the beam goes on fitted to it (§9; the detectors take it as a round hole of the same area, radius a√cos θ). The metal between stops the rest. Nothing changes when more than 1 − 10⁻³ of the beam is inside the opening. An aperture (iris, slit, pinhole) and a detector do their own sums for the middle; only the light outside them goes past.
-- **Sizes**: a round optic's diameter is set on its card, 1 inch by default (the owner's wish, 2026-12-31), its mount k = size/1 inch times as big: a lens 10–100 mm (its glass at most 0.99 of 2R_s, as its curved face is part of a sphere of radius R_s = |f|(n − 1); its ring 3.8 mm round the glass), a mirror, the plate splitter, the ND filter and the slit's mount 10–75 mm, the polarizer and wave plates 10–50 mm (a rotation mount is the widest for its optic, and the biggest must still stand on a post above the table).
+- **Sizes**: a round optic's diameter is set on its card, 1 inch by default (the owner's wish, 2026-12-31), its mount k = size/1 inch times as big: a lens 10–100 mm (its glass at most 0.99 of 2R_s, as its curved face is part of a sphere of radius R_s = |f|(n − 1); its ring 3.8 mm round the glass), a mirror, the plate splitter, the ND filter and the slit's mount 10–75 mm (the partly reflecting and one-way mirrors, like the plate splitter, from 15 mm), the polarizer and wave plates 10–50 mm (a rotation mount is the widest for its optic, and the biggest must still stand on a post above the table).
 
 ## 5. Polarization
 
@@ -154,7 +158,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | one perfect colour |
 | Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | one perfect colour |
 | White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; each sample a slice 10 nm wide: \|γ\| = ½ at 1 µm |
-| Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second (slowed down so each can be seen): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one perfect colour |
+| Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second to begin with (slowed down so each can be seen; the visitor sets 0.5–20, or shoots them one by one, and the chances stay the same): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one perfect colour |
 
 Divergence and polarization of the two diode modules are not on the maker's current page; those numbers are assumptions.
 
@@ -216,6 +220,8 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Mirror | BB1-E02 in a kinematic mount | Ø1", R = 0.99 at 0–45° |
 | Mirror on a stage | the same on MT1-type stage | 12.7 mm travel, 10 µm per division |
 | Plate splitter | BSW10, in a ring as deep as its glass | Ø1", 5 mm UV fused silica (as thick at every size), 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
+| Partly reflecting mirror | the 10:90 to 90:10 plates of the same family, in the same ring | Ø1", 5 mm UV fused silica, R set, the same for h and v (a real coating's differ a little at 45°), lossless |
+| One-way mirror | a free-space optical isolator, as a thin plate in a ring magnet | Ø1", ideal: no loss along its axis, nothing the wrong way (real ones pass about 90 %, and 10⁻³ to 10⁻⁴ the wrong way) |
 | Cube splitter | BS013 | 1" N-BK7, R = T = 0.47 (coating absorbs ~6 %) |
 | Polarizing cube | PBS251 | 1" N-SF1, §4 |
 | Polarizer | LPVISE100-A | §5 |
@@ -227,7 +233,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
-| Detectors | screen, CS165MU, S120C, beam block | §10 |
+| Detectors | screen, CS165MU, S120C, beam block | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
 
 ## 12. Test values
 
@@ -245,6 +251,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Slit 100 µm, 1 m, 632.8 nm | first zero at 6.33 mm |
 | Pinhole 50 µm | first dark ring at 1.22λ/D = 15.4 mrad |
 | Michelson | one fringe per λ/2 = 316.4 nm; lossless outputs add up to the input; plain mirrors at equal arms 4.37 mW on the screen, one λ/4 further 0 |
+| Two partly reflecting mirrors, R = 0.8, 5 cm apart | between 1.2 % and 93 % through (the HeNe's beam spreads, so not quite 100 %), all of it out one way or the other |
 | Mach–Zehnder, equal arms | 4.37 mW out of one side, 0 out of the other; a λ/2 plate at 45° in one arm: 2.19 mW each |
 | A mirror tilted 1 mrad, 532 nm | stripes 0.266 mm apart |
 | Two beams crossing at α | fringe period λ/(2 sin(α/2)) (36.3 µm at 1°) |
@@ -259,6 +266,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - Gaussians are paraxial about an exactly traced central ray.
 - Lasers are ideal: one perfect colour, in step at any distance (§6).
 - Coated faces reflect nothing; mirrors have no s–p phase.
+- The one-way mirror is thin, lossless along its axis, and works for every colour and angle.
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
 - No noise, heating, nonlinear effects or feedback into a laser.
