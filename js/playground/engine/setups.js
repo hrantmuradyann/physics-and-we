@@ -16,8 +16,9 @@
    y across it, away from the viewer), angles in rad (trace.js). Most posts
    stand on a hole of the 25 mm grid, `hole(i)` = (i + ½)·25 mm from the
    middle. `chosen` is the part whose card opens with the setup: the one to
-   play with. Four of them, the owner's choice (2026-12-31): Malus's law,
-   the Michelson, the prism's spectrum and BB84.
+   play with. Four of them are the owner's choice (2026-12-31): Malus's
+   law, the Michelson, the prism's spectrum and BB84; the ruby laser came
+   the same day, with the ruby rod the owner asked for.
 
    Tests: tests/playground/setups.test.js (every setup traced: the light
    reaches its detectors and shows what the setup is for)
@@ -107,6 +108,19 @@
         part("cube", "pbs", hole(11), AXIS),
         part("detector1", "photonDetector", hole(18), AXIS),
         part("detector2", "photonDetector", hole(11), hole(7), 90 * DEG)
+      ]
+    },
+    {
+      // A laser built from its parts: a ruby rod between a mirror and one
+      // that lets 20 % through. The default flash, 400 J, is well above the
+      // 160 J it needs. Dark until its lamp is fired.
+      id: "rubyLaser",
+      chosen: "ruby",
+      parts: [
+        part("mirror", "mirror", hole(-8), AXIS),
+        part("ruby", "ruby", hole(0), AXIS),
+        part("output", "partMirror", hole(8), AXIS, 180 * DEG),
+        part("card", "screen", hole(18), AXIS)
       ]
     }
   ];

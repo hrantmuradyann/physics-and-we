@@ -384,6 +384,7 @@ export function createLight() {
 
   function setLevel(level) {
     halo.uniforms.strength.value = HALO.strength * level;
+    skirt.uniforms.strength.value = SKIRT.strength * level;
     core.uniforms.strength.value = CORE.strength * level;
     group.visible = level > 0;
   }

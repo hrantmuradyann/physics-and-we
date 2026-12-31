@@ -485,6 +485,17 @@
           "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
           "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
         }
+      },
+      {
+        "id": "rubyLaser",
+        "name": {
+          "hy": "Ռուբինե լազեր",
+          "en": "Ruby laser"
+        },
+        "try": {
+          "hy": "Բռնկի՛ր լամպը։ Հետո թուլացրո՛ւ բռնկումը կամ մի փոքր շրջի՛ր հայելիներից մեկը և նորից բռնկի՛ր։",
+          "en": "Fire the lamp. Then make the flash weaker, or turn one of the mirrors a little, and fire again."
+        }
       }
     ],
     "_readme": "Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."

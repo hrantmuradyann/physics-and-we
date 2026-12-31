@@ -831,7 +831,8 @@
       line.hidden = false;
     });
     var show = laser.show;
-    if (!show || !show.lases) return;
+    // (A page built again shows its card before the scene's module is here.)
+    if (!show || !show.lases || !current.module) return;
     var figure = current.container.querySelector("[data-playground-figure]");
     var picture = current.container.querySelector("[data-playground-figure-canvas]");
     var caption = current.container.querySelector("[data-playground-figure-caption]");
