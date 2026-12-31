@@ -97,8 +97,9 @@
     pixel: 3.45e-6, columns: 1440, rows: 1080,
     fullWell: 11000, levels: 1024,
     exposureMin: 40e-6, exposureMax: 26.8,
-    qeLam: Object.freeze([405, 450, 500, 550, 600, 650, 700]),
-    qe: Object.freeze([0.525, 0.654, 0.687, 0.695, 0.672, 0.595, 0.496])
+    // Up to 700 nm the maker's; beyond, as such silicon sensors fall off.
+    qeLam: Object.freeze([405, 450, 500, 550, 600, 650, 700, 800, 900, 1000, 1064]),
+    qe: Object.freeze([0.525, 0.654, 0.687, 0.695, 0.672, 0.595, 0.496, 0.31, 0.14, 0.04, 0.012])
   });
 
   // The diffraction's budgets: points across a clipped axis (a slit's, or

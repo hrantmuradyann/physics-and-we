@@ -61,8 +61,11 @@
 //   beams (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
 //   side), each meter's reading on its display ({ id, text }), each
-//   camera's picture on its monitor ({ id, canvas }), and counters ({ id, lit }) keeps a photon detector's lamp lit while
-//   ordinary light is on it.
+//   camera's picture on its monitor ({ id, canvas }), counters ({ id, lit })
+//   keeps a photon detector's lamp lit while ordinary light is on it, rods
+//   ({ id, lit }) shows a pumped rod's own light, and pumps ({ a rod's id:
+//   "lamp", "laser" or "current" }) is how bright its laser may get
+//   (light.js FULL).
 //   Between them the camera glides (at once for reduced motion).
 // - Single photons (stage P10): sendPhoton({ points, lam, onArrive }) sends
 //   one glowing dot along the table's points ({ x, y }, at the beam's
@@ -79,7 +82,7 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
 import {
-  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, BEAM_HEIGHT,
+  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, showGlow, lightBulb, BEAM_HEIGHT,
   SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
@@ -1067,7 +1070,8 @@ export function createScene(options) {
   // A new mirror is put down at 45°, its face to light coming along +x
   // (the way every new source points): at 0° that light met its back.
   const START_ANGLE = {
-    mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, oneWayMirror: 3 * Math.PI / 4
+    mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, dichroic: 3 * Math.PI / 4,
+    oneWayMirror: 3 * Math.PI / 4
   };
 
   function turnedFor(kind, place) {
@@ -1240,7 +1244,7 @@ export function createScene(options) {
 
   function showLight(seen) {
     if (destroyed) return;
-    light.show(seen.segments || []);
+    light.show(seen.segments || [], seen.pumps);
     (seen.screens || []).forEach(function (one) {
       const group = table.byId[one.id];
       if (group) screenPicture(group, one.canvas);
@@ -1252,6 +1256,10 @@ export function createScene(options) {
     (seen.cameras || []).forEach(function (one) {
       const monitor = table.boxById[one.id];
       if (monitor) monitorPicture(monitor, one.canvas);
+    });
+    (seen.rods || []).forEach(function (one) {
+      const rod = table.byId[one.id];
+      if (rod) showGlow(rod, one.lit);
     });
     (seen.counters || []).forEach(function (one) {
       if (!bulbs[one.id]) bulbs[one.id] = { steady: false, until: 0 };

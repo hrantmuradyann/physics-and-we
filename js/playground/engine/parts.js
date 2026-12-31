@@ -60,8 +60,11 @@
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
    diameter, size }, nd { od, size }, mirror and bsPlate { size }, screen
-   { width, height } (its card, SCREEN_SIZES), ruby { on, power } (its
-   lamp's, W: ruby.js); the others have none. size: a round optic's diameter, its mount growing
+   { width, height } (its card, SCREEN_SIZES), ruby and ndYag { length }
+   (media.js), heneTube { on, current } (A), flashlamp, pumpDiode and
+   pumpGreen { on, power } (W: pumping.js LAMP, sources.js), dichroic
+   { line, size } (line: the laser light it reflects, m, DICHROIC); the
+   others have none. size: a round optic's diameter, its mount growing
    with it (SIZES; the owner's wish, 2026-12-31). Angles in rad, from h
    towards v as read on the mount (doc §0).
 
@@ -78,11 +81,12 @@
 
   var KINDS = Object.freeze([
     "hene", "green", "violet", "lamp", "photonSource",
-    "mirror", "stageMirror", "partMirror", "oneWayMirror", "bsPlate", "bsCube", "pbs",
+    "ruby", "ndYag", "heneTube",
+    "flashlamp", "pumpDiode", "pumpGreen",
+    "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "bsCube", "pbs",
     "polarizer", "halfWave", "quarterWave",
     "lens", "iris", "slit", "nd",
     "prism", "grating",
-    "ruby",
     "screen", "meter", "camera", "photonDetector", "block"
   ]);
 
@@ -104,7 +108,13 @@
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
-    ruby: Object.freeze({ on: false, power: 100e3 }),
+    ruby: Object.freeze({ length: O.media.get("ruby").length.usual }),
+    ndYag: Object.freeze({ length: O.media.get("ndYag").length.usual }),
+    heneTube: Object.freeze({ on: false, current: O.media.get("heneTube").discharge.peak }),
+    flashlamp: Object.freeze({ on: false, power: 100e3 }),
+    pumpDiode: Object.freeze({ on: true, power: O.sources.SOURCES.pumpDiode.power }),
+    pumpGreen: Object.freeze({ on: true, power: O.sources.SOURCES.pumpGreen.power }),
+    dichroic: Object.freeze({ line: 1064 * nm, size: INCH }),
     screen: Object.freeze({ width: 60 * mm, height: 75 * mm })
   });
 
@@ -120,6 +130,7 @@
     lens: sizes(100 * mm),
     mirror: sizes(75 * mm),
     partMirror: sizes(75 * mm, 15 * mm),
+    dichroic: sizes(75 * mm, 15 * mm),
     oneWayMirror: sizes(75 * mm, 15 * mm),
     bsPlate: sizes(75 * mm, 15 * mm),
     nd: sizes(75 * mm),
@@ -142,10 +153,18 @@
   var MIRROR_R = 0.99;
   var PLATE = { glass: "fusedSilica", thickness: 5 * mm, reflV: 0.6, reflH: 0.4, ring: 16.5 * mm };
   // The partly reflecting mirror: the same plate, its coating alike for h
-  // and v, reflecting the share the visitor sets, 10:90 to 90:10 as the
-  // makers offer. Between two better ones light goes to and fro more often
-  // than the tracer follows it (trace.js MAX_DEPTH), and some would be lost.
-  var PART_REFL = { min: 0.1, max: 0.9 };
+  // and v, reflecting the share the visitor sets: 10 % to 99 %, the most
+  // for the HeNe tube, which gains only a few percent on each pass. (Light
+  // from outside that goes to and fro between two such good ones is only
+  // followed for trace.js MAX_DEPTH steps.)
+  var PART_REFL = { min: 0.1, max: 0.99 };
+  // The dichroic mirror: the same plate, its coating made for one laser. It
+  // reflects that laser's light, as a plain mirror does, and lets through
+  // the pump's, all light of a shorter wavelength than `edge`.
+  var DICHROIC = [
+    { line: 694.3 * nm, edge: 620 * nm },      // ruby, pumped with green or violet
+    { line: 1064 * nm, edge: 900 * nm }        // Nd:YAG, pumped at 808 nm
+  ];
   // The one-way mirror's ring, open on both sides like the plate's.
   var ONE_WAY = { half: 3 * mm, ring: 16.5 * mm };
   var CUBE = { glass: "nbk7", side: INCH, refl: 0.47, trans: 0.47 };
@@ -156,8 +175,16 @@
   var PRISM = { glass: "nsf11", side: 25 * mm };
   var GRATING = { glass: "b270", thickness: 3 * mm, half: 12.5 * mm, period: 1e-3 / 300, blaze: 550 * nm };
   var SLIT_LENGTH = 3 * mm;
-  // The two metal rings that hold the ruby rod (ruby.js ROD) by its ends.
-  var ROD_RING = { depth: 10 * mm, half: 11 * mm };
+  // The two metal rings that hold a laser rod by its ends: narrower on a
+  // short crystal, so its middle stays open.
+  var ROD_RING = { depth: 10 * mm, share: 0.3, half: 11 * mm };
+  // The gas tube's glass, and the flashlamp from its cable to its far cap.
+  var TUBE_HALF = 12.5 * mm;
+  var FLASHLAMP = [
+    { from: -37.5 * mm, to: 37.5 * mm, radius: 3.5 * mm },
+    { from: -45.5 * mm, to: -37.5 * mm, radius: 6 * mm }, { from: 37.5 * mm, to: 45.5 * mm, radius: 6 * mm },
+    { from: -65.5 * mm, to: -45.5 * mm, radius: 4.5 * mm }
+  ];
   // A design wavelength must be one the maker offers.
   var DESIGNS = [405 * nm, 532 * nm, 632.8 * nm];
 
@@ -172,6 +199,8 @@
     hene: [{ from: -300 * mm, to: 0, radius: 22.2 * mm }, { from: -315 * mm, to: -300 * mm, radius: 5 * mm }],
     green: diodeModule(72.8 * mm),
     violet: diodeModule(40 * mm),
+    pumpDiode: [{ from: -100 * mm, to: 0, radius: 16 * mm }, { from: -115 * mm, to: -100 * mm, radius: 5 * mm }],
+    pumpGreen: [{ from: -160 * mm, to: 0, radius: 18 * mm }, { from: -175 * mm, to: -160 * mm, radius: 5 * mm }],
     lamp: [{ from: -97.6 * mm, to: 0, radius: 15.3 * mm }, { from: -105.6 * mm, to: -97.6 * mm, radius: 4.5 * mm }],
     photonSource: [{ from: -30 * mm, to: 0, radius: 6 * mm }].concat(HOLDER,
       { from: -40 * mm, to: -30 * mm, radius: 3.5 * mm }, { from: -48 * mm, to: -40 * mm, radius: 2.5 * mm })
@@ -263,13 +292,14 @@
   // A coated glass plate, its coating at u = 0 and the glass behind it, k
   // times its 1-inch size but always as thick, in a ring no deeper than the
   // glass, open on both sides, so light crosses it at 45° from any of the
-  // four ways. The plate splitter and the partly reflecting mirror.
-  function coatedPlate(k, reflH, reflV) {
+  // four ways. The plate splitter, the partly reflecting mirror and the
+  // dichroic one (edge: it lets shorter wavelengths through whole, trace.js).
+  function coatedPlate(k, reflH, reflV, edge) {
     var r = k * INCH / 2;
     return [
       segment("split", point(0, -r), point(0, r), point(1, 0), {
         inside: PLATE.glass, outside: "air", clear: r,
-        reflH: reflH, reflV: reflV, transH: 1 - reflH, transV: 1 - reflV
+        reflH: reflH, reflV: reflV, transH: 1 - reflH, transV: 1 - reflV, edge: edge || null
       }),
       segment("refract", point(-PLATE.thickness, -r), point(-PLATE.thickness, r), point(-1, 0),
         { inside: PLATE.glass, outside: "air", clear: r })
@@ -390,26 +420,52 @@
     ];
   }
 
-  // The ruby rod between the two rings that hold its ends. Its ends are
-  // coated, so they reflect nothing; its side is ground, so light that
-  // meets it, from inside or outside, stops there. The lamp lies lower,
-  // beside the rod, out of the light's way.
-  function rubyRod() {
-    var end = O.ruby.ROD.length / 2;
-    var r = O.ruby.ROD.radius;
-    function endFace(side, name) {
-      return segment("refract", point(side * end, -r), point(side * end, r), point(side, 0),
-        { inside: "ruby", outside: "air", clear: r, rodEnd: name });
-    }
+  // A laser rod (media.js) between the two rings that hold its ends. Its
+  // ends are coated, so they reflect nothing; its side is ground, so light
+  // that meets it, from inside or outside, stops there.
+  function laserRod(kind, length) {
+    var medium = O.media.get(kind);
+    var end = length / 2;
+    var r = medium.radius;
+    var depth = Math.min(ROD_RING.depth, ROD_RING.share * length);
     function ring(from, to) {
       return body({ from: from, to: to, half: ROD_RING.half, holeFrom: r, holeTo: r, holeSides: 0 });
     }
-    return [
-      endFace(1, "front"),
-      endFace(-1, "back"),
+    return rodEnds(medium, end).concat([
       segment("stop", point(-end, r), point(end, r), point(0, 1)),
       segment("stop", point(-end, -r), point(end, -r), point(0, -1))
-    ].concat(ring(end - ROD_RING.depth, end + LIP), ring(-end - LIP, -end + ROD_RING.depth));
+    ], ring(end - depth, end + LIP), ring(-end - LIP, -end + depth));
+  }
+
+  // A medium's two ends, where light goes in and out.
+  function rodEnds(medium, end) {
+    return [[1, "front"], [-1, "back"]].map(function (one) {
+      return segment("refract", point(one[0] * end, -medium.radius), point(one[0] * end, medium.radius), point(one[0], 0),
+        { inside: medium.glass, outside: "air", clear: medium.radius, rodEnd: one[1] });
+    });
+  }
+
+  // The gas tube: a window at each end of its thin bore, the glass round it.
+  function gasTube() {
+    var medium = O.media.get("heneTube");
+    var end = medium.length.usual / 2;
+    return rodEnds(medium, end).concat(body({
+      from: -end - LIP, to: end + LIP, half: TUBE_HALF, holeFrom: medium.radius, holeTo: medium.radius, holeSides: 0
+    }));
+  }
+
+  // The flashlamp: nothing goes through it.
+  function flashlamp() {
+    return FLASHLAMP.reduce(function (faces, piece) {
+      return faces.concat(solid(piece.from, piece.to, piece.radius));
+    }, []);
+  }
+
+  // Where the dichroic coating for this laser line begins to let light
+  // through, or null for a line none is made for.
+  function edgeFor(line) {
+    var made = DICHROIC.filter(function (one) { return one.line === line; })[0];
+    return made ? made.edge : null;
   }
 
   // ----- Building a part -----
@@ -444,7 +500,18 @@
       check.between(where, "width", settings.width, 5e-6, 500e-6);
       check.between(where, "diameter", settings.diameter, 25e-6, 100e-6);
     }
-    if (kind === "ruby") check.between(where, "power", settings.power, O.ruby.POWER.min, O.ruby.POWER.max);
+    if ("length" in defaults) {
+      var lengths = O.media.get(kind).length;
+      check.between(where, "length", settings.length, lengths.min, lengths.max);
+    }
+    if (kind === "heneTube") check.between(where, "current", settings.current, 0, O.media.get(kind).discharge.most);
+    if ("power" in defaults) {
+      var powers = kind === "flashlamp" ? O.pumping.LAMP : O.sources.SOURCES[kind];
+      check.between(where, "power", settings.power, powers.min, powers.max);
+    }
+    if (kind === "dichroic" && !edgeFor(settings.line)) {
+      check.fail(where, "line must be 694.3e-9 or 1064e-9 m, got " + check.describe(settings.line) + ".");
+    }
     if (kind === "nd") check.between(where, "od", settings.od, 0.1, 4);
     if (kind === "screen") {
       check.between(where, "width", settings.width, SCREEN_SIZES.width.min, SCREEN_SIZES.width.max);
@@ -461,6 +528,8 @@
       case "hene":
       case "green":
       case "violet":
+      case "pumpDiode":
+      case "pumpGreen":
       case "lamp":
       case "photonSource":
         return housing(kind);
@@ -478,6 +547,8 @@
         return coatedPlate(k, PLATE.reflH, PLATE.reflV);
       case "partMirror":
         return coatedPlate(k, s.refl, s.refl);
+      case "dichroic":
+        return coatedPlate(k, MIRROR_R, MIRROR_R, edgeFor(s.line));
       case "oneWayMirror":
         return thin("oneway", r, k * ONE_WAY.ring, { theta: s.theta }, true).concat(body({
           from: -ONE_WAY.half, to: ONE_WAY.half, half: k * ONE_WAY.ring, holeFrom: r, holeTo: r, holeSides: 0
@@ -531,7 +602,12 @@
         }));
       }
       case "ruby":
-        return rubyRod();
+      case "ndYag":
+        return laserRod(kind, s.length);
+      case "heneTube":
+        return gasTube();
+      case "flashlamp":
+        return flashlamp();
       case "screen":
         // The card's thin edges too, so light along it stops on them.
         return [segment("detector", point(0, -s.width / 2), point(0, s.width / 2), point(-1, 0), { detector: "screen" })].concat(body({
@@ -687,6 +763,8 @@
     build: build,
     SIZES: SIZES,
     SCREEN_SIZES: SCREEN_SIZES,
+    PART_REFL: Object.freeze(PART_REFL),
+    DICHROIC_LINES: Object.freeze(DICHROIC.map(function (one) { return one.line; })),
     lensMaxDiameter: lensMaxDiameter,
     polarizerAt: polarizerAt,
     gratingEfficiency: gratingEfficiency

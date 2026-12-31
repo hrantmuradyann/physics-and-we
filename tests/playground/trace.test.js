@@ -274,7 +274,7 @@ test("the partly reflecting mirror reflects the share that is set, whatever the 
     }
   }
   assert.equal(O.parts.DEFAULTS.partMirror.refl, 0.8);
-  assert.throws(() => run([{ id: "m", kind: "partMirror", x: 0, y: 0, angle: 0, settings: { refl: 0.95 } }]), /refl/);
+  assert.throws(() => run([{ id: "m", kind: "partMirror", x: 0, y: 0, angle: 0, settings: { refl: 0.995 } }]), /refl/);
 });
 
 test("the one-way mirror: the lasers go through along its arrow and are reflected from the front, at 45° and head on; nothing leaks the wrong way", () => {

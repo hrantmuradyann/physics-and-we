@@ -38,8 +38,12 @@ export const FINISHES = Object.freeze({
   pbsCoat: "#a9c7d8",        // a polarizing cube's coated diagonal
   grating: "#b9b6d6",        // a grating's faint rainbow sheen
   ruby: "#d3123f",           // the ruby rod, its chromium's pink-red
-  rubyGlow: "#ff2a1f",       // its own red light while its lamp is on
-  rubyLamp: "#dfe9ff",       // the lamp's xenon, blue-white
+  rubyGlow: "#ff2a1f",       // its own red light while it is pumped
+  ndYag: "#c9a9dc",          // the Nd:YAG rod, its neodymium's pale lilac
+  neon: "#ff6a4d",           // the helium-neon tube's glow, orange-pink
+  xenon: "#dfe9ff",          // the flashlamp's light, blue-white
+  dichroic: "#a884cf",       // a dichroic coating's violet sheen
+  pumpBody: "#7d848c",       // the infrared pump laser's grey housing
   foil: "#6f7378",           // the slit's blackened steel foil
   card: "#f2f1ec",           // the viewing screen's white card
   display: "#0e2a1e",        // the meter's dark display

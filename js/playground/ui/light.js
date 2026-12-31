@@ -6,8 +6,9 @@
 // js/playground/page.js (the pictures).
 //
 //   const light = createLight();        // add light.group to the scene
-//   light.show(segments);               // the trace's segments, those that run together added
-//                                       // up as waves (OpticsEngine.detect.beams; page.js)
+//   light.show(segments, pumps);        // the trace's segments, those that run together added
+//                                       // up as waves (OpticsEngine.detect.beams; page.js);
+//                                       // pumps: { a rod's id: "lamp", "laser" or "current" }
 //   light.setViewHeight(px);            // the canvas's height in CSS pixels
 //   light.dispose();
 //   paintScreen(canvas, image, dark);   // OpticsEngine.detect.image(...): as an eye sees it
@@ -57,17 +58,25 @@ const FADE = 1.5;              // m: the light runs on to the table's far edge (
 const BRIGHT = 20;             // W/m: power over width, a little over the HeNe's 6 W/m
 const FAINT = 1e-5;            // W/m: and below this a beam does not show
 const LEFT_OVER = Object.freeze({ none: 1e-4, full: 1e-2 });   // shares of the source's power
-// A ruby rod's own glow: faint, so its beam turns strong only when the mirrors
-// make it a laser (the owner, 2026-12-31).
-const GLOW = 0.2;
-// A ruby laser is hundreds of watts and more, far past BRIGHT, so on the common
-// scale every one would look the same: its own scale, from about the glow's
-// look at 0 W to nearly solid at `full` W, about what runs between the mirrors
-// at its strongest (the owner, 2026-12-31: turning the partly reflecting
-// mirror's share must show, smoothly and all the way). least, most: how much
-// of what is behind the beam it covers.
-const RUBY = Object.freeze({ least: 0.27, most: 0.97, full: 20000, curve: 0.4 });
+// A pumped rod's own glow: faint, so its beam turns strong only when the
+// mirrors make it a laser (the owner, 2026-12-31), and as faint for every
+// medium, though a helium-neon tube's is a billionth of a ruby's.
+const GLOW = 0.13;
+// The lasers the visitor builds go from a milliwatt (the gas tube) to tens of
+// kilowatts (a rod beside a flashlamp), so on the common scale most would look
+// the same: each has its own, from about the glow's look at 0 W to nearly
+// solid at FULL W, about what runs between its mirrors at its strongest (the
+// owner, 2026-12-31: turning the partly reflecting mirror's share must show,
+// smoothly and all the way). least, most: how much of what is behind the beam
+// it covers.
+const LASER = Object.freeze({ least: 0.27, most: 0.97, curve: 0.4 });
+const FULL = Object.freeze({
+  lamp: Object.freeze({ ruby: 20000, ndYag: 100000 }),
+  laser: Object.freeze({ ruby: 50, ndYag: 50 }),
+  current: Object.freeze({ heneTube: 0.2 })
+});
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
+const PUMPS_UNDER = 900e-9;    // m: infrared light of a shorter wavelength is a pump's
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
@@ -92,7 +101,14 @@ export function colourOf(lam) {
   const key = Math.round(lam * 1e12);
   if (!colourCache.has(key)) {
     const materials = window.LaserUI && window.LaserUI.materials;
-    const hex = materials ? materials.beam(lam).color : "#ffffff";
+    let hex = "#ffffff";
+    if (materials) {
+      const beam = materials.beam(lam);
+      // Infrared has no colour the eye knows: the laser lab's two false
+      // ones, the paler for a pump's (808 nm), so it is not taken for the
+      // laser's own (1064 nm).
+      hex = beam.band === "infrared" && lam < PUMPS_UNDER ? materials.PUMP_INFRARED : beam.color;
+    }
     colourCache.set(key, hexToRgb(hex).map(toLinear));
   }
   return colourCache.get(key);
@@ -105,14 +121,21 @@ function mixed(sum) {
   return sum.map(function (c) { return toDisplay(c / top); });
 }
 
-// The strongest a piece may show. A ruby laser's beam grows smoothly with its
-// power, from as faint as the rod's glow (RUBY).
+// Light a rod or tube on the table makes itself: its laser light (its kind,
+// as in the engine's media.js) or its glow (that and "Glow").
+function isGlow(kind) { return /Glow$/.test(kind); }
+
+function isOwnLight(kind) {
+  return window.OpticsEngine.media.KINDS.indexOf(kind.replace(/Glow$/, "")) !== -1;
+}
+
+// The strongest a piece may show. A built laser's beam grows smoothly with
+// its power, from as faint as the rod's glow (LASER).
 function mostOf(piece) {
-  const kind = piece.segment.sourceKind;
-  if (kind === "rubyGlow") return GLOW;
-  if (kind !== "ruby") return 0.9;
-  const grown = Math.pow(Math.min(1, piece.power / RUBY.full), RUBY.curve);
-  const cover = RUBY.least + (RUBY.most - RUBY.least) * grown;
+  if (isGlow(piece.segment.sourceKind)) return GLOW;
+  if (!piece.full) return 0.9;
+  const grown = Math.pow(Math.min(1, piece.power / piece.full), LASER.curve);
+  const cover = LASER.least + (LASER.most - LASER.least) * grown;
   // The eye looks through the tube's front and back, and the halo's: this
   // much of each covers `cover` of what is behind.
   return (1 - Math.sqrt(1 - cover)) / (1 + HALO.strength);
@@ -121,7 +144,9 @@ function mostOf(piece) {
 // How strongly a piece (piecesOf) shows where its 1/e² radius is r.
 function strengthOf(piece, r) {
   const width = 2 * Math.max(r, 1e-6);
-  return mostOf(piece) * rise(piece.power / width, FAINT, BRIGHT) * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
+  // A built laser's strength is mostOf's alone, and so is a glow's.
+  const haze = isOwnLight(piece.segment.sourceKind) ? 1 : rise(piece.power / width, FAINT, BRIGHT);
+  return mostOf(piece) * haze * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
     rise(piece.ownShare / width, SPREAD.none, SPREAD.full);
 }
 
@@ -139,10 +164,10 @@ function place(point) {
 }
 
 // The segments to draw: the lamp's wavelengths that run together merged
-// into one piece of their summed power and mixed colour. A ruby rod's light
+// into one piece of their summed power and mixed colour. A built laser's light
 // going there and back between its mirrors is one piece too: drawn one over
 // the other, a mirror's 10 % coming back made the beam look twice as strong.
-function piecesOf(segments) {
+function piecesOf(segments, pumps) {
   const pieces = [];
   const byPlace = new Map();
   const round = function (v) { return Math.round(v / SAME_PLACE); };
@@ -161,7 +186,7 @@ function piecesOf(segments) {
     const from = round(segment.start.x) + ":" + round(segment.start.y);
     const to = round(segment.end.x) + ":" + round(segment.end.y);
     let way = from + ":" + to;
-    if (segment.sourceKind === "ruby" || segment.sourceKind === "rubyGlow") {
+    if (isOwnLight(segment.sourceKind)) {
       way = [from, to].sort().join(":");      // the same for light going back
     }
     const key = segment.source + ":" + way;
@@ -180,6 +205,7 @@ function piecesOf(segments) {
   pieces.forEach(function (piece) {
     const total = sourcePower.get(piece.segment.source);
     piece.share = total > 0 ? piece.power / total : 1;
+    piece.full = (FULL[pumps[piece.segment.source]] || {})[piece.segment.sourceKind] || 0;
     piece.ownShare = piece.sentOut > 0 ? piece.power / piece.sentOut : 1;
   });
   return pieces;
@@ -381,9 +407,9 @@ export function createLight() {
     meshes = [];
   }
 
-  function show(segments) {
+  function show(segments, pumps) {
     clear();
-    const pieces = piecesOf(segments || []);
+    const pieces = piecesOf(segments || [], pumps || {});
     if (!pieces.length) return;
     const geometry = buildGeometry(pieces);
     [halo, core].forEach(function (look, i) {

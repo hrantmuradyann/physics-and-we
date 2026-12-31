@@ -115,7 +115,10 @@ function settingsOf(O, kind) {
     list.push({ width: card.width.max, height: card.height.min });
     list.push({ width: card.width.min, height: card.height.max });
   }
-  if (kind === "partMirror") list.push({ refl: 0.1 }, { refl: 0.9 });
+  if (kind === "partMirror") list.push({ refl: 0.1 }, { refl: 0.99 });
+  if (kind === "dichroic") list.push({ line: O.parts.DICHROIC_LINES[0] });
+  // A laser rod as short as it gets, and one on a single post.
+  if (kind === "ruby" || kind === "ndYag") list.push({ length: O.media.get(kind).length.min }, { length: 0.02 });
   // Its axis across the laser's polarization, and halfway: it splits the light.
   if (kind === "oneWayMirror") list.push({ theta: 0 }, { theta: 45 * DEG });
   return list;
@@ -323,6 +326,8 @@ function isSplitter(face) {
 function worksProblems(O, kind, settings) {
   if (O.sources.KINDS.includes(kind)) return [];
   const faces = O.parts.build({ kind: kind, settings: settings }).faces;
+  // The flashlamp has no optic: it is there for the light it gives a rod.
+  if (faces.every(function (face) { return face.type === "stop"; })) return [];
   const splits = faces.some(isSplitter);
   const caged = faces.some(function (face) { return face.cage; });
   const front = faces.some(function (face) { return face.type === "mirror"; }) ? 180 : 0;

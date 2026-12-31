@@ -134,16 +134,87 @@
               "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված, որ կարողանաս հետևել ամեն մեկին։ Կարող է արձակել ինքնուրույն կամ ամեն սեղմելիս՝ մեկական։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
               "en": "Sends light one photon at a time, slowed down so you can follow each one. It can shoot by itself, or once for each click. Every photon leaves polarized horizontally."
             }
-          },
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Ակտիվ միջավայրեր",
+          "en": "Laser media"
+        },
+        "items": [
           {
             "id": "ruby",
             "name": {
-              "hy": "Ռուբինի ձող՝ լամպով",
-              "en": "Ruby rod with a lamp"
+              "hy": "Ռուբինի ձող",
+              "en": "Ruby rod"
             },
             "text": {
-              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և միացրո՛ւ լամպը․ կստանաս լազեր։ Առանց հայելիների այն միայն լուսարձակում է, և նրա կարմիր ճառագայթը շատ ավելի թույլ է։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։ Այսքան ուժեղ լամպի տաքությունից իրական ձողը կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
-              "en": "Stand it between two mirrors, one of them partly reflecting, and turn on the lamp: you have built a laser. Without them it only glows, and its red beam is far weaker. The rod absorbs green and violet light and lets red through. A real rod would crack from the heat of so strong a lamp, so most real ruby lasers only flash."
+              "hy": "Կարմիր բյուրեղ, որից պատրաստվել է առաջին լազերը։ Կանգնեցրո՛ւ կողքին բռնկման լամպ կամ երկայնքով ուղղի՛ր ուժեղ կանաչ լազեր, և երկու ծայրերի դիմաց դի՛ր հայելիներ, որոնցից մեկը լույսի մի մասը բաց է թողնում։ Կլանում է կանաչ ու մանուշակագույն լույսը, կարմիրը բաց է թողնում։ Այսքան ուժեղ մղումից իրական ձողը կտաքանար ու կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
+              "en": "The red crystal of the very first laser. Stand a flashlamp beside it, or send a strong green laser along it, and put a mirror at each end, one of them partly reflecting. It absorbs green and violet light and lets red through. Pumped this hard, a real rod would get hot and crack, so most real ruby lasers only flash."
+            }
+          },
+          {
+            "id": "ndYag",
+            "name": {
+              "hy": "Nd:YAG ձող",
+              "en": "Nd:YAG rod"
+            },
+            "text": {
+              "hy": "Գունատ մանուշակագույն բյուրեղ՝ նեոդիմով, ամենատարածված լազերներից մեկի սիրտը։ Լազեր է դառնում շատ ավելի հեշտ, քան ռուբինը։ Մղի՛ր այն լամպով կամ 808 նմ լազերով։ Նրա լույսը՝ 1064 նմ, ինֆրակարմիր է, և աչքը այն չի տեսնում։",
+              "en": "A pale lilac crystal with neodymium in it, the heart of one of the most common lasers. It starts far more easily than ruby. Pump it with a flashlamp or the 808 nm laser. Its light, 1064 nm, is infrared: the eye cannot see it."
+            }
+          },
+          {
+            "id": "heneTube",
+            "name": {
+              "hy": "Հելիում-նեոնային խողովակ",
+              "en": "Helium-neon tube"
+            },
+            "text": {
+              "hy": "Ապակե խողովակ՝ հելիումի և նեոնի խառնուրդով, առանց հայելիների։ Լույսը այն չի մղում․ գազի միջով հոսանք է անցնում։ Մեկ անցման ընթացքում լույսն ուժեղանում է ընդամենը մի քանի տոկոսով, այդ պատճառով երկու հայելիներն էլ պետք է անդրադարձնեն լույսի մոտ 99 %-ը և կանգնած լինեն ծայրերին մոտ։",
+              "en": "A glass tube of helium and neon, without mirrors. Light does not pump it: a current through the gas does. One pass adds only a few percent to the light, so both mirrors must reflect about 99 % and stand close to its ends."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Մղում",
+          "en": "Pumps"
+        },
+        "items": [
+          {
+            "id": "flashlamp",
+            "name": {
+              "hy": "Բռնկման լամպ",
+              "en": "Flashlamp"
+            },
+            "text": {
+              "hy": "Քսենոնով լամպ՝ ձողի երկարությամբ։ Դի՛ր այն ձողի կողքին՝ զուգահեռ, հարևան անցքերի շարքում․ հեռվում կամ շրջված՝ շատ ավելի թույլ է մղում։ Այստեղ այն միացված է մնում, որ կարողանաս հանգիստ դիտել լազերը։",
+              "en": "A xenon lamp as long as the rod. Stand it beside a rod, parallel to it, in the next row of holes: farther away, or turned, it pumps far less. Here it stays on, so you can watch the laser calmly."
+            }
+          },
+          {
+            "id": "pumpDiode",
+            "name": {
+              "hy": "Մղող լազեր, 808 նմ",
+              "en": "Pump laser, 808 nm"
+            },
+            "text": {
+              "hy": "Ուժեղ դիոդային լազեր՝ Nd:YAG ձողի համար, որը հենց այս գույնն է ամենաշատը կլանում։ Ուղղի՛ր այն ձողի երկայնքով՝ դիքրոիկ հայելու միջով։ Նրա լույսը ինֆրակարմիր է, անտեսանելի։",
+              "en": "A strong diode laser for the Nd:YAG rod, which absorbs this colour most of all. Aim it along the rod, through a dichroic mirror. Its light is infrared, invisible."
+            }
+          },
+          {
+            "id": "pumpGreen",
+            "name": {
+              "hy": "Մղող լազեր, 532 նմ",
+              "en": "Pump laser, 532 nm"
+            },
+            "text": {
+              "hy": "Շատ ուժեղ կանաչ լազեր՝ ռուբինի համար։ Ուղղի՛ր այն ձողի երկայնքով՝ դիքրոիկ հայելու միջով։ Որքան բարակ է ճառագայթը, այնքան լավ է մղում․ ոսպնյակը կօգնի։",
+              "en": "A very strong green laser for ruby. Aim it along the rod, through a dichroic mirror. The thinner its beam in the rod, the better it pumps: a lens helps."
             }
           }
         ]
@@ -183,8 +254,19 @@
               "en": "Partly reflecting mirror"
             },
             "text": {
-              "hy": "Լույսի մի մասն անդրադարձնում է, մնացածը՝ բաց թողնում։ Թե որքան՝ ընտրում ես դու՝ 10-ից 90 %։",
-              "en": "Reflects part of the light and lets the rest through. You choose how much it reflects, from 10 to 90 %."
+              "hy": "Լույսի մի մասն անդրադարձնում է, մնացածը՝ բաց թողնում։ Թե որքան՝ ընտրում ես դու՝ 10-ից 99 %։",
+              "en": "Reflects part of the light and lets the rest through. You choose how much it reflects, from 10 to 99 %."
+            }
+          },
+          {
+            "id": "dichroic",
+            "name": {
+              "hy": "Դիքրոիկ հայելի",
+              "en": "Dichroic mirror"
+            },
+            "text": {
+              "hy": "Մի գույնն անդրադարձնում է, մյուսը՝ բաց թողնում։ Լազերի լույսն անդրադարձնում է, իսկ մղող լազերինը՝ ներս թողնում, այնպես որ ձողը կարելի է մղել հայելու միջով։ Ընտրի՛ր՝ որ լազերի համար է այն։",
+              "en": "Reflects one colour and lets another through. It sends the laser's own light back and lets the pump laser's in, so a rod can be pumped through its mirror. Choose which laser it is made for."
             }
           },
           {

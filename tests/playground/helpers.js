@@ -23,6 +23,8 @@ const ENGINE_DIR = path.join(laser.ROOT, "js", "playground", "engine");
 const ENGINE_FILES = [
   "complex.js",
   "glass.js",
+  "media.js",
+  "pumping.js",
   "gauss.js",
   "polar.js",
   "surfaces.js",
