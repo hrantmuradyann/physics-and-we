@@ -116,7 +116,11 @@
     ]),
     mirror: [SIZE],
     partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.99, steps: 89, unit: "%", digits: 2 }, SIZE],
-    dichroic: [{ key: "line", type: "choice", word: "line", values: [694.3e-9, 1064e-9], unit: "line" }, SIZE],
+    dichroic: [
+      { key: "passes", type: "choice", word: "passes", values: ["pump", "laser"], unit: "passes" },
+      { key: "line", type: "choice", word: "line", values: [694.3e-9, 1064e-9], unit: "line" },
+      SIZE
+    ],
     oneWayMirror: [TURN, SIZE],
     bsPlate: [SIZE],
     polarizer: [TURN, SIZE],
@@ -181,9 +185,11 @@
   var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
 
   // Where a setup puts a box (table frame, m and rad) when the place
-  // beside its part (models.js SATELLITES' offset) would be in the way.
-  // None needs it now; kept for a setup that will.
-  var BOX_PLACES = {};
+  // beside its part (models.js SATELLITES' offset) would be in the way or
+  // out of sight: { a setup's id: { a part's id: its box } }.
+  var BOX_PLACES = {
+    lasers: { yagMeter: { x: 0.5, y: -0.27, angle: -0.5 } }      // in front of the meter the view cuts it off
+  };
 
   var chosenView = "angled";      // survives rebuilds
   var shown = false;              // the playground is the page on screen
@@ -1260,6 +1266,7 @@
       return String(Math.round(value / DEG / step) * step) + "°";
     }
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
+    if (control.unit === "passes") return word(current, value === "laser" ? "controls.passesLaser" : "controls.passesPump");
     if (control.unit === "line") {
       return word(current, "controls." + (value < 900e-9 ? "lineRuby" : "lineNdYag")) + ", " + valueText(current, { unit: "nm" }, value);
     }

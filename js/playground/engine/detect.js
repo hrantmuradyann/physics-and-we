@@ -464,9 +464,10 @@
 
   // Is the beam diffracted at the face, or does its Gaussian do?
   // The lamp's light (M² > 1) is not diffracted: it is the sum of many
-  // independent beams, and its fitted Gaussian is what it looks like.
+  // independent beams, and its fitted Gaussian is what it looks like. So is
+  // a rod's or a gas tube's glow, however little of it a narrow bore leaves.
   function clipped(hit) {
-    return Boolean(hit.aperture) && hit.aperture.share < FULL && hit.m2.h < 1.5 && hit.m2.v < 1.5;
+    return Boolean(hit.aperture) && !/Glow$/.test(hit.sourceKind) && hit.aperture.share < FULL && hit.m2.h < 1.5 && hit.m2.v < 1.5;
   }
 
   // The field of one hit on the grid, power-normalised: its real and

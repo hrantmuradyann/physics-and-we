@@ -126,7 +126,7 @@ function settingsOf(O, kind) {
     list.push({ width: card.width.min, height: card.height.max });
   }
   if (kind === "partMirror") list.push({ refl: 0.1 }, { refl: 0.99 });
-  if (kind === "dichroic") list.push({ line: O.parts.DICHROIC_LINES[0] });
+  if (kind === "dichroic") list.push({ line: O.parts.DICHROIC_LINES[0] }, { line: O.parts.DICHROIC_LINES[0], passes: "laser" });
   // A laser rod as short as it gets, and one on a single post.
   if (kind === "ruby" || kind === "ndYag") list.push({ length: O.media.get(kind).length.min }, { length: 0.02 });
   // Its axis across the laser's polarization, and halfway: it splits the light.

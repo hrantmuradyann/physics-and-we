@@ -146,7 +146,10 @@ Laser notes (2026-12-31; physics in playground-physics.md §14 and §15):
 - A table saved before, whose ruby still had its lamp in it, gets a flashlamp beside the rod, set the same (`lampOfOldRuby` in page.js).
 - `engine/ruby.js` and `trace.cavity` are gone: `media.js`, `pumping.js`, `lasers.js`, `rods.js` do their work for every medium. ruby's numbers did not change.
 - A curved mirror was thought of for the tube, and left out: two flat ones within about 20 cm of its middle make it lase.
-- Left for later: a Q-switch, frequency doubling, ready setups for Nd:YAG and the tube.
+- The ready setup "Four lasers" (the owner: "4 different on 1 board, ruby with flash, ruby with pump, HeNe, Nd:YAG, side by side") took the place of the ruby laser alone, which is its back row. All dark until turned on; no card opens with it, so the whole table shows. `BOX_PLACES` in page.js puts its meter's console where the view shows it.
+- The dichroic mirror has two kinds (`passes`): "pump" (violet, the pump goes in through it) and "laser" (amber, after the output mirror: green goes back, only red comes out; the owner's wish).
+- Speed, found with the four lasers on: every echo of the gas tube's glow was diffracted at its bore, and a screen's picture took up to 11 s; a glow is not a single wave, so `clipped()` in detect.js leaves it out. The balance of a ruby's light looks its list up by halving (pumping.js).
+- Left for later: a Q-switch, frequency doubling.
 
 Lasers on any table (2026-12-31, the owner: "I need the physics, the fundamental to be right, then it doesn't matter how I construct things … write some code to check this with every new part we will add"; physics doc §15):
 - Until then `trace.cavity` sent one beam out of each end of the rod and counted what came back as the same beam. It was right for two mirrors that face the rod and wrong for much else: a ring never lased, a lens between the mirrors counted as loss, a mirror turned by 0.01° ended the laser, a turned rod or a splitter was judged by one ray.

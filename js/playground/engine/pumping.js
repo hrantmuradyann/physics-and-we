@@ -293,13 +293,19 @@
       },
       lasing: function (at) {
         if (gain * at <= 0 || Math.abs(at) >= Math.abs(gain)) return 0;
+        // The two gains in the list that `at` lies between, halving the
+        // list: this is asked many thousand times for one table.
         var list = listed();
-        for (var i = 1; i < list.length; i++) {
-          if (Math.abs(list[i].gain) < Math.abs(at)) continue;
-          var share = (at - list[i - 1].gain) / (list[i].gain - list[i - 1].gain);
-          return list[i - 1].light + Math.max(0, share) * (list[i].light - list[i - 1].light);
+        var low = 0;
+        var high = list.length - 1;
+        if (Math.abs(list[high].gain) < Math.abs(at)) return 0;
+        while (high - low > 1) {
+          var middle = Math.floor((low + high) / 2);
+          if (Math.abs(list[middle].gain) < Math.abs(at)) low = middle;
+          else high = middle;
         }
-        return 0;
+        var share = (at - list[low].gain) / (list[high].gain - list[low].gain);
+        return list[low].light + Math.max(0, share) * (list[high].light - list[low].light);
       },
       // Every ion that is up falls once in its 3 ms, each giving a photon.
       falling: function (at) {

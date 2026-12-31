@@ -16,9 +16,10 @@
    y across it, away from the viewer), angles in rad (trace.js). Most posts
    stand on a hole of the 25 mm grid, `hole(i)` = (i + ½)·25 mm from the
    middle. `chosen` is the part whose card opens with the setup: the one to
-   play with. Four of them are the owner's choice (2026-12-31): Malus's
-   law, the Michelson, the prism's spectrum and BB84; the ruby laser came
-   the same day, with the ruby rod the owner asked for.
+   play with (none: the whole table in sight, no card over it). Four of
+   them are the owner's choice (2026-12-31): Malus's law, the Michelson,
+   the prism's spectrum and BB84; the four lasers side by side came the
+   same day, also the owner's wish (a ruby laser alone before).
 
    Tests: tests/playground/setups.test.js (every setup traced: the light
    reaches its detectors and shows what the setup is for)
@@ -43,6 +44,58 @@
   }
 
   var AXIS = hole(0);           // the height across the table the beams run at
+
+  // ----- The four lasers, each along the line y -----
+
+  // A ruby rod between a mirror and one that lets 20 % through, a flashlamp
+  // beside it. The lamp's default, 100 kW, is well above the 53 kW it needs.
+  function rubyByLamp(y) {
+    return [
+      part("mirror", "mirror", hole(-8), y),
+      part("ruby", "ruby", hole(0), y),
+      part("lamp", "flashlamp", hole(0), y + O.pumping.LAMP.nearest, 0, { on: false }),
+      part("output", "partMirror", hole(8), y, 180 * DEG),
+      part("card", "screen", hole(14), y)
+    ];
+  }
+
+  // A ruby rod pumped along its length: the lens gathers the green light in
+  // it, through a dichroic mirror that keeps the red in. The other kind of
+  // dichroic mirror stands after the output: it sends the green left over
+  // back, and only red reaches the screen.
+  function rubyByLaser(y) {
+    return [
+      part("green", "pumpGreen", hole(-14), y, 0, { on: false }),
+      part("greenLens", "lens", hole(-8), y, 0, { focal: 0.2 }),
+      part("greenMirror", "dichroic", hole(-4), y, 0, { line: 694.3e-9 }),
+      part("greenRuby", "ruby", hole(0), y, 0, { length: 0.04 }),
+      part("greenOutput", "partMirror", hole(4), y, 180 * DEG),
+      part("greenApart", "dichroic", hole(8), y, 180 * DEG, { line: 694.3e-9, passes: "laser" }),
+      part("greenCard", "screen", hole(14), y)
+    ];
+  }
+
+  // The gas makes light only a few percent stronger on each way, so its
+  // mirrors reflect 99 and 98 %.
+  function heliumNeon(y) {
+    return [
+      part("gasMirror", "mirror", hole(-8), y),
+      part("gas", "heneTube", hole(0), y, 0, { on: false }),
+      part("gasOutput", "partMirror", hole(8), y, 180 * DEG, { refl: 0.98 }),
+      part("gasCard", "screen", hole(14), y)
+    ];
+  }
+
+  // Its light and its pump's are infrared: a meter shows it, a screen would not.
+  function neodymium(y) {
+    return [
+      part("diode", "pumpDiode", hole(-11), y, 0, { on: false }),
+      part("yagMirror", "dichroic", hole(-4), y, 0, { line: 1064e-9 }),
+      part("yag", "ndYag", hole(0), y, 0, { length: 0.03 }),
+      part("yagOutput", "partMirror", hole(4), y, 180 * DEG, { refl: 0.9 }),
+      part("yagMeter", "meter", hole(14), y)
+    ];
+  }
 
   var LIST = [
     {
@@ -111,18 +164,10 @@
       ]
     },
     {
-      // A laser built from its parts: a ruby rod between a mirror and one
-      // that lets 20 % through, a flashlamp beside it. The lamp's default,
-      // 100 kW, is well above the 53 kW it needs. Dark until it is turned on.
-      id: "rubyLaser",
-      chosen: "ruby",
-      parts: [
-        part("mirror", "mirror", hole(-8), AXIS),
-        part("ruby", "ruby", hole(0), AXIS),
-        part("lamp", "flashlamp", hole(0), AXIS + O.pumping.LAMP.nearest),
-        part("output", "partMirror", hole(8), AXIS, 180 * DEG),
-        part("card", "screen", hole(18), AXIS)
-      ]
+      // Four lasers built from their parts, side by side, from the back of
+      // the table to its front. All are dark until their pumps are turned on.
+      id: "lasers",
+      parts: [].concat(rubyByLamp(hole(17)), rubyByLaser(hole(7)), heliumNeon(hole(-3)), neodymium(hole(-13)))
     }
   ];
 

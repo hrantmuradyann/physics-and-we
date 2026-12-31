@@ -91,6 +91,7 @@ export function createKit() {
     ruby: glass(FINISHES.ruby, 0.72),
     ndYag: glass(FINISHES.ndYag, 0.6),
     dichroic: glass(FINISHES.dichroic, 0.6),
+    dichroicLaser: glass(FINISHES.dichroicLaser, 0.6),
     pumpBody: standard(FINISHES.pumpBody, 0.45, 0.45),
     // The light of a pumped ruby, of the gas in its tube, of the flashlamp.
     rubyGlow: glowing(FINISHES.rubyGlow, 0.31),
@@ -497,7 +498,11 @@ const BUILDERS = {
   },
 
   dichroic: function (kit) {
-    return coatedPlate(kit, kit.dichroic);
+    // Its sheen shows which kind it is (handles.coat).
+    const group = coatedPlate(kit, kit.dichroic);
+    const plate = group.children.find(function (piece) { return piece.material === kit.dichroic; });
+    group.userData.handles = { coat: { mesh: plate, pump: kit.dichroic, laser: kit.dichroicLaser } };
+    return group;
   },
 
   oneWayMirror: function (kit) {
@@ -1305,6 +1310,7 @@ export function updatePart(group, kind, settings) {
   const s = settings || {};
   if (handles.carriage) handles.carriage.position.x = -(s.travel || 0);
   if (handles.turning) handles.turning.rotation.x = s.theta || 0;
+  if (handles.coat) handles.coat.mesh.material = s.passes === "laser" ? handles.coat.laser : handles.coat.pump;
   let reshaped = false;
   if (handles.lens && typeof s.focal === "number") {
     // A new focal length, size or side: the lens and its mount made again.

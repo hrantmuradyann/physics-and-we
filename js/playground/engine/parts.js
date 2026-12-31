@@ -63,8 +63,9 @@
    { width, height } (its card, SCREEN_SIZES), ruby and ndYag { length }
    (media.js), heneTube { on, current } (A), flashlamp, pumpDiode and
    pumpGreen { on, power } (W: pumping.js LAMP, sources.js), dichroic
-   { line, size } (line: the laser light it reflects, m, DICHROIC); the
-   others have none. size: a round optic's diameter, its mount growing
+   { line, passes, size } (line: the laser it is made for, m, DICHROIC;
+   passes: "pump" lets the pump's shorter waves through and reflects the
+   laser's light, "laser" the other way round); the others have none. size: a round optic's diameter, its mount growing
    with it (SIZES; the owner's wish, 2026-12-31). Angles in rad, from h
    towards v as read on the mount (doc §0).
 
@@ -114,7 +115,7 @@
     flashlamp: Object.freeze({ on: false, power: 100e3 }),
     pumpDiode: Object.freeze({ on: true, power: O.sources.SOURCES.pumpDiode.power }),
     pumpGreen: Object.freeze({ on: true, power: O.sources.SOURCES.pumpGreen.power }),
-    dichroic: Object.freeze({ line: 1064 * nm, size: INCH }),
+    dichroic: Object.freeze({ line: 1064 * nm, passes: "pump", size: INCH }),
     screen: Object.freeze({ width: 60 * mm, height: 75 * mm })
   });
 
@@ -158,9 +159,11 @@
   // from outside that goes to and fro between two such good ones is only
   // followed for trace.js MAX_DEPTH steps.)
   var PART_REFL = { min: 0.1, max: 0.99 };
-  // The dichroic mirror: the same plate, its coating made for one laser. It
-  // reflects that laser's light, as a plain mirror does, and lets through
-  // the pump's, all light of a shorter wavelength than `edge`.
+  // The dichroic mirror: the same plate, its coating made for one laser. One
+  // kind reflects that laser's light, as a plain mirror does, and lets
+  // through the pump's, all light of a shorter wavelength than `edge`: a
+  // pump goes in through it. The other kind reflects the shorter waves and
+  // lets the longer ones through: the laser comes out, the pump stays in.
   var DICHROIC = [
     { line: 694.3 * nm, edge: 620 * nm },      // ruby, pumped with green or violet
     { line: 1064 * nm, edge: 900 * nm }        // Nd:YAG, pumped at 808 nm
@@ -293,7 +296,8 @@
   // times its 1-inch size but always as thick, in a ring no deeper than the
   // glass, open on both sides, so light crosses it at 45° from any of the
   // four ways. The plate splitter, the partly reflecting mirror and the
-  // dichroic one (edge: it lets shorter wavelengths through whole, trace.js).
+  // dichroic one (edge { at, passes }: on one side of the wavelength `at` it
+  // lets all light through whole, trace.js splits()).
   function coatedPlate(k, reflH, reflV, edge) {
     var r = k * INCH / 2;
     return [
@@ -461,8 +465,8 @@
     }, []);
   }
 
-  // Where the dichroic coating for this laser line begins to let light
-  // through, or null for a line none is made for.
+  // The wavelength where the dichroic coating for this laser line changes
+  // from one behaviour to the other, or null for a line none is made for.
   function edgeFor(line) {
     var made = DICHROIC.filter(function (one) { return one.line === line; })[0];
     return made ? made.edge : null;
@@ -512,6 +516,9 @@
     if (kind === "dichroic" && !edgeFor(settings.line)) {
       check.fail(where, "line must be 694.3e-9 or 1064e-9 m, got " + check.describe(settings.line) + ".");
     }
+    if (kind === "dichroic" && settings.passes !== "pump" && settings.passes !== "laser") {
+      check.fail(where, "passes must be \"pump\" or \"laser\", got " + check.describe(settings.passes) + ".");
+    }
     if (kind === "nd") check.between(where, "od", settings.od, 0.1, 4);
     if (kind === "screen") {
       check.between(where, "width", settings.width, SCREEN_SIZES.width.min, SCREEN_SIZES.width.max);
@@ -548,7 +555,7 @@
       case "partMirror":
         return coatedPlate(k, s.refl, s.refl);
       case "dichroic":
-        return coatedPlate(k, MIRROR_R, MIRROR_R, edgeFor(s.line));
+        return coatedPlate(k, MIRROR_R, MIRROR_R, { at: edgeFor(s.line), passes: s.passes });
       case "oneWayMirror":
         return thin("oneway", r, k * ONE_WAY.ring, { theta: s.theta }, true).concat(body({
           from: -ONE_WAY.half, to: ONE_WAY.half, half: k * ONE_WAY.ring, holeFrom: r, holeTo: r, holeSides: 0

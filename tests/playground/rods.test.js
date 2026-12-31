@@ -235,6 +235,40 @@ test("light.js: beams that run the same way: much stronger light hides a rod's g
   }
 });
 
+// The owner, 2026-12-31: "this setup should let red light go out, and keep the
+// green pump light inside".
+test("the other kind of dichroic mirror, after the output: the laser's light comes out, the pump's goes back", () => {
+  const onCard = (extra) => {
+    const parts = endPumped("ruby", "pumpGreen", { power: 15, length: 40 * mm, refl: 0.8, lens: 0.2 }).concat(part("card", "screen", 0.3), extra);
+    const { rod, result } = traced(parts);
+    assert.equal(rod.says, "lases");
+    const sum = (kind) => result.hits.filter((hit) => hit.partId === "card" && hit.sourceKind === kind).reduce((all, hit) => all + hit.power, 0);
+    return { red: sum("ruby"), green: sum("pumpGreen") };
+  };
+  const mirror = (settings) => part("last", "dichroic", 0.15, Object.assign({ line: RUBY }, settings), Math.PI);
+  const without = onCard([]);
+  const kept = onCard([mirror({ passes: "laser" })]);
+  assertClose(kept.red, without.red, 0.01, "all of the red");
+  assert.ok(without.green > 0.1 && kept.green < 0.06 * without.green, "green " + without.green + " W, then " + kept.green + " W");
+  // The kind for the pump's side does the opposite, and is what a table without the setting has.
+  const pumps = mirror({});
+  const straight = O.trace.run({ parts: [part("g", "green", 0), pumps, part("card", "screen", 0.3)], bounds: BOUNDS });
+  assertClose(straight.hits.filter((hit) => hit.partId === "card").reduce((all, hit) => all + hit.power, 0), O.sources.SOURCES.green.power, 0.01);
+  assert.throws(() => O.parts.build({ kind: "dichroic", settings: { passes: "both" } }), /passes must be/);
+});
+
+// Each echo of the tube's glow was once diffracted at its bore like a laser
+// beam: a screen's picture took seconds, for light too weak to see.
+test("a glow is no single wave: a screen behind the gas tube shows it without diffraction, and quickly", () => {
+  const { result } = traced([part("rod", "heneTube", 0, { on: true, current: 5e-3 })].concat(mirrors(0.98, 0.2), part("card", "screen", 0.35)));
+  const hits = result.hits.filter((hit) => hit.partId === "card");
+  assert.ok(hits.filter((hit) => hit.sourceKind === "heneTubeGlow" && hit.aperture).length > 10, "echoes that came through the bore");
+  const started = performance.now();
+  const picture = O.detect.image({ hits: hits, grid: { xMin: -30 * mm, xMax: 30 * mm, nx: 240, zMin: -37 * mm, zMax: 37 * mm, nz: 300 } });
+  assert.ok(performance.now() - started < 600, "in " + (performance.now() - started).toFixed(0) + " ms");
+  assert.ok(picture.brightest > 0);
+});
+
 test("the rod's light is counted once: what leaves is no more than what is made", () => {
   const parts = [part("rod", "ndYag", 0), lamp(100e3)].concat(mirrors(0.8, 0.2), part("card", "screen", 0.5));
   const { rod, result } = traced(parts);

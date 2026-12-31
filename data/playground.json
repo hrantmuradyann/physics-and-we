@@ -265,8 +265,8 @@
               "en": "Dichroic mirror"
             },
             "text": {
-              "hy": "Մի գույնն անդրադարձնում է, մյուսը՝ բաց թողնում։ Լազերի լույսն անդրադարձնում է, իսկ մղող լազերինը՝ ներս թողնում, այնպես որ ձողը կարելի է մղել հայելու միջով։ Ընտրի՛ր՝ որ լազերի համար է այն։",
-              "en": "Reflects one colour and lets another through. It sends the laser's own light back and lets the pump laser's in, so a rod can be pumped through its mirror. Choose which laser it is made for."
+              "hy": "Մի գույնն անդրադարձնում է, մյուսը՝ բաց թողնում։ Մեկ տեսակը (մանուշակագույն) ներս է թողնում մղող լազերի լույսը և հետ է ուղարկում կառուցածդ լազերինը. դի՛ր այն ձողի և մղող լազերի միջև։ Մյուսը (սաթագույն) հակառակն է անում. դի՛ր այն ելքի հայելուց հետո, և դուրս կգա միայն լազերի լույսը։",
+              "en": "Reflects one colour and lets another through. One kind (violet) lets the pump laser's light in and sends the built laser's back: put it between the pump and the rod. The other kind (amber) does the opposite: put it after the output mirror, and only the laser's own light comes out."
             }
           },
           {
@@ -565,14 +565,14 @@
         }
       },
       {
-        "id": "rubyLaser",
+        "id": "lasers",
         "name": {
-          "hy": "Ռուբինե լազեր",
-          "en": "Ruby laser"
+          "hy": "Չորս լազեր",
+          "en": "Four lasers"
         },
         "try": {
-          "hy": "Միացրո՛ւ լամպը։ Հետո թուլացրո՛ւ այն կամ մի փոքր շրջի՛ր հայելիներից մեկը, և ճառագայթը կմարի։",
-          "en": "Turn on the lamp. Then make it weaker, or turn one of the mirrors a little, and the beam goes out."
+          "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
+          "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
         }
       }
     ],
@@ -689,8 +689,20 @@
       "en": "Current"
     },
     "line": {
-      "hy": "Անդրադարձնում է այս լազերի լույսը",
-      "en": "Reflects the light of"
+      "hy": "Որ լազերի համար է",
+      "en": "Made for"
+    },
+    "passes": {
+      "hy": "Բաց է թողնում",
+      "en": "Lets through"
+    },
+    "passesPump": {
+      "hy": "Մղող լույսը (կարճ ալիքներ)",
+      "en": "Pump light (shorter waves)"
+    },
+    "passesLaser": {
+      "hy": "Լազերի լույսը (երկար ալիքներ)",
+      "en": "Laser light (longer waves)"
     },
     "lineRuby": {
       "hy": "Ռուբին",

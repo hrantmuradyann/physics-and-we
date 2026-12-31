@@ -42,7 +42,8 @@ export const FINISHES = Object.freeze({
   ndYag: "#c9a9dc",          // the Nd:YAG rod, its neodymium's pale lilac
   neon: "#ff5a2e",           // the helium-neon tube's glow, orange-pink
   xenon: "#dfe9ff",          // the flashlamp's light, blue-white
-  dichroic: "#a884cf",       // a dichroic coating's violet sheen
+  dichroic: "#a884cf",       // a dichroic coating's violet sheen: it lets the pump's light in
+  dichroicLaser: "#d9a24a",  // and the other kind's, amber: it lets the laser's light out
   pumpBody: "#7d848c",       // the infrared pump laser's grey housing
   foil: "#6f7378",           // the slit's blackened steel foil
   card: "#f2f1ec",           // the viewing screen's white card

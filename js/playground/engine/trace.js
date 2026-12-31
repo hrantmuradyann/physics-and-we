@@ -1008,10 +1008,14 @@
     return windows;
   }
 
-  // Does this face send some of this colour back? A dichroic one (`edge`, m)
-  // lets all shorter waves through.
+  // Does this face send some of this colour back? A dichroic one lets all
+  // waves on one side of its edge through: the pump's shorter ones, or the
+  // laser's longer ones (parts.js DICHROIC).
   function splits(face, lam) {
-    return face.type === "split" && !(face.edge && lam < face.edge);
+    if (face.type !== "split") return false;
+    if (!face.edge) return true;
+    var shorter = lam < face.edge.at;
+    return face.edge.passes === "laser" ? shorter : !shorter;
   }
 
   // One ray through a part: { name, out }. name: the faces it meets, as text;
@@ -1335,7 +1339,7 @@
     var fresnel = S.fresnel({ n1: n1, n2: n2, theta: theta });
     var children = [];
     var split = null;
-    // A dichroic mirror's coating lets shorter wavelengths through whole.
+    // A dichroic mirror's coating lets some colours through whole.
     if (splits(face, lam)) {
       split = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV, n1: n1, n2: n2 });
     }

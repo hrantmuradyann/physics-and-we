@@ -226,7 +226,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Mirror on a stage | the same on MT1-type stage | 12.7 mm travel, 10 µm per division |
 | Plate splitter | BSW10, in a ring as deep as its glass | Ø1", 5 mm UV fused silica (as thick at every size), 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
 | Partly reflecting mirror | the 10:90 to 90:10 plates of the same family, in the same ring; above 90 % a laser's output mirror | Ø1", 5 mm UV fused silica, R set from 10 to 99 %, the same for h and v (a real coating's differ a little at 45°), lossless |
-| Dichroic mirror | a laser's pump mirror, in the same ring | Ø1", 5 mm UV fused silica, R = 0.99 above its edge, all light below it through, at every angle, §14 |
+| Dichroic mirror | a laser's pump mirror, in the same ring | Ø1", 5 mm UV fused silica, R = 0.99 above its edge, all light below it through (or the other way round, by its setting), at every angle, §14 |
 | One-way mirror | a free-space optical isolator, as a thin plate in a ring magnet | Ø1", ideal: no loss along its axis, nothing the wrong way (real ones pass about 90 %, and 10⁻³ to 10⁻⁴ the wrong way) |
 | Cube splitter | BS013 | 1" N-BK7, R = T = 0.47 (coating absorbs ~6 %) |
 | Polarizing cube | PBS251 | 1" N-SF1, §4 |
@@ -377,7 +377,7 @@ No real rod of this size could take a lamp that stays on: about 12 kW of a 100 k
 
 **Infrared.** 808 nm and 1064 nm are invisible. The board draws them in two false pinks and says so; a screen stays dark under them, as it does for the eye; the power meter and the camera see them (the camera's silicon only 1 % of 1064 nm).
 
-**The dichroic mirror** has one coating made for 694.3 nm or for 1064 nm: it reflects 99 % of everything from 620 nm (ruby's) or 900 nm (Nd:YAG's) up, and lets all shorter waves through. So a pump goes in through it and the laser's light does not come out.
+**The dichroic mirror** has one coating made for 694.3 nm or for 1064 nm: it reflects 99 % of everything from 620 nm (ruby's) or 900 nm (Nd:YAG's) up, and lets all shorter waves through. So a pump goes in through it and the laser's light does not come out. The other kind (`passes: "laser"`, the owner's wish, 2026-12-31: "let red light go out, and keep the green pump light inside") does the opposite at the same edge: 99 % of the pump goes back and all of the laser's light comes through. It reflects none of the laser's light, so it cannot be the laser's own output mirror; it stands after it.
 
 Simplified: no heat, so no thermal lens and no crack; no scattering in the crystals; a separate laser at the rod's line is made stronger on its way through, but does not use up the rod's ions; both polarizations see the ordinary index.
 
