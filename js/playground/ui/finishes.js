@@ -37,6 +37,14 @@ export const FINISHES = Object.freeze({
   quartz: "#eef4f8",
   pbsCoat: "#a9c7d8",        // a polarizing cube's coated diagonal
   grating: "#b9b6d6",        // a grating's faint rainbow sheen
+  ruby: "#d3123f",           // the ruby rod, its chromium's pink-red
+  rubyGlow: "#ff2a1f",       // its own red light while it is pumped
+  ndYag: "#c9a9dc",          // the Nd:YAG rod, its neodymium's pale lilac
+  neon: "#ff5a2e",           // the helium-neon tube's glow, orange-pink
+  xenon: "#dfe9ff",          // the flashlamp's light, blue-white
+  dichroic: "#a884cf",       // a dichroic coating's violet sheen: it lets the pump's light in
+  dichroicLaser: "#d9a24a",  // and the other kind's, amber: it lets the laser's light out
+  pumpBody: "#7d848c",       // the infrared pump laser's grey housing
   foil: "#6f7378",           // the slit's blackened steel foil
   card: "#f2f1ec",           // the viewing screen's white card
   display: "#0e2a1e",        // the meter's dark display
@@ -56,6 +64,16 @@ export const FINISHES = Object.freeze({
   powerOn: "#3be070",        // lit green while the light is on
   emissionOff: "#3a3020",    // the "light out" lamp, unlit
   emissionOn: "#ffb11f",     // lit amber
+  // Sticky notes: the paper where it is glued down, plain, and where it
+  // rises to the light; the pen's blue-black ink; the soft shadow under it.
+  notes: Object.freeze({
+    yellow: Object.freeze({ dark: "#f3d84a", plain: "#fae264", light: "#fff08a" }),
+    pink: Object.freeze({ dark: "#f08bb0", plain: "#f79cbd", light: "#ffb6d0" }),
+    blue: Object.freeze({ dark: "#7cc3ea", plain: "#90d0f2", light: "#abdff9" }),
+    green: Object.freeze({ dark: "#a6d665", plain: "#b5e177", light: "#c9ee93" })
+  }),
+  ink: "#1c2b52",
+  noteShadow: "#000000",
   selection: "#d40000",      // the ring round the part chosen (the site's red)
   blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)
 });

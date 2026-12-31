@@ -402,7 +402,6 @@ test("the meter: all of a small beam, part of the wide lamp; its range", () => {
   const hene = run([laser(), { id: "meter", kind: "meter", x: 0.3, y: 0, angle: 0 }]);
   const reading = D.meter({ hits: on(hene, "meter") });
   assertClose(reading.power, 5e-3, 1e-6);
-  assert.equal(reading.overRange, false);
   assert.equal(reading.underRange, false);
 
   const lamp = run([laser("lamp"), { id: "meter", kind: "meter", x: 0.01, y: 0, angle: 0 }]);
@@ -417,6 +416,12 @@ test("the meter: all of a small beam, part of the wide lamp; its range", () => {
   const faint = D.meter({ hits: on(dim, "meter") });
   assertClose(faint.power, 5e-3 * 10 ** -5.5, 0.01, "OD 5.5: 16 nW (light under 10⁻⁶ of its source is not followed)");
   assert.equal(faint.underRange, true, "under 50 nW");
+
+  // No upper limit: 300 W reads 300 W.
+  const strong = on(hene, "meter").map((hit) => Object.assign({}, hit, { power: hit.power * 6e4 }));
+  const big = D.meter({ hits: strong });
+  assertClose(big.power, 300, 1e-6);
+  assert.equal(big.underRange, false);
 });
 
 test("the photon detector: a click for every photon of a single-photon source in its window; a laser keeps its lamp lit", () => {

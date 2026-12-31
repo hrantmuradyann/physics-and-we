@@ -1,7 +1,7 @@
 /* ============================================================================
-   sources.js — the five light sources (docs/playground-physics.md §6).
+   sources.js — the light sources (docs/playground-physics.md §6).
 
-   The fifth, the single-photon source (stage P10), sends one photon at a
+   The single-photon source (stage P10) sends one photon at a
    time, PHOTONS_A_SECOND of them, slowed down so each can be seen: its
    beam's power is that many photons' energy a second, so its light is far
    too weak to see on a screen or read on the meter. The photon detector
@@ -13,6 +13,12 @@
 
      OpticsEngine.sources.beamsOf("hene")
        → [{ lam, power, w0h, w0v, m2h, m2v, J }]
+     OpticsEngine.sources.beamsOf("pumpDiode", { power: 10 })
+
+   The two pump lasers (PUMPS: the infrared one for Nd:YAG, the strong green
+   one for ruby) are as strong as they are set, between `min` and `max` W.
+   Their beams are ideal ones too, thin enough to pump a rod (pumping.js): a
+   real 808 nm pump comes out of a fibre and spreads far more.
 
    one beam for a laser (its centre wavelength), 31 for the lamp (400–700 nm
    in 10 nm steps, weighted by Planck's law at 2796 K). Each starts at its
@@ -27,6 +33,10 @@
    - "band": white light, which each of the lamp's samples stands for a slice
      of (`slice`, m). It stays in step for only about a thousandth of a
      millimetre.
+   spectrumOf(kind) gives it, for the laser media's own light (media.js) too:
+   "ruby" the rod's laser light, an ideal laser like the others, "rubyGlow"
+   the light it gives out by itself, as wide as its line (in step for about
+   a millimetre), and so for "ndYag" and "heneTube".
    The green and violet lasers' divergence and polarization are assumptions.
 
    Tests: tests/playground/trace.test.js (the beams), detect.test.js (the
@@ -64,6 +74,20 @@
       angle: 0, ratio: 100,                              // along the short axis, h
       spectrum: ONE_COLOUR
     }),
+    // The pump lasers. 808 nm is the strongest colour Nd:YAG absorbs; 20 W
+    // from one such module, and 18 W from a green laser, can be bought.
+    pumpDiode: Object.freeze({
+      lam: 808 * nm, power: 20, min: 1, max: 30,
+      w0h: 0.5 * mm, w0v: 0.5 * mm,
+      angle: 90 * DEG, ratio: 100,
+      spectrum: ONE_COLOUR
+    }),
+    pumpGreen: Object.freeze({
+      lam: 532 * nm, power: 15, min: 1, max: 18,
+      w0h: 0.2 * mm, w0v: 0.2 * mm,
+      angle: 90 * DEG, ratio: 100,
+      spectrum: ONE_COLOUR
+    }),
     lamp: Object.freeze({
       lamFrom: 400 * nm, lamTo: 700 * nm, samples: 31,
       temperature: 2796, power: 4.3e-3,                  // 7.2 % of 60 mW falls in 400–700 nm
@@ -84,6 +108,17 @@
   });
 
   var KINDS = Object.freeze(Object.keys(SOURCES));
+  var PUMPS = Object.freeze(["pumpDiode", "pumpGreen"]);
+  var GLOWS = {};
+  O.media.KINDS.forEach(function (kind) {
+    GLOWS[kind + "Glow"] = Object.freeze({ kind: "band", slice: O.media.get(kind).lineWidth });
+  });
+
+  function spectrumOf(kind) {
+    if (O.media.KINDS.indexOf(kind) !== -1) return ONE_COLOUR;
+    if (GLOWS[kind]) return GLOWS[kind];
+    return SOURCES[kind].spectrum;
+  }
 
   // Planck's law, up to a constant factor: λ⁻⁵/(e^(hc/λkT) − 1).
   function planck(lam, temperature) {
@@ -113,23 +148,30 @@
     });
   }
 
-  function beamsOf(kind) {
+  // settings (optional): { power }, W, for a pump laser.
+  function beamsOf(kind, settings) {
     if (KINDS.indexOf(kind) === -1) {
       check.fail("OpticsEngine.sources.beamsOf", "kind must be one of " + KINDS.join(", ") +
         ", got " + check.describe(kind) + ".");
     }
     var source = SOURCES[kind];
     if (kind === "lamp") return lampBeams(source);
+    var power = source.power;
+    if (PUMPS.indexOf(kind) !== -1 && settings && settings.power !== undefined) {
+      power = check.between("OpticsEngine.sources.beamsOf", "power", settings.power, source.min, source.max);
+    }
     return [{
-      lam: source.lam, power: source.power,
+      lam: source.lam, power: power,
       w0h: source.w0h, w0v: source.w0v, m2h: 1, m2v: 1,
-      J: O.polar.coherency({ power: source.power, angle: source.angle, ratio: source.ratio })
+      J: O.polar.coherency({ power: power, angle: source.angle, ratio: source.ratio })
     }];
   }
 
   O.sources = Object.freeze({
     KINDS: KINDS,
+    PUMPS: PUMPS,
     SOURCES: SOURCES,
+    spectrumOf: spectrumOf,
     beamsOf: beamsOf
   });
 })(this);

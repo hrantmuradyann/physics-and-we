@@ -4,7 +4,7 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, onPick, onMove, onLetGo, onRemove })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, onPick, onMove, onLetGo, onRemove })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
 //         sendPhoton(photon), flash(id), select(id, piece), destroy(), canvas }
@@ -61,13 +61,20 @@
 //   beams (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
 //   side), each meter's reading on its display ({ id, text }), each
-//   camera's picture on its monitor ({ id, canvas }), and counters ({ id, lit }) keeps a photon detector's lamp lit while
-//   ordinary light is on it.
+//   camera's picture on its monitor ({ id, canvas }), counters ({ id, lit })
+//   keeps a photon detector's lamp lit while ordinary light is on it, rods
+//   ({ id, lit }) shows a pumped rod's own light, and pumps ({ a rod's id:
+//   "lamp", "laser" or "current" }) is how bright its laser may get
+//   (light.js FULL).
 //   Between them the camera glides (at once for reduced motion).
 // - Single photons (stage P10): sendPhoton({ points, lam, onArrive }) sends
 //   one glowing dot along the table's points ({ x, y }, at the beam's
 //   height), slowed down to PHOTON.speed, and calls onArrive() at the end;
 //   flash(id) lights a photon detector's lamp for a moment (a click).
+// - A sticky note (kind "note") lies flat: it moves in 5 mm steps, off the
+//   holes, and keeps clear of other parts' bases too. Its writing, size and
+//   colour are the part's page ({ text, size, colour }), painted by note.js;
+//   noteText(page) (an option) gives the words to write.
 // - Frames are drawn on demand only: after a drag, a zoom, a resize,
 //   while photons fly or during a glide. The canvas carries data-running="true" only while a
 //   glide is moving, as the laser page's canvases do while they run.
@@ -79,13 +86,14 @@ import { OrbitControls } from "three/addons/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/RoomEnvironment.js";
 import { FINISHES } from "./finishes.js";
 import {
-  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, lightBulb, BEAM_HEIGHT,
+  createKit, disposeKit, buildPart, buildBox, disposePart, updatePart as showSettings, showGlow, lightBulb, shapeNote, paperMaterial, BEAM_HEIGHT,
   SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
   besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
 } from "./place.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
+import { paintNote } from "./note.js";
 
 export { paintScreen, paintCamera, nextId };
 
@@ -602,11 +610,26 @@ export function createScene(options) {
     return SATELLITES[table.byId[id].userData.kind].length * CABLE_REACH;
   }
 
+  function piece(group) {
+    const data = group.userData;
+    return Object.assign(placeOf(group), { footprint: data.footprint, outline: data.outline, flat: data.flat });
+  }
+
+  // Do two pieces stand on each other? With a sticky note one of them, all
+  // of the other counts, its base plate too: the note lies flat under it.
+  function clash(a, b) {
+    if (!a.flat && !b.flat) return overlaps(a, b);
+    const whole = function (one) { return Object.assign({}, one, { footprint: one.outline || one.footprint }); };
+    return overlaps(whole(a), whole(b));
+  }
+
+  // A post goes from hole to hole, a box or a sticky note anywhere, in 5 mm.
+  function offHoles(id, which) {
+    return which === "box" || !!table.byId[id].userData.flat;
+  }
+
   // Does a part or its box stand on another piece (or on each other)?
   function blocked(id) {
-    const piece = function (group) {
-      return Object.assign(placeOf(group), { footprint: group.userData.footprint });
-    };
     const mine = [table.byId[id], table.boxById[id]].filter(Boolean).map(piece);
     const others = [];
     Object.keys(table.byId).forEach(function (other) {
@@ -614,9 +637,9 @@ export function createScene(options) {
       others.push(piece(table.byId[other]));
       if (table.boxById[other]) others.push(piece(table.boxById[other]));
     });
-    if (mine.length === 2 && overlaps(mine[0], mine[1])) return true;
+    if (mine.length === 2 && clash(mine[0], mine[1])) return true;
     return mine.some(function (a) {
-      return others.some(function (b) { return overlaps(a, b); });
+      return others.some(function (b) { return clash(a, b); });
     });
   }
 
@@ -678,7 +701,7 @@ export function createScene(options) {
     } else {
       const snap = function (value) {
         if (free) return onStep(value, 1e-4);
-        return drag.piece === "box" ? onStep(value, BOX_STEP) : onHole(value, TABLE.pitch);
+        return offHoles(drag.id, drag.piece) ? onStep(value, BOX_STEP) : onHole(value, TABLE.pitch);
       };
       const moved = clampToArea({ x: point.x + drag.grab.dx, y: point.y + drag.grab.dy, angle: place.angle }, area);
       place.x = snap(moved.x);
@@ -770,14 +793,15 @@ export function createScene(options) {
       return;
     }
     if (!selected || glide || drag || !pieceGroup(selected, selectedPiece)) return;
-    const step = event.shiftKey ? 0.001 : (selectedPiece === "box" ? BOX_STEP : TABLE.pitch);
+    const loose = offHoles(selected, selectedPiece);
+    const step = event.shiftKey ? 0.001 : (loose ? BOX_STEP : TABLE.pitch);
     const moves = { ArrowLeft: [-step, 0, 0], ArrowRight: [step, 0, 0], ArrowUp: [0, step, 0], ArrowDown: [0, -step, 0], "[": [0, 0, TURN_STEP], "]": [0, 0, -TURN_STEP] };
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
     const place = placeOf(pieceGroup(selected, selectedPiece));
     const next = clampToArea({ x: place.x + move[0], y: place.y + move[1], angle: place.angle + move[2] }, area);
-    if (!event.shiftKey && selectedPiece !== "box" && move[2] === 0) {
+    if (!event.shiftKey && !loose && move[2] === 0) {
       next.x = onHole(next.x, TABLE.pitch);
       next.y = onHole(next.y, TABLE.pitch);
     }
@@ -796,8 +820,8 @@ export function createScene(options) {
 
   // The red outline round the chosen piece: a rounded rectangle round its
   // whole footprint (a pill round a long laser, a circle round a small
-  // part), with its knob at the end its light goes out (grey while it
-  // stands on another piece).
+  // part, a square round a sticky note), with its knob at the end its light
+  // goes out (grey while it stands on another piece).
   function showMarker() {
     const group = selected ? pieceGroup(selected, selectedPiece) : null;
     marker.group.visible = !!group;
@@ -807,10 +831,10 @@ export function createScene(options) {
     const cy = (f.minY + f.maxY) / 2;
     const hx = Math.max(RING.min, (f.maxX - f.minX) / 2 + RING.margin);
     const hy = Math.max(RING.min, (f.maxY - f.minY) / 2 + RING.margin);
-    const key = [cx, cy, hx, hy].join(" ");
+    const key = [cx, cy, hx, hy, !!group.userData.flat].join(" ");
     if (marker.key !== key) {
       marker.ring.geometry.dispose();
-      marker.ring.geometry = outlineGeometry(cx, cy, hx, hy, RING.width);
+      marker.ring.geometry = outlineGeometry(cx, cy, hx, hy, RING.width, group.userData.flat ? RING.margin : Infinity);
       marker.knob.position.set(cx + hx, 0, -cy);
       marker.key = key;
     }
@@ -820,7 +844,7 @@ export function createScene(options) {
   }
 
   // ----- "Turn on" and "Shoot" labels -----
-  // Over the button of each source that is off, a small red label (HTML,
+  // Over the button of each source (or ruby rod's lamp) that is off, a small red label (HTML,
   // css/playground.css) that turns it on too: so a visitor sees what to
   // press. Over the trigger of a photon source that is on and shot by
   // hand, one that sends a photon. Placed again after every frame.
@@ -979,6 +1003,7 @@ export function createScene(options) {
     group.userData.kind = part.kind;
     group.traverse(function (object) { object.userData.partId = part.id; });
     showSettings(group, part.kind, part.settings);
+    if (part.kind === "note") writeNote(group, part.page);
     measurePart(group);
     stand(group, part);
     table.group.add(group);
@@ -1036,6 +1061,7 @@ export function createScene(options) {
       disposePart(thing);
       dropExtra(thing, "picture");
       dropExtra(thing, "display");
+      dropExtra(thing, "writing");
     });
     delete table.byId[id];
     delete table.boxById[id];
@@ -1052,7 +1078,7 @@ export function createScene(options) {
   function footprintsOf(kind) {
     if (footprints[kind]) return footprints[kind];
     const group = buildPart(kind, kit);
-    const prints = { part: measureFootprint(group, BASE_TOP), box: null };
+    const prints = { part: measureFootprint(group, BASE_TOP), outline: measureFootprint(group, 0), flat: group.userData.flat, box: null };
     disposePart(group);
     if (SATELLITES[kind]) {
       const boxGroup = buildBox(kind, kit);
@@ -1067,7 +1093,8 @@ export function createScene(options) {
   // A new mirror is put down at 45°, its face to light coming along +x
   // (the way every new source points): at 0° that light met its back.
   const START_ANGLE = {
-    mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, oneWayMirror: 3 * Math.PI / 4
+    mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, dichroic: 3 * Math.PI / 4,
+    oneWayMirror: 3 * Math.PI / 4
   };
 
   function turnedFor(kind, place) {
@@ -1084,17 +1111,17 @@ export function createScene(options) {
   function fits(kind, place) {
     const prints = footprintsOf(kind);
     const spot = withBox(kind, place);
-    const mine = [Object.assign({ footprint: prints.part }, place)];
+    const mine = [Object.assign({ footprint: prints.part, outline: prints.outline, flat: prints.flat }, place)];
     if (spot.box) mine.push(Object.assign({ footprint: prints.box }, spot.box));
-    if (mine.length === 2 && overlaps(mine[0], mine[1])) return false;
+    if (mine.length === 2 && clash(mine[0], mine[1])) return false;
     const others = [];
     Object.keys(table.byId).forEach(function (id) {
       [table.byId[id], table.boxById[id]].forEach(function (group) {
-        if (group) others.push(Object.assign(placeOf(group), { footprint: group.userData.footprint }));
+        if (group) others.push(piece(group));
       });
     });
     return !mine.some(function (a) {
-      return others.some(function (b) { return overlaps(a, b); });
+      return others.some(function (b) { return clash(a, b); });
     });
   }
 
@@ -1131,6 +1158,7 @@ export function createScene(options) {
       const group = buildPart(kind, kit);
       group.traverse(function (object) {
         if (object.isMesh) object.material = ghostLook;
+        if (object.userData.shade) object.visible = false;      // a note's shadow
       });
       ghostPart = { kind: kind, group: group };
       scene.add(group);
@@ -1149,6 +1177,14 @@ export function createScene(options) {
   function updatePart(id, settings, page) {
     const group = table.byId[id];
     if (!group) return;
+    if (group.userData.kind === "note") {
+      if (writeNote(group, page)) {
+        measurePart(group);
+        showMarker();
+      }
+      requestRender();
+      return;
+    }
     if (showSettings(group, group.userData.kind, settings)) {
       dropExtra(group, "picture");      // a screen's picture had the old size: the next showLight draws it
       measurePart(group);
@@ -1159,6 +1195,28 @@ export function createScene(options) {
       noteButtons(table.boxById[id], settings, page);
     }
     requestRender();
+  }
+
+  // A sticky note's size, colour and writing (note.js). True if its size
+  // changed.
+  function writeNote(group, page) {
+    const resized = shapeNote(group, page.size);
+    if (resized) dropExtra(group, "writing");       // its picture had the old size
+    let writing = group.userData.writing;
+    if (!writing) {
+      const canvas = document.createElement("canvas");
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      const look = paperMaterial({ map: texture });
+      writing = { canvas: canvas, texture: texture, dispose: function () { texture.dispose(); look.dispose(); } };
+      group.userData.writing = writing;
+      group.userData.handles.paper.material = look;
+      table.extras.push(writing);
+    }
+    paintNote(writing.canvas, { text: options.noteText ? options.noteText(page) : page.text, size: page.size, colour: page.colour });
+    writing.texture.needsUpdate = true;
+    return resized;
   }
 
   // A screen's picture: a quad over each face of its card, its texture
@@ -1240,7 +1298,7 @@ export function createScene(options) {
 
   function showLight(seen) {
     if (destroyed) return;
-    light.show(seen.segments || []);
+    light.show(seen.segments || [], seen.pumps);
     (seen.screens || []).forEach(function (one) {
       const group = table.byId[one.id];
       if (group) screenPicture(group, one.canvas);
@@ -1252,6 +1310,10 @@ export function createScene(options) {
     (seen.cameras || []).forEach(function (one) {
       const monitor = table.boxById[one.id];
       if (monitor) monitorPicture(monitor, one.canvas);
+    });
+    (seen.rods || []).forEach(function (one) {
+      const rod = table.byId[one.id];
+      if (rod) showGlow(rod, one.lit);
     });
     (seen.counters || []).forEach(function (one) {
       if (!bulbs[one.id]) bulbs[one.id] = { steady: false, until: 0 };
@@ -1332,12 +1394,13 @@ function makeMarker() {
 
 // A flat outline on the table (y = 0, in a piece's own frame: x along it,
 // y to its left, three's −z): a rounded rectangle round (cx, cy) with half
-// sizes hx, hy and ends as round as the shorter side allows, `width` wide.
-function outlineGeometry(cx, cy, hx, hy, width) {
+// sizes hx, hy, `width` wide, its corners as round as `corner` (m) or, if
+// that is more than there is room for, as the shorter side allows.
+function outlineGeometry(cx, cy, hx, hy, width, corner) {
   const round = function (path, grow) {
     const ax = hx + grow;
     const ay = hy + grow;
-    const r = Math.min(ax, ay);
+    const r = Math.min(ax, ay, corner + grow);
     path.moveTo(cx + ax, cy - ay + r);
     path.lineTo(cx + ax, cy + ay - r);
     path.absarc(cx + ax - r, cy + ay - r, r, 0, Math.PI / 2, false);
@@ -1378,7 +1441,7 @@ function measurePart(group) {
   if (parent) parent.remove(group);
   group.position.set(0, 0, 0);
   group.rotation.y = 0;
-  group.userData.footprint = measureFootprint(group, BASE_TOP);
+  group.userData.footprint = measureFootprint(group, group.userData.flat ? 0 : BASE_TOP);
   group.userData.outline = measureFootprint(group, 0);
   group.position.copy(position);
   group.rotation.y = turn;
@@ -1391,7 +1454,7 @@ function measureFootprint(group, above) {
   const bounds = new THREE.Box3();
   const piece = new THREE.Box3();
   group.traverse(function (object) {
-    if (!object.isMesh) return;
+    if (!object.isMesh || object.userData.shade) return;
     if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
     piece.copy(object.geometry.boundingBox).applyMatrix4(object.matrixWorld);
     if (piece.max.y > above) bounds.union(piece);
@@ -1405,6 +1468,19 @@ function measureFootprint(group, above) {
 // One small picture of each part, seen from the front and a little above,
 // on a clear background. Made with one renderer of its own, freed at once.
 const PICTURE_TURN = -0.9;      // rad: the part turned so its face and side both show
+
+const FLAT_TURN = -0.2;
+
+// The note in the drawer has something written on it, the same in every language.
+function sampleNote(group) {
+  const canvas = document.createElement("canvas");
+  paintNote(canvas, { text: "E=hν", size: "small", colour: "yellow" });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const look = paperMaterial({ map: texture });
+  group.userData.handles.paper.material = look;
+  return { dispose: function () { texture.dispose(); look.dispose(); } };
+}
 
 export function makePictures(ids, size) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -1429,22 +1505,25 @@ export function makePictures(ids, size) {
   try {
     ids.forEach(function (id) {
       const part = buildPart(id, kit);
-      part.rotation.y = PICTURE_TURN;
+      const flat = !!part.userData.flat;           // the sticky note: seen from above, with a word on it
+      const writing = flat ? sampleNote(part) : null;
+      part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN;
       scene.add(part);
       // Framed on the optic and its mount: the post and base below are
       // the same on every part, so only their top shows.
       const bounds = new THREE.Box3().setFromObject(part);
-      bounds.min.y = Math.max(bounds.min.y, BEAM_HEIGHT - 0.045);
+      if (!flat) bounds.min.y = Math.max(bounds.min.y, BEAM_HEIGHT - 0.045);
       const middle = bounds.getCenter(new THREE.Vector3());
       const extent = bounds.getSize(new THREE.Vector3());
-      const radius = 0.5 * Math.max(extent.x, extent.y, extent.z) * 1.25;
+      const radius = 0.5 * Math.max(extent.x, extent.y, extent.z) * (flat ? 0.95 : 1.25);
       const distance = radius / Math.tan(THREE.MathUtils.degToRad(15));
-      camera.position.copy(middle).add(new THREE.Vector3(0.15, 0.25, 1).normalize().multiplyScalar(distance));
+      camera.position.copy(middle).add(new THREE.Vector3(0.15, flat ? 1.3 : 0.25, 1).normalize().multiplyScalar(distance));
       camera.lookAt(middle);
       renderer.render(scene, camera);
       pictures[id] = renderer.domElement.toDataURL("image/png");
       scene.remove(part);
       disposePart(part);
+      if (writing) writing.dispose();
     });
   } finally {
     disposeKit(kit);

@@ -73,6 +73,8 @@ Sellmeier: n² − 1 = Σ B_i λ²/(λ² − C_i), λ in µm.
 | N-SF11 | prism | 1.73759695, 0.313747346, 1.89878101 | 0.013188707, 0.0623068142, 155.23629 | Schott |
 | N-SF1 | polarizing cube | 1.60865158, 0.237725916, 1.51530653 | 0.0119654879, 0.0590589722, 135.521676 | Schott |
 | UV fused silica | plate splitter | 0.6961663, 0.4079426, 0.8974794 | 0.0684043², 0.1162414², 9.896161² | Malitson 1965 |
+| Ruby (sapphire, n_o) | laser rod | 1.4313493, 0.65054713, 5.3414021 | 0.0726631², 0.1193242², 18.028251² | Malitson & Dodge 1972 |
+| YAG | laser rod | 2.28200, 3.27644 | 0.01185, 282.734 | Zelmon, Small, Page 1998 |
 | Quartz, n_o | wave plates | n² = 1.28604141 + 1.07044083λ²/(λ² − 1.00585997×10⁻²) + 1.10202242λ²/(λ² − 100) | | Ghosh 1999 |
 | Quartz, n_e | wave plates | n² = 1.28851804 + 1.09509924λ²/(λ² − 1.02101864×10⁻²) + 1.15662475λ²/(λ² − 100) | | Ghosh 1999 |
 
@@ -157,6 +159,8 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | HeNe laser | HNL050LB | 632.8 nm | 5.0 mW | waist w₀ = 0.405 mm at the output (Ø0.81 mm, 1.0 mrad full: 2λ/(πw₀) = 0.995 mrad) | vertical, 500:1 | one perfect colour: in step at any distance |
 | Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | one perfect colour |
 | Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | one perfect colour |
+| Pump laser, 808 nm | an ideal beam; real modules are fibre-coupled diodes | 808 nm | 1–30 W, 20 to begin with | w₀ = 0.5 mm, M² = 1 | vertical, 100:1 | one perfect colour |
+| Pump laser, 532 nm | a strong DPSS laser | 532 nm | 1–18 W, 15 to begin with | w₀ = 0.2 mm, M² = 1 | vertical, 100:1 | one perfect colour |
 | White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; each sample a slice 10 nm wide: \|γ\| = ½ at 1 µm |
 | Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second to begin with (slowed down so each can be seen; the visitor sets 0.5–20, or shoots them one by one, and the chances stay the same): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one perfect colour |
 
@@ -169,6 +173,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 ## 7. Tracing
 
 - From each source and each spectral sample (lasers: one, at the centre λ; the lamp: 31, 400–700 nm in 10 nm steps, weighted by Planck at 2796 K), the tracer finds the nearest surface hit. That surface returns the child beams (transmitted, reflected, orders, ghosts), each with its ray, q's, Jones matrix, phase path, group delay and power.
+- **A beam is more than its central ray.** The ray finds the parts straight ahead, but a part that stands in the beam beside the ray gets the light that falls on it too. Where a beam is wider than a part, or than one face of it, 24 rays across it find the stretches that get through the part's optic, all of a stretch by the same way (`throughWindows`). Each stretch goes on as a beam of its own, with the light that is in it: its power, its middle and its width (twice the standard deviation of the light between its edges). The metal stops the rest, and what is outside the part goes on past it. `tests/playground/laser-checks.js` compares this with 81 thin beams side by side, for every part, anywhere in the beam and turned any way.
 - Limits: at most 64 interactions on a path, stop below 10⁻⁶ of the source's power, at most 2000 segments in all.
 - A beam that leaves the table or goes back into a laser is flagged (the page shows a safety note; feedback into the laser is not modelled).
 - Every part's metal stops light (stage P10, after the owner found a beam passing through a mirror turned edge on): seen from above at the beam's height, each mount, cage and housing is a rectangle of metal walls with round holes only where the light goes in and out, as its 3D model is (`parts.js`, `body()`). It reaches 0.5 mm past each optic's face, so a beam running exactly along a face meets a wall. A mirror's back is a solid plate (the page says so: "mirror-back"); a detector's housing behind its face stops light from behind it.
@@ -208,7 +213,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
 - **Screen** (white card): shows the irradiance as an eye would: brightness as CIE lightness (a cube root), against the brightest place there would be without interference, so a dark fringe or a dark output looks dark, in the light's colours (the laser page's `materials.beam(λ)`). Its card shows a square of it close up (`detect.closeUp`), 2 mm to 6 cm wide. Behind a prism or a grating each sample of the lamp is spread over the slice it stands for, half way to the samples beside it.
 - **Camera** (like CS165MU): 1440 × 1080 pixels of 3.45 µm (4.97 × 3.73 mm), 10-bit, full well 11 000 e⁻, exposure 0.040 ms – 26.8 s, no noise in the model. Electrons = energy on the pixel / hν × QE(λ); QE: 52.5 % (405 nm), 65.4 (450), 68.7 (500), 69.5 (550), 67.2 (600), 59.5 (650), 49.6 (700). It saturates: a bare 5 mW HeNe gives 1.8×10⁷ e⁻ on its centre pixel in 40 µs, 1700× full well, so it needs OD ≥ 3.3, as in the lab.
-- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, range 50 nW–50 mW, ±3 %. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
+- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, from 50 nW up, ±3 %; a real head stops at 50 mW, this one has no upper limit (the owner's wish, 2026-12-31), so a ruby laser's light is read too. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
 - Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
 - **Photon detector** (stage P10; an ideal single-photon counter): a Ø8 mm window. For a single-photon source, the chance that it clicks for one photon is the share of the source's light in the window, worked out like the meter's (interference included). A photon is not split: of all the detectors, at most one clicks for each photon, drawn at random by those chances (the page does that; the engine uses no random numbers); the rest are lost. Its lamp flashes at a click and stays lit while more than 1 pW of an ordinary source's light is in the window.
@@ -220,7 +225,8 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Mirror | BB1-E02 in a kinematic mount | Ø1", R = 0.99 at 0–45° |
 | Mirror on a stage | the same on MT1-type stage | 12.7 mm travel, 10 µm per division |
 | Plate splitter | BSW10, in a ring as deep as its glass | Ø1", 5 mm UV fused silica (as thick at every size), 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
-| Partly reflecting mirror | the 10:90 to 90:10 plates of the same family, in the same ring | Ø1", 5 mm UV fused silica, R set, the same for h and v (a real coating's differ a little at 45°), lossless |
+| Partly reflecting mirror | the 10:90 to 90:10 plates of the same family, in the same ring; above 90 % a laser's output mirror | Ø1", 5 mm UV fused silica, R set from 10 to 99 %, the same for h and v (a real coating's differ a little at 45°), lossless |
+| Dichroic mirror | a laser's pump mirror, in the same ring | Ø1", 5 mm UV fused silica, R = 0.99 above its edge, all light below it through (or the other way round, by its setting), at every angle, §14 |
 | One-way mirror | a free-space optical isolator, as a thin plate in a ring magnet | Ø1", ideal: no loss along its axis, nothing the wrong way (real ones pass about 90 %, and 10⁻³ to 10⁻⁴ the wrong way) |
 | Cube splitter | BS013 | 1" N-BK7, R = T = 0.47 (coating absorbs ~6 %) |
 | Polarizing cube | PBS251 | 1" N-SF1, §4 |
@@ -233,6 +239,9 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
+| Ruby rod, Nd:YAG rod | small laser rods, each in two rings on posts | Ø6 mm, 5–75 mm long, ends AR-coated, §14 |
+| Helium-neon tube | a tube with a window at each end, no mirrors | 30 cm long, a Ø2.4 mm bore, §14 |
+| Flashlamp | a xenon tube in an open holder | 75 mm long, 1–200 kW, always on (a real one flashes), §14 |
 | Detectors | screen, CS165MU, S120C, beam block | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
 
 ## 12. Test values
@@ -269,4 +278,153 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - The one-way mirror is thin, lossless along its axis, and works for every colour and angle.
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
-- No noise, heating, nonlinear effects or feedback into a laser.
+- A rod's laser light has one shape at each of its ends, the one that loses least on its way round; the rod's round edge counts as a square of the same area (§15).
+- Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15). Nd:YAG and the gas treat both alike.
+- No noise, heating, nonlinear effects or feedback into a laser (but a laser medium between the table's mirrors is one, §14).
+
+## 14. The laser media and their pumps: lasers the visitor builds
+
+The visitor stands a laser medium between two mirrors and pumps it. The medium is only a crystal or a tube of gas; what pumps it is a part of its own (the owner's wish, 2026-12-31). What the table does with it is worked out in four steps:
+
+1. `media.js`: what each medium is made of, how big it is, what it absorbs.
+2. `pumping.js`: how many ions a lamp, a pump laser or a current lifts, and the gain that gives.
+3. `lasers.js` (§15): how the light finds its way round the table and how much of it is lost each time.
+4. `rods.js`: the first three put together for a whole table: what pumps each rod, does it lase, or what is missing.
+
+The laser numbers are the laser lab's (`docs/laser-physics.md` §2.2, §4.1, §5.2, §6.4; `js/laser/engine/media.js`, `bench.js`).
+
+| | Ruby rod | Nd:YAG rod | Helium-neon tube |
+|---|---|---|---|
+| Laser line | 694.3 nm, 0.53 nm wide | 1064 nm, 0.45 nm wide, invisible | 632.8 nm, 0.002 nm wide |
+| Levels | three | four | four |
+| σ, τ | 2.5×10⁻²⁴ m², 3 ms | 2.8×10⁻²³ m², 230 µs | 3×10⁻¹⁷ m², 100 ns |
+| Size | Ø6 mm, 0.5–7.5 cm long | the same | a Ø2.4 mm bore, 30 cm long |
+| Its beam (1/e² radius) | 1.5 mm, or as thin as the pump's | the same | 0.4 mm |
+| Pumped by | flashlamp, green light | flashlamp, 808 nm | a current through the gas |
+
+Every rod's ends are AR-coated and its side is ground (light that meets it from inside stops).
+
+**Light through an unpumped rod.** Power falls as e^(−α(λ)·l), α a sum of bell curves:
+
+- ruby (0.05 % chromium, N_t = 1.6×10²⁵ m⁻³): 66.5 m⁻¹ at 420 nm (σ = 20 nm) and 116.7 m⁻¹ at 553 nm (σ = 31 nm), and its own line, σN_t = 40 m⁻¹. The peaks are Cutler et al.'s for a 0.05 % crystal; the widths are read from their Fig. 6. Other measurements put the blue band's top nearer 405 nm;
+- Nd:YAG (1 % neodymium): 700 m⁻¹ at 808 nm (σ = 5 nm), measured. The groups at 530, 585 and 750 nm, which give the crystal its pale lilac, are 200, 500 and 500 m⁻¹: an estimate. Its own line is not absorbed;
+- the gas: nothing.
+
+| Ruby, λ (nm) | 405 | 532 | 550 | 632.8 | 650 | 694.3 |
+|---|---|---|---|---|---|---|
+| α (1/m) | 50 | 93 | 116 | 4.2 | 0.9 | 40 |
+| through 75 mm | 2 % | 0.1 % | 0.02 % | 73 % | 94 % | 5 % |
+
+**Gain** is written here as the exponent of one pass: the light grows e^g times.
+
+- Three levels (ruby): with a share u of the ions up, g = σN_t·l·(2u − 1). More than half of the ions must be up before there is any gain; with none up g = −3 for 75 mm. Ruby amplifies its line mostly for light polarized across its optic axis, which lies level here, so its laser light is upright. Level light is given a tenth of the gain: an assumption (§15).
+- Four levels (Nd:YAG, the gas): any ion up amplifies, and g grows evenly with the pump. Past g = 6 the rod's own light, growing on its way, would use up the ions, so g stops there.
+
+**The flashlamp** is a xenon tube 75 mm long, 1–200 kW, always on (a real one flashes; the owner's wish, so the laser can be watched calmly).
+
+- Right beside a 75 mm rod and parallel to it (25 mm away, the next row of holes) the rod absorbs 12 % of its electrical power, the lab's number.
+- Elsewhere it is less by the share of the lamp's light that falls on the rod: each bit of the lamp and each bit of the rod count sin θ₁·sin θ₂/d², θ from their axes. 50 mm away: 4.7 %; 75 mm: 2.5 %; 100 mm: 1.5 %. Under 0.24 % it counts as nothing.
+- The light of several lamps adds up. No mirror, card or other part shades a lamp.
+- Its absorbed light counts as 550 nm for ruby and as 808 nm for Nd:YAG; 70 % and 90 % of those photons leave an ion up.
+
+**The pump lasers** are ordinary beams on the table: 808 nm, 1–30 W, w₀ = 0.5 mm, and 532 nm, 1–18 W, w₀ = 0.2 mm, both ideal (a real 808 nm pump comes out of a fibre and spreads far more). The tracer follows them once with the rods dark; what goes into a rod is its pump. So a lens, an iris or a mirror in the way counts as it does for any light. A beam under 50 mW in the rod pumps nothing worth counting, so a 5 mW laser does not.
+
+- The rod absorbs 1 − e^(−αl) of it, over the area π(w_p² + w²)/2, w the rod's own beam, which is as wide as the pump's but no wider than 1.5 mm.
+- Ruby is worked out in 40 slices: the pump gets weaker along the rod, less so where many ions are up. A slice the pump does not reach absorbs the laser's light, so a ruby pumped by a laser must be short, or its pump's beam thin. The continuous ruby lasers in the papers use 2.5 to 7 mm.
+
+**The current** pumps the gas by the laser lab's law: at most 0.144 a metre, so g = 0.043, at 5 mA, less with more or less current. The two mirrors together may lose no more than 8.3 % in a round trip.
+
+**The light.** Everything stands still: as many ions are lifted each second as fall. While it lases, the light holds the gain at what the way round loses, and every ion lifted beyond that gives one photon.
+
+- Ruby: u = (Wτ + s/2)/(1 + Wτ + s), Wτ the ions lifted per ion that is down in one life τ, s the laser light's strength.
+- Four levels: the light made is R·(1 − g_th/g)·hν for R ions lifted a second.
+
+With a plain mirror (99 %) on one side, both 20 cm from the middle of the rod:
+
+| Ruby, 75 mm, the lamp beside it: the other mirror | Weakest lamp | Light made at 100 kW | at 200 kW |
+|---|---|---|---|
+| 80 % | 52.6 kW | 1.52 kW | 4.71 kW |
+| 50 % | 61.6 kW | 1.13 kW | 4.06 kW |
+| 10 % | 110 kW | none | 1.85 kW |
+
+| Nd:YAG, 75 mm, the same lamp | Weakest lamp | Light made at 20 kW | at 100 kW |
+|---|---|---|---|
+| 80 % | 1.2 kW | 1.54 kW | 8.10 kW |
+| 50 % | 3.6 kW | 1.35 kW | 7.91 kW |
+| 10 % | 11.6 kW | 0.69 kW | 7.25 kW |
+
+| Pumped by a laser through a dichroic mirror 6 cm away | Pump light it needs | Light made |
+|---|---|---|
+| Nd:YAG 20 mm, 90 %, 20 W of 808 nm | 2.2 W | 12.1 W |
+| Ruby 10 mm, 95 %, 15 W of 532 nm through a 125 mm lens | 1.4 W | 3.6 W |
+| the same without a lens | 14.6 W; it takes in 12.5 W | none |
+
+| Helium-neon tube at 5 mA, mirrors 18 cm from its middle | 96 % | 97 % | 98 % | 99 % |
+|---|---|---|---|---|
+| Light made | 0.11 mW | 0.38 mW | 0.65 mW | 0.92 mW |
+
+No real rod of this size could take a lamp that stays on: about 12 kW of a 100 kW lamp would go into it, and the heat would crack it. The ruby's card says so. Real ones flash.
+
+**The glow.** An ion that is up also falls by itself and sends its light any way it likes, so a pumped rod gives out light with no mirrors, or with mirrors that do not make a laser. Most of it leaves through the rod's side (drawn as the ruby's red glow only). Followed on the table is only the part that runs almost straight along the rod and comes out of an end, as wide there as the laser's beam (the owner's wish, 2026-12-31: a mirror more or less must not turn a thin beam into a wide cone):
+
+- all the light made that way, times (2 mrad/n)²/4, times the beam's share of the pumped area. For ruby at 100 kW that is 8×10⁻⁸ of 2.2 kW for each end;
+- on its way along the rod it grows by (e^g − 1)/g on average;
+- it is as wide in colour as the line, so ruby's is in step with itself for about 0.9 mm.
+
+| No laser | Ruby, lamp at 100 kW | Nd:YAG, lamp at 20 kW | Helium-neon, 5 mA |
+|---|---|---|---|
+| Beam out of each end | 0.31 mW | 0.40 mW | 2.3 nW |
+
+**Infrared.** 808 nm and 1064 nm are invisible. The board draws them in two false pinks and says so; a screen stays dark under them, as it does for the eye; the power meter and the camera see them (the camera's silicon only 1 % of 1064 nm).
+
+**The dichroic mirror** has one coating made for 694.3 nm or for 1064 nm: it reflects 99 % of everything from 620 nm (ruby's) or 900 nm (Nd:YAG's) up, and lets all shorter waves through. So a pump goes in through it and the laser's light does not come out. The other kind (`passes: "laser"`, the owner's wish, 2026-12-31: "let red light go out, and keep the green pump light inside") does the opposite at the same edge: 99 % of the pump goes back and all of the laser's light comes through. It reflects none of the laser's light, so it cannot be the laser's own output mirror; it stands after it.
+
+Simplified: no heat, so no thermal lens and no crack; no scattering in the crystals; a separate laser at the rod's line is made stronger on its way through, but does not use up the rod's ions; both polarizations see the ordinary index.
+
+Sources: W. Cutler, J. Donaghue, H. Kumarakuru, D. Heiman, *Absorption and Fluorescence of Ruby Crystal* (ASEE, peer.asee.org/55148), Fig. 6; I. H. Malitson, M. J. Dodge, *J. Opt. Soc. Am.* 62, 1405 (1972); Nd:YAG at 808 nm: J. Dong's group, Xiamen University (jdong-lab.xmu.edu.cn), about 7 cm⁻¹; continuous ruby lasers pumped by lasers: arXiv:2305.19489, and Luhs and Wellegehausen (doaj.org/article/9de21627e0b24d2eb414d9d5dbcc93c1); a helium-neon tube's gain, 15.5 % a metre: web.stanford.edu/~edwin98/HeNe.pdf; the rest from the laser doc's sources.
+
+## 15. Does the table make a laser? Any table
+
+The owner (2026-12-31): "I need the physics, the fundamental to be right, then it doesn't matter how I construct things. If in a real lab there will be a laser, I need it to be here as well." So the engine knows no right setup. It asks one question of whatever stands on the table: **does light that leaves a rod come back into one, and does it grow more on its way round than it loses?** Two mirrors, a folded path, a ring, a mirror turned a little, a lens or a splitter in between, two rods in a row are all this one question (`js/playground/engine/lasers.js`, `waves.js`).
+
+**1. The ways back.** Light is sent out of each end of each rod in nine directions 2° apart, as wide as the rod, so that together they hold every direction light can run along the rod in. All of it is traced like any light (§7). Wherever some of it enters a rod's end there is a way from end to end, and a thin beam sent down that way gives what it does to light: the ray's place and direction, the matrices for h and v (§3), the Jones matrix, the path length, and every opening it passes. A way that keeps less than 10⁻⁵ of the light is dropped.
+
+**2. The loops.** Ways that close on themselves are loops: end to end and back between two mirrors, once round a ring. The best one through each end of a rod is followed closely. Its axis is the ray that comes back onto itself. Two flat mirrors that are not quite parallel have no such ray, so there it is the one that comes nearest to it.
+
+**3. The light in a loop.** Between flat mirrors no Gaussian beam fits. The light takes the shape that survives the rod's edges, round after round, and that shape is a wave's (Fox and Li's way of finding it). So the wave across the beam is followed point by point, 1024 of them over twice the rod's width: through each length of air as waves of one direction each, through each lens and turned mirror as a phase, cut by every opening on the way and by the rod's edge at both ends. After some rounds its shape no longer changes, and what one round then leaves is the loop's own loss. The rod's round edge counts as a square of the same area, side √π·r = 5.32 mm for a Ø6 mm rod, so the wave across and the wave up are followed apart; every tilt is level (§0).
+
+For the ruby laser's own cavity (mirrors 40 cm apart, 99 % and 80 %) this gives, with one mirror turned:
+
+| Turned by | One pass must make the light stronger by | Weakest lamp |
+|---|---|---|
+| 0° | 1.12 | 52.6 kW |
+| 0.05° | 2.2 | 84 kW |
+| 0.1° | 3.2 | 111 kW |
+| 0.2° | 6.1 | 198 kW |
+| 0.3° | more than any lamp here gives (6.2) | none |
+
+A wave followed by another program, in a picture four times as wide with twice the points, gives the same within 5 % up to 0.05° (`lasers.test.js`), and within 7 % at 0.2°. The same comparison holds for a lens of 1, 0.5, 0.2 or 0.15 m between the mirrors.
+
+A real cavity of flat mirrors loses its laser at a smaller angle than this. Its mirrors are usually farther apart, its gain is smaller, and its light makes many more rounds. Here the gain of one pass can reach 6, which makes up for much.
+
+**4. Does it grow?** Each rod's gain and every way's wave and Jones matrix make one matrix, from the light at all ends (level and upright) to the light one step later. Its largest eigenvalue says how the light grows. If it is over 1, the light starts from the glow and becomes a laser. Several ways that end together are added as waves, and the laser takes the colour within its medium's line (ruby's 0.53 nm) that comes back best: with a splitter and two mirrors as one end, arms of different lengths always leave such a colour, and arms of one length send nothing back.
+
+Mirrors never give back more light than they get. Between two good mirrors (a second reflecting mirror after the output mirror) light runs to and fro for longer than the tracer follows it, and the sum of waves broken off there can come out as more than all of the light. So the ways together are held to at most 99.9 % of the power, measured by their matrix's largest singular value; nearly every table is under that and is left as it is. Two mirrors as one end then agree with r = (r₁ + r₂)/(1 + r₁r₂) within one percent of the light.
+
+A one-way mirror cannot be an end mirror: what it sends back has its polarization turned by 90°, and it absorbs that light the next time. The rod's card says so.
+
+**5. How strong?** The light and the ions settle together. Light that crosses a rod takes ions down, the pump lifts them again, and the power is where neither changes any more: each rod's gain is then exactly what its light needs. All rods of one medium on the table share this balance (light of one line goes through the others), so two rods between the same mirrors help each other, a rod outside the mirrors makes the laser's light stronger ("amplifies"), and an unlit rod absorbs.
+
+What the engine says of a rod: `open` (no light comes back to it), `loss` (more is lost than its pump at its strongest makes up for), `weak` (its pump is too weak), `lases`, `amplifies`.
+
+**Assumptions and limits**
+
+- **Level light.** Ruby's red line is mostly polarized across its optic axis (upright here). How much less it amplifies level light is taken as a tenth, for want of a source: an assumption. It decides only setups that force the light to be level, such as a polarizer turned to 0° between the mirrors, which here never lase.
+- One shape of light at each end, the one that loses least; a real laser often runs in several at once. The rod amplifies all of it evenly.
+- The rod does not heat up, so it does not bend its light.
+- A rod pumped by a laser amplifies only where the pump's thin beam runs. Its laser's beam is taken as thin as that; the loss of the way round is still that of light as wide as the rod allows.
+- Where a lens only just holds the light together, its shape swings for hundreds of rounds. The engine takes the mean of the later ones, good to a few percent of the gain.
+
+**How it is checked.** `tests/playground/lasers.test.js`: folded cavities and rings thrown together at random against straight ones of the same length, whole tables moved and turned, a mirror turned in small steps without a jump, the other wave program, several rods. `tests/playground/laser-checks.js`: every part between the mirrors, anywhere and turned any way, so a new part is checked as soon as it is in the engine's list (`docs/playground-part-rules.md`, rule 11).
+
+Sources: A. G. Fox, T. Li, *Bell System Technical Journal* 40, 453 (1961), for the wave between two mirrors; A. E. Siegman, *Lasers* (1986), ch. 14 to 16, for the matrices and the shapes; *Applied Optics* 8, 2241 (1969), doi 10.1364/AO.8.002241, for how a turned mirror weakens a laser.

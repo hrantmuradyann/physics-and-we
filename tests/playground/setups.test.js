@@ -21,6 +21,22 @@ function traced(setup, change) {
   return O.trace.run({ parts: parts, bounds: S.BOUNDS });
 }
 
+// The four lasers with their pumps on, as the page does it. change: settings
+// or a new angle for a part, by its id.
+const PUMPS = ["flashlamp", "pumpGreen", "pumpDiode", "heneTube"];
+function lit(setup, change) {
+  const parts = setup.parts.map((one) => {
+    const given = Object.assign({}, change && change[one.id]);
+    const angle = given.angle === undefined ? one.angle : given.angle;
+    delete given.angle;
+    const settings = Object.assign({}, one.settings, PUMPS.includes(one.kind) ? { on: true } : {}, given);
+    return Object.assign({}, one, { angle: angle, settings: settings });
+  });
+  const table = { parts: parts, bounds: S.BOUNDS };
+  const found = O.rods.light(table);
+  return { rods: found.rods, result: O.trace.run(Object.assign({ rods: found.forTrace }, table)) };
+}
+
 const hole = S.hole;
 const AXIS = hole(0);
 const part = (id, kind, x, y, angle, settings) => ({ id, kind, x, y, angle: angle || 0, settings: settings || {} });
@@ -79,7 +95,8 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     assert.equal(new Set(ids).size, ids.length, setup.id + ": no id twice");
     for (const part of setup.parts) assert.ok(O.parts.KINDS.includes(part.kind), part.kind);
     if (setup.chosen) assert.ok(ids.includes(setup.chosen), setup.id + " chooses one of its parts");
-    const result = traced(setup);
+    // The four lasers are dark until their pumps are turned on: here with their light.
+    const result = setup.id === "lasers" ? lit(setup).result : traced(setup);
     assert.equal(result.flags.truncated, false, setup.id);
     assert.ok(result.hits.length > 0, setup.id + " lights a detector");
     // Nothing but weak ghosts leaves the table.
@@ -91,7 +108,7 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     });
     assert.ok(leaving < 0.06 * source, setup.id + ": " + (100 * leaving / source).toFixed(1) + " % leaves the table");
   }
-  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "bb84"], "the owner's four");
+  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "bb84", "lasers"], "the owner's four and the four lasers");
   assert.throws(() => S.LIST.push({}), /not extensible/, "frozen");
   assert.equal(S.byId("nope"), null);
 });
@@ -124,7 +141,8 @@ test("the beam expander: 4 times wider on the screen than the laser's beam", () 
 test("the Michelson: both arms on the screen, rings there, one fringe per λ/2 of travel at its middle", () => {
   const setup = S.byId("michelson");
   const result = traced(setup);
-  const hits = on(result, "card");
+  // (A little of the wide beams also goes between the cube and its cage.)
+  const hits = on(result, "card").filter((hit) => hit.power > 1e-5);
   assert.equal(hits.length, 2);
   const row = O.detect.image({ hits: hits, grid: { xMin: 0, xMax: 0.025, nx: 500, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
   const values = row.layers[0].irradiance;
@@ -196,6 +214,47 @@ test("BB84: plates set alike, the same detector nearly always clicks; set unlike
     const [one, two] = chances(first, second);
     assert.ok(Math.abs(one - 0.5) < 0.03 && Math.abs(two - 0.5) < 0.03, first + "° and " + second + "°: " + one.toFixed(3) + " / " + two.toFixed(3));
   }
+});
+
+// The owner, 2026-12-31: "4 different on 1 board, ruby with flash, ruby with
+// pump, HeNe, Nd:YAG, side by side".
+test("the four lasers: dark at first; turned on, each lases by its own pump and lights its own detector", () => {
+  const setup = S.byId("lasers");
+  assert.equal(traced(setup).segments.length, 0, "no light before a pump is turned on");
+  const dark = O.rods.light({ parts: setup.parts, bounds: S.BOUNDS }).rods;
+  const own = { ruby: ["lamp", "card"], greenRuby: ["green", "greenCard"], gas: ["gas", "gasCard"], yag: ["diode", "yagMeter"] };
+  assert.deepEqual(Object.keys(dark).sort(), Object.keys(own).sort());
+  Object.keys(own).forEach((id) => assert.equal(dark[id].says, "noPump", id));
+
+  const { rods, result } = lit(setup);
+  Object.keys(own).forEach((id) => {
+    const [pump, detector] = own[id];
+    assert.equal(rods[id].says, "lases", id);
+    assert.deepEqual([...rods[id].pumps.map((one) => one.id)], [pump], id + ": no other row's pump reaches it");
+    let all = 0;
+    let made = 0;
+    on(result, detector).forEach((hit) => {
+      all += hit.power;
+      if (hit.sourceKind === setup.parts.find((one) => one.id === id).kind) made += hit.power;
+    });
+    assert.ok(made > 0.98 * all, detector + ": its laser's light, next to none of the pump's: " + made + " of " + all + " W");
+  });
+  let onScreen = 0;
+  on(result, "card").forEach((hit) => { onScreen += hit.power; });
+  assert.ok(onScreen > 0.9 * rods.ruby.made, "nearly all of the first ruby's light reaches its screen");
+  assertClose(O.detect.meter({ hits: on(result, "yagMeter") }).power, 11, 0.1);
+});
+
+test("the four lasers: a weak lamp, or a mirror turned a little, ends one and leaves the others", () => {
+  const setup = S.byId("lasers");
+  const lasing = (change) => { const rods = lit(setup, change).rods; return Object.keys(rods).filter((id) => rods[id].says === "lases").sort(); };
+  assert.deepEqual(lasing({ lamp: { power: 50e3 } }), ["gas", "greenRuby", "yag"]);
+  // Its "try" line: one degree is enough.
+  const mirrors = { ruby: "mirror", greenRuby: "greenOutput", gas: "gasMirror", yag: "yagOutput" };
+  Object.keys(mirrors).forEach((id) => {
+    const angle = setup.parts.find((one) => one.id === mirrors[id]).angle + 1 * DEG;
+    assert.deepEqual(lasing({ [mirrors[id]]: { angle: angle } }), Object.keys(mirrors).filter((other) => other !== id).sort(), mirrors[id] + " turned");
+  });
 });
 
 // The owner's wish (2026-12-30): the light runs on past the parts, to the

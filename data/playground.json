@@ -139,6 +139,88 @@
       },
       {
         "title": {
+          "hy": "Ակտիվ միջավայրեր",
+          "en": "Laser media"
+        },
+        "items": [
+          {
+            "id": "ruby",
+            "name": {
+              "hy": "Ռուբինի ձող",
+              "en": "Ruby rod"
+            },
+            "text": {
+              "hy": "Կարմիր բյուրեղ, որից պատրաստվել է առաջին լազերը։ Կանգնեցրո՛ւ կողքին բռնկման լամպ կամ երկայնքով ուղղի՛ր ուժեղ կանաչ լազեր, և երկու ծայրերի դիմաց դի՛ր հայելիներ, որոնցից մեկը լույսի մի մասը բաց է թողնում։ Կլանում է կանաչ ու մանուշակագույն լույսը, կարմիրը բաց է թողնում։ Այսքան ուժեղ մղումից իրական ձողը կտաքանար ու կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
+              "en": "The red crystal of the very first laser. Stand a flashlamp beside it, or send a strong green laser along it, and put a mirror at each end, one of them partly reflecting. It absorbs green and violet light and lets red through. Pumped this hard, a real rod would get hot and crack, so most real ruby lasers only flash."
+            }
+          },
+          {
+            "id": "ndYag",
+            "name": {
+              "hy": "Nd:YAG ձող",
+              "en": "Nd:YAG rod"
+            },
+            "text": {
+              "hy": "Գունատ մանուշակագույն բյուրեղ՝ նեոդիմով, ամենատարածված լազերներից մեկի սիրտը։ Լազեր է դառնում շատ ավելի հեշտ, քան ռուբինը։ Մղի՛ր այն լամպով կամ 808 նմ լազերով։ Նրա լույսը՝ 1064 նմ, ինֆրակարմիր է, և աչքը այն չի տեսնում։",
+              "en": "A pale lilac crystal with neodymium in it, the heart of one of the most common lasers. It starts far more easily than ruby. Pump it with a flashlamp or the 808 nm laser. Its light, 1064 nm, is infrared: the eye cannot see it."
+            }
+          },
+          {
+            "id": "heneTube",
+            "name": {
+              "hy": "Հելիում-նեոնային խողովակ",
+              "en": "Helium-neon tube"
+            },
+            "text": {
+              "hy": "Ապակե խողովակ՝ հելիումի և նեոնի խառնուրդով, առանց հայելիների։ Լույսը այն չի մղում․ գազի միջով հոսանք է անցնում։ Մեկ անցման ընթացքում լույսն ուժեղանում է ընդամենը մի քանի տոկոսով, այդ պատճառով երկու հայելիներն էլ պետք է անդրադարձնեն լույսի մոտ 99 %-ը և կանգնած լինեն ծայրերին մոտ։",
+              "en": "A glass tube of helium and neon, without mirrors. Light does not pump it: a current through the gas does. One pass adds only a few percent to the light, so both mirrors must reflect about 99 % and stand close to its ends."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Մղում",
+          "en": "Pumps"
+        },
+        "items": [
+          {
+            "id": "flashlamp",
+            "name": {
+              "hy": "Բռնկման լամպ",
+              "en": "Flashlamp"
+            },
+            "text": {
+              "hy": "Քսենոնով լամպ՝ ձողի երկարությամբ։ Դի՛ր այն ձողի կողքին՝ զուգահեռ, հարևան անցքերի շարքում․ հեռվում կամ շրջված՝ շատ ավելի թույլ է մղում։ Այստեղ այն միացված է մնում, որ կարողանաս հանգիստ դիտել լազերը։",
+              "en": "A xenon lamp as long as the rod. Stand it beside a rod, parallel to it, in the next row of holes: farther away, or turned, it pumps far less. Here it stays on, so you can watch the laser calmly."
+            }
+          },
+          {
+            "id": "pumpDiode",
+            "name": {
+              "hy": "Մղող լազեր, 808 նմ",
+              "en": "Pump laser, 808 nm"
+            },
+            "text": {
+              "hy": "Ուժեղ դիոդային լազեր՝ Nd:YAG ձողի համար, որը հենց այս գույնն է ամենաշատը կլանում։ Ուղղի՛ր այն ձողի երկայնքով՝ դիքրոիկ հայելու միջով։ Նրա լույսը ինֆրակարմիր է, անտեսանելի։",
+              "en": "A strong diode laser for the Nd:YAG rod, which absorbs this colour most of all. Aim it along the rod, through a dichroic mirror. Its light is infrared, invisible."
+            }
+          },
+          {
+            "id": "pumpGreen",
+            "name": {
+              "hy": "Մղող լազեր, 532 նմ",
+              "en": "Pump laser, 532 nm"
+            },
+            "text": {
+              "hy": "Շատ ուժեղ կանաչ լազեր՝ ռուբինի համար։ Ուղղի՛ր այն ձողի երկայնքով՝ դիքրոիկ հայելու միջով։ Որքան բարակ է ճառագայթը, այնքան լավ է մղում․ ոսպնյակը կօգնի։",
+              "en": "A very strong green laser for ruby. Aim it along the rod, through a dichroic mirror. The thinner its beam in the rod, the better it pumps: a lens helps."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
           "hy": "Հայելիներ և ճառագայթաբաժանիչներ",
           "en": "Mirrors and beamsplitters"
         },
@@ -172,8 +254,19 @@
               "en": "Partly reflecting mirror"
             },
             "text": {
-              "hy": "Լույսի մի մասն անդրադարձնում է, մնացածը՝ բաց թողնում։ Թե որքան՝ ընտրում ես դու՝ 10-ից 90 %։",
-              "en": "Reflects part of the light and lets the rest through. You choose how much it reflects, from 10 to 90 %."
+              "hy": "Լույսի մի մասն անդրադարձնում է, մնացածը՝ բաց թողնում։ Թե որքան՝ ընտրում ես դու՝ 10-ից 99 %։",
+              "en": "Reflects part of the light and lets the rest through. You choose how much it reflects, from 10 to 99 %."
+            }
+          },
+          {
+            "id": "dichroic",
+            "name": {
+              "hy": "Դիքրոիկ հայելի",
+              "en": "Dichroic mirror"
+            },
+            "text": {
+              "hy": "Մի գույնն անդրադարձնում է, մյուսը՝ բաց թողնում։ Մեկ տեսակը (մանուշակագույն) ներս է թողնում մղող լազերի լույսը և հետ է ուղարկում կառուցածդ լազերինը. դի՛ր այն ձողի և մղող լազերի միջև։ Մյուսը (սաթագույն) հակառակն է անում. դի՛ր այն ելքի հայելուց հետո, և դուրս կգա միայն լազերի լույսը։",
+              "en": "Reflects one colour and lets another through. One kind (violet) lets the pump laser's light in and sends the built laser's back: put it between the pump and the rod. The other kind (amber) does the opposite: put it after the output mirror, and only the laser's own light comes out."
             }
           },
           {
@@ -183,8 +276,8 @@
               "en": "One-way mirror"
             },
             "text": {
-              "hy": "Սլաքի ուղղությամբ եկող լույսն անցնում է, հակառակ կողմից եկողն անդրադառնում է, և նրա բևեռացումը պտտվում է 90°-ով։ Այդպես է հայելու առանցքով բևեռացված լույսի համար. անկյունը դի՛ր 90° կարմիր և կանաչ լազերների համար, 0°՝ մանուշակագույնի։ Առանցքին ուղղահայաց բևեռացված լույսը կլանվում է։",
-              "en": "Light that comes along the arrow goes through; light from the other side is reflected, its polarization turned by 90°. This works for light polarized along the mirror's axis: set the angle to 90° for the red and green lasers, 0° for the violet one. Light polarized across the axis is absorbed."
+              "hy": "Սլաքի ուղղությամբ եկող լույսն անցնում է, հակառակ կողմից եկողն անդրադառնում է, և նրա բևեռացումը պտտվում է 90°-ով։ Այդպես է հայելու առանցքով բևեռացված լույսի համար. բևեռացման անկյունը դի՛ր 90° կարմիր և կանաչ լազերների համար, 0°՝ մանուշակագույնի։ Առանցքին ուղղահայաց բևեռացված լույսը կլանվում է։",
+              "en": "Light that comes along the arrow goes through; light from the other side is reflected, its polarization turned by 90°. This works for light polarized along the mirror's axis: set the polarization angle to 90° for the red and green lasers, 0° for the violet one. Light polarized across the axis is absorbed."
             }
           },
           {
@@ -369,8 +462,8 @@
               "en": "Power meter"
             },
             "text": {
-              "hy": "Լույսի սենսոր և նրա ցուցիչը․ ցույց է տալիս, թե քանի միլիվատ է հասնում։",
-              "en": "A light sensor and its display: it tells how many milliwatts reach it."
+              "hy": "Լույսի սենսոր և նրա ցուցիչը․ ցույց է տալիս, թե քանի վատ է հասնում։",
+              "en": "A light sensor and its display: it tells how many watts reach it."
             }
           },
           {
@@ -407,6 +500,25 @@
             }
           }
         ]
+      },
+      {
+        "title": {
+          "hy": "Նշումներ",
+          "en": "Notes"
+        },
+        "items": [
+          {
+            "id": "note",
+            "name": {
+              "hy": "Կպչուն թերթիկ",
+              "en": "Sticky note"
+            },
+            "text": {
+              "hy": "Գրի՛ր մի քանի բառ և կպցրո՛ւ սեղանին։ Լույսն անցնում է նրա վերևով, այնպես որ փորձին չի խանգարում։",
+              "en": "Write a few words and stick it on the table. The light passes above it, so it does not disturb the experiment."
+            }
+          }
+        ]
       }
     ],
     "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
@@ -425,6 +537,24 @@
     "title": {
       "hy": "Պատրաստի փորձեր",
       "en": "Ready setups"
+    },
+    "notes": {
+      "rubyByLamp": {
+        "hy": "Ռուբին,\nլամպով",
+        "en": "Ruby,\nflashlamp"
+      },
+      "rubyByLaser": {
+        "hy": "Ռուբին,\nկանաչ լազերով",
+        "en": "Ruby,\ngreen laser"
+      },
+      "heliumNeon": {
+        "hy": "Հելիում-\nնեոն",
+        "en": "Helium-\nneon"
+      },
+      "neodymium": {
+        "hy": "Nd:YAG",
+        "en": "Nd:YAG"
+      }
     },
     "items": [
       {
@@ -470,9 +600,20 @@
           "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
           "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
         }
+      },
+      {
+        "id": "lasers",
+        "name": {
+          "hy": "Չորս լազեր",
+          "en": "Four lasers"
+        },
+        "try": {
+          "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
+          "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
+        }
       }
     ],
-    "_readme": "Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
+    "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
   },
   "controls": {
     "_readme": "The words of the chosen part's settings on the board's card (js/playground/page.js).",
@@ -480,9 +621,57 @@
       "hy": "Միացված է",
       "en": "Switched on"
     },
-    "angle": {
-      "hy": "Անկյուն",
-      "en": "Angle"
+    "polarAngle": {
+      "hy": "Բևեռացման անկյուն",
+      "en": "Polarization angle"
+    },
+    "plateAngle": {
+      "hy": "Թիթեղի անկյուն",
+      "en": "Plate's angle"
+    },
+    "noteText": {
+      "hy": "Ի՞նչ գրել",
+      "en": "What it says"
+    },
+    "noteSize": {
+      "hy": "Չափս",
+      "en": "Size"
+    },
+    "noteSmall": {
+      "hy": "7.6 × 7.6 սմ",
+      "en": "7.6 × 7.6 cm"
+    },
+    "noteWide": {
+      "hy": "12.7 × 7.6 սմ",
+      "en": "12.7 × 7.6 cm"
+    },
+    "noteLarge": {
+      "hy": "15.2 × 10.1 սմ",
+      "en": "15.2 × 10.1 cm"
+    },
+    "noteColour": {
+      "hy": "Գույն",
+      "en": "Colour"
+    },
+    "noteYellow": {
+      "hy": "Դեղին",
+      "en": "Yellow"
+    },
+    "notePink": {
+      "hy": "Վարդագույն",
+      "en": "Pink"
+    },
+    "noteBlue": {
+      "hy": "Կապույտ",
+      "en": "Blue"
+    },
+    "noteGreen": {
+      "hy": "Կանաչ",
+      "en": "Green"
+    },
+    "explain": {
+      "hy": "Ի՞նչ է սա անում",
+      "en": "What does this do?"
     },
     "design": {
       "hy": "Նախատեսված ալիքի երկարություն",
@@ -552,6 +741,10 @@
       "hy": "Արձակել մեկ ֆոտոն",
       "en": "Shoot one photon"
     },
+    "lampPower": {
+      "hy": "Լամպի հզորություն",
+      "en": "Lamp's power"
+    },
     "exposure": {
       "hy": "Լուսակայում",
       "en": "Exposure"
@@ -567,6 +760,209 @@
     "markAfter": {
       "hy": "Հաջորդ նշանը",
       "en": "To the mark after"
+    },
+    "power": {
+      "hy": "Հզորություն",
+      "en": "Power"
+    },
+    "length": {
+      "hy": "Երկարություն",
+      "en": "Length"
+    },
+    "current": {
+      "hy": "Հոսանք",
+      "en": "Current"
+    },
+    "line": {
+      "hy": "Որ լազերի համար է",
+      "en": "Made for"
+    },
+    "passes": {
+      "hy": "Բաց է թողնում",
+      "en": "Lets through"
+    },
+    "passesPump": {
+      "hy": "Մղող լույսը (կարճ ալիքներ)",
+      "en": "Pump light (shorter waves)"
+    },
+    "passesLaser": {
+      "hy": "Լազերի լույսը (երկար ալիքներ)",
+      "en": "Laser light (longer waves)"
+    },
+    "lineRuby": {
+      "hy": "Ռուբին",
+      "en": "Ruby"
+    },
+    "lineNdYag": {
+      "hy": "Nd:YAG",
+      "en": "Nd:YAG"
+    }
+  },
+  "help": {
+    "_readme": "What each setting on the card does, in very simple words: shown under the setting when its ? is pressed. A key is the setting's word in \"controls\"; one that ends in -polarizer, -mirror, … is only for that part, or that group of parts (HELP_GROUPS in js/playground/page.js), and -box for a part's box.",
+    "on-source": {
+      "hy": "Միացնում կամ անջատում է լույսը։",
+      "en": "Turns the light on or off."
+    },
+    "on-heneTube": {
+      "hy": "Միացնում կամ անջատում է գազի միջով անցնող հոսանքը։ Առանց դրա խողովակը լույս չի տալիս։",
+      "en": "Turns the current through the gas on or off. Without it the tube gives no light."
+    },
+    "on-flashlamp": {
+      "hy": "Միացնում կամ անջատում է լամպը։ Կողքի ձողն իր էներգիան ստանում է այս լույսից։",
+      "en": "Turns the lamp on or off. The rod beside it gets its energy from this light."
+    },
+    "auto": {
+      "hy": "Միացված՝ ֆոտոններն արձակվում են ինքնուրույն, մեկը մյուսի հետևից։ Անջատված՝ ամեն սեղմելիս արձակվում է մեկ ֆոտոն։",
+      "en": "On: photons go out by themselves, one after another. Off: one photon goes out for each click."
+    },
+    "rate": {
+      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։",
+      "en": "How many photons go out each second."
+    },
+    "polarAngle-polarizer": {
+      "hy": "Թե որ լույսն է անցնում՝ 0°՝ հորիզոնական բևեռացվածը, 90°՝ ուղղաձիգը։ Որքան լույսի բևեռացումը տարբերվում է սրանից, այնքան քիչ լույս է անցնում։ 90° տարբերության դեպքում գրեթե ոչինչ չի անցնում։",
+      "en": "Which light gets through: 0° is light polarized horizontally, 90° vertically. The more the light's own polarization differs from this, the less of it passes. At 90° apart, almost nothing passes."
+    },
+    "polarAngle-oneWayMirror": {
+      "hy": "Թե որ լույսի համար է աշխատում հայելին՝ 0°՝ հորիզոնական բևեռացված, 90°՝ ուղղաձիգ։ Դի՛ր այնպես, որ համընկնի քո լազերի հետ։ Սրան ուղղահայաց բևեռացված լույսը կլանվում է։",
+      "en": "Which light the mirror works for: 0° is light polarized horizontally, 90° vertically. Set it to match your laser. Light polarized at 90° to this is absorbed."
+    },
+    "plateAngle-halfWave": {
+      "hy": "Պտտում է թիթեղն իր օղակում։ Լույսի բևեռացումը պտտվում է կրկնակի՝ թիթեղը պտտես 10°-ով, բևեռացումը կպտտվի 20°-ով։",
+      "en": "Turns the plate in its ring. The light's polarization turns twice as much: turn the plate by 10° and the polarization turns by 20°."
+    },
+    "plateAngle-quarterWave": {
+      "hy": "Պտտում է թիթեղն իր օղակում։ Լույսի բևեռացման նկատմամբ 45°-ի տակ այն լույսը դարձնում է շրջանային բևեռացված։ 0°-ի կամ 90°-ի տակ լույսը մնում է նույնը։",
+      "en": "Turns the plate in its ring. At 45° to the light's polarization it makes the light circular. At 0° or 90° to it, the light stays as it was."
+    },
+    "design": {
+      "hy": "Թե լազերի որ գույնի համար է թիթեղը՝ 405՝ մանուշակագույն, 532՝ կանաչ, 632.8՝ կարմիր։ Այլ գույնի լույսի բևեռացումը սխալ չափով է փոխվում։",
+      "en": "The laser colour the plate is made for: 405 is violet, 532 green, 632.8 red. Light of another colour gets the wrong change of polarization."
+    },
+    "diameter": {
+      "hy": "Որքան լայն է մասը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։",
+      "en": "How wide the part is. Make it wider than the beam: light that misses it goes past its side."
+    },
+    "diameter-lens": {
+      "hy": "Որքան լայն է ոսպնյակը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։ Փոքր կիզակետային հեռավորությամբ ոսպնյակը շատ լայն լինել չի կարող։",
+      "en": "How wide the lens is. Make it wider than the beam: light that misses it goes past its side. A lens with a short focal length cannot be very wide."
+    },
+    "diameter-iris": {
+      "hy": "Որքան լայն է անցքը։ Փոքր անցքը ճառագայթի ավելի քիչ մասն է բաց թողնում։",
+      "en": "How wide the hole is. A smaller hole lets less of the beam through."
+    },
+    "diameter-slit": {
+      "hy": "Որքան լայն է կլոր թիթեղը, ոչ թե նրա բացվածքը։ Թող այն լայն լինի ճառագայթից, որ լույսը կողքով չանցնի։",
+      "en": "How wide the round plate is, not the opening in it. Make it wider than the beam, so that light does not go past its side."
+    },
+    "reflects": {
+      "hy": "Լույսի որ մասն է հայելին հետ ուղարկում։ Մնացածն անցնում է միջով։",
+      "en": "How much of the light the mirror sends back. The rest goes through."
+    },
+    "line": {
+      "hy": "Թե որ լազերի համար է հայելին։ Այն բաժանում է այդ լազերի և մղող լազերի լույսը՝ մեկն անցնում է, մյուսն անդրադառնում։",
+      "en": "Which laser the mirror is made for. It parts that laser's light from the pump laser's light: one goes through, the other is reflected."
+    },
+    "passes": {
+      "hy": "Թե որ լույսն է անցնում հայելու միջով։ Մյուսն անդրադառնում է։ Ձողը հայելու միջով մղելու համար բա՛ց թող մղող լույսը։ Որ դուրս գա միայն լազերի լույսը, ելքի հայելուց հետո դի՛ր ևս մեկը, որ բաց է թողնում լազերի լույսը։",
+      "en": "Which light goes through the mirror. The other light is reflected. To pump a rod through its mirror, let the pump light through. To let only the laser's light out, put another one after the output mirror and let the laser light through."
+    },
+    "focal": {
+      "hy": "Ոսպնյակից ինչ հեռավորության վրա է լույսը հավաքվում մի կետում։ Որքան փոքր է այն, այնքան ուժեղ է թեքվում լույսը։ Մինուս նշանով ոսպնյակը լույսը ցրում է։",
+      "en": "How far behind the lens the light comes together in a point. A shorter one bends the light more. With a minus sign the lens spreads the light out instead."
+    },
+    "flip": {
+      "hy": "Շրջում է ոսպնյակը մյուս կողմով դեպի լույսը։ Մի կողմը հարթ է, մյուսը՝ կոր, դրա համար կիզակետը մի փոքր տեղաշարժվում է։",
+      "en": "Turns the lens round, so that its other side faces the light. One side is flat and the other is curved, so the focus moves a little."
+    },
+    "length": {
+      "hy": "Որքան երկար է ձողը։ Երկար ձողում լույսն ավելի երկար ճանապարհ ունի ուժեղանալու, դրա համար ուժեղ մղման դեպքում լազերն ավելի պայծառ է։",
+      "en": "How long the rod is. In a longer rod the light has more way to grow, so with a strong pump the laser is brighter."
+    },
+    "current": {
+      "hy": "Որքան հոսանք է անցնում գազի միջով։ Լավագույնը մոտ 5 × 10⁻³ Ա է։ Ավելի քիչ կամ ավելի շատ հոսանքի դեպքում գազը լույսն ավելի թույլ է ուժեղացնում։",
+      "en": "How much current runs through the gas. About 5 × 10⁻³ A is best. With less or more, the gas makes the light grow less."
+    },
+    "lampPower": {
+      "hy": "Որքան ուժեղ է լամպը։ Եթե շատ թույլ է, լազերը չի միանում։ Դրանից հետո որքան ուժեղ է լամպը, այնքան պայծառ է լազերը։",
+      "en": "How strong the lamp is. If it is too weak, the laser does not start. After that, a stronger lamp makes a brighter laser."
+    },
+    "power": {
+      "hy": "Որքան ուժեղ է այս լազերը։ Որքան շատ լույս է այն ուղարկում ձողի մեջ, այնքան շատ էներգիա է ձողը ստանում։ Եթե շատ թույլ է, ձողը լազեր չի դառնում։",
+      "en": "How strong this laser is. The more light it sends into the rod, the more energy the rod gets. If it is too weak, the rod does not become a laser."
+    },
+    "shape": {
+      "hy": "Թե ինչի միջով է անցնում լույսը։ Ճեղքը երկար ու նեղ է և լույսը տարածում է շերտերով։ Փոքր անցքը կլոր է և լույսը տարածում է օղակներով։",
+      "en": "What the light goes through. A slit is long and narrow and spreads the light into stripes. A pinhole is a tiny round hole and spreads it into rings."
+    },
+    "width": {
+      "hy": "Որքան լայն է ճեղքը։ Որքան նեղ է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
+      "en": "How wide the slit is. The narrower it is, the more the light spreads out behind it."
+    },
+    "pinholeSize": {
+      "hy": "Որքան լայն է անցքը։ Որքան փոքր է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
+      "en": "How wide the hole is. The smaller it is, the more the light spreads out behind it."
+    },
+    "od": {
+      "hy": "Որքան մուգ է ապակին։ 1-ի դեպքում անցնում է լույսի տասներորդ մասը, 2-ի դեպքում՝ հարյուրերորդը, 3-ի դեպքում՝ հազարերորդը։",
+      "en": "How dark the glass is. At 1 a tenth of the light gets through, at 2 a hundredth, at 3 a thousandth."
+    },
+    "travel": {
+      "hy": "Հայելին մի փոքր առաջ կամ հետ է շարժում, և լույսի ճանապարհը մինչև այն կարճանում կամ երկարում է։ Մայքելսոնի ինտերֆերաչափում դրանից օղակները շարժվում են։",
+      "en": "Moves the mirror a tiny bit forward or back, so the light's way to it gets shorter or longer. In the Michelson interferometer this moves the rings."
+    },
+    "screenWidth": {
+      "hy": "Որքան լայն է սպիտակ քարտը։ Լայն քարտի վրա ավելի շատ լույս է ընկնում։",
+      "en": "How wide the white card is. A wider one catches more of the light."
+    },
+    "screenHeight": {
+      "hy": "Որքան բարձր է սպիտակ քարտը։ Բարձր քարտի վրա ավելի շատ լույս է ընկնում։",
+      "en": "How high the white card is. A higher one catches more of the light."
+    },
+    "exposure": {
+      "hy": "Որքան ժամանակ է տեսախցիկը լույս հավաքում մեկ նկարի համար։ Որքան երկար, այնքան պայծառ է նկարը։ Եթե շատ երկար է, նկարը սպիտակում է։",
+      "en": "How long the camera gathers light for one picture. Longer makes the picture brighter. If it is too long, the picture turns white."
+    },
+    "turned": {
+      "hy": "Թե ուր է նայում մասը սեղանի վրա։ Նույնն է անում նրա կարմիր օղակի բռնակը։",
+      "en": "Which way the part faces on the table. The knob on its red ring does the same."
+    },
+    "turned-source": {
+      "hy": "Թե սեղանի վրա որ ուղղությամբ է դուրս գալիս լույսը։ Նույնն է անում կարմիր օղակի բռնակը։",
+      "en": "Which way the light goes out over the table. The knob on the red ring does the same."
+    },
+    "turned-mirror": {
+      "hy": "Թե ուր է նայում այն։ Նրանից անդրադարձած լույսը թեքվում է կրկնակի՝ պտտես 10°-ով, այդ լույսը կթեքվի 20°-ով։",
+      "en": "Which way it faces. The light it reflects turns twice as much: turn it by 10° and that light turns by 20°."
+    },
+    "turned-medium": {
+      "hy": "Թե ուր է ուղղված սեղանի վրա։ Լազեր ստանալու համար լույսը պետք է անցնի նրա երկայնքով՝ հայելուց հայելի։",
+      "en": "Which way it points on the table. To make a laser, the light must run along it, from mirror to mirror."
+    },
+    "turned-flashlamp": {
+      "hy": "Թե ուր է ուղղված լամպը սեղանի վրա։ Պահի՛ր այն ձողին զուգահեռ․ շրջված լամպը ձողին ավելի քիչ լույս է տալիս։",
+      "en": "Which way the lamp points on the table. Keep it parallel to the rod: turned away, it gives the rod less light."
+    },
+    "noteText": {
+      "hy": "Գրի՛ր այստեղ, և նույնը կհայտնվի թերթիկի վրա։ Որքան քիչ բառ, այնքան մեծ են տառերը։",
+      "en": "Write here and the words appear on the note. The fewer the words, the bigger the letters."
+    },
+    "noteSize": {
+      "hy": "Որքան մեծ է թերթիկը։ Սրանք իրական կպչուն թերթիկների չափսեր են։",
+      "en": "How big the note is. These are sizes that real sticky notes come in."
+    },
+    "noteColour": {
+      "hy": "Թղթի գույնը։ Լույսի վրա այն չի ազդում։",
+      "en": "The colour of the paper. It does nothing to the light."
+    },
+    "turned-note": {
+      "hy": "Պտտում է թերթիկը սեղանի վրա։ Նույնն է անում նրա կարմիր օղակի բռնակը։",
+      "en": "Turns the note on the table. The knob on its red ring does the same."
+    },
+    "turned-box": {
+      "hy": "Պտտում է միայն տուփը, ոչ թե բուն մասը։ Լույսը չի փոխվում։",
+      "en": "Turns only the box, not the part itself. The light does not change."
     }
   },
   "readouts": {
@@ -602,10 +998,6 @@
     "under": {
       "hy": "լույսը շատ քիչ է չափելու համար",
       "en": "too little light to read"
-    },
-    "over": {
-      "hy": "չափման սահմանից դուրս է",
-      "en": "over its range"
     },
     "unpolarized": {
       "hy": "չբևեռացված",
@@ -651,6 +1043,18 @@
       "hy": "Ինչ է տեսնում տեսախցիկը",
       "en": "What the camera sees"
     },
+    "roundTrip": {
+      "hy": "Մեկ գնալ-գալու ընթացքում կորչող լույսը",
+      "en": "Light lost in one round trip"
+    },
+    "laserPower": {
+      "hy": "Լազերի հզորությունը",
+      "en": "The laser's power"
+    },
+    "glowPower": {
+      "hy": "Թույլ ճառագայթը, որ դուրս է գալիս ամեն ծայրից",
+      "en": "Faint beam out of each end"
+    },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",
       "en": "Photons sent"
@@ -670,6 +1074,30 @@
     "ofSent": {
       "hy": "ուղարկվածների {share}-ը",
       "en": "{share} of those sent"
+    },
+    "pumpLight": {
+      "hy": "Կլանված մղող լույսը",
+      "en": "Pump light taken in"
+    },
+    "pumpNeeded": {
+      "hy": "Մղող լույս, որ պետք է՝ լազերը սկսելու համար",
+      "en": "Pump light it needs to lase"
+    },
+    "gainTrip": {
+      "hy": "Լույսը, որ կարող է ավելացնել մեկ գնալ-գալու ընթացքում",
+      "en": "Light it can add in one round trip"
+    },
+    "intoRod": {
+      "hy": "Լույսը, որ կլանում է կողքի ձողը",
+      "en": "Light the rod beside it takes in"
+    },
+    "colour": {
+      "hy": "Գույնը",
+      "en": "Colour"
+    },
+    "infrared": {
+      "hy": "ինֆրակարմիր, անտեսանելի",
+      "en": "infrared, invisible"
     }
   },
   "meeting": {
@@ -711,6 +1139,61 @@
       "en": "No fringes: the two paths differ too much for this light. Make them equal, and lay the two beams on top of each other."
     }
   },
+  "laser": {
+    "_readme": "One sentence on the card of a laser rod or tube: whether it lases with the parts around it, or what is missing.",
+    "noPump": {
+      "hy": "Ոչինչ չի մղում այն։ Կողքին դի՛ր բռնկման լամպ և միացրո՛ւ այն, կամ երկայնքով ուղղի՛ր մղող լազեր։",
+      "en": "Nothing pumps it. Stand a flashlamp beside it and turn it on, or send a pump laser along it."
+    },
+    "off": {
+      "hy": "Հոսանքն անջատված է։ Միացրո՛ւ այն։",
+      "en": "Its current is off. Turn it on."
+    },
+    "wrongColour": {
+      "hy": "Մղող լույսն անցնում է գրեթե առանց կլանվելու․ գույնը հարմար չէ։ Ռուբինին պետք է կանաչ լույս, Nd:YAG-ին՝ 808 նմ։",
+      "en": "The pump's light goes through almost untouched: it is the wrong colour. Ruby needs green light, Nd:YAG 808 nm."
+    },
+    "mirror": {
+      "hy": "Մի ծայրի դիմաց հայելի չկա, և լույսը հեռանում է մեկ անցումից հետո։ Ամեն ծայրի դիմաց դի՛ր մի հայելի, որոնցից մեկը լույսի մի մասը բաց է թողնում։",
+      "en": "One end has no mirror, so the light leaves after a single pass. Put a mirror at each end, one of them partly reflecting."
+    },
+    "turned": {
+      "hy": "Մի ծայրից լույսը հետ չի գալիս։ Հայելին շրջի՛ր ուղիղ դեպի այդ ծայրը և հեռացրո՛ւ այն, ինչ փակում է լույսի ճանապարհը։",
+      "en": "From one end the light does not come back. Turn the mirror there to face that end exactly, and take away anything that blocks the light."
+    },
+    "oneWay": {
+      "hy": "Միակողմանի հայելին լազերի հայելի լինել չի կարող․ այն պտտում է հետ ուղարկվող լույսի բևեռացումը և հաջորդ անգամ կլանում այդ լույսը։ Մղող լազերի կողմում դի՛ր երկգույն հայելի, որ բաց է թողնում մղող լույսը։",
+      "en": "A one-way mirror cannot be one of a laser's mirrors: it turns the polarization of the light it sends back, and absorbs that light the next time. On the pump's side use a dichroic mirror that lets the pump light through."
+    },
+    "loss": {
+      "hy": "Ամեն գնալ-գալու ընթացքում չափազանց շատ լույս է կորչում․ նույնիսկ ամենաուժեղ մղումը չի կարող այն լրացնել։ Հայելիները շրջի՛ր ուղիղ իրար դիմաց, մոտեցրո՛ւ կամ վերցրո՛ւ ավելի շատ անդրադարձնողը։",
+      "en": "Too much light is lost on every round trip: even the strongest pump cannot make up for it. Turn the mirrors to face each other exactly, bring them closer, or use one that reflects more."
+    },
+    "weak": {
+      "hy": "Մղումը շատ թույլ է․ ավելի քիչ լույս է ավելանում, քան հայելիները կորցնում են։ Ուժեղացրո՛ւ այն․ լամպն ավելի ուժեղ է մղում հենց ձողի կողքին։",
+      "en": "The pump is too weak: less light is added than the mirrors lose. Turn it up; a lamp pumps best right beside the rod."
+    },
+    "absorbs": {
+      "hy": "Ռուբինի մի մասը քիչ մղող լույս է ստանում և այնտեղ կլանում է լազերի լույսը։ Կարճացրո՛ւ ձողը կամ ոսպնյակով բարակացրո՛ւ մղող ճառագայթը։",
+      "en": "Part of the ruby gets too little pump light, and there it absorbs the laser's own light. Make the rod shorter, or the pump's beam thinner with a lens."
+    },
+    "closed": {
+      "hy": "Լույսը մնում է այս հայելիների միջև։ Հայելիներից մեկը փոխի՛ր մասամբ անդրադարձնողով։",
+      "en": "The light stays between these mirrors. Change one of them for a partly reflecting mirror."
+    },
+    "amplifies": {
+      "hy": "Մեկ այլ լազերի լույսն անցնում է դրա միջով և դուրս է գալիս ուժեղացած։",
+      "en": "Another laser's light goes through it and comes out stronger."
+    },
+    "lases": {
+      "hy": "Մղումը բավական ուժեղ է այս հայելիների համար․ լազերն աշխատում է։",
+      "en": "The pump is strong enough for these mirrors: it lases."
+    },
+    "lampAlone": {
+      "hy": "Այս լամպի կողքին ձող չկա։ Դի՛ր այն ձողի կողքին՝ մոտ և զուգահեռ։",
+      "en": "No rod stands close enough beside this lamp. Stand it right beside a rod, parallel to it."
+    }
+  },
   "notes": {
     "_readme": "Short notes on the board.",
     "intoLaser": {
@@ -744,6 +1227,10 @@
     "taken": {
       "hy": "Այդ տեղը զբաղված է. դի՛ր այն ազատ տեղում։",
       "en": "That place is taken: put it on free table."
+    },
+    "infrared": {
+      "hy": "Վարդագույն ճառագայթներն ինֆրակարմիր լույս են, որն աչքը չի տեսնում․ այստեղ դրանք գունավորված են, որ կարողանաս հետևել։",
+      "en": "The pink beams are infrared light, which the eye cannot see: they are coloured here so you can follow them."
     }
   }
 }

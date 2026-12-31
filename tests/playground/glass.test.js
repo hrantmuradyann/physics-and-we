@@ -42,15 +42,28 @@ test("quartz: n_e − n_o as in the doc (the wave plates' retardance comes from 
   }
 });
 
+test("ruby: sapphire's ordinary index, 1.763 at its laser line, as the laser lab's 1.76", () => {
+  assertClose(n("ruby", 694.3), 1.763, 0, "ruby at 694.3", 1e-3);
+  assertClose(n("ruby", 587.6), 1.768, 0, "sapphire n_d", 1e-3);
+});
+
+test("Nd:YAG: YAG's index, 1.815 at its laser line, as the laser lab's 1.82; the gas tube's is 1", () => {
+  assertClose(n("yag", 1064), 1.815, 0, "YAG at 1064", 1e-3);
+  assertClose(n("yag", 808), 1.822, 0, "YAG at 808", 1e-3);
+  assert.equal(n("gas", 632.8), 1);
+  assert.equal(ng("gas", 632.8), 1);
+});
+
 test("dispersion: every glass is denser in the blue, and its group index is above its index", () => {
   for (const name of glass.NAMES) {
+    if (name === "gas") continue;
     assert.ok(n(name, 405) > n(name, 532) && n(name, 532) > n(name, 632.8), name + " falls with λ");
     assert.ok(ng(name, 532) > n(name, 532), name + ": n_g > n (normal dispersion)");
   }
 });
 
 test("names itself, and refuses an unknown glass, a wavelength outside its fit, or an extra input", () => {
-  assert.deepEqual(Array.from(glass.NAMES).sort(), ["b270", "fusedSilica", "nbk7", "nsf1", "nsf11", "quartzE", "quartzO"]);
+  assert.deepEqual(Array.from(glass.NAMES).sort(), ["b270", "fusedSilica", "gas", "nbk7", "nsf1", "nsf11", "quartzE", "quartzO", "ruby", "yag"]);
   assert.throws(() => glass.index({ glass: "crown", lam: 500e-9 }), /OpticsEngine\.glass\.index: glass must be one of/);
   assert.throws(() => glass.index({ glass: "nbk7", lam: 10e-6 }), /lam must be/);
   assert.throws(() => glass.groupIndex({ glass: "nbk7", lam: 500 }), /OpticsEngine\.glass\.groupIndex: lam/);

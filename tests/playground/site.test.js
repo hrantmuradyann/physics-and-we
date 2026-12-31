@@ -51,11 +51,11 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 26,
-    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, and the partly reflecting and one-way mirrors");
+  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 34,
+    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, the laser media and their pumps (seven), and the sticky note");
   for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
-  for (const group of ["controls", "readouts", "meeting"]) {
+  for (const group of ["controls", "help", "readouts", "meeting", "laser"]) {
     for (const [key, value] of Object.entries(data[group])) {
       if (key === "_readme") continue;
       for (const lang of ["hy", "en"]) assert.ok(value[lang] && value[lang].trim(), group + "." + key + "." + lang);
@@ -94,12 +94,12 @@ test("index.html: the stylesheet, the import map and page.js; three.js is not lo
   assert.doesNotMatch(html, /<script[^>]*vendor\/three/);
 });
 
-test("index.html: the playground's engine, in ENGINE_FILES' order, after the laser's check.js and before page.js", () => {
+test("index.html: the playground's engine, in ENGINE_FILES' order, after the laser's engine and before page.js", () => {
   const html = noComments(read("index.html"));
   const { ENGINE_FILES } = require("./helpers.js");
   const found = Array.from(html.matchAll(/<script src="js\/playground\/engine\/([^"]+)"><\/script>/g), (m) => m[1]);
   assert.deepEqual(found, ENGINE_FILES);
-  assert.ok(html.indexOf("js/laser/engine/check.js") < html.indexOf("js/playground/engine/"));
+  assert.ok(html.lastIndexOf("js/laser/engine/") < html.indexOf("js/playground/engine/"));
   assert.ok(html.lastIndexOf("js/playground/engine/") < html.indexOf("js/playground/page.js"));
 });
 
@@ -195,6 +195,45 @@ test("no footer under the playground: hidden while it is on screen, back on ever
   assert.match(page, /classList\.toggle\("playground-open", !show\)/);
   assert.match(page, /shown = event\.detail\.route === ROUTE;\s*showFooter\(!shown\);/, "set on every view:shown, whatever the route");
   assert.doesNotMatch(page, /fitBoard|--playground-height/, "nothing comes up under the board to fit it to");
+});
+
+test("every setting of every part has a ? that says what it does, in both languages, and no words are left over", () => {
+  const O = require("./helpers.js").loadEngine();
+  const data = readJSON("data/playground.json");
+  const page = read("js/playground/page.js");
+  // page.js's own tables of settings, run on their own.
+  const start = page.indexOf("  var FOCALS = ");
+  const end = page.indexOf("  var SCREEN_STEP = ");
+  assert.ok(start > 0 && end > start);
+  const { CONTROLS, TURNED, HELP_GROUPS, helpNames } = new Function(
+    "var DEG = Math.PI / 180, MM = 1e-3;\n" + page.slice(start, end) + "\nreturn { CONTROLS, TURNED, HELP_GROUPS, helpNames };")();
+  const kinds = Array.from(O.parts.KINDS).concat("note");          // the page's own part, which light never meets
+  for (const kind of Object.keys(CONTROLS)) assert.ok(kinds.includes(kind), kind);
+
+  const used = new Set();
+  const check = (kind, control, isBox) => {
+    const name = helpNames(kind, control, isBox).find((one) => data.help[one]);
+    assert.ok(name, kind + ": no words in help for the setting \"" + control.word + "\"");
+    used.add(name);
+  };
+  for (const kind of kinds) {
+    for (const control of (CONTROLS[kind] || []).concat([TURNED])) {
+      if (control.type !== "button") check(kind, control, false);   // a button says itself what it does
+    }
+    check(kind, TURNED, true);
+  }
+  assert.deepEqual(Object.keys(data.help).filter((name) => name !== "_readme" && !used.has(name)), [], "words no part shows");
+
+  // The groups are the engine's, so a new source or medium is not forgotten.
+  // A choice whose options have names has a word for each.
+  for (const control of Object.values(CONTROLS).flat()) {
+    for (const value of control.names ? control.values : []) assert.ok(data.controls[control.names[value]], control.word + ": " + value);
+  }
+  assert.deepEqual(HELP_GROUPS.source.slice().sort(), Array.from(O.parts.KINDS).filter((kind) => O.sources.SOURCES[kind]).sort());
+  assert.deepEqual(HELP_GROUPS.medium.slice().sort(), Array.from(O.media.KINDS).sort());
+  // The two angles are not the same thing, and their names say so (the owner, 2026-12-31).
+  assert.equal(data.controls.polarAngle.en, "Polarization angle");
+  assert.equal(data.controls.angle, undefined);
 });
 
 test("every round optic has a size slider on its card, its range the engine's; a lens no wider than its focal length allows", () => {

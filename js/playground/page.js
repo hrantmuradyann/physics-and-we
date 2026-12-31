@@ -18,7 +18,8 @@
      the knob on its red ring or the card's "Turned" row (stage P8;
      scene.js); the light is traced again as it moves (schedule(quick)).
    - A click on a part on the table chooses it: the board's card shows its
-     name and words (copied from its tile), its settings (CONTROLS), what
+     name and words (copied from its tile), its settings (CONTROLS), each
+     with a "?" that says what it does (helpFor), what
      reaches it (showReadouts) and Remove, and the part is ringed on the
      table. A second click or the × lets it go.
    - Adding and removing (stage P9): a click on a tile puts a new part of
@@ -47,6 +48,17 @@
      flies a dot along the light's path to there; the detector's lamp
      flashes when it arrives (at once for reduced motion). The clicks and
      the photons sent are counted from 0 again whenever the chances change.
+   - The laser media (a ruby or Nd:YAG rod, the helium-neon tube): what
+     pumps each one and whether the mirrors make it a laser
+     (OpticsEngine.rods.light, kept until the table changes), each time the
+     table is traced; its card says so, or why not. Turning a lamp or a pump
+     laser on opens the card of the rod it pumps.
+   - A sticky note (NOTE) lies on the table under the light: only the page
+     knows it, never the engine (optics). What it says, its size and colour
+     are in part.page; a ready setup's note shows the words of
+     setups.notes until the visitor writes on it (noteText).
+   - Infrared light is drawn in a false colour, with a note on the board; a
+     screen stays dark under it, as for the eye.
    - The eye button (data-playground-eye) switches between the top view
      and the angled one; the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
@@ -67,8 +79,9 @@
 
   // ----- Each part's settings on the card -----
   // type: "switch" (a checkbox), "angle" (0–360°), "choice" (a dropdown of
-  // values), "range" (a slider, log or linear, its value rounded to
-  // `digits`), "button" (does something at once: action). word: its name in
+  // values; names: their words in controls), "range" (a slider, log or
+  // linear, its value rounded to `digits`), "text" (a few lines to write),
+  // "button" (does something at once: action). word: its name in
   // data/playground.json's controls. page: kept by the page, not the engine
   // (the camera's exposure, how a photon source shoots). places: how many
   // decimals a length in cm shows. only: { key, is }, shown only while
@@ -81,8 +94,8 @@
   // degrees: dragged near one it snaps to it (SNAP), and the ‹ › buttons
   // beside its value jump to the one before or after (the owner's wish:
   // 45°, 90°, 135° easy to set, and 22.5° for the wave plates).
-  var TURN = { key: "theta", type: "angle", word: "angle", step: 0.5, marks: 45 };
-  var TURN_PLATE = { key: "theta", type: "angle", word: "angle", step: 0.5, marks: 22.5 };
+  var TURN = { key: "theta", type: "angle", word: "polarAngle", step: 0.5, marks: 45 };
+  var TURN_PLATE = { key: "theta", type: "angle", word: "plateAngle", step: 0.5, marks: 22.5 };
   var SNAP = 2;                   // degrees
   // Every part's last row: which way it points on the table (part.angle,
   // stage P8), not one of its settings.
@@ -93,6 +106,8 @@
   // owner's wish, 2026-12-31: every round part as big as the beam needs.
   var SIZE = { key: "size", type: "range", word: "diameter", unit: "cm", digits: 3, sized: true };
   var SIZE_STEP = 0.1 * MM;
+  // A laser rod's length, in 0.5 mm steps.
+  var LENGTH = { key: "length", type: "range", word: "length", min: 5 * MM, max: 75 * MM, steps: 140, unit: "cm", digits: 3 };
   var CONTROLS = {
     hene: SWITCH_ON,
     green: SWITCH_ON,
@@ -106,7 +121,12 @@
       { key: "shoot", type: "button", word: "shoot", action: "shoot", only: { key: "auto", is: false } }
     ]),
     mirror: [SIZE],
-    partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.9, steps: 80, unit: "%", digits: 2 }, SIZE],
+    partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.99, steps: 89, unit: "%", digits: 2 }, SIZE],
+    dichroic: [
+      { key: "passes", type: "choice", word: "passes", values: ["pump", "laser"], unit: "passes" },
+      { key: "line", type: "choice", word: "line", values: [694.3e-9, 1064e-9], unit: "line" },
+      SIZE
+    ],
     oneWayMirror: [TURN, SIZE],
     bsPlate: [SIZE],
     polarizer: [TURN, SIZE],
@@ -117,6 +137,22 @@
       SIZE,                       // never wider than its focal length allows (fitLens)
       { key: "flip", type: "switch", word: "flip" }
     ],
+    // The laser media and their pumps; the ranges are the engine's (media.js,
+    // pumping.js LAMP, sources.js).
+    ruby: [LENGTH],
+    ndYag: [LENGTH],
+    heneTube: SWITCH_ON.concat([
+      { key: "current", type: "range", word: "current", min: 0.5e-3, max: 15e-3, steps: 145, unit: "A", digits: 3 }
+    ]),
+    flashlamp: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "lampPower", min: 1e3, max: 200e3, log: true, unit: "W", digits: 3 }
+    ]),
+    pumpDiode: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "power", min: 1, max: 30, steps: 58, unit: "W", digits: 3 }
+    ]),
+    pumpGreen: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "power", min: 1, max: 18, steps: 34, unit: "W", digits: 3 }
+    ]),
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
       { key: "shape", type: "choice", word: "shape", values: ["slit", "pinhole"] },
@@ -137,6 +173,38 @@
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
+  // Each setting has a "?" that says what it does (the owner's wish,
+  // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
+  // for one kind, "turned-mirror" for a group of kinds, else "diameter".
+  var HELP_GROUPS = {
+    source: ["hene", "green", "violet", "lamp", "photonSource", "pumpDiode", "pumpGreen"],
+    mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate"],
+    medium: ["ruby", "ndYag", "heneTube"]
+  };
+
+  // The names a setting's help may have, the closest first.
+  function helpNames(kind, control, isBox) {
+    if (isBox) return [control.word + "-box"];
+    var names = [control.word + "-" + kind];
+    Object.keys(HELP_GROUPS).forEach(function (group) {
+      if (HELP_GROUPS[group].indexOf(kind) !== -1) names.push(control.word + "-" + group);
+    });
+    return names.concat(control.word);
+  }
+
+  // The sticky note (the owner's wish, 2026-12-31): flat on the table, far
+  // below the beams, so it is the page's alone: the engine never hears of
+  // it (optics). Its sizes and colours are ui/note.js's, by name.
+  var NOTE = "note";
+  var NOTE_LENGTH = 100;          // letters
+  CONTROLS[NOTE] = [
+    { key: "text", type: "text", word: "noteText", page: true },
+    { key: "size", type: "choice", word: "noteSize", values: ["small", "wide", "large"], page: true,
+      names: { small: "noteSmall", wide: "noteWide", large: "noteLarge" } },
+    { key: "colour", type: "choice", word: "noteColour", values: ["yellow", "pink", "blue", "green"], page: true,
+      names: { yellow: "noteYellow", pink: "notePink", blue: "noteBlue", green: "noteGreen" } }
+  ];
+
   var SCREEN_STEP = 1 * MM;
   var EXPOSURE = 1e-3;            // s: the camera's exposure when a setup puts it down
   var SLIDER_STEPS = 1000;
@@ -155,9 +223,11 @@
   var NOTE_SHARE = 0.01;          // light leaving the table or going back into a laser: noted above 1 %
 
   // Where a setup puts a box (table frame, m and rad) when the place
-  // beside its part (models.js SATELLITES' offset) would be in the way.
-  // None needs it now; kept for a setup that will.
-  var BOX_PLACES = {};
+  // beside its part (models.js SATELLITES' offset) would be in the way or
+  // out of sight: { a setup's id: { a part's id: its box } }.
+  var BOX_PLACES = {
+    lasers: { yagMeter: { x: 0.5, y: -0.27, angle: -0.5 } }      // in front of the meter the view cuts it off
+  };
 
   var chosenView = "angled";      // survives rebuilds
   var shown = false;              // the playground is the page on screen
@@ -176,6 +246,7 @@
   var setupId = null;             // the setup on the table, null once the visitor places parts
   var table = [];                 // its parts: { id, kind, x, y, angle, settings, page, box }
   var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
+  var openHelp = null;            // the setting whose "?" is open: { part: its part's id, word }
   var seen = null;                // the last trace and what the detectors saw
   var pending = false;            // a trace waits for the next frame
   var pendingQuick = false;       // ... during a drag (schedule)
@@ -195,6 +266,10 @@
   var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
+  var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
+  var LEAST_OUT = 0.02;           // a laser that lets out less than this share of its light has no beam to use
+  var ALL_LOST = 1 - 1e-9;        // a round that loses this share of the light keeps none
+  var WRONG_COLOUR = 0.05;        // a rod that takes in less than this share of its pump's beam: the wrong colour
   var sliding = null;             // the slider a pointer is dragging (it snaps to its marks)
   var searchText = "";            // typed in the parts' search box (kept across rebuilds)
 
@@ -270,6 +345,21 @@
     return engine().sources.KINDS.indexOf(kind) !== -1;
   }
 
+  // Has it a button that turns its light on and off?
+  function hasSwitch(kind) {
+    return "on" in (engine().parts.DEFAULTS[kind] || {});
+  }
+
+  // Is it a rod or a tube with a laser medium?
+  function isMedium(kind) {
+    return engine().media.KINDS.indexOf(kind) !== -1;
+  }
+
+  // Can the eye see light of this wavelength?
+  function isVisible(lam) {
+    return !global.LaserUI || !global.LaserUI.materials || global.LaserUI.materials.beam(lam).visible;
+  }
+
   // The values a part's card keeps besides the engine's settings.
   function pageFor(kind) {
     var page = {};
@@ -277,6 +367,12 @@
     if (kind === "photonSource") {
       page.auto = true;
       page.rate = engine().sources.SOURCES.photonSource.rate;
+    }
+    if (kind === NOTE) {
+      page.text = "";
+      page.words = "";            // a ready setup's note: its words' name in setups.notes, until the visitor writes on it
+      page.size = "small";
+      page.colour = "yellow";
     }
     return page;
   }
@@ -289,11 +385,27 @@
     table = setup.parts.map(function (part) {
       var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
       return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: pageFor(part.kind) };
-    });
+    }).concat((setup.notes || []).map(function (note) {
+      var page = Object.assign(pageFor(NOTE), { words: note.id, size: note.size, colour: note.colour });
+      return { id: note.id, kind: NOTE, x: note.x, y: note.y, angle: note.angle, settings: {}, page: page };
+    }));
     canvases = {};
     seen = null;
     var first = setup.chosen ? partById(setup.chosen) : null;
     chosen = first ? { kind: first.kind, id: first.id } : null;
+  }
+
+  // What a sticky note says: the visitor's own words, or a ready setup's.
+  function noteText(current, page) {
+    return page.words ? word(current, "setups.notes." + page.words) : page.text;
+  }
+
+  // A note kept from the last visit: a size and a colour there are, a text not too long.
+  function mendNote(page) {
+    CONTROLS[NOTE].forEach(function (control) {
+      if (control.values && control.values.indexOf(page[control.key]) === -1) page[control.key] = pageFor(NOTE)[control.key];
+    });
+    page.text = page.text.slice(0, NOTE_LENGTH);
   }
 
   // A part with a box on the table (a source's supply, the meter's
@@ -308,12 +420,14 @@
     });
   }
 
-  // A click on a source's button on the table: its light on or off.
+  // A click on the button of a source, a lamp or the gas tube on the table:
+  // its light on or off.
   function pressPower(current, id) {
     var part = partById(id);
-    if (!part || !isSource(part.kind)) return;
+    if (!part || !hasSwitch(part.kind)) return;
     part.settings = Object.assign({}, part.settings, { on: part.settings.on === false });
     current.scene.updatePart(part.id, part.settings, part.page);
+    if (part.settings.on) tellLaser(current, part);
     if (chosen && chosen.id === id) showControls(current);
     settingChanged();
     schedule();
@@ -406,7 +520,8 @@
     var parts = [];
     for (var i = 0; i < saved.table.length; i++) {
       var one = saved.table[i];
-      if (!one || typeof one.id !== "string" || ids[one.id] || E.parts.KINDS.indexOf(one.kind) === -1) return false;
+      if (!one || typeof one.id !== "string" || ids[one.id]) return false;
+      if (one.kind !== NOTE && E.parts.KINDS.indexOf(one.kind) === -1) return false;
       if (!isNumber(one.x) || !isNumber(one.y) || !isNumber(one.angle)) return false;
       ids[one.id] = true;
       // A setting the part no longer has (an older visit's) is left out.
@@ -419,12 +534,17 @@
         var was = one.page ? one.page[key] : undefined;
         if (typeof was === typeof page[key] && (typeof was !== "number" || isNumber(was))) page[key] = was;
       });
+      if (one.kind === NOTE) mendNote(page);
       var box = one.box && isNumber(one.box.x) && isNumber(one.box.y) && isNumber(one.box.angle)
         ? { x: one.box.x, y: one.box.y, angle: one.box.angle } : undefined;
       parts.push({ id: one.id, kind: one.kind, x: one.x, y: one.y, angle: one.angle, settings: settings, page: page, box: box });
+      if (one.kind === "ruby" && one.settings && isNumber(one.settings.power)) {
+        parts[parts.length - 1].box = null;
+        parts.push(lampOfOldRuby(one));
+      }
     }
     try {
-      E.trace.run({ parts: parts.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
+      E.trace.run({ parts: optics(parts).map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
     } catch (error) {
       return false;
     }
@@ -433,23 +553,38 @@
     return true;
   }
 
+  // Until 2026-12-31 a ruby rod had its lamp in it: a table kept from then
+  // gets a flashlamp beside the rod, set as that lamp was.
+  function lampOfOldRuby(ruby) {
+    var beside = engine().pumping.LAMP.nearest;
+    return {
+      id: ruby.id + "-lamp", kind: "flashlamp",
+      x: ruby.x - beside * Math.sin(ruby.angle), y: ruby.y + beside * Math.cos(ruby.angle), angle: ruby.angle,
+      settings: { on: ruby.settings.on === true, power: ruby.settings.power }, page: {}, box: undefined
+    };
+  }
+
   function showTableButtons(current) {
     each(current.container, "[data-playground-undo]", function (button) { button.disabled = !undoStack.length; });
     each(current.container, "[data-playground-clear]", function (button) { button.disabled = !table.length; });
     each(current.container, "[data-playground-empty]", function (note) { note.hidden = table.length > 0; });
   }
 
-  // A short message on the board (notes.<key>), hidden again after a while.
-  function say(current, key) {
+  // A short message on the board, hidden again after a while.
+  function showMessage(current, text) {
     var line = current.container.querySelector("[data-playground-message]");
     if (!line) return;
-    line.textContent = word(current, "notes." + key);
+    line.textContent = text;
     line.hidden = false;
     if (messageTimer) global.clearTimeout(messageTimer);
     messageTimer = global.setTimeout(function () {
       messageTimer = 0;
       line.hidden = true;
     }, MESSAGE_TIME);
+  }
+
+  function say(current, key) {
+    showMessage(current, word(current, "notes." + key));
   }
 
   // ----- Adding and removing parts -----
@@ -469,7 +604,7 @@
       return;
     }
     var settings = Object.assign({}, engine().parts.DEFAULTS[kind] || {});
-    if (isSource(kind)) settings.on = false;
+    if (hasSwitch(kind)) settings.on = false;
     var ids = table.map(function (part) { return part.id; });
     var part = {
       id: current.module.nextId(kind, ids), kind: kind, x: place.x, y: place.y, angle: place.angle,
@@ -480,7 +615,15 @@
     chosen = { kind: kind, id: part.id, piece: "part" };
     placed(current);
     showChosen(current);
+    if (kind === NOTE && !smallBoard()) startWriting(current);
     schedule();
+  }
+
+  // A new sticky note: the pen is ready in its card (not on a phone, where
+  // the keyboard would cover the board).
+  function startWriting(current) {
+    var box = current.container.querySelector("textarea[data-playground-setting]");
+    if (box) box.focus({ preventScroll: true });
   }
 
   function removePart(current, id) {
@@ -549,8 +692,19 @@
     if (carry && event.pointerId === carry.pointerId) endCarry(false);
   }
 
+  // The parts light can meet: all but the sticky notes.
+  function optics(parts) {
+    return parts.filter(function (part) { return part.kind !== NOTE; });
+  }
+
   function forEngine(part) {
     return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: part.settings };
+  }
+
+  // The table as the tracer takes it, `more` added to it (the rods' light).
+  function forTracer(more) {
+    var E = engine();
+    return Object.assign({ parts: optics(table).map(forEngine), bounds: E.setups.LIGHT_BOUNDS }, more);
   }
 
   // ----- Tracing, at most once a frame -----
@@ -605,13 +759,18 @@
   function closeUpOf(part) {
     if (!seen.closeUps[part.id]) {
       var detect = engine().detect;
-      var hits = seen.hits[part.id] || [];
+      var hits = visibleHits(part.id, seen.hits);
       var face = detect.closeUp({ hits: hits, within: screenFace(part) });
       var width = face.xMax - face.xMin;
       var grid = gridOn(face, Math.max(width, face.zMax - face.zMin) / CLOSE_UP_POINTS);
       seen.closeUps[part.id] = { width: width, image: detect.image({ hits: hits, grid: grid }) };
     }
     return seen.closeUps[part.id];
+  }
+
+  // The light on a screen that the eye can see.
+  function visibleHits(id, hitsOn) {
+    return (hitsOn[id] || []).filter(function (hit) { return isVisible(hit.lam); });
   }
 
   // The trace's light as it is seen: pieces of one source that run
@@ -625,7 +784,6 @@
   function meterText(reading) {
     var M = engine().detect.METER;
     if (reading.underRange) return "< " + si(M.min, "W");
-    if (reading.overRange) return "> " + si(M.max, "W");
     return si(reading.power, "W");
   }
 
@@ -638,10 +796,16 @@
     var E = engine();
     var started = now();
     try {
-      var result = E.trace.run({ parts: table.map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
+      var lit = rodsNow();
+      var result = E.trace.run(forTracer({ rods: lit.forTrace }));
       var light = lightOf(result);
+      var pumps = {};
+      var glowing = Object.keys(lit.rods).map(function (id) {
+        pumps[id] = lit.rods[id].pump;
+        return { id: id, lit: pumps[id] !== null };
+      });
       if (quick && fullTime > QUICK_LIMIT) {
-        current.scene.showLight({ segments: light });
+        current.scene.showLight({ segments: light, pumps: pumps, rods: glowing });
         return;
       }
       var hitsOn = {};
@@ -657,7 +821,7 @@
       table.forEach(function (part) {
         var hits = hitsOn[part.id] || [];
         if (part.kind === "screen") {
-          var image = E.detect.image({ hits: hits, grid: screenGrid(part) });
+          var image = E.detect.image({ hits: visibleHits(part.id, hitsOn), grid: screenGrid(part) });
           current.module.paintScreen(canvasOf(part), image);
           found.images[part.id] = image;
           screens.push({ id: part.id, canvas: canvasOf(part) });
@@ -680,7 +844,9 @@
         counts = { sent: {}, clicks: {} };
         countsAt += 1;
       }
-      current.scene.showLight({ segments: light, screens: screens, meters: meters, cameras: cameras, counters: counters });
+      current.scene.showLight({
+        segments: light, pumps: pumps, rods: glowing, screens: screens, meters: meters, cameras: cameras, counters: counters
+      });
       showReadouts(current);
       fullTime = now() - started;
     } catch (error) {
@@ -688,6 +854,112 @@
       return;
     }
     showBoardNotes(current);
+  }
+
+  // ----- The laser media: lasers the visitor builds -----
+
+  // The table without what only makes a pump stronger or weaker: the ways
+  // the light can go round (lasers.loops) do not depend on it.
+  function withoutPower(part) {
+    var settings = Object.assign({}, part.settings);
+    delete settings.on;
+    delete settings.power;
+    delete settings.current;
+    return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings };
+  }
+
+  // What the laser media on the table do: OpticsEngine.rods.light's answer,
+  // worked out again only when something on the table has changed.
+  function rodsNow() {
+    var E = engine();
+    var key = JSON.stringify(optics(table).map(forEngine));
+    if (rods.key === key && rods.found) return rods.found;
+    var ways = JSON.stringify(optics(table).map(withoutPower));
+    if (rods.ways !== ways) rods = { ways: ways, loops: null };
+    if (!rods.loops && table.some(function (part) { return isMedium(part.kind); })) rods.loops = E.lasers.loops(forTracer());
+    rods.found = E.rods.light(forTracer({ loops: rods.loops }));
+    rods.key = key;
+    return rods.found;
+  }
+
+  // What one of them does, as a word of data/playground.json's laser block:
+  // whether it lases, or what is missing.
+  function verdictOf(part) {
+    var rod = rodsNow().rods[part.id];
+    if (rod.says === "noPump") return rod.kind === "heneTube" ? "off" : "noPump";
+    if (rod.says === "open") return rod.bare ? "mirror" : "turned";
+    if (rod.says === "loss" || rod.says === "weak") {
+      // A one-way mirror turns what it sends back by 90°, and takes that in
+      // the next time: no laser with it as an end mirror.
+      if (rod.loss > ALL_LOST && table.some(function (one) { return one.kind === "oneWayMirror"; })) return "oneWay";
+      if (rod.pump === "laser" && rod.takes < WRONG_COLOUR) return "wrongColour";
+      if (rod.pump === "laser" && rod.gain < 0) return "absorbs";
+    }
+    if (rod.says === "lases" && seen && laserPower(part) < LEAST_OUT * rod.made) return "closed";
+    return rod.says;
+  }
+
+  // Its laser light that leaves the mirrors, W.
+  function laserPower(part) {
+    return engine().trace.lightOut({ segments: seen.result.segments, id: part.id });
+  }
+
+  // A phone's board, where the card covers half of it (css/playground.css).
+  function smallBoard() {
+    return !!(global.matchMedia && global.matchMedia("(max-width: 639px)").matches);
+  }
+
+  // A lamp, a pump laser or the gas tube was turned on by its button on the
+  // table: the card of what it pumps opens, as it says whether that lases, or
+  // why not. On a phone the card would hide the beam, so a message says it.
+  function tellLaser(current, pump) {
+    var media = table.filter(function (part) {
+      return isMedium(part.kind) && rodsNow().rods[part.id].pumps.some(function (one) { return one.id === pump.id; });
+    });
+    if (!media.length || (chosen && chosen.id === media[0].id)) return;
+    if (smallBoard()) {
+      showMessage(current, word(current, "laser." + verdictOf(media[0])));
+      return;
+    }
+    chosen = { kind: media[0].kind, id: media[0].id, piece: "part" };
+    showChosen(current);
+  }
+
+  // A sentence on the card, under its numbers.
+  function sayOnCard(current, text) {
+    each(current.container, "[data-playground-meeting]", function (line) {
+      line.textContent = text;
+      line.hidden = false;
+    });
+  }
+
+  // The card of a rod or tube: the pump light it takes in and needs, how much
+  // its mirrors lose, its laser's power, and in words whether it lases or why
+  // not.
+  function showLaser(current, part, list) {
+    var rod = rodsNow().rods[part.id];
+    var verdict = verdictOf(part);
+    var says = function (key) { return word(current, "readouts." + key); };
+    if (rod.light > 0) addRow(list, says("pumpLight"), si(rod.light, "W"));
+    if (rod.light > 0 && rod.needs !== null) addRow(list, says("pumpNeeded"), si(rod.needs * rod.light, "W"));
+    if (rod.pump === "current") addRow(list, says("gainTrip"), percent(Math.exp(2 * rod.unloaded) - 1));
+    if (rod.says !== "open") addRow(list, says("roundTrip"), percent(rod.loss));
+    if (rod.says === "lases") addRow(list, says("laserPower"), si(laserPower(part), "W"));
+    else if (rod.glow > 0) addRow(list, says("glowPower"), si(rod.glow, "W"));
+    sayOnCard(current, word(current, "laser." + verdict));
+  }
+
+  // The flashlamp's card: how much of its light the rods beside it take in.
+  function showLamp(current, part, list) {
+    var found = rodsNow().rods;
+    var light = 0;
+    Object.keys(found).forEach(function (id) {
+      found[id].pumps.forEach(function (one) {
+        if (one.id === part.id) light += one.light;
+      });
+    });
+    if (light > 0) addRow(list, word(current, "readouts.intoRod"), si(light, "W"));
+    else if (part.settings.on) sayOnCard(current, word(current, "laser.lampAlone"));
   }
 
   // ----- Single photons (stage P10) -----
@@ -835,7 +1107,7 @@
     var segments = seen.result.segments;
     return seen.light.filter(function (segment) {
       if (isSource(part.kind)) return segment.parent === -1 && segment.source === part.id;
-      if (segment.finish.partId !== part.id) return false;
+      if (segment.finish.partId !== part.id || segment.source === part.id) return false;
       return segment.parent === -1 || segments[segment.parent].finish.partId !== part.id;
     });
   }
@@ -900,8 +1172,8 @@
     if (over) over.hidden = true;
     each(container, "[data-playground-meeting]", function (line) { line.hidden = true; });
     var part = chosen && chosen.id ? partById(chosen.id) : null;
-    list.hidden = !part || !seen;
-    if (!part || !seen) return;
+    list.hidden = !part || !seen || part.kind === NOTE;    // no light comes to a note
+    if (list.hidden) return;
     var says = function (key) { return word(current, "readouts." + key); };
 
     var pieces = lightAt(part);
@@ -914,6 +1186,15 @@
       else total += segment.power;
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
+    if (isMedium(part.kind)) {
+      showLaser(current, part, list);
+      if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
+      return;
+    }
+    if (part.kind === "flashlamp") {
+      showLamp(current, part, list);
+      return;
+    }
     if (part.kind === "photonSource") {
       addRow(list, says("sent"), String(counts.sent[part.id] || 0));
     } else if (part.kind === "photonDetector") {
@@ -934,13 +1215,13 @@
       addRow(list, says("width"), si(beamDiameter(strongest, !isSource(part.kind)), "m"));
       var polarization = polarizationText(current, pieces);
       if (polarization) addRow(list, says("polarization"), polarization);
+      if (!isVisible(strongest.lam)) addRow(list, says("colour"), says("infrared"));
     }
 
     var reading = seen.readings[part.id];
     if (reading) {
       var text = si(reading.power, "W");
       if (reading.underRange) text = says("under");
-      if (reading.overRange) text = says("over");
       addRow(list, says("reading"), text);
     }
     showMeeting(current, part, list);
@@ -981,10 +1262,7 @@
     else if (meet.fringes >= 0.3) says = "fringes";
     else if (meet.step > 0.7) says = "bright";
     else if (meet.step < -0.7) says = "dark";
-    each(current.container, "[data-playground-meeting]", function (line) {
-      line.textContent = word(current, "meeting." + says);
-      line.hidden = false;
-    });
+    sayOnCard(current, word(current, "meeting." + says));
   }
 
   function showBoardNotes(current) {
@@ -996,13 +1274,19 @@
     seen.light.forEach(function (segment) {
       if (segment.parent === -1) source += segment.power;
       Object.keys(ends).forEach(function (which) {
+        // A pumped rod always glows out of both ends: nothing to say.
+        if (which === "leaves" && /Glow$/.test(segment.sourceKind)) return;
         // Only the light that fell on the part, not what went on past it.
         if (segment.finish.kind === ends[which]) amounts[which] += segment.power * segment.finish.share;
       });
     });
+    var infrared = seen.light.some(function (segment) {
+      return segment.parent === -1 && !isVisible(segment.lam) && !/Glow$/.test(segment.sourceKind);
+    });
     each(current.container, "[data-playground-board-note]", function (note) {
-      var amount = amounts[note.getAttribute("data-playground-board-note")] || 0;
-      note.hidden = !(source > 0 && amount > NOTE_SHARE * source);
+      var which = note.getAttribute("data-playground-board-note");
+      if (which === "infrared") note.hidden = !infrared;
+      else note.hidden = !(source > 0 && amounts[which] > NOTE_SHARE * source);
     });
   }
 
@@ -1033,7 +1317,7 @@
       var turned = ((boxChosen(part) ? part.box.angle : part.angle) || 0) % (2 * Math.PI);
       return turned < 0 ? turned + 2 * Math.PI : turned;
     }
-    if (control.page) return part.page[control.key];
+    if (control.page) return part.page[control.key];      // a note's text: showControls asks noteText
     var value = part.settings[control.key];
     // A setting a setup or a kept table leaves out has its default.
     return value === undefined ? (engine().parts.DEFAULTS[part.kind] || {})[control.key] : value;
@@ -1061,7 +1345,12 @@
       var step = control.step || 1;
       return String(Math.round(value / DEG / step) * step) + "°";
     }
+    if (control.names) return word(current, "controls." + control.names[value]);
     if (control.unit === "nm") return String(Math.round(value * 1e10) / 10) + " × 10⁻⁹ m";
+    if (control.unit === "passes") return word(current, value === "laser" ? "controls.passesLaser" : "controls.passesPump");
+    if (control.unit === "line") {
+      return word(current, "controls." + (value < 900e-9 ? "lineRuby" : "lineNdYag")) + ", " + valueText(current, { unit: "nm" }, value);
+    }
     if (control.unit === "cm") return centimetres(value, control.places);
     if (control.unit === "od") return value.toFixed(1);
     if (control.unit === "") return String(value);
@@ -1108,6 +1397,10 @@
       var value = valueOf(part, control);
       var label = make("label", "playground-control__name", word(current, "controls." + control.word));
       label.setAttribute("for", id);
+      var title = make("span", "playground-control__title");
+      title.appendChild(label);
+      var help = helpFor(current, part, control, id + "-help");
+      if (help) title.appendChild(help.button);
       var input;
       if (control.type === "switch") {
         input = make("input", "playground-control__switch");
@@ -1115,7 +1408,14 @@
         input.checked = !!value;
         row.className += " playground-control--switch";
         row.appendChild(input);
-        row.appendChild(label);
+        row.appendChild(title);
+      } else if (control.type === "text") {
+        input = make("textarea", "playground-control__text");
+        input.rows = 3;
+        input.maxLength = NOTE_LENGTH;
+        input.value = noteText(current, part.page);
+        row.appendChild(title);
+        row.appendChild(input);
       } else if (control.type === "choice") {
         input = make("select", "playground-control__choice");
         control.values.forEach(function (option, i) {
@@ -1124,7 +1424,7 @@
           if (same(option, value)) item.selected = true;
           input.appendChild(item);
         });
-        row.appendChild(label);
+        row.appendChild(title);
         row.appendChild(input);
       } else {
         input = make("input", "playground-control__slider");
@@ -1140,7 +1440,7 @@
         }
         var shows = make("output", "playground-control__value", valueText(current, control, value));
         shows.setAttribute("for", id);
-        row.appendChild(label);
+        row.appendChild(title);
         if (control.marks) {
           var steps = make("span", "playground-control__steps");
           steps.appendChild(markButton(current, -1, id));
@@ -1164,7 +1464,45 @@
       }
       input.id = id;
       input.setAttribute("data-playground-setting", control.key);
+      if (help) row.appendChild(help.text);
       box.appendChild(row);
+    });
+  }
+
+  // ----- What a setting does: its "?" -----
+
+  // The "?" beside a setting's name and the words it opens under the
+  // setting: { button, text }, or null for a setting without words.
+  function helpFor(current, part, control, id) {
+    var says = "";
+    helpNames(part.kind, control, !!control.table && boxChosen(part)).forEach(function (name) {
+      if (!says) says = word(current, "help." + name);
+    });
+    if (!says) return null;
+    var open = !!openHelp && openHelp.part === part.id && openHelp.word === control.word;
+    var button = make("button", "playground-control__help", "?");
+    button.type = "button";
+    button.setAttribute("data-playground-help", control.word);
+    button.setAttribute("aria-label", word(current, "controls." + control.word) + ". " + word(current, "controls.explain"));
+    button.setAttribute("aria-expanded", String(open));
+    button.setAttribute("aria-controls", id);
+    var text = make("p", "playground-control__help-text", says);
+    text.id = id;
+    text.hidden = !open;
+    return { button: button, text: text };
+  }
+
+  // A click on a "?" opens its words and closes the ones open before, or
+  // closes its own.
+  function toggleHelp(current, pressed) {
+    var opens = pressed.getAttribute("aria-expanded") !== "true";
+    openHelp = opens && chosen ? { part: chosen.id, word: pressed.getAttribute("data-playground-help") } : null;
+    each(current.container, "[data-playground-help]", function (button) {
+      var open = opens && button === pressed;
+      button.setAttribute("aria-expanded", String(open));
+      var text = current.container.querySelector("#" + button.getAttribute("aria-controls"));
+      if (text) text.hidden = !open;
+      if (text && open) text.scrollIntoView({ block: "nearest" });   // on a phone the card shows only a part of itself
     });
   }
 
@@ -1259,6 +1597,7 @@
 
   function readInput(control, input) {
     if (control.type === "switch") return input.checked;
+    if (control.type === "text") return input.value.slice(0, NOTE_LENGTH);
     if (control.type === "choice") return control.values[Number(input.value)];
     if (control.type === "angle") return Number(input.value) * (control.step || 1) * DEG;
     return fromPosition(control, Number(input.value));
@@ -1281,6 +1620,7 @@
       if (current.scene) current.scene.movePart(part.id, { x: part.x, y: part.y, angle: part.angle });
     } else if (control.page) {
       part.page[key] = value;
+      if (control.type === "text") part.page.words = "";      // the visitor's own words from now on
     } else {
       var change = {};
       change[key] = value;
@@ -1309,7 +1649,7 @@
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings, part.page);
     if (!control.table) settingChanged();
     else if (done) placed(current);
-    schedule(!done);
+    if (part.kind !== NOTE) schedule(!done);
   }
 
   // ----- Choosing -----
@@ -1371,7 +1711,7 @@
     if (places.box) part.box = places.box;
     if (done && chosen && chosen.id === id) showControls(current);
     if (done) placed(current);
-    schedule(!done);
+    if (part.kind !== NOTE) schedule(!done);
   }
 
   function showSetups(current) {
@@ -1435,6 +1775,7 @@
         label: alt ? alt.textContent : "",
         powerLabel: turnOn ? turnOn.textContent : "",
         shootLabel: shoot ? shoot.textContent : "",
+        noteText: function (page) { return noteText(current, page); },
         area: engine().setups.LIGHT_BOUNDS,   // parts go anywhere on the table (the owner, 2026-12-31)
         onPick: function (id, touched) {
           if (build !== current || !id) return;
@@ -1542,6 +1883,11 @@
         stepToMark(current, mark);
         return;
       }
+      var help = closest(click.target, "[data-playground-help]");
+      if (help) {
+        toggleHelp(current, help);
+        return;
+      }
       if (closest(click.target, "[data-playground-action=shoot]")) {
         if (chosen) shootOne(current, chosen.id);
         return;
@@ -1584,7 +1930,7 @@
       }
     };
     current.onKey = function (key) {
-      if (key.target && key.target.hasAttribute && key.target.hasAttribute("data-playground-search")) return;   // its own undo
+      if (key.target && (key.target.type === "search" || key.target.type === "text" || key.target.type === "textarea")) return;   // its own undo
       if ((key.ctrlKey || key.metaKey) && !key.shiftKey && !key.altKey && (key.key === "z" || key.key === "Z")) {
         key.preventDefault();
         undo(current);

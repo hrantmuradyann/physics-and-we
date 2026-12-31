@@ -19,16 +19,20 @@
 
 import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
+import { noteSize, noteColour, curl } from "./note.js";
 
 export const BEAM_HEIGHT = 0.1;
 
 export const PART_IDS = Object.freeze([
   "hene", "green", "violet", "lamp", "photonSource",
-  "mirror", "stageMirror", "partMirror", "oneWayMirror", "bsPlate", "bsCube", "pbs",
+  "ruby", "ndYag", "heneTube",
+  "flashlamp", "pumpDiode", "pumpGreen",
+  "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "bsCube", "pbs",
   "polarizer", "halfWave", "quarterWave",
   "lens", "iris", "slit", "nd",
   "prism", "grating",
-  "screen", "meter", "camera", "photonDetector", "block"
+  "screen", "meter", "camera", "photonDetector", "block",
+  "note"
 ]);
 
 const INCH = 0.0254;
@@ -57,7 +61,13 @@ export function createKit() {
   const lit = function (colour) {
     return new THREE.MeshStandardMaterial({ color: colour, emissive: colour, emissiveIntensity: 1.2, roughness: 0.4 });
   };
+  const glowing = function (colour, opacity) {
+    return new THREE.MeshBasicMaterial({
+      color: colour, transparent: true, opacity: opacity, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+  };
   const scale = makeScaleTexture();
+  const shadow = makeShadowTexture();
   return {
     anodized: standard(FINISHES.anodized, 0.35, 0.55),     // black anodized aluminium
     anodizedEdge: standard(FINISHES.anodizedEdge, 0.4, 0.5),
@@ -81,6 +91,17 @@ export function createKit() {
     cubeGlass: glass(FINISHES.glass, 0.4),
     pbsCoat: glass(FINISHES.pbsCoat, 0.5),
     grating: glass(FINISHES.grating, 0.55),
+    ruby: glass(FINISHES.ruby, 0.72),
+    ndYag: glass(FINISHES.ndYag, 0.6),
+    dichroic: glass(FINISHES.dichroic, 0.6),
+    dichroicLaser: glass(FINISHES.dichroicLaser, 0.6),
+    pumpBody: standard(FINISHES.pumpBody, 0.45, 0.45),
+    // The light of a pumped ruby, of the gas in its tube, of the flashlamp.
+    rubyGlow: glowing(FINISHES.rubyGlow, 0.31),
+    // Not added to what is behind it, as the others are: over the bright
+    // table orange would turn white.
+    neon: new THREE.MeshBasicMaterial({ color: FINISHES.neon, transparent: true, opacity: 0.7, depthWrite: false }),
+    xenon: glowing(FINISHES.xenon, 0.75),
     foil: standard(FINISHES.foil, 0.6, 0.5),
     card: standard(FINISHES.card, 0, 0.85),
     display: standard(FINISHES.display, 0.2, 0.35),
@@ -102,7 +123,9 @@ export function createKit() {
     powerOn: lit(FINISHES.powerOn),                        // the button's ring, lit while the light is on
     emissionOff: standard(FINISHES.emissionOff, 0.1, 0.4),
     emissionOn: lit(FINISHES.emissionOn),                  // the "light out" lamp beside it
-    textures: [scale]
+    paper: paperMaterial({ color: noteColour("yellow").plain }),   // a sticky note nothing is written on
+    paperShadow: new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }),
+    textures: [scale, shadow]
   };
 }
 
@@ -111,6 +134,32 @@ export function disposeKit(kit) {
     if (kit[key] && kit[key].isMaterial) kit[key].dispose();
   });
   kit.textures.forEach(function (texture) { texture.dispose(); });
+}
+
+// A sticky note's matte paper, seen from both sides: plain, or (scene.js)
+// with its writing on it as the map.
+export function paperMaterial(look) {
+  return new THREE.MeshStandardMaterial(Object.assign({ metalness: 0, roughness: 0.95, side: THREE.DoubleSide }, look));
+}
+
+// The soft shadow a sticky note throws on the table: a blurred dark square
+// in the middle of a clear picture, SHADOW_EDGE of it blurred on each side.
+const SHADOW_EDGE = 0.14;
+
+function makeShadowTexture() {
+  const size = 256;
+  const picture = document.createElement("canvas");
+  picture.width = size;
+  picture.height = size;
+  const c = picture.getContext("2d");
+  const edge = SHADOW_EDGE * size;
+  // Only the square's shadow falls on the picture, not the square itself.
+  c.shadowColor = FINISHES.noteShadow;
+  c.shadowBlur = edge;
+  c.shadowOffsetX = 2 * size;
+  c.globalAlpha = 0.42;
+  c.fillRect(edge - 2 * size, edge, size - 2 * edge, size - 2 * edge);
+  return new THREE.CanvasTexture(picture);
 }
 
 // The 360° scale of a rotation mount: white ticks every 2°, longer every 10°.
@@ -371,6 +420,79 @@ const BUILDERS = {
     return group;
   },
 
+  // The laser media and what pumps them. A rod is only a crystal in its
+  // holder (the owner's wish, 2026-12-31): its lamp is a part of its own,
+  // about as long, slim enough to stand in the next row of holes.
+  ruby: function (kit) {
+    return rodPart(kit, "ruby");
+  },
+
+  ndYag: function (kit) {
+    return rodPart(kit, "ndYag");
+  },
+
+  heneTube: function (kit) {
+    // A glass tube with a thin bore along its middle, a window at each end
+    // and no mirrors (the engine's parts.js gasTube). The gas glows while
+    // the current flows (handles.glows).
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    const r = 0.0125;
+    const length = 0.3;
+    group.add(cylinderX(r, length - 0.02, kit.glass, 0, y, 0));
+    group.add(cylinderX(0.003, length - 0.02, kit.glass, 0, y, 0, 24));                 // the bore's own wall
+    for (const side of [-1, 1]) {
+      group.add(ringX(r, 0.0012, 0.0105, kit.silver, side * 0.14525, y));              // a metal cap
+      group.add(cylinderX(0.0012, 0.0008, kit.glass, side * 0.15, y, 0, 24));          // and its window
+    }
+    group.add(ringX(0.009, 0.0045, 0.05, kit.silver, 0.1, y));                         // the cathode, a can round the bore
+    group.add(cylinderY(0.0035, 0.008, kit.rubber, -0.144, y - r - 0.007, 0, 16));     // its cable's boot
+    for (const x of [-0.09, 0.09]) {
+      group.add(box(0.014, 0.012, 0.024, kit.anodized, x, y - r - 0.004, 0));          // a cradle under it
+      const post = postAssembly(kit, y - r - 0.01);
+      post.position.x = x;
+      group.add(post);
+    }
+    const glow = new THREE.Group();
+    glow.add(cylinderX(0.0012, length - 0.02, kit.neon, 0, y, 0, 24));
+    glow.add(cylinderX(0.0032, length - 0.022, kit.neon, 0, y, 0, 24));
+    glow.visible = false;
+    group.add(glow);
+    group.userData.handles = { glows: [glow] };
+    return group;
+  },
+
+  flashlamp: function (kit) {
+    // A glass tube of xenon with a metal cap at each end, held like a rod
+    // (the engine's parts.js FLASHLAMP). Its light: two clear shells round
+    // it, shown while it is on.
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    group.add(cylinderX(0.0035, 0.075, kit.glass, 0, y, 0, 24));
+    for (const side of [-1, 1]) {
+      group.add(cylinderX(0.006, 0.008, kit.silver, side * 0.0415, y, 0, 24));
+      group.add(cylinderX(0.0016, 0.012, kit.steel, side * 0.031, y, 0, 12));          // the electrode
+      group.add(cylinderY(0.0045, y - 0.014, kit.steel, side * 0.0415, 0.009, 0, 24)); // the post under its cap
+    }
+    group.add(cylinderX(0.0045, 0.02, kit.rubber, -0.0555, y, 0, 16));                 // its cable's boot
+    group.add(slimBase(kit, 0.11));
+    const lit = new THREE.Group();
+    lit.add(cylinderX(0.0036, 0.073, kit.xenon, 0, y, 0, 24));
+    lit.add(cylinderX(0.007, 0.073, kit.xenon, 0, y, 0, 24));
+    lit.visible = false;
+    group.add(lit);
+    group.userData.handles = { glows: [lit] };
+    return group;
+  },
+
+  pumpDiode: function (kit) {
+    return pumpLaser(kit, 0.1, 0.016, kit.pumpBody);
+  },
+
+  pumpGreen: function (kit) {
+    return pumpLaser(kit, 0.16, 0.018, kit.laserBody);
+  },
+
   mirror: function (kit) {
     const group = kinematicMount(kit, kit.mirror, 0.006, BEAM_HEIGHT);
     const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
@@ -404,6 +526,14 @@ const BUILDERS = {
 
   partMirror: function (kit) {
     return coatedPlate(kit, kit.partMirror);
+  },
+
+  dichroic: function (kit) {
+    // Its sheen shows which kind it is (handles.coat).
+    const group = coatedPlate(kit, kit.dichroic);
+    const plate = group.children.find(function (piece) { return piece.material === kit.dichroic; });
+    group.userData.handles = { coat: { mesh: plate, pump: kit.dichroic, laser: kit.dichroicLaser } };
+    return group;
   },
 
   oneWayMirror: function (kit) {
@@ -613,8 +743,47 @@ const BUILDERS = {
     }
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.025));
     return group;
+  },
+
+  // A sticky note, flat on the table, its writing read from the table's
+  // near side (−y). flat: it covers all it lies on, and stands on no post.
+  note: function (kit) {
+    const group = new THREE.Group();
+    const shadow = mesh(new THREE.PlaneGeometry(1, 1), kit.paperShadow);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.renderOrder = -1;               // under the light, not over it
+    shadow.userData.shade = true;
+    const paper = mesh(new THREE.BufferGeometry(), kit.paper);
+    group.add(shadow, paper);
+    group.userData.flat = true;
+    group.userData.handles = { paper: paper, shadow: shadow, size: null };
+    shapeNote(group, "small");
+    return group;
   }
 };
+
+// A sticky note's sheet in one of its sizes (note.js NOTE_SIZES), its near
+// edge curling up, and its shadow, a little towards the viewer. True if
+// that changed it.
+export function shapeNote(group, name) {
+  const handles = group.userData.handles;
+  const size = noteSize(name);
+  if (handles.size === size) return false;
+  handles.size = size;
+  const sheet = new THREE.PlaneGeometry(size.width, size.height, 20, 20);
+  sheet.rotateX(-Math.PI / 2);
+  const at = sheet.attributes.position;
+  for (let i = 0; i < at.count; i += 1) {
+    at.setY(i, curl(at.getX(i) / size.width + 0.5, 0.5 - at.getZ(i) / size.height, size));
+  }
+  sheet.computeVertexNormals();
+  handles.paper.geometry.dispose();
+  handles.paper.geometry = sheet;
+  const wider = 1 / (1 - 2 * SHADOW_EDGE);
+  handles.shadow.scale.set(size.width * wider, size.height * wider, 1);
+  handles.shadow.position.set(0.0015, 0.0003, 0.003);
+  return true;
+}
 
 // A compact laser module in a Ø1" adapter, held in a ring mount: its light
 // comes out of its front at x = 0, all of it is behind that (the engine's
@@ -633,6 +802,82 @@ function diodeModule(kit, length) {
   const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
   post.position.x = HOLDER_X;
   group.add(post);
+  return group;
+}
+
+// A long narrow base with two cap screws, for what must stand in the next
+// row of holes to something else: 22 mm wide, on holes 25 mm apart.
+function slimBase(kit, length) {
+  const group = new THREE.Group();
+  group.add(box(length, 0.009, 0.022, kit.anodized, 0, 0.0045, 0));
+  for (const side of [-1, 1]) group.add(cylinderY(0.0035, 0.003, kit.blackOxide, side * (length / 2 - 0.006), 0.009, 0, 16));
+  return group;
+}
+
+// A laser crystal held by its two ends (the engine's parts.js laserRod,
+// ROD_RING), as long as it is set: a long one on two posts, a short one on
+// one. Its glow, shown while something pumps it (showGlow), is a clear
+// shell round it; the Nd:YAG's own light is infrared, so it has none.
+const RING_DEPTH = 0.01;
+const RING_SHARE = 0.3;
+const RING_HALF = 0.011;
+
+function rodAssembly(kit, kind, length) {
+  const group = new THREE.Group();
+  const y = BEAM_HEIGHT;
+  const depth = Math.min(RING_DEPTH, RING_SHARE * length);
+  const at = length / 2 - depth / 2;
+  group.add(cylinderX(0.003, length, kind === "ruby" ? kit.ruby : kit.ndYag, 0, y, 0, 32));
+  for (const side of [-1, 1]) group.add(ringX(RING_HALF, 0.003, depth + 0.0005, kit.silver, side * (at + 0.00025), y));
+  const under = y - RING_HALF;
+  if (length > 0.035) {
+    for (const side of [-1, 1]) group.add(cylinderY(0.0045, under - 0.0075, kit.steel, side * at, 0.009, 0, 24));
+  } else {
+    group.add(box(length, 0.008, 0.012, kit.anodizedEdge, 0, under - 0.0025, 0));       // a bar under both rings
+    group.add(cylinderY(0.0045, under - 0.015, kit.steel, 0, 0.009, 0, 24));
+  }
+  group.add(slimBase(kit, Math.max(0.04, length + 0.012)));
+  if (kind === "ruby") {
+    const glow = new THREE.Group();
+    glow.add(cylinderX(0.0031, length, kit.rubyGlow, 0, y, 0, 32));
+    glow.add(cylinderX(0.0055, Math.max(0.001, length - 2 * depth), kit.rubyGlow, 0, y, 0, 32));
+    glow.visible = false;
+    group.add(glow);
+    group.userData.glow = glow;
+  }
+  group.userData.key = String(length);
+  return group;
+}
+
+function rodPart(kit, kind) {
+  const group = new THREE.Group();
+  const rod = rodAssembly(kit, kind, 0.075);
+  group.add(rod);
+  group.userData.handles = { rod: rod, rodKind: kind, kit: kit };
+  return group;
+}
+
+// A strong laser that pumps a rod, bigger than the 5 mW ones, with a
+// warning label (the engine's parts.js HOUSINGS): its light comes out of
+// its front at x = 0.
+function pumpLaser(kit, length, radius, body) {
+  const group = new THREE.Group();
+  const y = BEAM_HEIGHT;
+  group.add(cylinderX(radius, length - 0.004, body, -length / 2 - 0.002, y, 0));
+  group.add(cylinderX(radius + 0.0006, 0.008, kit.anodizedEdge, -0.004, y, 0));         // the front end
+  group.add(cylinderX(0.004, 0.003, kit.aperture, -0.0013, y, 0));                      // the output
+  for (let i = 0; i < 6; i += 1) {
+    group.add(cylinderX(radius + 0.0008, 0.0025, kit.anodizedEdge, -length + 0.008 + i * 0.006, y, 0));  // cooling ribs
+  }
+  group.add(bandX(radius + 0.0002, 0.03, -0.2, 1.9, kit.warningLabel, -0.032, y));
+  group.add(cylinderX(0.005, 0.015, kit.rubber, -length - 0.0075, y, 0, 16));           // the cable's strain relief
+  for (const x of [-0.025, -length + 0.025]) {
+    group.add(box(0.016, 0.012, 0.034, kit.anodized, x, y - radius - 0.004, 0));        // a cradle under it
+    const post = postAssembly(kit, y - radius - 0.01);
+    post.rotation.y = Math.PI / 2;
+    post.position.x = x;
+    group.add(post);
+  }
   return group;
 }
 
@@ -751,6 +996,23 @@ function photonBox(kit) {
   return group;
 }
 
+// The power supply of a flashlamp, a pump laser or the gas tube: a heavy
+// box with vents, the on button and the cable's socket.
+function strongSupply(kit) {
+  const group = new THREE.Group();
+  const handles = { lights: [] };
+  const top = 0.06;
+  group.add(box(0.15, top - 0.003, 0.11, kit.supply, 0, (top - 0.003) / 2, 0));
+  group.add(box(0.146, 0.003, 0.106, kit.anodizedEdge, 0, top - 0.0015, 0));
+  group.add(box(0.05, 0.001, 0.02, kit.warningLabel, -0.035, top + 0.0005, 0.028));        // a high-voltage label
+  for (let i = 0; i < 5; i += 1) group.add(box(0.1, 0.003, 0.001, kit.aperture, 0, 0.015 + i * 0.007, 0.0555)); // vents
+  powerButton(kit, handles, 0.035, top, 0.018, 0.013).forEach(function (piece) { group.add(piece); });
+  group.add(emissionLamp(kit, handles, 0.035, top, -0.022));
+  group.add(socket(kit, -0.05, top, -0.035));
+  group.userData.handles = handles;
+  return group;
+}
+
 // The power meter's console: its display (handles.display, the reading
 // drawn on it by scene.js), four keys under it, and the head's socket at
 // the far end, beyond the display, so the cable never crosses the reading.
@@ -780,6 +1042,7 @@ function cameraMonitor(kit) {
 }
 
 const UP = [0, 1, 0];
+const STRONG_SOCKET = { at: [-0.05, 0.06 + SOCKET_HEIGHT, -0.035], dir: UP };
 const DRIVER_SOCKET = { at: [0.025, 0.03 + SOCKET_HEIGHT, -0.016], dir: UP };
 
 export const SATELLITES = Object.freeze({
@@ -810,6 +1073,27 @@ export const SATELLITES = Object.freeze({
     part: { at: [-0.048, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
     box: { at: [0.036, 0.04 + SOCKET_HEIGHT, -0.02], dir: UP }, top: 0.04,
     length: 0.8, radius: 0.0015, jacket: "singleMode", build: photonBox
+  }),
+  // The flashlamp's supply stands behind it, away from the rod in front.
+  flashlamp: Object.freeze({
+    offset: { x: 0, y: 0.15, angle: 0 },
+    part: { at: [-0.0655, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: STRONG_SOCKET, top: 0.06,
+    length: 0.7, radius: 0.003, jacket: "rubber", build: strongSupply
+  }),
+  pumpDiode: Object.freeze({
+    offset: { x: -0.1, y: -0.15, angle: 0 },
+    part: { at: [-0.115, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: STRONG_SOCKET, top: 0.06,
+    length: 0.8, radius: 0.003, jacket: "rubber", build: strongSupply
+  }),
+  pumpGreen: Object.freeze({
+    offset: { x: -0.12, y: -0.15, angle: 0 },
+    part: { at: [-0.175, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: STRONG_SOCKET, top: 0.06,
+    length: 0.9, radius: 0.003, jacket: "rubber", build: strongSupply
+  }),
+  heneTube: Object.freeze({
+    offset: { x: -0.05, y: -0.15, angle: 0 },
+    part: { at: [-0.144, BEAM_HEIGHT - 0.0195, 0], dir: [0, -1, 0] }, box: STRONG_SOCKET, top: 0.06,
+    length: 0.6, radius: 0.0025, jacket: "rubber", build: strongSupply
   }),
   meter: Object.freeze({
     offset: { x: 0.1, y: -0.13, angle: -0.5 },
@@ -1096,6 +1380,7 @@ export function updatePart(group, kind, settings) {
   const s = settings || {};
   if (handles.carriage) handles.carriage.position.x = -(s.travel || 0);
   if (handles.turning) handles.turning.rotation.x = s.theta || 0;
+  if (handles.coat) handles.coat.mesh.material = s.passes === "laser" ? handles.coat.laser : handles.coat.pump;
   let reshaped = false;
   if (handles.lens && typeof s.focal === "number") {
     // A new focal length, size or side: the lens and its mount made again.
@@ -1118,6 +1403,13 @@ export function updatePart(group, kind, settings) {
       handles.card = fresh;
       reshaped = true;
     }
+  }
+  if (handles.rod && typeof s.length === "number" && handles.rod.userData.key !== String(s.length)) {
+    const fresh = rodAssembly(handles.kit, handles.rodKind, s.length);
+    if (fresh.userData.glow) fresh.userData.glow.visible = handles.rod.userData.glow.visible;
+    swapPiece(group, handles.rod, fresh);
+    handles.rod = fresh;
+    reshaped = true;
   }
   const grow = group.userData.grow;
   if (grow && typeof s.size === "number" && s.size !== grow.size) {
@@ -1150,6 +1442,9 @@ export function updatePart(group, kind, settings) {
     handles.slitLine.visible = s.shape !== "pinhole";
     handles.pinholeDot.visible = s.shape === "pinhole";
   }
+  if (handles.glows) {
+    handles.glows.forEach(function (halo) { halo.visible = s.on === true; });
+  }
   if (handles.lights) {
     // A source's box: lit and its button pressed in while the light is on.
     const on = s.on !== false;
@@ -1157,6 +1452,12 @@ export function updatePart(group, kind, settings) {
     handles.cap.mesh.position.y = on ? handles.cap.down : handles.cap.up;
   }
   return reshaped;
+}
+
+// A rod's own light: shown while something pumps it.
+export function showGlow(group, lit) {
+  const rod = group.userData.handles && group.userData.handles.rod;
+  if (rod && rod.userData.glow) rod.userData.glow.visible = lit;
 }
 
 // The photon detector's lamp (stage P10): lit (a click, or ordinary
@@ -1171,7 +1472,7 @@ export function lightBulb(group, lit) {
 // The round optics whose size can be set (the engine's parts.js SIZES,
 // but the lens, which makes its own ring): their head, everything but the
 // post, goes in a group of its own that updatePart scales.
-const GROWS = ["mirror", "partMirror", "oneWayMirror", "bsPlate", "polarizer", "halfWave", "quarterWave", "nd", "slit"];
+const GROWS = ["mirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "polarizer", "halfWave", "quarterWave", "nd", "slit"];
 
 function growable(group, kit) {
   const head = new THREE.Group();

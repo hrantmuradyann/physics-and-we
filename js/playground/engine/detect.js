@@ -11,7 +11,7 @@
      OpticsEngine.detect.image({ hits: hits, grid: { xMin: -0.01, xMax: 0.01, nx: 200,
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
        → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
-     OpticsEngine.detect.meter({ hits: hits }) → { power, underRange, overRange }
+     OpticsEngine.detect.meter({ hits: hits }) → { power, underRange }
      OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], light, lit }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
@@ -87,7 +87,9 @@
   var PLANCK = 6.62607015e-34;       // J·s, exact (SI)
   var nm = 1e-9;
 
-  var METER = Object.freeze({ radius: 4.75e-3, min: 50e-9, max: 50e-3 });
+  // The meter has no upper limit (the owner, 2026-12-31): a ruby laser's
+  // hundreds of watts are read too.
+  var METER = Object.freeze({ radius: 4.75e-3, min: 50e-9 });
   // The photon detector (stage P10): its Ø8 mm window, and the light of an
   // ordinary source that keeps its lamp lit.
   var COUNTER = Object.freeze({ radius: 4e-3, lightFloor: 1e-12 });
@@ -95,8 +97,9 @@
     pixel: 3.45e-6, columns: 1440, rows: 1080,
     fullWell: 11000, levels: 1024,
     exposureMin: 40e-6, exposureMax: 26.8,
-    qeLam: Object.freeze([405, 450, 500, 550, 600, 650, 700]),
-    qe: Object.freeze([0.525, 0.654, 0.687, 0.695, 0.672, 0.595, 0.496])
+    // Up to 700 nm the maker's; beyond, as such silicon sensors fall off.
+    qeLam: Object.freeze([405, 450, 500, 550, 600, 650, 700, 800, 900, 1000, 1064]),
+    qe: Object.freeze([0.525, 0.654, 0.687, 0.695, 0.672, 0.595, 0.496, 0.31, 0.14, 0.04, 0.012])
   });
 
   // The diffraction's budgets: points across a clipped axis (a slit's, or
@@ -119,7 +122,7 @@
   // laser's never dies away: it is in step with itself at any delay. The
   // lamp's is that of one of its samples, a slice of its band round lam.
   function envelope(kind, delay, lam) {
-    var spectrum = O.sources.SOURCES[kind].spectrum;
+    var spectrum = O.sources.spectrumOf(kind);
     if (spectrum.kind === "line") return C.of(1);
     return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
   }
@@ -137,7 +140,7 @@
       check.fail(where, "kind must be one of " + O.sources.KINDS.join(", ") + ", got " + check.describe(params.kind) + ".");
     }
     var delay = check.finite(where, "delay", params.delay);
-    if (O.sources.SOURCES[params.kind].spectrum.kind !== "band") return envelope(params.kind, delay);
+    if (O.sources.spectrumOf(params.kind).kind !== "band") return envelope(params.kind, delay);
     // All of the lamp's samples together, each turning at its own colour's
     // rate (counted from the middle one's).
     var beams = O.sources.beamsOf(params.kind);
@@ -461,9 +464,10 @@
 
   // Is the beam diffracted at the face, or does its Gaussian do?
   // The lamp's light (M² > 1) is not diffracted: it is the sum of many
-  // independent beams, and its fitted Gaussian is what it looks like.
+  // independent beams, and its fitted Gaussian is what it looks like. So is
+  // a rod's or a gas tube's glow, however little of it a narrow bore leaves.
   function clipped(hit) {
-    return Boolean(hit.aperture) && hit.aperture.share < FULL && hit.m2.h < 1.5 && hit.m2.v < 1.5;
+    return Boolean(hit.aperture) && !/Glow$/.test(hit.sourceKind) && hit.aperture.share < FULL && hit.m2.h < 1.5 && hit.m2.v < 1.5;
   }
 
   // The field of one hit on the grid, power-normalised: its real and
@@ -573,7 +577,7 @@
   // the other side's distance serves for both.
   function sliceWidth(groups, g, a) {
     var group = groups[g];
-    if (O.sources.SOURCES[group.kind].spectrum.kind !== "band") return 0;
+    if (O.sources.spectrumOf(group.kind).kind !== "band") return 0;
     var distances = [];
     [groups[g - 1], groups[g + 1]].forEach(function (other) {
       if (!other || other.source !== group.source || Math.abs(other.sample - group.sample) !== 1) return;
@@ -776,7 +780,7 @@
       power += powerInDisc(group, METER.radius);
     });
     power = Math.max(0, power);
-    return { power: power, underRange: power < METER.min, overRange: power > METER.max };
+    return { power: power, underRange: power < METER.min };
   }
 
   // ----- A close-up -----
@@ -1024,7 +1028,7 @@
     groupsOf(hits).forEach(function (group) {
       var power = Math.max(0, powerInDisc(group, COUNTER.radius));
       var source = O.sources.SOURCES[group.kind];
-      if (source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
+      if (source && source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
       else light += power;
     });
     return { chances: chances, light: light, lit: light > COUNTER.lightFloor };
