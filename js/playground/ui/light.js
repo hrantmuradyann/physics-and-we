@@ -63,6 +63,7 @@ const BRIGHT = 20;             // W/m: power over width, a little over the HeNe'
 const FAINT = 1e-5;            // W/m: and below this a beam does not show
 const LEFT_OVER = Object.freeze({ none: 1e-4, full: 1e-2 });   // shares of the source's power
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
+const GLOW = 0.22;             // a ruby rod's own glow, a wide cone: faint, so the parts in it can be seen
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
@@ -103,7 +104,8 @@ function mixed(sum) {
 // How strongly a piece (piecesOf) shows where its 1/e² radius is r.
 function strengthOf(piece, r) {
   const width = 2 * Math.max(r, 1e-6);
-  return 0.9 * rise(piece.power / width, FAINT, BRIGHT) * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
+  const most = piece.segment.sourceKind === "rubyGlow" ? GLOW : 0.9;
+  return most * rise(piece.power / width, FAINT, BRIGHT) * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
     rise(piece.ownShare / width, SPREAD.none, SPREAD.full);
 }
 

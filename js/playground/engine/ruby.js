@@ -1,5 +1,6 @@
 /* ============================================================================
-   ruby.js — the ruby rod: light going through it, its gain, its laser light.
+   ruby.js — the ruby rod: light going through it, its gain, the red light it
+   gives out by itself, its laser light.
 
    PART OF THE OPTICS PLAYGROUND'S ENGINE (docs/playground-physics.md §14).
    The rod's numbers are the laser lab's own (LaserEngine.media, "ruby", and
@@ -18,7 +19,11 @@
      OpticsEngine.ruby.ends({ front, back })   { front, back }: the power each
                                                end sends out for 1 W made in all
      OpticsEngine.ruby.judge({ front, back, power })
-                                               { loss, threshold, says, up, made }
+                                               { loss, threshold, says, up, made,
+                                               glow }
+     OpticsEngine.ruby.GLOW                    { spot, spread, slice }: the red
+                                               light out of an end when it does
+                                               not lase
 
    front, back: the share of the light leaving that end that comes back into
    the rod as the same beam (trace.js finds them; 1 would be a perfect mirror
@@ -60,6 +65,14 @@
   // leave an ion up.
   var BENCH = E.bench.configFor({ medium: "ruby", pump: "flashlamp" });
   var LAMP = Object.freeze({ share: BENCH.flashShare, lam: BENCH.pumpLam, eta: BENCH.eta });
+  // An ion that is up falls by itself too, and sends its red light any way it
+  // likes: the glow. What is followed on the table is the part that runs along
+  // the rod, inside a cone of radius/length, and comes out of an end, where it
+  // opens n times wider: 4° to each side. spot: its 1/e² radius at the end, m;
+  // spread: its half angle, rad; slice: the line's width, m. The rest goes out
+  // of the rod's side, all round.
+  var CONE = ROD.radius / ROD.length;
+  var GLOW = Object.freeze({ spot: ROD.radius, spread: O.glass.index({ glass: "ruby", lam: LAM }) * CONE, slice: LINE_WIDTH });
   var POWER = Object.freeze({ min: 10e3, max: 200e3 });   // W, the lamp's slider
   var IONS = MEDIUM.N_t * Math.PI * ROD.radius * ROD.radius * ROD.length;
   var PLANCK = E.constants.h;
@@ -116,12 +129,23 @@
     return photons / IONS * MEDIUM.tau;
   }
 
+  // The glow out of each end (W), with this share of the ions up: the ions'
+  // red light, the share of it inside the cone, grown (or absorbed) on its
+  // way along the rod.
+  function glowOf(up) {
+    var red = IONS * up / MEDIUM.tau * PLANCK * LIGHT / LAM;
+    var growth = LINE_PEAK * (2 * up - 1) * ROD.length;
+    var grown = Math.abs(growth) < 1e-6 ? 1 : (Math.exp(growth) - 1) / growth;
+    return red * CONE * CONE / 4 * grown;
+  }
+
   // The lamp stays on, so every ion lifted comes down again: by itself, or
   // by laser light. Will it lase? loss: the share of the light lost in one
   // round trip; threshold: the weakest lamp that starts it (W), null if none
   // here can. says: "open" (an end without a mirror), "loss" (more is lost
   // than the rod can make up for), "weak" (the lamp is too weak) or "lases".
-  // up: the share of the ions up; made: the laser light made in all (W).
+  // up: the share of the ions up; made: the laser light made in all (W);
+  // glow: the red light out of each end that is there without a laser too (W).
   function judge(params) {
     var where = "OpticsEngine.ruby.judge";
     readEnds(where, params, ["power"]);
@@ -129,7 +153,7 @@
     var loss = 1 - params.front * params.back;
     // Without laser light: as many lifted as fall back by themselves.
     var alone = lifted / (1 + lifted);
-    var found = { loss: loss, threshold: null, says: "open", up: alone, made: 0 };
+    var found = { loss: loss, threshold: null, says: "open", up: alone, made: 0, glow: glowOf(alone) };
     if (!closed(params)) return found;
     // One pass must grow the light by 1/√(front·back): this share up.
     var needed = (1 + Math.log(1 / Math.sqrt(params.front * params.back)) / (LINE_PEAK * ROD.length)) / 2;
@@ -143,6 +167,7 @@
     // fall by themselves gives one photon to it.
     found.says = "lases";
     found.up = needed;
+    found.glow = glowOf(needed);
     found.made = IONS / MEDIUM.tau * (lifted * (1 - needed) - needed) * PLANCK * LIGHT / LAM;
     return found;
   }
@@ -152,6 +177,7 @@
     ROD: ROD,
     BANDS: BANDS,
     POWER: POWER,
+    GLOW: GLOW,
     LEAST_RETURN: LEAST_RETURN,
     absorption: absorption,
     pass: pass,

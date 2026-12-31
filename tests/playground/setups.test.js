@@ -27,7 +27,7 @@ function litRuby(setup) {
   const table = { parts: setup.parts, bounds: S.BOUNDS };
   const cavity = O.trace.cavity(Object.assign({ id: "ruby" }, table));
   const each = O.ruby.ends({ front: cavity.front.share, back: cavity.back.share });
-  const result = O.trace.run(Object.assign({ rods: [{ id: "ruby", front: each.front, back: each.back }] }, table));
+  const result = O.trace.run(Object.assign({ rods: [{ id: "ruby", front: each.front, back: each.back, glow: 0 }] }, table));
   return { cavity: cavity, result: result };
 }
 

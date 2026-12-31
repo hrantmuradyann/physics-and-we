@@ -16,16 +16,18 @@
 
      OpticsEngine.trace.cavity({ parts, bounds, id })
      → { front: { share, mirror }, back: { … }, missing }
-     OpticsEngine.trace.run({ parts, bounds, rods: [{ id, front, back }] })
+     OpticsEngine.trace.run({ parts, bounds, rods: [{ id, front, back, glow }] })
      OpticsEngine.trace.lightOut({ segments, id })
 
    cavity follows a beam out of each end of the rod `id` (front: its +u end)
    and finds the share of it that comes back into that end as the same beam
    (doc §14); mirror: does anything there reflect at all. missing: null, "mirror" (an end with nothing that reflects) or
    "turned" (something does, but not back into the rod). rods adds the
-   light each of these rods sends out of its ends (W each) to the sources'; what comes
+   light each of these rods sends out of its ends to the sources': front and
+   back its laser light (W, 0 when it does not lase), glow the red light it
+   gives out by itself, out of each end (W; sourceKind "rubyGlow"); what comes
    back to it finishes "into-rod", as those powers count it already.
-   lightOut: how much of that light leaves the cavity (W).
+   lightOut: how much of its laser light leaves the cavity (W).
 
    The table frame: x along the table, y across it (m), seen from above;
    a part's angle (rad) turns its own u axis (parts.js) from x towards y.
@@ -276,17 +278,25 @@
   }
 
   // The ruby rod's own light out of one of its ends: vertical, its waist
-  // there (doc §14). The two ends count as two wavelength samples, so
-  // their light is not added up as waves.
-  function rodLight(place, end, power) {
+  // there (doc §14); its laser light, or its glow, which spreads. Each end's
+  // light, and the glow, counts as a wavelength sample of its own, so they
+  // are not added up as waves (the glow's two not next to each other: they
+  // are not neighbouring colours, detect.js sliceWidth).
+  var ROD_SAMPLES = { front: 0, back: 1, frontGlow: 3, backGlow: 5 };
+
+  function rodLight(place, end, power, glows) {
     var side = end === "front" ? 1 : -1;
-    var spot = O.ruby.ROD.spot;
+    var spot = glows ? O.ruby.GLOW.spot : O.ruby.ROD.spot;
+    var m2 = glows ? Math.PI * spot * O.ruby.GLOW.spread / O.ruby.LAM : 1;
     var beam = {
-      lam: O.ruby.LAM, w0h: spot, w0v: spot, m2h: 1, m2v: 1,
+      lam: O.ruby.LAM, w0h: spot, w0v: spot, m2h: m2, m2v: m2,
       J: [[C.of(0), C.of(0)], [C.of(0), C.of(power)]]
     };
     var origin = toWorld(place, { u: side * (O.ruby.ROD.length / 2 + 1e-6), w: 0 });
-    return startingBeam(place, beam, end === "front" ? 0 : 1, power, origin, { x: side * place.c, y: side * place.s });
+    var sample = ROD_SAMPLES[glows ? end + "Glow" : end];
+    var light = startingBeam(place, beam, sample, power, origin, { x: side * place.c, y: side * place.s });
+    if (glows) light.sourceKind = "rubyGlow";
+    return light;
   }
 
   function rodAt(where, placed, id) {
@@ -304,10 +314,13 @@
     var bounds = readBounds(where, params.bounds);
     var light = sourcesLight(placed);
     (params.rods || []).forEach(function (one) {
-      check.params(where + " (rods)", one, ["id", "front", "back"]);
+      check.params(where + " (rods)", one, ["id", "front", "back", "glow"]);
       var rod = rodAt(where, placed, one.id);
+      var glow = check.atLeast(where, "glow", one.glow, 0);
       ["front", "back"].forEach(function (end) {
-        light.push(rodLight(rod, end, check.positive(where, end, one[end])));
+        var power = check.atLeast(where, end, one[end], 0);
+        if (power > 0) light.push(rodLight(rod, end, power, false));
+        if (glow > 0) light.push(rodLight(rod, end, glow, true));
       });
     });
     var found = follow(placed, bounds, light);
@@ -321,7 +334,7 @@
     var bounds = readBounds(where, params.bounds);
     var rod = rodAt(where, placed, params.id);
     function lookOut(end) {
-      var found = follow(placed, bounds, [rodLight(rod, end, 1)]);
+      var found = follow(placed, bounds, [rodLight(rod, end, 1, false)]);
       var share = 0;
       found.returned.forEach(function (one) {
         if (one.end !== end) return;          // round a ring of mirrors, into the other end
@@ -374,7 +387,8 @@
       if (segment.parent >= 0) wentOn[segment.parent] += segment.power;
     });
     return segments.reduce(function (out, segment, i) {
-      var goesOut = segment.source === params.id && segment.finish.kind !== "optic" && segment.finish.kind !== "into-rod";
+      var goesOut = segment.source === params.id && segment.sourceKind === "ruby" &&
+        segment.finish.kind !== "optic" && segment.finish.kind !== "into-rod";
       return goesOut ? out + segment.power - wentOn[i] : out;
     }, 0);
   }

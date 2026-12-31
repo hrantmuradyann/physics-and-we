@@ -664,7 +664,7 @@
     var E = engine();
     var started = now();
     try {
-      var result = E.trace.run(forTracer({ rods: rodsLasing() }));
+      var result = E.trace.run(forTracer({ rods: rodsLit() }));
       var light = lightOf(result);
       if (quick && fullTime > QUICK_LIMIT) {
         current.scene.showLight({ segments: light });
@@ -735,7 +735,7 @@
     var laser = { key: key, verdict: cavity.missing || judged.says, judged: judged, out: 0, each: null };
     if (laser.verdict === "lases") {
       laser.each = E.ruby.ends(ends);
-      var lit = E.trace.run(forTracer({ rods: [rodLight(part, laser, 1)] }));
+      var lit = E.trace.run(forTracer({ rods: [rodLight(part, laser, 1, 0)] }));
       laser.out = E.trace.lightOut({ segments: lit.segments, id: part.id });
       if (laser.out < LEAST_OUT) laser.verdict = "closed";
       else if (!part.settings.on) laser.verdict = "ready";
@@ -744,18 +744,21 @@
     return laser;
   }
 
-  // The light this rod sends out of its ends, `power` W of it made in all.
-  function rodLight(part, laser, power) {
-    return { id: part.id, front: laser.each.front * power, back: laser.each.back * power };
+  // The light this rod sends out of its ends: laser light, `power` W of it
+  // made in all, and its red glow, `glow` W out of each end.
+  function rodLight(part, laser, power, glow) {
+    var each = laser.each || { front: 0, back: 0 };
+    return { id: part.id, front: each.front * power, back: each.back * power, glow: glow };
   }
 
-  // Every ruby rod whose lamp is on and that lases: its light, for the tracer.
-  function rodsLasing() {
+  // Every ruby rod whose lamp is on: its light, for the tracer. It glows
+  // whether it lases or not (the owner's wish, 2026-12-31).
+  function rodsLit() {
     var rods = [];
     table.forEach(function (part) {
       if (part.kind !== "ruby" || !part.settings.on) return;
       var laser = laserOf(part);
-      if (laser.each) rods.push(rodLight(part, laser, laser.judged.made));
+      rods.push(rodLight(part, laser, laser.judged.made, laser.judged.glow));
     });
     return rods;
   }
@@ -786,6 +789,7 @@
     if (laser.verdict !== "mirror" && laser.verdict !== "turned") addRow(list, says("roundTrip"), percent(laser.judged.loss));
     if (laser.judged.threshold !== null) addRow(list, says("lampNeeded"), si(laser.judged.threshold, "W"));
     if (laser.verdict === "lases") addRow(list, says("laserPower"), si(laser.judged.made * laser.out, "W"));
+    else if (part.settings.on) addRow(list, says("glowPower"), si(laser.judged.glow, "W"));
     each(current.container, "[data-playground-meeting]", function (line) {
       line.textContent = word(current, "ruby." + laser.verdict);
       line.hidden = false;
@@ -1103,6 +1107,8 @@
     seen.light.forEach(function (segment) {
       if (segment.parent === -1) source += segment.power;
       Object.keys(ends).forEach(function (which) {
+        // A ruby rod's glow always spreads past the parts: nothing to say.
+        if (which === "leaves" && segment.sourceKind === "rubyGlow") return;
         // Only the light that fell on the part, not what went on past it.
         if (segment.finish.kind === ends[which]) amounts[which] += segment.power * segment.finish.share;
       });

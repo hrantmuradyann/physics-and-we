@@ -313,6 +313,18 @@ It leaves by both ends: with G = 1/√(r_A·r_B), what comes out of the back is 
 
 No real rod of this size could do it: about 12 kW of a 100 kW lamp would go into the rod, and the heat would crack it. The card says so. Real ruby lasers flash (this rod would need a flash of about 160 J), and the few that ran without a break had much thinner rods. The model has no heat and no scattering in the crystal, and pumps every ion alike.
 
+**The glow.** An ion that is up also falls by itself and sends its red light any way it likes, so a lit rod gives out light with no mirrors, or with mirrors that do not make a laser. Most of it leaves through the rod's side, all round (drawn as the rod's red glow only). Followed on the table is what runs along the rod inside a cone of half angle r/l = 0.04 rad (r = 3 mm, l = 75 mm) and comes out of an end:
+
+- all the red light made is N_t·V·u/τ·hν (2.2 kW at 100 kW of lamp); the cone holds (r/l)²/4 = 4×10⁻⁴ of it for each end;
+- on its way along the rod it grows by (e^x − 1)/x on average, x = σN_t·l·(2u − 1);
+- outside it opens n = 1.76 times wider: a beam of w₀ = 3 mm and 0.071 rad (4°) to each side, M² = 957, vertical (ruby's red line is mostly polarized across its axis), 0.53 nm wide, so in step with itself for about 0.9 mm.
+
+| Lamp, no laser | 20 kW | 50 kW | 100 kW | 200 kW |
+|---|---|---|---|---|
+| Red light out of each end | 0.22 W | 0.67 W | 1.5 W | 3.0 W |
+
+A laser holds u at u_th, so the glow stays at about 0.7 W beside the laser's kilowatt. On the board it is drawn fainter than a beam of its power, so the parts in it can be seen. Its light that meets the rod again is not amplified once more.
+
 Simplified: no gain for another laser's light while the rod is pumped (none of the others is at 694.3 nm); a ring of mirrors that brings the light back into the rod's other end does not lase; curved wavefronts (a lens in the cavity) count as loss, where a real cavity would find a beam of its own; both polarizations see the ordinary index.
 
 Sources: W. Cutler, J. Donaghue, H. Kumarakuru, D. Heiman, *Absorption and Fluorescence of Ruby Crystal* (ASEE, peer.asee.org/55148), Fig. 6; I. H. Malitson, M. J. Dodge, *J. Opt. Soc. Am.* 62, 1405 (1972); the rest from the laser doc's sources.

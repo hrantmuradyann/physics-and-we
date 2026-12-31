@@ -27,8 +27,9 @@
    - "band": white light, which each of the lamp's samples stands for a slice
      of (`slice`, m). It stays in step for only about a thousandth of a
      millimetre.
-   spectrumOf(kind) gives it, for the ruby rod's laser light (ruby.js) too:
-   an ideal laser like the others.
+   spectrumOf(kind) gives it, for the ruby rod's light (ruby.js) too: "ruby"
+   its laser light, an ideal laser like the others, "rubyGlow" the red light
+   it gives out by itself, a narrow band (in step for about a millimetre).
    The green and violet lasers' divergence and polarization are assumptions.
 
    Tests: tests/playground/trace.test.js (the beams), detect.test.js (the
@@ -46,6 +47,7 @@
   var LIGHT = 299792458;                // m/s, exact (SI)
   var PHOTONS_A_SECOND = 2;             // to begin with: the visitor may change it (page.js), the chances stay
   var ONE_COLOUR = Object.freeze({ kind: "line" });
+  var RUBY_GLOW = Object.freeze({ kind: "band", slice: O.ruby.GLOW.slice });
 
   var SOURCES = Object.freeze({
     hene: Object.freeze({
@@ -88,7 +90,9 @@
   var KINDS = Object.freeze(Object.keys(SOURCES));
 
   function spectrumOf(kind) {
-    return kind === "ruby" ? ONE_COLOUR : SOURCES[kind].spectrum;
+    if (kind === "ruby") return ONE_COLOUR;
+    if (kind === "rubyGlow") return RUBY_GLOW;
+    return SOURCES[kind].spectrum;
   }
 
   // Planck's law, up to a constant factor: λ⁻⁵/(e^(hc/λkT) − 1).

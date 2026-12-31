@@ -142,8 +142,8 @@
               "en": "Ruby rod with a lamp"
             },
             "text": {
-              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և միացրո՛ւ լամպը․ կստանաս լազեր։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։ Այսքան ուժեղ լամպի տաքությունից իրական ձողը կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
-              "en": "Stand it between two mirrors, one of them partly reflecting, and turn on the lamp: you have built a laser. The rod absorbs green and violet light and lets red through. A real rod would crack from the heat of so strong a lamp, so most real ruby lasers only flash."
+              "hy": "Դի՛ր այն երկու հայելու միջև, որոնցից մեկը լույսի մի մասը բաց է թողնում, և միացրո՛ւ լամպը․ կստանաս լազեր։ Առանց հայելիների այն միայն կարմիր լուսարձակում է, և լույսը ցրվում է։ Ձողը կլանում է կանաչ ու մանուշակագույն լույսը, իսկ կարմիրը բաց է թողնում։ Այսքան ուժեղ լամպի տաքությունից իրական ձողը կճաքեր, դրա համար իրական ռուբինե լազերները սովորաբար միայն բռնկվում են։",
+              "en": "Stand it between two mirrors, one of them partly reflecting, and turn on the lamp: you have built a laser. Without them it only glows red, and its light spreads. The rod absorbs green and violet light and lets red through. A real rod would crack from the heat of so strong a lamp, so most real ruby lasers only flash."
             }
           }
         ]
@@ -688,6 +688,10 @@
     "laserPower": {
       "hy": "Լազերի հզորությունը",
       "en": "The laser's power"
+    },
+    "glowPower": {
+      "hy": "Կարմիր լույսը, որ դուրս է գալիս ամեն ծայրից",
+      "en": "Red light out of each end"
     },
     "sent": {
       "hy": "Ուղարկված ֆոտոններ",
