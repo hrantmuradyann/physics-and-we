@@ -15,7 +15,7 @@
 import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
 import {
-  BEAM_HEIGHT, INCH, cylinderX, cylinderY, box, postAssembly, ringMount, mesh, kinematicMount, MOUNT_POST, powerButton, emissionLamp, SOCKET_HEIGHT, socket
+  BEAM_HEIGHT, INCH, cylinderX, cylinderY, ringX, arrowX, box, postAssembly, ringMount, mesh, kinematicMount, MOUNT_POST, powerButton, emissionLamp, SOCKET_HEIGHT, socket
 } from "./shapes.js";
 
 const LAMP_TUBE = -0.076;      // m: where the gas lamp's discharge tube stands
@@ -63,6 +63,79 @@ export const BUILDERS = {
         return false;
       }
     };
+    return group;
+  },
+
+  tunable: function (kit) {
+    // The end of a fibre with its lens, in a ring mount: the light comes from
+    // the box on the table (BOXES). A ring at its front glows in the colour
+    // it is set to.
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    const mount = ringMount(kit, y);
+    mount.position.x = -0.012;
+    group.add(mount);
+    group.add(cylinderX(INCH / 2 - 0.001, 0.012, kit.anodizedEdge, -0.012, y, 0));      // the adapter
+    group.add(cylinderX(0.008, 0.05, kit.silver, -0.025, y, 0, 32));
+    group.add(cylinderX(0.005, 0.001, kit.glass, 0.0002, y, 0, 24));                    // the lens
+    const ring = ringX(0.0083, 0.0045, 0.003, kit.spectrum580, -0.0012, y);
+    group.add(ring);
+    group.add(cylinderX(0.0035, 0.01, kit.anodizedEdge, -0.055, y, 0, 16));             // the fibre's connector
+    group.add(cylinderX(0.0025, 0.008, kit.rubber, -0.064, y, 0, 12));                  // its boot
+    const post = postAssembly(kit, y - 0.023);
+    post.position.x = -0.012;
+    group.add(post);
+    group.userData.handles = {
+      show: function (s) {
+        ring.material = s.on === false ? kit.emissionOff : colourMaterial(kit, s.lam);
+        return false;
+      }
+    };
+    return group;
+  },
+
+  sugarTube: function (kit) {
+    // A glass tube with a window in a metal cap at each end, full of sugar
+    // water, as in the instruments that measure sugar.
+    const group = new THREE.Group();
+    const handles = { tube: sugarTubeOf(kit, 0.2), length: 0.2 };
+    group.add(handles.tube);
+    handles.show = function (s) {
+      if (typeof s.length !== "number" || s.length === handles.length) return false;
+      removePiece(group, handles.tube);
+      handles.length = s.length;
+      handles.tube = sugarTubeOf(kit, s.length);
+      group.add(handles.tube);
+      handles.tube.traverse(function (object) { object.userData.partId = group.userData.partId; });
+      return true;
+    };
+    group.userData.handles = handles;
+    return group;
+  },
+
+  faraday: function (kit) {
+    // A crystal in the hole of a strong ring magnet. The white arrow on top
+    // shows which way the magnet's field points.
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    group.add(ringX(0.022, 0.005, 0.04, kit.silver, 0, y));
+    for (const side of [-1, 1]) group.add(ringX(0.0223, 0.0195, 0.006, kit.anodized, side * 0.0171, y));   // its two end rings
+    const crystal = cylinderX(0.005, 1, kit.tgg, 0, y, 0, 32);
+    group.add(crystal);
+    group.add(box(0.04, 0.003, 0.02, kit.anodized, 0, y + 0.0228, 0));                  // the block the arrow lies on
+    const arrow = arrowX(0.036, 0.016, 0.001, kit.label);
+    arrow.position.y = y + 0.0243;
+    group.add(arrow);
+    group.add(box(0.03, 0.008, 0.016, kit.anodized, 0, y - 0.0245, 0));
+    group.add(postAssembly(kit, y - 0.0285));
+    group.userData.handles = {
+      // As long as it must be for its colour (the engine's faradayLength).
+      show: function (s) {
+        crystal.scale.x = CRYSTALS[Math.round(s.design * 1e9)] || CRYSTALS[633];
+        return false;
+      }
+    };
+    group.userData.handles.show({ design: 632.8e-9 });
     return group;
   },
 
@@ -148,6 +221,42 @@ export const BUILDERS = {
   }
 };
 
+// The Faraday rotator's crystal by the colour it is made for (10⁻⁹ m), m.
+const CRYSTALS = { 532: 0.0038, 633: 0.0059, 1064: 0.0188 };
+
+// The material in this wavelength's colour (materials()).
+function colourMaterial(kit, lam) {
+  const nearest = Math.round((lam || 580e-9) * 1e8) * 10;
+  return kit["spectrum" + Math.min(700, Math.max(400, nearest))];
+}
+
+function removePiece(group, piece) {
+  group.remove(piece);
+  piece.traverse(function (object) {
+    if (object.geometry) object.geometry.dispose();
+  });
+}
+
+// The sugar-water tube, `length` long between its windows, on two posts
+// (the engine's parts.js SUGAR_TUBE is its outline).
+function sugarTubeOf(kit, length) {
+  const group = new THREE.Group();
+  const y = BEAM_HEIGHT;
+  const end = length / 2;
+  group.add(cylinderX(0.012, length, kit.glass, 0, y, 0));
+  group.add(cylinderX(0.01, length, kit.sugarWater, 0, y, 0));
+  for (const side of [-1, 1]) {
+    group.add(ringX(0.015, 0.01, 0.0125, kit.silver, side * (end - 0.00575), y));
+    const at = side * (end - 0.006);
+    group.add(box(0.012, 0.008, 0.016, kit.anodized, at, y - 0.0175, 0));
+    const post = postAssembly(kit, y - 0.0215);
+    post.rotation.y = Math.PI / 2;
+    post.position.x = at;
+    group.add(post);
+  }
+  return group;
+}
+
 // A curved mirror's glass, 1 inch wide, for a radius of its curve in m
 // (below 0 it bulges): its face in the middle at x = 0, its flat back 6 mm
 // behind.
@@ -188,6 +297,34 @@ function gasSupply(kit) {
   return group;
 }
 
+// The laser of any colour: a white laser and the filter that picks one
+// colour out of it. A rainbow on its top, and a pointer at the colour chosen.
+function tunableBox(kit) {
+  const group = new THREE.Group();
+  const handles = { lights: [] };
+  const top = 0.05;
+  const wide = 0.124;                          // the rainbow, from 400 to 700
+  group.add(box(0.16, top - 0.003, 0.11, kit.supply, 0, (top - 0.003) / 2, 0));
+  group.add(box(0.156, 0.003, 0.106, kit.anodizedEdge, 0, top - 0.0015, 0));
+  for (let i = 0; i <= 30; i += 1) {
+    group.add(box(wide / 31, 0.001, 0.016, kit["spectrum" + (400 + 10 * i)], ((i + 0.5) / 31 - 0.5) * wide, top + 0.0005, 0.03));
+  }
+  const pointer = box(0.003, 0.003, 0.022, kit.label, 0, top + 0.0015, 0.03);
+  group.add(pointer);
+  powerButton(kit, handles, 0.02, top, -0.012, 0.011).forEach(function (piece) { group.add(piece); });
+  const lamp = cylinderY(0.007, 0.003, kit.spectrum580, -0.022, top, -0.012, 28);
+  group.add(lamp);
+  group.add(socket(kit, 0.06, top, -0.038));
+  handles.show = function (s) {
+    lamp.material = s.on === false ? kit.emissionOff : colourMaterial(kit, s.lam);
+    if (s.lam) pointer.position.x = ((s.lam - 400e-9) / 300e-9 - 0.5) * (wide - wide / 31);
+    return false;
+  };
+  handles.show({ on: true, lam: 580e-9 });
+  group.userData.handles = handles;
+  return group;
+}
+
 // The spectrometer: a flat box, its display on top (handles.display, drawn
 // by page.js with spectrum.js), the fibre's port beyond it, so the fibre
 // never crosses the picture.
@@ -208,6 +345,12 @@ export const BOXES = {
     box: { at: [-0.042, 0.045 + SOCKET_HEIGHT, -0.024], dir: UP }, top: 0.045,
     length: 0.8, radius: 0.0025, jacket: "rubber", build: gasSupply
   }),
+  tunable: Object.freeze({
+    offset: { x: -0.16, y: -0.13, angle: 0 },
+    part: { at: [-0.068, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
+    box: { at: [0.06, 0.05 + SOCKET_HEIGHT, -0.038], dir: UP }, top: 0.05,
+    length: 0.8, radius: 0.0015, jacket: "rubber", build: tunableBox
+  }),
   spectrometer: Object.freeze({
     offset: { x: 0.06, y: -0.16, angle: 0 },
     part: { at: [0.041, BEAM_HEIGHT, 0], dir: [1, 0, 0] },
@@ -226,7 +369,17 @@ export function materials(make) {
   const glow = function (colour, opacity) {
     return new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: opacity, depthWrite: false });
   };
-  const made = { thickGlass: make.glass(FINISHES.thickGlass, 0.5) };     // the block's and the right-angle prism's
+  const made = {
+    thickGlass: make.glass(FINISHES.thickGlass, 0.5),     // the block's and the right-angle prism's
+    sugarWater: make.glass(FINISHES.sugarWater, 0.45),
+    tgg: make.glass(FINISHES.tgg, 0.6)
+  };
+  // The rainbow, a colour every 10 nm: spectrum400 … spectrum700, each as
+  // the light of that wavelength looks (js/laser/ui/materials.js).
+  const light = globalThis.LaserUI && globalThis.LaserUI.materials;
+  for (let nm = 400; nm <= 700; nm += 10) {
+    made["spectrum" + nm] = make.lit(light ? light.beam(nm * 1e-9).color : FINISHES.label);
+  }
   Object.keys(FINISHES.gases).forEach(function (gas) {
     made[gas + "Glow"] = glow(FINISHES.gases[gas], 0.85);             // hydrogenGlow, heliumGlow, …
     made[gas + "Halo"] = glow(FINISHES.gases[gas], 0.3);

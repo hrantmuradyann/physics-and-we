@@ -12,8 +12,10 @@
    (polarizing cube), fusedSilica (plate splitter), quartzO and quartzE
    (wave plates: the ordinary and extraordinary indices), ruby (the laser
    rod: sapphire's ordinary index), yag (the Nd:YAG rod), gas (the helium-neon
-   tube's, n = 1), b270 (the grating's substrate: only a table is published,
-   so it is a Cauchy fit n = A + B/λ² to it).
+   tube's, n = 1), water (20 °C), tgg (terbium gallium garnet, the Faraday
+   rotator's crystal: one term through 1.98 at 633 nm and 1.95 at 1064 nm),
+   b270 (the grating's substrate: only a table is published, so it is a
+   Cauchy fit n = A + B/λ² to it).
 
    Tests: tests/playground/glass.test.js
    ========================================================================== */
@@ -33,7 +35,9 @@
     quartzE: { a: 1.28851804, terms: [[1.09509924, 1.02101864e-2], [1.15662475, 100]] },
     ruby: { a: 1, terms: [[1.4313493, 0.0726631 * 0.0726631], [0.65054713, 0.1193242 * 0.1193242], [5.3414021, 18.028251 * 18.028251]] },
     yag: { a: 1, terms: [[2.28200, 0.01185], [3.27644, 282.734]] },
-    gas: { a: 1, terms: [] }
+    gas: { a: 1, terms: [] },
+    water: { a: 1, terms: [[0.5684027565, 5.101829712e-3], [0.1726177391, 1.821153936e-2], [2.086189578e-2, 2.620722293e-2], [0.1130748688, 10.69792721]] },
+    tgg: { a: 1, terms: [[2.74186, 0.024496]] }
   };
 
   // B270: the maker's table, fitted by least squares with n = A + B/λ².

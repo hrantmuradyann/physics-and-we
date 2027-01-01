@@ -21,7 +21,7 @@ import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
 import { noteSize, curl, paintShadow, SHADOW_EDGE } from "./note.js";
 import {
-  BEAM_HEIGHT, INCH, mesh, cylinderX, bandX, cylinderY, box, ringX, knobX, postAssembly, MOUNT_POST, kinematicMount, ringMount, CAGE_HALF, CAGE_WALL, cageCube, rotationOptic, powerButton, emissionLamp, SOCKET_HEIGHT, socket
+  BEAM_HEIGHT, INCH, mesh, cylinderX, bandX, cylinderY, box, ringX, arrowX, knobX, postAssembly, MOUNT_POST, kinematicMount, ringMount, CAGE_HALF, CAGE_WALL, cageCube, rotationOptic, powerButton, emissionLamp, SOCKET_HEIGHT, socket
 } from "./shapes.js";
 
 import * as light from "./models-light.js";
@@ -1030,25 +1030,6 @@ function coatedPlate(kit, coat) {
   group.add(post);
   group.userData.sameDepth = true;                                           // a wider plate is no thicker
   return group;
-}
-
-// A flat arrow lying level, pointing along +x, its middle at x = 0.
-function arrowX(length, width, thickness, material) {
-  const tip = length / 2;
-  const neck = tip - width * 0.8;         // where the head begins
-  const shaft = width / 5;                // half the shaft's width
-  const shape = new THREE.Shape();
-  shape.moveTo(-tip, -shaft);
-  shape.lineTo(neck, -shaft);
-  shape.lineTo(neck, -width / 2);
-  shape.lineTo(tip, 0);
-  shape.lineTo(neck, width / 2);
-  shape.lineTo(neck, shaft);
-  shape.lineTo(-tip, shaft);
-  shape.lineTo(-tip, -shaft);
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
-  geometry.rotateX(-Math.PI / 2);         // it lies flat, its top looking up
-  return mesh(geometry, material);
 }
 
 // A plano-convex (focal > 0) or plano-concave lens of N-BK7, `size`

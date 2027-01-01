@@ -163,6 +163,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 |---|---|---|---|
 | HeNe (315 long with its cable's end) | 22.2 | none | — |
 | green, violet, single-photon source (81, 48, 48 long) | 16.5, their holder | none | — |
+| laser of any colour (68 long with its fibre's end) | 16.5, its holder | none | — |
 | lamp (106 long) | 15.3 | none | — |
 | gas lamp (100 long with its cable's end; the tube above and below its block is not in the beam's plane) | 16 | none | — |
 | mirror | 19 | 12.7 | 10–75 |
@@ -173,6 +174,8 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | plate splitter | 16.5 | 12.7 (both faces) | 15–75 |
 | cube splitter, polarizing cube | 20.5 | 15.5, cage window | — |
 | polarizer, λ/2, λ/4 | 27 | 11 | 10–50 |
+| sugar-water tube (201 long, or 101) | 15, its end caps | 10 (both windows) | — |
+| Faraday rotator (40 long) | 22, its magnet | 5 (both ends) | — |
 | lens | 16.5 | 12.7 | 10–100 |
 | cylindrical lens | 16.5 | 12.7 | 10–100 |
 | iris | 21.85 | none (its own sums) | — |

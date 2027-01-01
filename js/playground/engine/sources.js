@@ -22,7 +22,8 @@
 
    one beam for a laser (its centre wavelength), 31 for the lamp (400–700 nm
    in 10 nm steps, weighted by Planck's law at 2796 K), one for each line of
-   the gas lamp's gas (settings { gas }; GASES, doc §17). Each starts at its
+   the gas lamp's gas (settings { gas }; GASES, doc §17). The laser of any
+   colour (tunable) has the colour it is set to (settings { lam }). Each starts at its
    waist, at the source's output. J is the coherency matrix (W) in the
    beam's own basis (h across, v up; polar.js).
 
@@ -102,6 +103,16 @@
       lam: 405 * nm, power: 4.5e-3,
       w0h: 0.9 * mm, w0v: 1.9 * mm,                      // 1.8 × 3.8 mm, the long axis up
       angle: 0, ratio: 100,                              // along the short axis, h
+      spectrum: ONE_COLOUR
+    }),
+    // A laser of any colour: a white (supercontinuum) laser behind a filter
+    // that lets one chosen colour out. A real one's line is a few nanometres
+    // wide; here it is as perfect as the other lasers'. Its power, the same
+    // for every colour, and its beam are assumptions.
+    tunable: Object.freeze({
+      lam: 580e-9, lamMin: 400e-9, lamMax: 700e-9, power: 3.0e-3,
+      w0h: 0.5 * mm, w0v: 0.5 * mm,
+      angle: 90 * DEG, ratio: 500,
       spectrum: ONE_COLOUR
     }),
     // The pump lasers. 808 nm is the strongest colour Nd:YAG absorbs; 20 W
@@ -199,7 +210,8 @@
     return GASES[gas].map(function (line) { return lampBeam(lamp, line.lam, lamp.power * line.strength / total); });
   }
 
-  // settings (optional): { power }, W, for a pump laser; { gas } for the gas lamp.
+  // settings (optional): { power }, W, for a pump laser; { gas } for the gas
+  // lamp; { lam }, m, for the laser of any colour.
   function beamsOf(kind, settings) {
     if (KINDS.indexOf(kind) === -1) {
       check.fail("OpticsEngine.sources.beamsOf", "kind must be one of " + KINDS.join(", ") +
@@ -212,8 +224,12 @@
     if (PUMPS.indexOf(kind) !== -1 && settings && settings.power !== undefined) {
       power = check.between("OpticsEngine.sources.beamsOf", "power", settings.power, source.min, source.max);
     }
+    var lam = source.lam;
+    if (kind === "tunable" && settings && settings.lam !== undefined) {
+      lam = check.between("OpticsEngine.sources.beamsOf", "lam", settings.lam, source.lamMin, source.lamMax);
+    }
     return [{
-      lam: source.lam, power: power,
+      lam: lam, power: power,
       w0h: source.w0h, w0v: source.w0v, m2h: 1, m2v: 1,
       J: O.polar.coherency({ power: power, angle: source.angle, ratio: source.ratio })
     }];

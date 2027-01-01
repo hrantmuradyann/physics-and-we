@@ -159,8 +159,11 @@ function tablesWith(O, kind, settings, random) {
   // A polarizer's or a wave plate's axis: any way too.
   const turned = O.parts.DEFAULTS[kind] && O.parts.DEFAULTS[kind].theta !== undefined && settings.theta === undefined;
   if (turned) settings = Object.assign({}, settings, { theta: random.between(0, 180) * DEG });
+  // A long part stands further away: its end would be inside the rod.
+  const built = O.parts.build({ kind: kind, settings: settings });
+  const long = Math.max(0, Math.hypot(built.reach, Math.max(-built.from, built.to)) - 0.08);
   const part = {
-    id: "part", kind: kind, x: random.between(0.12, 0.2), y: random.between(-0.5, 0.5) * room,
+    id: "part", kind: kind, x: random.between(0.12, 0.2) + long, y: random.between(-0.5, 0.5) * room,
     angle: random.between(0, 360) * DEG, settings: settings
   };
   const end = mirrorAcross("end", { x: 0, y: 0 }, { x: -1, y: 0 }, random.between(0.08, 0.3));

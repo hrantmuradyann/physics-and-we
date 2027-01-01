@@ -85,6 +85,25 @@ export function ringX(outer, inner, thickness, material, x, y, square) {
   return m;
 }
 
+// A flat arrow lying level, pointing along +x, its middle at x = 0.
+export function arrowX(length, width, thickness, material) {
+  const tip = length / 2;
+  const neck = tip - width * 0.8;         // where the head begins
+  const shaft = width / 5;                // half the shaft's width
+  const shape = new THREE.Shape();
+  shape.moveTo(-tip, -shaft);
+  shape.lineTo(neck, -shaft);
+  shape.lineTo(neck, -width / 2);
+  shape.lineTo(tip, 0);
+  shape.lineTo(neck, width / 2);
+  shape.lineTo(neck, shaft);
+  shape.lineTo(-tip, shaft);
+  shape.lineTo(-tip, -shaft);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+  geometry.rotateX(-Math.PI / 2);         // it lies flat, its top looking up
+  return mesh(geometry, material);
+}
+
 // A knurled knob: a many-sided cylinder along x.
 export function knobX(radius, length, material, x, y, z) {
   return cylinderX(radius, length, material, x, y, z, 18);

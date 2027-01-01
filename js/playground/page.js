@@ -133,6 +133,10 @@
     hene: SWITCH_ON,
     green: SWITCH_ON,
     violet: SWITCH_ON,
+    // Any colour, in steps of 1 nm (the engine's range, sources.js tunable).
+    tunable: SWITCH_ON.concat([
+      { key: "lam", type: "range", word: "wavelength", min: 400e-9, max: 700e-9, steps: 300, unit: "nm", digits: 3 }
+    ]),
     lamp: SWITCH_ON,
     gasLamp: SWITCH_ON.concat([{
       key: "gas", type: "choice", word: "gas", values: ["hydrogen", "helium", "neon", "sodium", "mercury"],
@@ -158,6 +162,11 @@
     polarizer: [TURN, SIZE],
     halfWave: [TURN_PLATE, DESIGN, SIZE],
     quarterWave: [TURN_PLATE, DESIGN, SIZE],
+    sugarTube: [
+      { key: "sugar", type: "range", word: "sugar", min: 0, max: 80, steps: 80, unit: "grams", digits: 2 },
+      { key: "length", type: "choice", word: "length", values: [0.1, 0.2], unit: "cm" }
+    ],
+    faraday: [{ key: "design", type: "choice", word: "design", values: [532 * 1e-9, 632.8 * 1e-9, 1064 * 1e-9], unit: "nm" }],
     lens: [
       { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
       SIZE,                       // never wider than its focal length allows (fitLens)
@@ -224,10 +233,11 @@
   var NEW = {
     parts: [
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
-      "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide"
+      "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
+      "tunable", "sugarTube", "faraday"
     ],
     setups: [
-      "gases", "brewster",
+      "gases", "brewster", "sugar",
       "doubleSlit", "photonSlit", "lensImage"
     ],
     settings: [
@@ -238,7 +248,7 @@
   // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
   var HELP_GROUPS = {
-    source: ["hene", "green", "violet", "lamp", "gasLamp", "photonSource", "pumpDiode", "pumpGreen"],
+    source: ["hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource", "pumpDiode", "pumpGreen"],
     mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate"],
     medium: ["ruby", "ndYag", "heneTube"],
     note: ["note", "notePage", "noteTape", "noteArrow"]
@@ -1727,6 +1737,10 @@
     if (part.kind === "gasLamp" && total > DARK) {
       addRow(list, says("itsColours"), linesText(current, engine().sources.beamsOf("gasLamp", part.settings)));
     }
+    if (part.kind === "tunable" && strongest) {
+      addRow(list, says("colour"), colourText(current, { from: strongest.lam, to: strongest.lam }));
+    }
+    if (part.kind === "sugarTube" || part.kind === "faraday") showTurn(current, part, pieces, list);
     showMeeting(current, part, list);
     var spectrum = seen.spectra[part.id];
     if (spectrum && spectrum.lines.length) addRow(list, says("linesSeen"), linesText(current, spectrum.lines));
@@ -1764,6 +1778,31 @@
       }
       figure.hidden = false;
     }
+  }
+
+  // How far the sugar water or the magnet's crystal turns the light that
+  // comes to it, for the one colour or from the longest to the shortest.
+  function showTurn(current, part, pieces, list) {
+    var lit = pieces.filter(function (segment) { return segment.power > DARK; });
+    if (!lit.length) return;
+    var says = function (key) { return word(current, "readouts." + key); };
+    var lams = lit.map(function (segment) { return segment.lam; });
+    // The magnet turns light that comes against its arrow the other way.
+    var against = part.kind === "faraday" && Math.cos(part.angle) * lit[0].dir.x + Math.sin(part.angle) * lit[0].dir.y < 0;
+    var turnOf = function (lam) {
+      var turn = engine().parts.turnThrough({ kind: part.kind, settings: part.settings, lam: lam });
+      return against ? -turn : turn;
+    };
+    var degrees = function (turn) { return String(Math.round(Math.abs(turn) / DEG * 10) / 10) + "°"; };
+    var least = turnOf(Math.max.apply(null, lams));
+    var most = turnOf(Math.min.apply(null, lams));
+    if (degrees(most) === "0°") {
+      addRow(list, says("turns"), "0°");
+      return;
+    }
+    var by = degrees(least);
+    if (degrees(most) !== by) by = says("turnsFromTo").replace("{least}", by).replace("{most}", degrees(most));
+    addRow(list, says("turns"), says(most > 0 ? "turnsCounterclockwise" : "turnsClockwise").replace("{angle}", by));
   }
 
   // ----- A beam clicked on the table -----
@@ -1925,6 +1964,7 @@
       return word(current, "controls." + (value < 900e-9 ? "lineRuby" : "lineNdYag")) + ", " + valueText(current, { unit: "nm" }, value);
     }
     if (control.unit === "cm") return centimetres(value, control.places);
+    if (control.unit === "grams") return String(value) + " " + word(current, "controls.grams");
     if (control.unit === "od") return value.toFixed(1);
     if (control.unit === "") return String(value);
     if (control.unit === "%") return String(Math.round(value * 100)) + " %";

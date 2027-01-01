@@ -530,19 +530,41 @@
       rods[place.id] = { kind: place.kind, length: place.built.rodLength, gain: gain };
     });
 
-    // partId: the part it is in (each rod has a gain of its own).
+    // The parts whose inside turns the polarization, by id.
+    var turners = {};
+    placed.forEach(function (place) {
+      if (place.built.filling) turners[place.id] = place;
+    });
+
+    // partId: the part it is in (each rod has a gain of its own, each tube
+    // of sugar water its own sugar).
     function index(medium, lam, partId) {
       if (medium === "air") return { n: 1, ng: 1, alpha: null };
       var rod = rods[partId];
-      var key = medium + ":" + lam + (rod ? ":" + partId : "");
+      var turner = turners[partId];
+      var key = medium + ":" + lam + (rod || turner ? ":" + partId : "");
       if (!indexCache[key]) {
+        var more = turner ? turner.built.filling.moreIndex : 0;
         indexCache[key] = {
-          n: O.glass.index({ glass: medium, lam: lam }),
-          ng: O.glass.groupIndex({ glass: medium, lam: lam }),
+          n: O.glass.index({ glass: medium, lam: lam }) + more,
+          ng: O.glass.groupIndex({ glass: medium, lam: lam }) + more,
           alpha: rod ? O.media.along({ kind: rod.kind, lam: lam, gain: rod.gain, length: rod.length }) : null
         };
       }
       return indexCache[key];
+    }
+
+    // How far a beam's polarization has turned after this way inside a part,
+    // rad from h towards v, both as the beam itself sees them. Sugar turns
+    // light the same way round wherever it goes. A magnet's turn belongs to
+    // its field: light with the field and light against it see it from
+    // opposite sides, and only the way along the field counts.
+    function turned(beam, length) {
+      var place = turners[beam.came];
+      if (!place || beam.medium === "air") return 0;
+      var filling = place.built.filling;
+      if (filling.turn) return filling.turn(beam.lam) * length;
+      return filling.alongTurn(beam.lam) * length * dot(beam.dir, { x: place.c, y: place.s });
     }
 
     var segments = [];
@@ -601,6 +623,8 @@
       if (medium.alpha) {
         arrived.jones = C.matMul(C.diag(C.of(Math.exp(-medium.alpha.h * length / 2)), C.of(Math.exp(-medium.alpha.v * length / 2))), beam.jones);
       }
+      var turn = turned(beam, length);
+      if (turn) arrived.jones = C.matMul(C.rotation(turn), beam.jones);
       record.finish = { kind: "optic", partId: (beside ? beside.place : hit.face.part).id, share: 1, outline: null };
       if (!pencil && !beside && middleOnMetal(arrived, hit)) beside = { place: hit.face.part };
       var children = beside
@@ -1060,14 +1084,12 @@
     return windows;
   }
 
-  // Does this face send some of this colour back? A dichroic one lets all
-  // waves on one side of its edge through: the pump's shorter ones, or the
-  // laser's longer ones (parts.js DICHROIC).
-  function splits(face, lam) {
-    if (face.type !== "split") return false;
-    if (!face.edge) return true;
-    var shorter = lam < face.edge.at;
-    return face.edge.passes === "laser" ? shorter : !shorter;
+  // How much of this colour a splitter's coating acts on, 0 to 1. A dichroic
+  // one lets the waves on one side of its edge through: the pump's shorter
+  // ones, or the laser's longer ones (parts.js DICHROIC).
+  function splitShare(face, lam) {
+    if (face.type !== "split") return 0;
+    return face.edge ? O.parts.dichroicShare(face.edge, lam) : 1;
   }
 
   // One ray through a part: { name, out }. name: the faces it meets, as text;
@@ -1094,10 +1116,10 @@
     if (face.inside === undefined) return on(dir, medium);
     var normal = normalAt(face, hit.point);
     var entering = dot(dir, normal) < 0;
-    var bent = S.refract(dir, normal, index(entering ? face.outside : face.inside, lam).n, index(entering ? face.inside : face.outside, lam).n);
+    var bent = S.refract(dir, normal, index(entering ? face.outside : face.inside, lam, face.part.id).n, index(entering ? face.inside : face.outside, lam, face.part.id).n);
     if (bent.tir) return on(S.reflect(dir, normal), medium);
     var through = on(bent.dir, entering ? face.inside : face.outside);
-    if (!splits(face, lam)) return through;
+    if (!splitShare(face, lam)) return through;
     var back = on(S.reflect(dir, normal), medium);
     return { name: "(" + through.name + "|" + back.name + ")", out: through.out || back.out };
   }
@@ -1663,16 +1685,20 @@
     var entering = dot(dir, normal) < 0;
     var from = entering ? face.outside : face.inside;
     var to = entering ? face.inside : face.outside;
-    var n1 = index(from, lam).n;
-    var n2 = index(to, lam).n;
+    var n1 = index(from, lam, face.part.id).n;
+    var n2 = index(to, lam, face.part.id).n;
     var bent = S.refract(dir, normal, n1, n2);
     var theta = clamp(bent.theta);
     var fresnel = S.fresnel({ n1: n1, n2: n2, theta: theta });
     var children = [];
     var split = null;
     // A dichroic mirror's coating lets some colours through whole.
-    if (splits(face, lam)) {
-      split = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV, n1: n1, n2: n2 });
+    var share = splitShare(face, lam);
+    if (share > 0) {
+      split = P.splitter({
+        reflH: share * face.reflH, reflV: share * face.reflV,
+        transH: 1 - share * (1 - face.transH), transV: 1 - share * (1 - face.transV), n1: n1, n2: n2
+      });
     }
 
     // Up and down: a sphere's curve is the same, an upright cylinder has
@@ -1716,8 +1742,8 @@
     var entering = dot(dir, normal) < 0;
     var from = entering ? face.outside : face.inside;
     var to = entering ? face.inside : face.outside;
-    var n1 = index(from, lam).n;
-    var n2 = index(to, lam).n;
+    var n1 = index(from, lam, face.part.id).n;
+    var n2 = index(to, lam, face.part.id).n;
     var onwardNormal = entering ? { x: -normal.x, y: -normal.y } : normal;
     var tangent = { x: -normal.y, y: normal.x };
     var sinIn = dot(dir, tangent);

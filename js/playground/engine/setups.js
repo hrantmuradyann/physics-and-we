@@ -189,6 +189,21 @@
       ]
     },
     {
+      // Sugar turns light (doc §17): white light between two polarizers.
+      // The sugar turns violet three times as far as red (156° and 46°), so
+      // the second polarizer lets some colours through and stops others. At
+      // 120° it stops red and orange: what is left is sky blue.
+      id: "sugar",
+      chosen: "analyser",
+      parts: [
+        part("lamp", "lamp", hole(-10), AXIS),
+        part("polarizer", "polarizer", hole(-7), AXIS, 0, { theta: 90 * DEG }),
+        part("tube", "sugarTube", hole(0), AXIS),
+        part("analyser", "polarizer", hole(7), AXIS, 0, { theta: 120 * DEG }),
+        part("card", "screen", hole(12), AXIS)
+      ]
+    },
+    {
       // Brewster's angle: a red beam on a glass block turned to 56.5°, where
       // N-BK7 reflects no light polarized level (56.6° at this colour). The
       // laser's light is upright: about 15 % of it comes back from each face,

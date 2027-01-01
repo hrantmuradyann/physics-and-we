@@ -63,7 +63,7 @@ test("dispersion: every glass is denser in the blue, and its group index is abov
 });
 
 test("names itself, and refuses an unknown glass, a wavelength outside its fit, or an extra input", () => {
-  assert.deepEqual(Array.from(glass.NAMES).sort(), ["b270", "fusedSilica", "gas", "nbk7", "nsf1", "nsf11", "quartzE", "quartzO", "ruby", "yag"]);
+  assert.deepEqual(Array.from(glass.NAMES).sort(), ["b270", "fusedSilica", "gas", "nbk7", "nsf1", "nsf11", "quartzE", "quartzO", "ruby", "tgg", "water", "yag"]);
   assert.throws(() => glass.index({ glass: "crown", lam: 500e-9 }), /OpticsEngine\.glass\.index: glass must be one of/);
   assert.throws(() => glass.index({ glass: "nbk7", lam: 10e-6 }), /lam must be/);
   assert.throws(() => glass.groupIndex({ glass: "nbk7", lam: 500 }), /OpticsEngine\.glass\.groupIndex: lam/);

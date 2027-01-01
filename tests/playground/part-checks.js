@@ -136,6 +136,8 @@ function settingsOf(O, kind) {
   }
   if (kind === "partMirror") list.push({ refl: 0.1 }, { refl: 0.99 });
   if (kind === "dichroic") list.push({ line: O.parts.DICHROIC_LINES[0] }, { line: O.parts.DICHROIC_LINES[0], passes: "laser" });
+  if (kind === "sugarTube") list.push({ length: 0.1, sugar: 80 }, { sugar: 0 });
+  if (kind === "faraday") list.push({ design: 532 * 1e-9 }, { design: 1064 * 1e-9 });
   if (kind === "colourFilter") list.push({ colour: "green" }, { colour: "blue" });
   // A laser rod as short as it gets, and one on a single post.
   if (kind === "ruby" || kind === "ndYag") list.push({ length: O.media.get(kind).length.min }, { length: 0.02 });

@@ -70,6 +70,8 @@
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), cylinderLens { focal, curved, size } (curved:
    "across" bends the light in the table's plane, "up" up and down),
+   tunable { on, lam } (m), sugarTube { sugar, length } (g in 100 ml; 0.1
+   or 0.2 m), faraday { design } (the wavelength it turns by 45°),
    curvedMirror { focal, size } (f = R/2; below 0 it bulges), glassBlock
    { glass } ("nbk7" or "nsf11"), iris { diameter }, slit { shape, width,
    separation, diameter, size } (shape "slit", "double" or "pinhole";
@@ -98,11 +100,11 @@
   var INCH = 25.4 * mm;
 
   var KINDS = Object.freeze([
-    "hene", "green", "violet", "lamp", "gasLamp", "photonSource",
+    "hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource",
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
-    "polarizer", "halfWave", "quarterWave",
+    "polarizer", "halfWave", "quarterWave", "sugarTube", "faraday",
     "lens", "cylinderLens", "iris", "slit", "slide", "nd",
     "prism", "rightPrism", "glassBlock", "grating", "colourFilter",
     "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
@@ -112,6 +114,7 @@
     hene: Object.freeze({ on: true }),
     green: Object.freeze({ on: true }),
     violet: Object.freeze({ on: true }),
+    tunable: Object.freeze({ on: true, lam: O.sources.SOURCES.tunable.lam }),
     lamp: Object.freeze({ on: true }),
     gasLamp: Object.freeze({ on: true, gas: "hydrogen" }),
     photonSource: Object.freeze({ on: true }),
@@ -124,6 +127,8 @@
     polarizer: Object.freeze({ theta: 0, size: INCH }),
     halfWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
     quarterWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
+    sugarTube: Object.freeze({ sugar: 50, length: 0.2 }),
+    faraday: Object.freeze({ design: 632.8 * nm }),
     lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
     cylinderLens: Object.freeze({ focal: 0.1, curved: "across", size: INCH }),
     glassBlock: Object.freeze({ glass: "nbk7" }),
@@ -248,6 +253,20 @@
   ];
   // A design wavelength must be one the maker offers.
   var DESIGNS = [405 * nm, 532 * nm, 632.8 * nm];
+  var FARADAY_DESIGNS = [532 * nm, 632.8 * nm, 1064 * nm];
+  // The sugar-water tube (doc §17): 1 or 2 dm long between its two
+  // windows, which are coated, so they reflect nothing. open: the radius of
+  // its inside, glass: of the tube, cap: of the metal cap at each end, which
+  // reaches `over` along the tube and LIP past the window. index: what 1 g of
+  // sugar in 100 ml adds to water's index.
+  var SUGAR_TUBE = {
+    lengths: [0.1, 0.2], mostSugar: 80, index: 1.43e-3,
+    open: 10 * mm, glass: 12 * mm, cap: 15 * mm, over: 12 * mm
+  };
+  // The Faraday rotator (doc §17): a TGG crystal in the middle of a strong
+  // ring magnet, whose field points along +u, the way its arrow does. The
+  // crystal is as long as it must be to turn the design wavelength by 45°.
+  var FARADAY = { field: 1.0, turn: Math.PI / 4, open: 5 * mm, half: 20 * mm, outer: 22 * mm };
 
   // The sources' housings, piece by piece as their 3D models are, each a
   // round piece { from, to, radius } behind the output at u = 0. The first
@@ -260,6 +279,8 @@
     hene: [{ from: -300 * mm, to: 0, radius: 22.2 * mm }, { from: -315 * mm, to: -300 * mm, radius: 5 * mm }],
     green: diodeModule(72.8 * mm),
     violet: diodeModule(40 * mm),
+    tunable: [{ from: -50 * mm, to: 0, radius: 8 * mm }].concat(HOLDER,
+      { from: -60 * mm, to: -50 * mm, radius: 3.5 * mm }, { from: -68 * mm, to: -60 * mm, radius: 2.5 * mm }),
     pumpDiode: [{ from: -100 * mm, to: 0, radius: 16 * mm }, { from: -115 * mm, to: -100 * mm, radius: 5 * mm }],
     pumpGreen: [{ from: -160 * mm, to: 0, radius: 18 * mm }, { from: -175 * mm, to: -160 * mm, radius: 5 * mm }],
     lamp: [{ from: -97.6 * mm, to: 0, radius: 15.3 * mm }, { from: -105.6 * mm, to: -97.6 * mm, radius: 4.5 * mm }],
@@ -361,7 +382,7 @@
   // glass, open on both sides, so light crosses it at 45° from any of the
   // four ways. The plate splitter, the partly reflecting mirror and the
   // dichroic one (edge { at, passes }: on one side of the wavelength `at` it
-  // lets all light through whole, trace.js splits()).
+  // lets all light through whole, dichroicShare()).
   function coatedPlate(k, reflH, reflV, edge) {
     var r = k * INCH / 2;
     return [
@@ -596,6 +617,70 @@
     }));
   }
 
+  // The sugar-water tube: a window at each end, in a metal cap. Its side is
+  // ground glass: light that meets it stops there.
+  function sugarTube(s) {
+    var t = SUGAR_TUBE;
+    var end = s.length / 2;
+    var filled = { inside: "water", outside: "air", clear: t.open };
+    function side(w) { return segment("stop", point(-end, w), point(end, w), point(0, Math.sign(w))); }
+    function cap(from, to) {
+      return body({ from: from, to: to, half: t.cap, holeFrom: t.open, holeTo: t.open, holeSides: 0 });
+    }
+    return [
+      segment("refract", point(-end, -t.open), point(-end, t.open), point(-1, 0), filled),
+      segment("refract", point(end, -t.open), point(end, t.open), point(1, 0), filled),
+      side(t.open), side(-t.open), side(t.glass), side(-t.glass)
+    ].concat(cap(end - t.over, end + LIP), cap(-end - LIP, -end + t.over));
+  }
+
+  function faradayLength(design) {
+    return FARADAY.turn / (FARADAY.field * Math.abs(O.polar.verdet(design)));
+  }
+
+  // The Faraday rotator: the crystal, coated, in the hole through its magnet.
+  function faraday(s) {
+    var end = faradayLength(s.design) / 2;
+    var crystal = { inside: "tgg", outside: "air", clear: FARADAY.open };
+    return [
+      segment("refract", point(-end, -FARADAY.open), point(-end, FARADAY.open), point(-1, 0), crystal),
+      segment("refract", point(end, -FARADAY.open), point(end, FARADAY.open), point(1, 0), crystal)
+    ].concat(body({
+      from: -FARADAY.half, to: FARADAY.half, half: FARADAY.outer, holeFrom: FARADAY.open, holeTo: FARADAY.open, holeSides: 0
+    }));
+  }
+
+  // What is special about the inside of a part that light goes through, or
+  // null (trace.js): moreIndex, added to its glass's index, and how far a
+  // metre of it turns the polarization, rad from h towards v: turn(lam)
+  // whichever way the light goes, or alongTurn(lam) for light along +u and
+  // as far the other way for light that comes back.
+  function fillingOf(kind, s) {
+    if (kind === "sugarTube") {
+      return {
+        moreIndex: SUGAR_TUBE.index * s.sugar,
+        turn: function (lam) { return O.polar.sugarTurn({ lam: lam, sugar: s.sugar }); }
+      };
+    }
+    if (kind === "faraday") {
+      return { moreIndex: 0, alongTurn: function (lam) { return O.polar.verdet(lam) * FARADAY.field; } };
+    }
+    return null;
+  }
+
+  // How far such a part turns the polarization of light that goes straight
+  // through it along +u, rad from h towards v (the card says it). Light the
+  // other way: the same for sugar, the opposite for the magnet.
+  function turnThrough(params) {
+    var where = "OpticsEngine.parts.turnThrough";
+    check.params(where, params, ["kind", "settings", "lam"]);
+    oneOf(where, "kind", params.kind, ["sugarTube", "faraday"]);
+    var settings = readSettings(where, params.kind, params.settings);
+    var filling = fillingOf(params.kind, settings);
+    if (params.kind === "sugarTube") return filling.turn(params.lam) * settings.length;
+    return filling.alongTurn(params.lam) * faradayLength(settings.design);
+  }
+
   // The flashlamp: nothing goes through it.
   function flashlamp() {
     return FLASHLAMP.reduce(function (faces, piece) {
@@ -622,9 +707,15 @@
     if ("on" in defaults && typeof settings.on !== "boolean") check.fail(where, "on must be true or false.");
     if (kind === "stageMirror") check.between(where, "travel", settings.travel, 0, 12.7 * mm);
     if ("theta" in defaults) check.finite(where, "theta", settings.theta);
-    if ("design" in defaults && DESIGNS.indexOf(settings.design) === -1) {
+    if (kind === "faraday") oneOf(where, "design", settings.design, FARADAY_DESIGNS);
+    else if ("design" in defaults && DESIGNS.indexOf(settings.design) === -1) {
       check.fail(where, "design must be one of 405e-9, 532e-9, 632.8e-9 m, got " + check.describe(settings.design) + ".");
     }
+    if (kind === "sugarTube") {
+      check.between(where, "sugar", settings.sugar, 0, SUGAR_TUBE.mostSugar);
+      oneOf(where, "length", settings.length, SUGAR_TUBE.lengths);
+    }
+    if (kind === "tunable") check.between(where, "lam", settings.lam, O.sources.SOURCES.tunable.lamMin, O.sources.SOURCES.tunable.lamMax);
     if (kind === "lens" || kind === "cylinderLens") check.between(where, "focal", Math.abs(settings.focal), 0.02, 1.0);
     if (kind === "curvedMirror") check.between(where, "focal", Math.abs(settings.focal), 0.05, 1.0);
     if (kind === "cylinderLens") oneOf(where, "curved", settings.curved, ["across", "up"]);
@@ -647,7 +738,7 @@
         settings.shape === "double" ? slitMaxWidth(settings.separation) : SLITS.width.max);
       check.between(where, "diameter", settings.diameter, 25e-6, 100e-6);
     }
-    if ("length" in defaults) {
+    if (O.media.KINDS.indexOf(kind) !== -1 && "length" in defaults) {
       var lengths = O.media.get(kind).length;
       check.between(where, "length", settings.length, lengths.min, lengths.max);
     }
@@ -686,6 +777,7 @@
       case "hene":
       case "green":
       case "violet":
+      case "tunable":
       case "pumpDiode":
       case "pumpGreen":
       case "lamp":
@@ -728,6 +820,10 @@
         return thin("waveplate", k * 11 * mm, k * 27 * mm, {
           theta: s.theta, design: s.design, kind: kind === "halfWave" ? "half" : "quarter"
         }, true).concat(rotationMount(k));
+      case "sugarTube":
+        return sugarTube(s);
+      case "faraday":
+        return faraday(s);
       case "lens":
         return lens(s);
       case "cylinderLens":
@@ -908,6 +1004,7 @@
       emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null,
       // How long a laser medium is (media.js), else null.
       rodLength: O.media.KINDS.indexOf(params.kind) === -1 ? null : settings.length || O.media.get(params.kind).length.usual,
+      filling: fillingOf(params.kind, settings),
       // How far the part reaches across its axis (m): a beam wider than
       // that goes on past it (trace.js).
       reach: extent.reach,
@@ -966,6 +1063,16 @@
     return 1 / (1 + Math.exp(-x));
   }
 
+  // A dichroic mirror's coating: how much of this colour it acts on as a
+  // mirror (1: all of it, 0: it lets it through whole). It changes from one
+  // to the other smoothly, half and half at the edge, like the filters do.
+  function dichroicShare(edge, lam) {
+    var share = smoothStep((lam - edge.at) / EDGE_STEEP);
+    if (edge.passes === "laser") share = 1 - share;
+    if (share < 1e-4) return 0;
+    return share > 1 - 1e-4 ? 1 : share;
+  }
+
   // The share of the light a colour filter lets through at this wavelength.
   function filterAt(colour, lam) {
     oneOf("OpticsEngine.parts.filterAt", "colour", colour, Object.keys(FILTERS));
@@ -1005,6 +1112,9 @@
     polarizerAt: polarizerAt,
     FILTERS: FILTERS,
     filterAt: filterAt,
-    gratingEfficiency: gratingEfficiency
+    dichroicShare: dichroicShare,
+    gratingEfficiency: gratingEfficiency,
+    faradayLength: faradayLength,
+    turnThrough: turnThrough
   });
 })(this);

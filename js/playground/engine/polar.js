@@ -81,6 +81,38 @@
     return O.glass.index({ glass: "quartzE", lam: lam }) - O.glass.index({ glass: "quartzO", lam: lam });
   }
 
+  // ----- Turning the light's polarization (doc §17) -----
+  // Both angles are from h towards v: above 0 is counterclockwise for
+  // someone looking into the beam.
+
+  // Sugar: how far one metre of a solution with this much table sugar
+  // (g in 100 ml) turns light, rad/m. Clockwise, so below 0, whichever way
+  // the light goes: light that a mirror sends back is turned back. 66.5° for
+  // 10 cm of 100 g in 100 ml at 589.3 nm, and more for shorter waves, as
+  // 1/(λ² − λ₀²) with λ₀ = 146 nm.
+  var SUGAR = { turn: 665 * Math.PI / 180, at: 589.3e-9, lam0: 146e-9 };
+
+  function sugarTurn(params) {
+    var where = "OpticsEngine.polar.sugarTurn";
+    check.params(where, params, ["lam", "sugar"]);
+    var lam = check.between(where, "lam", params.lam, 300e-9, 2500e-9);
+    var sugar = check.between(where, "sugar", params.sugar, 0, 100);
+    return -SUGAR.turn * sugar / 100 *
+      (SUGAR.at * SUGAR.at - SUGAR.lam0 * SUGAR.lam0) / (lam * lam - SUGAR.lam0 * SUGAR.lam0);
+  }
+
+  // The Faraday effect in TGG, its Verdet constant, rad/(T·m): light going
+  // along the magnet's field is turned clockwise (below 0), light going
+  // against it just as far the other way. So seen from one side both turn
+  // alike, and light that a mirror sends back turns as far again. −133 at
+  // 632.8 nm.
+  var TGG = { strength: 4.45e7 * 1e-18, lam0: 258.2e-9 };
+
+  function verdet(lam) {
+    check.between("OpticsEngine.polar.verdet", "lam", lam, 300e-9, 2500e-9);
+    return -TGG.strength / (lam * lam - TGG.lam0 * TGG.lam0);
+  }
+
   // A mirror of power reflectance refl, the same for h and v: √R·diag(1, −1).
   // h flips with k̂, so circular light comes back turning the other way.
   function mirror(refl) {
@@ -239,6 +271,8 @@
     polarizer: polarizer,
     wavePlate: wavePlate,
     retardance: retardance,
+    sugarTurn: sugarTurn,
+    verdet: verdet,
     mirror: mirror,
     splitter: splitter,
     oneWay: oneWay,

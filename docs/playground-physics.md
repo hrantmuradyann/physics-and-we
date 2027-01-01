@@ -75,6 +75,8 @@ Sellmeier: n² − 1 = Σ B_i λ²/(λ² − C_i), λ in µm.
 | UV fused silica | plate splitter | 0.6961663, 0.4079426, 0.8974794 | 0.0684043², 0.1162414², 9.896161² | Malitson 1965 |
 | Ruby (sapphire, n_o) | laser rod | 1.4313493, 0.65054713, 5.3414021 | 0.0726631², 0.1193242², 18.028251² | Malitson & Dodge 1972 |
 | YAG | laser rod | 2.28200, 3.27644 | 0.01185, 282.734 | Zelmon, Small, Page 1998 |
+| Water, 20 °C | sugar-water tube | 0.5684027565, 0.1726177391, 0.02086189578, 0.1130748688 | 0.005101829712, 0.01821153936, 0.02620722293, 10.69792721 | Daimon & Masumura 2007 |
+| TGG | Faraday rotator | 2.74186 | 0.024496 | one term through 1.98 (633 nm) and 1.95 (1064 nm) |
 | Quartz, n_o | wave plates | n² = 1.28604141 + 1.07044083λ²/(λ² − 1.00585997×10⁻²) + 1.10202242λ²/(λ² − 100) | | Ghosh 1999 |
 | Quartz, n_e | wave plates | n² = 1.28851804 + 1.09509924λ²/(λ² − 1.02101864×10⁻²) + 1.15662475λ²/(λ² − 100) | | Ghosh 1999 |
 
@@ -165,6 +167,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | one perfect colour |
 | Pump laser, 808 nm | an ideal beam; real modules are fibre-coupled diodes | 808 nm | 1–30 W, 20 to begin with | w₀ = 0.5 mm, M² = 1 | vertical, 100:1 | one perfect colour |
 | Pump laser, 532 nm | a strong DPSS laser | 532 nm | 1–18 W, 15 to begin with | w₀ = 0.2 mm, M² = 1 | vertical, 100:1 | one perfect colour |
+| Laser of any colour (`tunable`) | a supercontinuum (white) laser with a filter that picks one colour, at the end of a fibre | 400–700 nm, set by the visitor | 3 mW at every colour (assumed) | w₀ = 0.5 mm, M² = 1 | vertical, 500:1 | one perfect colour (a real one's line is some nm wide) |
 | White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; each sample a slice 10 nm wide: \|γ\| = ½ at 1 µm |
 | Gas lamp | a discharge tube (a spectrum tube) behind the white lamp's collimator | its gas's lines in 400–700 nm, §17 | 2 mW in the visible (assumed) | as the white lamp: Ø24 mm, 2.0° half divergence | unpolarized | each line 0.01 nm wide, \|γ\| = ½ at about 1.3 cm (546 nm) |
 | Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second to begin with (slowed down so each can be seen; the visitor sets 0.5–20, or shoots them one by one, and the chances stay the same): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one perfect colour |
@@ -233,7 +236,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Mirror on a stage | the same on MT1-type stage | 12.7 mm travel, 10 µm per division |
 | Plate splitter | BSW10, in a ring as deep as its glass | Ø1", 5 mm UV fused silica (as thick at every size), 30′ wedge, R_s = 0.6, R_p = 0.4 (within 50 ± 8 % and \|R_s − R_p\| < 35 %; our choice), lossless |
 | Partly reflecting mirror | the 10:90 to 90:10 plates of the same family, in the same ring; above 90 % a laser's output mirror | Ø1", 5 mm UV fused silica, R set from 10 to 99 %, the same for h and v (a real coating's differ a little at 45°), lossless |
-| Dichroic mirror | a laser's pump mirror, in the same ring | Ø1", 5 mm UV fused silica, R = 0.99 above its edge, all light below it through (or the other way round, by its setting), at every angle, §14 |
+| Dichroic mirror | a laser's pump mirror, in the same ring | Ø1", 5 mm UV fused silica, R = 0.99 above its edge, all light well below it through (or the other way round, by its setting), at every angle, §14 |
 | One-way mirror | a free-space optical isolator, as a thin plate in a ring magnet | Ø1", ideal: no loss along its axis, nothing the wrong way (real ones pass about 90 %, and 10⁻³ to 10⁻⁴ the wrong way) |
 | Cube splitter | BS013 | 1" N-BK7, R = T = 0.47 (coating absorbs ~6 %) |
 | Polarizing cube | PBS251 | 1" N-SF1, §4 |
@@ -250,6 +253,8 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Glass block | N-BK7 or N-SF11, polished, no coating | 40 × 80 mm, 50 mm high; §17 |
 | Right-angle prism | N-BK7, no coating | legs 25 mm, 25 mm high; §17 |
 | Colour filters | the red, green and blue glass or coated filters of a colour set | Ø1", 3.5 mm thick, §17 |
+| Sugar-water tube | a polarimeter's tube on two posts | 1 or 2 dm long, Ø20 mm inside, 0–80 g of sugar in 100 ml, §17 |
+| Faraday rotator | a TGG crystal in a ring magnet | 45° at 532, 632.8 or 1064 nm, Ø10 mm opening, magnet Ø44 × 40 mm, §17 |
 | Gas lamp | a spectrum tube in a block behind a Ø1" collimator | tube 21 cm high, 92 mm from the block's back to the lens, §17 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
@@ -304,6 +309,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
 - The gas lamp gives only its gas's strong lines in 400–700 nm, all equally wide, their strengths rough (§17).
+- The sugar-water tube's windows and the Faraday rotator's crystal are coated and absorb nothing; the magnet's field is the same all through the crystal (§17).
 - The spectrometer is equally sensitive to every colour; the green and blue filters stop infrared (§17).
 - A rod's laser light has one shape at each of its ends, the one that loses least on its way round; the rod's round edge counts as a square of the same area (§15).
 - Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15). Nd:YAG and the gas treat both alike.
@@ -404,7 +410,7 @@ No real rod of this size could take a lamp that stays on: about 12 kW of a 100 k
 
 **Infrared.** 808 nm and 1064 nm are invisible. The board draws them in two false pinks and says so; a screen stays dark under them, as it does for the eye; the power meter and the camera see them (the camera's silicon only 1 % of 1064 nm).
 
-**The dichroic mirror** has one coating made for 694.3 nm or for 1064 nm: it reflects 99 % of everything from 620 nm (ruby's) or 900 nm (Nd:YAG's) up, and lets all shorter waves through. So a pump goes in through it and the laser's light does not come out. The other kind (`passes: "laser"`, the owner's wish, 2026-12-31: "let red light go out, and keep the green pump light inside") does the opposite at the same edge: 99 % of the pump goes back and all of the laser's light comes through. It reflects none of the laser's light, so it cannot be the laser's own output mirror; it stands after it.
+**The dichroic mirror** has one coating made for 694.3 nm or for 1064 nm: it reflects 99 % of everything from 620 nm (ruby's) or 900 nm (Nd:YAG's) up, and lets all shorter waves through. So a pump goes in through it and the laser's light does not come out. The other kind (`passes: "laser"`, the owner's wish, 2026-12-31: "let red light go out, and keep the green pump light inside") does the opposite at the same edge: 99 % of the pump goes back and all of the laser's light comes through. It reflects none of the laser's light, so it cannot be the laser's own output mirror; it stands after it. The edge is smooth (2027-01-02, for the laser of any colour): the share of the light the coating acts on is 1/(1 + e^(−(λ − λ_edge)/4 nm)), half at 620 nm, and all or nothing once within 10⁻⁴ of it, 37 nm away. The width is an assumption; before, one nanometre turned a mirror into a window.
 
 Simplified: no heat, so no thermal lens and no crack; no scattering in the crystals; a separate laser at the rod's line is made stronger on its way through, but does not use up the rod's ions; both polarizations see the ordinary index.
 
@@ -601,6 +607,61 @@ The lens of §11 with one curved face a cylinder's. `curved: "across"`: the cyli
 A beam of radius w becomes a line λf/(πw) thin and as long as the beam is high. Two of them, −50 and +100 mm with 50 mm between, double the violet laser's width and leave its height, so its oval beam comes out nearly round.
 
 With `"up"` the glass is taken to be as thick everywhere as in its middle, where the light is.
+
+### Light turned by what it goes through (`sugarTube`, `faraday`)
+
+**In the beam's own frame.** Jones vectors are written in (h, v), h = z × k, v = z. Someone looking into the beam has h to the right and v up, and angles run from h to v, counterclockwise for them. A medium that turns the polarization by φ multiplies the vector by R(φ) = [[cos φ, −sin φ], [sin φ, cos φ]]. Light that comes back has −k, so its h points the other way, and the same turn in space has the opposite sign in its frame.
+
+- **Sugar** turns light clockwise for someone looking into the beam, whichever way the beam runs: its molecules lie in every direction, so the liquid has no front and back. So φ is the same negative number both ways. Seen from one fixed side the turn back is opposite to the turn there, and a mirror behind the tube gives the light back as it came. By matrices: a mirror head on is diag(1, −1), and R(φ)·diag(1, −1)·R(φ) = diag(1, −1).
+- **The magnet** turns light about its field, whichever way the light runs: φ = V·B·(k̂·û)·l, û the field's direction. Light coming back has k̂·û = −1, so φ changes sign in its own frame and stays the same in space: R(−φ)·diag(1, −1)·R(φ) = diag(1, −1)·R(2φ). There and back is 2φ, 90° for a 45° rotator.
+- So turned by 180° on the table, the tube does the same and the rotator the opposite.
+
+The turn is taken along the way the light really goes inside (`turned()` in trace.js, from `build().filling`). A tilted beam goes l/cos θ′ through the sugar and turns by as much more. In the magnet the longer way and the smaller part of the field along it, cos θ′, cancel: always V·B·l.
+
+Nothing else knows of these parts. The laser search (§15) traces each way round a loop by itself and never takes one way's matrix for the other's, so it needed no change.
+
+**Sugar's numbers.** [α] = 66.5° for each dm and g/ml at 589.3 nm and 20 °C (sucrose). For other colours Drude's law, [α] ∝ 1/(λ² − λ₀²) with λ₀ = 146 nm (Lowry and Richards 1924, quoted by Zare et al., *J. Chem. Educ.* 1999).
+
+| λ, nm | Engine, ° per dm and g/ml | ICUMSA's formula, scaled to 66.5 |
+|---|---|---|
+| 400 | 156.3 | 156.4 |
+| 435.8 | 128.56 | 128.68 |
+| 546.1 | 78.28 | 78.31 |
+| 632.8 | 57.18 | 57.15 |
+| 700 | 46.25 | 46.18 |
+
+Against measurement, NIST's certificate for its sucrose (SRM 17f, 26.016 g in 100 ml, 20 °C, 100 mm): 20.379° at 546.2271 nm, 17.305° at 589.44, 14.869° at 632.9914. The engine gives the same within 0.2 %, and within 0.5 % at 882.6 nm.
+
+The solution's index is water's plus 0.00143 for each g in 100 ml: 1.364 at 21.6 g (a handbook's 20 % by weight: 1.3639) and 1.444 at 77.2 g (60 %: 1.4419). Water's fit gives 1.33335 at 589.3 nm, the handbooks 1.3330. 80 g in 100 ml is a thick syrup, a little under what water can hold at 20 °C.
+
+Simplified: [α] does not depend on how much sugar there is; what the sugar adds to the index is the same for every colour; the windows are coated and their glass is left out; the tube's side is ground glass, so light that meets it stops.
+
+**The rotator's numbers.** TGG: V = −4.45×10⁷ rad·nm²/(T·m) / (λ² − (258.2 nm)²) (arXiv:2305.06431). The minus is clockwise for light along the field.
+
+| λ, nm | Engine, rad/(T·m) | Published |
+|---|---|---|
+| 532 | −205.7 | |
+| 632.8 | −133.3 | −134; 130.6 (Vojna et al. 2019) |
+| 1064 | −41.8 | −40; 37.5 |
+
+The field is 1 T all through the crystal, along the white arrow on the magnet, and the crystal is as long as 45° at its design colour asks: 3.8, 5.9 or 18.8 mm. Another colour turns by another angle: 69.4° at 532 nm in the 632.8 nm rotator. Simplified: no absorption, faces coated, the same field everywhere.
+
+**What comes out by itself** (`turning.test.js`; no code knows of any of these):
+
+| Table | Result |
+|---|---|
+| Polarizers at 90° and 45°, a 632.8 nm rotator between them, 632.8 nm | forward T_pass²; backward T_pass·T_block, 1.8×10⁴ times less: an isolator, as good as its polarizers |
+| Rotator turned round | the other way through |
+| Tube between crossed polarizers | sin² of the turn: a different share of each colour, so white light comes out coloured |
+| Ruby between two mirrors with the tube | the same laser |
+| Ruby between two mirrors with the rotator | lases, needs a little more |
+| The same with a polarizer too | the light comes back turned by 72° at 694.3 nm, cos² = 9 % gets through: a loss of 95 % a round |
+| Ruby in a ring of four mirrors, a polarizer, a λ/2 plate | both ways round, alike |
+| The same with the rotator | one way round only; the plate at 108° instead of 72°, or the rotator turned round, makes it the other way |
+
+### The setup `sugar`
+
+White lamp, polarizer at 90°, 2 dm tube with 50 g in 100 ml, polarizer, card. The tube turns 700 nm by 46° and 400 nm by 156°. With the second polarizer at 120° red and orange are stopped and the light is sky blue; at 30° it is yellow to orange; at about 100° pink. Without sugar every angle gives the same white, brighter or weaker.
 
 ### The laser search with bare glass in it
 

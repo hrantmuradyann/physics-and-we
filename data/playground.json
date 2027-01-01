@@ -142,6 +142,17 @@
             }
           },
           {
+            "id": "tunable",
+            "name": {
+              "hy": "Ցանկացած գույնի լազեր",
+              "en": "Laser of any colour"
+            },
+            "text": {
+              "hy": "Սպիտակ լազեր և զտիչ, որը նրա լույսից առանձնացնում է մեկ գույն։ Շարժի՛ր սողնակը և ընտրի՛ր գույնը՝ մանուշակագույնից մինչև կարմիր։ Ուղղաձիգ բևեռացված է, 3 մՎտ։",
+              "en": "A white laser and a filter that picks one colour out of its light. Move the slider to choose the colour, from violet to red. Polarized vertically, 3 mW."
+            }
+          },
+          {
             "id": "lamp",
             "name": {
               "hy": "Սպիտակ լամպ",
@@ -402,6 +413,28 @@
             "text": {
               "hy": "Քվարցե թիթեղ, որ ուղիղ բևեռացումը դարձնում է շրջանային, և հակառակը։",
               "en": "A quartz plate that turns straight polarization into circular, and back."
+            }
+          },
+          {
+            "id": "sugarTube",
+            "name": {
+              "hy": "Շաքարաջրով խողովակ",
+              "en": "Sugar-water tube"
+            },
+            "text": {
+              "hy": "Շաքարի մոլեկուլները պտտում են լույսի բևեռացումը։ Որքան շատ է շաքարը կամ երկար է խողովակը, այնքան շատ։ Կապույտ լույսը պտտվում է ավելի շատ, քան կարմիրը։ Շաքարի գործարաններում այդպես են չափում շաքարի քանակը։",
+              "en": "Sugar molecules turn the light's polarization: more sugar or a longer tube, more turn. Blue light turns more than red. Sugar factories measure their sugar this way."
+            }
+          },
+          {
+            "id": "faraday",
+            "name": {
+              "hy": "Ֆարադեյի պտտիչ",
+              "en": "Faraday rotator"
+            },
+            "text": {
+              "hy": "Բյուրեղ ուժեղ մագնիսի մեջ, որ լույսի բևեռացումը պտտում է 45°-ով։ Եթե հայելին լույսը հետ ուղարկի, այն չի վերադառնա նախկինին, այլ կպտտվի ևս 45°-ով։ Դի՛ր այն երկու բևեռացնողների միջև, որոնց անկյունները 45°-ով տարբերվում են, և լույսը կանցնի միայն մի կողմից։",
+              "en": "A crystal inside a strong magnet that turns the light's polarization by 45°. Send the light back with a mirror and it does not turn back: it turns by another 45°. Put it between two polarizers set 45° apart, and light gets through only one way."
             }
           }
         ]
@@ -818,6 +851,17 @@
             "try": {
               "hy": "Փոխի՛ր լամպի գազը. էկրանի գունավոր գծերը փոխվում են։ Երկու գազ նույն գծերը չունեն, այդպես էլ աստղագետներն իմանում են, թե ինչից են աստղերը։",
               "en": "Change the gas in the lamp: the coloured lines on the screen change. No two gases have the same lines, and that is how astronomers know what stars are made of."
+            }
+          },
+          {
+            "id": "sugar",
+            "name": {
+              "hy": "Շաքարը պտտում է լույսը",
+              "en": "Sugar turns light"
+            },
+            "try": {
+              "hy": "Պտտի՛ր երկրորդ բևեռացնողը. սպիտակ լույսը դուրս է գալիս դեղին, վարդագույն կամ երկնագույն։ Շաքարն ամեն գույն պտտում է տարբեր անկյունով։ Հետո սեղմի՛ր խողովակին և հանի՛ր շաքարը՝ գույները կվերանան։",
+              "en": "Turn the second polarizer: the white light comes out yellow, pink or sky blue. The sugar turns each colour by a different angle. Then click the tube and take the sugar out: the colours are gone."
             }
           }
         ]
@@ -1348,6 +1392,18 @@
     "glassDense": {
       "hy": "Խիտ (N-SF11)",
       "en": "Dense (N-SF11)"
+    },
+    "wavelength": {
+      "hy": "Ալիքի երկարություն",
+      "en": "Wavelength"
+    },
+    "sugar": {
+      "hy": "Շաքար 100 մլ լուծույթում",
+      "en": "Sugar in 100 ml of solution"
+    },
+    "grams": {
+      "hy": "գ",
+      "en": "g"
     }
   },
   "help": {
@@ -1567,6 +1623,26 @@
     "turned-glassBlock": {
       "hy": "Ինչպես է չորսուն կանգնած լույսի ճանապարհին։ Որքան շատ շրջես, այնքան ճառագայթը կտեղաշարժվի։ Սովորական ապակու համար 56,5°-ում հորիզոնական բևեռացված լույսը գրեթե չի անդրադառնում։",
       "en": "How the block stands in the light. The more you turn it, the further the beam is shifted. With ordinary glass at 56.5°, light polarized level is hardly reflected at all."
+    },
+    "wavelength": {
+      "hy": "Թե ինչ գույն ունի լույսը։ Մոտ 400՝ մանուշակագույն, 450՝ կապույտ, 530՝ կանաչ, 580՝ դեղին, 650՝ կարմիր։",
+      "en": "The colour of the light. Near 400 it is violet, 450 blue, 530 green, 580 yellow, 650 red."
+    },
+    "sugar": {
+      "hy": "Որքան շաքար է լուծված ջրում։ Կրկնակի շաքարը լույսի բևեռացումը պտտում է կրկնակի։ 0՝ մաքուր ջուր, որը ոչինչ չի պտտում։",
+      "en": "How much sugar is dissolved in the water. Twice the sugar turns the light's polarization twice as much. 0 is pure water, which turns nothing."
+    },
+    "length-sugarTube": {
+      "hy": "Որքան երկար է խողովակը։ Կրկնակի երկար խողովակը բևեռացումը պտտում է կրկնակի։",
+      "en": "How long the tube is. A tube twice as long turns the polarization twice as much."
+    },
+    "design-faraday": {
+      "hy": "Թե որ գույնն է պտտվում ուղիղ 45°-ով՝ 532՝ կանաչ, 632.8՝ կարմիր, 1064՝ Nd:YAG լազերի անտեսանելի լույսը։ Ավելի կարճ ալիքները պտտվում են ավելի շատ։",
+      "en": "The colour that turns by exactly 45°: 532 is green, 632.8 red, 1064 the invisible light of an Nd:YAG laser. Shorter waves turn more."
+    },
+    "turned-faraday": {
+      "hy": "Թե ուր է նայում մագնիսի սլաքը։ Շրջի՛ր 180°-ով, և լույսը կպտտվի հակառակ ուղղությամբ։",
+      "en": "Which way the magnet's arrow points. Turn it round by 180° and the light turns the other way."
     }
   },
   "readouts": {
@@ -1778,6 +1854,22 @@
     "spectrumPicture": {
       "hy": "Լույսն ըստ գույների․ ամենաուժեղ գույնը միշտ հասնում է վերև",
       "en": "The light by colour: the strongest colour always reaches the top"
+    },
+    "turns": {
+      "hy": "Պտտում է բևեռացումը",
+      "en": "Turns the polarization by"
+    },
+    "turnsFromTo": {
+      "hy": "{least}-ից մինչև {most}",
+      "en": "{least} to {most}"
+    },
+    "turnsClockwise": {
+      "hy": "{angle} ժամսլաքի ուղղությամբ, երբ նայում ես ճառագայթին",
+      "en": "{angle} clockwise, as you look into the beam"
+    },
+    "turnsCounterclockwise": {
+      "hy": "{angle} ժամսլաքի հակառակ ուղղությամբ, երբ նայում ես ճառագայթին",
+      "en": "{angle} counterclockwise, as you look into the beam"
     }
   },
   "meeting": {
