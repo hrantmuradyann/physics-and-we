@@ -176,6 +176,15 @@
         }
       }
 
+      // The light between from and to is stopped: the metal between two slits.
+      function block(from, to) {
+        var list = step("points");
+        for (var i = 0; i < N; i++) {
+          var inside = Math.min(xs[i] + dx / 2, to) - Math.max(xs[i] - dx / 2, from);
+          if (inside > 0) weaken(list, i, Math.sqrt(Math.max(0, 1 - inside / dx)));
+        }
+      }
+
       // The whole wave turned by a small angle (rad).
       function tilt(angle) {
         if (!angle) return;
@@ -265,7 +274,7 @@
         });
       }
 
-      return { cut: cut, tilt: tilt, travel: travel, aim: aim, flip: flip, through: through, follow: follow };
+      return { cut: cut, block: block, tilt: tilt, travel: travel, aim: aim, flip: flip, through: through, follow: follow };
     }
 
     function multiply(f, list, by) {

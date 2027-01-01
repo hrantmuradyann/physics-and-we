@@ -474,20 +474,26 @@ const BUILDERS = {
   slit: function (kit) {
     const group = ringMount(kit, BEAM_HEIGHT);
     const foil = cylinderX(INCH / 2 - 0.001, 0.0005, kit.foil, 0.0005, BEAM_HEIGHT, 0);
-    // The slit, seen as a light line, or the pinhole. Right through the
-    // foil, so it shows on both sides, as light goes through either way.
+    // The slit, seen as a light line, the double slit's two, or the
+    // pinhole. Right through the foil, so it shows on both sides, as light
+    // goes through either way.
     const line = box(0.0014, 0.006, 0.0006, kit.card, 0.0005, BEAM_HEIGHT, 0);
     const dot = cylinderX(0.0005, 0.0014, kit.card, 0.0005, BEAM_HEIGHT, 0, 16);
     dot.visible = false;
+    const pair = new THREE.Group();
+    pair.position.set(0.0005, BEAM_HEIGHT, 0);
+    const lines = [-1, 1].map(function () { return box(0.0014, 0.006, 0.0006, kit.card); });
+    lines.forEach(function (one) { pair.add(one); });
+    pair.visible = false;
     // The opening itself is too fine to cut into the foil: the foil and the
     // line drawn in it let light through where the engine says so.
     // (part-checks.js sees to it that `opening` shows from both sides.)
-    [foil, line, dot].forEach(function (piece) {
+    [foil, line, dot].concat(lines).forEach(function (piece) {
       piece.userData.hasOpening = true;
       piece.userData.opening = piece !== foil;
-      group.add(piece);
     });
-    group.userData.handles = { slitLine: line, pinholeDot: dot };
+    group.add(foil, line, dot, pair);
+    group.userData.handles = { slitLine: line, pinholeDot: dot, slitPair: pair };
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
     return group;
   },
@@ -1232,6 +1238,7 @@ export function updatePart(group, kind, settings) {
     if (handles.slitLine) {
       handles.slitLine.scale.set(1, 1 / k, 1 / k);
       handles.pinholeDot.scale.set(1, 1 / k, 1 / k);
+      handles.slitPair.scale.set(1, 1 / k, 1 / k);
     }
     reshaped = true;
   }
@@ -1239,8 +1246,13 @@ export function updatePart(group, kind, settings) {
     openIris(handles.iris, s.diameter);
   }
   if (handles.slitLine) {
-    handles.slitLine.visible = s.shape !== "pinhole";
+    handles.slitLine.visible = s.shape !== "pinhole" && s.shape !== "double";
     handles.pinholeDot.visible = s.shape === "pinhole";
+    handles.slitPair.visible = s.shape === "double";
+    // The two lines, drawn further apart than the slits are (the real ones
+    // would look like one), and moving apart with them.
+    const apart = 0.001 + 2 * (s.separation || 0);
+    handles.slitPair.children.forEach(function (one, i) { one.position.z = (i - 0.5) * apart; });
   }
   if (handles.glows) {
     handles.glows.forEach(function (halo) { halo.visible = s.on === true; });

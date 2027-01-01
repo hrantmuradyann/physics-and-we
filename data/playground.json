@@ -402,12 +402,12 @@
           {
             "id": "slit",
             "name": {
-              "hy": "Ճեղք և անցք",
-              "en": "Slit and pinhole"
+              "hy": "Ճեղքեր և անցք",
+              "en": "Slits and pinhole"
             },
             "text": {
-              "hy": "Շատ նեղ ճեղք կամ փոքրիկ անցք․ նրանից հետո լույսը տարածվում է շերտերով և օղակներով։",
-              "en": "A very narrow slit or a tiny hole: the light spreads out behind it in fringes and rings."
+              "hy": "Մեկ կամ երկու շատ նեղ ճեղք կամ փոքրիկ անցք․ նրանից հետո լույսը տարածվում է շերտերով կամ օղակներով։",
+              "en": "One very narrow slit, two of them, or a tiny hole: the light spreads out behind it in stripes or rings."
             }
           },
           {
@@ -654,6 +654,17 @@
               "hy": "Շարժի՛ր հայելին միկրոմետրով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։ Ստեղնաշարի սլաքներով օղակները շարժվում են մեկ առ մեկ։",
               "en": "Move the mirror with the micrometer: the rings come out of the middle or sink into it. The arrow keys move them one by one."
             }
+          },
+          {
+            "id": "doubleSlit",
+            "name": {
+              "hy": "Յունգի երկու ճեղքը",
+              "en": "Young's double slit"
+            },
+            "try": {
+              "hy": "Մոտեցրո՛ւ ճեղքերն իրար՝ շերտերը կհեռանան իրարից։ Սեղմի՛ր էկրանին՝ շերտերը մոտիկից տեսնելու համար։",
+              "en": "Bring the two slits closer together and the stripes spread apart. Click the screen to see them close up."
+            }
           }
         ]
       },
@@ -886,6 +897,14 @@
       "hy": "Ճեղք",
       "en": "Slit"
     },
+    "double": {
+      "hy": "Երկու ճեղք",
+      "en": "Two slits"
+    },
+    "separation": {
+      "hy": "Ճեղքերի հեռավորությունը",
+      "en": "Distance between the slits"
+    },
     "pinhole": {
       "hy": "Փոքր անցք",
       "en": "Pinhole"
@@ -1114,8 +1133,12 @@
       "en": "How strong this laser is. The more light it sends into the rod, the more energy the rod gets. If it is too weak, the rod does not become a laser."
     },
     "shape": {
-      "hy": "Թե ինչի միջով է անցնում լույսը։ Ճեղքը երկար ու նեղ է և լույսը տարածում է շերտերով։ Փոքր անցքը կլոր է և լույսը տարածում է օղակներով։",
-      "en": "What the light goes through. A slit is long and narrow and spreads the light into stripes. A pinhole is a tiny round hole and spreads it into rings."
+      "hy": "Թե ինչի միջով է անցնում լույսը։ Ճեղքը երկար ու նեղ է և լույսը լայնորեն տարածում է։ Երկու ճեղքի լույսը հանդիպում է և կազմում լուսավոր ու մութ շերտեր։ Փոքր անցքը կլոր է և լույսը տարածում է օղակներով։",
+      "en": "What the light goes through. A slit is long and narrow and spreads the light out wide. The light of two slits meets and makes bright and dark stripes. A pinhole is a tiny round hole and spreads the light into rings."
+    },
+    "separation": {
+      "hy": "Որքան հեռու են երկու ճեղքերն իրարից՝ մեջտեղից մեջտեղ։ Որքան մոտ են դրանք, այնքան հեռու են իրարից շերտերը։",
+      "en": "How far apart the two slits are, from the middle of one to the middle of the other. The closer they are, the farther apart the stripes."
     },
     "width": {
       "hy": "Որքան լայն է ճեղքը։ Որքան նեղ է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",

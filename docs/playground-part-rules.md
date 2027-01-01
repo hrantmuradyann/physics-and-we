@@ -103,7 +103,7 @@ Not sized, on purpose:
 
 ## 6. Narrow beams in wide holes
 
-Every share of a beam through a hole or a slit comes from `G.shareInHole` or `G.shareInSlit`. Never add up a hole in coarse steps of your own.
+Every share of a beam through a hole or a slit comes from `G.shareInHole` or `G.shareInSlit` (two slits: the sum of each one's). Never add up a hole in coarse steps of your own.
 
 `shareInHole` adds up over the beam's own height (±6w) when the beam is much smaller than the hole. Steps over the whole hole missed a narrow beam: an iris opened to 25 mm let only 77 % of the HeNe through, when it should be 100 %.
 
@@ -173,7 +173,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | polarizer, λ/2, λ/4 | 27 | 11 | 10–50 |
 | lens | 16.5 | 12.7 | 10–100 |
 | iris | 21.85 | none (its own sums) | — |
-| slit / pinhole | 16.5 | none (its own sums) | 10–75 |
+| slit, two slits, pinhole | 16.5 | none (its own sums) | 10–75 |
 | ND filter | 16.5 | 11.5 | 10–75 |
 | colour filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |
@@ -217,7 +217,7 @@ The numbers that decide it all:
 | `stands` | it stands on the table with its optic at the beam's height; its box is lower than the beam | a wide mount's post 2 mm below the table top |
 | `metal` | no light is drawn through its metal, from outside or on its way out of a source | the plate splitter in a mirror's mount; the green laser, drawn with its body in front of where its light starts |
 | `nothing` | light stops, turns or splits only where the model shows something | the polarizer's glass drawn 4 mm from where it works |
-| `works` | light down the middle reaches the optic; a splitter or a one-way mirror takes light at 45° from all four sides; a slit's or a pinhole's opening shows from the front and from behind | a 10 mm plate splitter, too narrow for its thickness; the slit, drawn on one side of its foil only |
+| `works` | light down the middle reaches the optic; a splitter or a one-way mirror takes light at 45° from all four sides; a slit's, two slits' or a pinhole's opening shows from the front and from behind, as many as the engine has | a 10 mm plate splitter, too narrow for its thickness; the slit, drawn on one side of its foil only |
 | `energy` | no face sends on more light than it gets, narrow beam or wide | the grating's flat face |
 | `waves` | in an interferometer the light going out stays the same in all, whatever the phase; a splitter or a one-way mirror is also lit from both sides at once | a splitter without its phase; a one-way mirror that works for every polarization |
 

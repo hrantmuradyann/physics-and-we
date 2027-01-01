@@ -37,7 +37,12 @@
    the face (§9), by the midpoint rule, with at least 4 points a fringe;
    where that needs more than the budget (a big hole close to the face) the
    sharp shadow of the hole on the beam is used instead, as geometric
-   optics gives it.
+   optics gives it. The light of a double slit is two lights, one from each
+   slit (fieldsOf): each has its own pattern, and their stripes are the
+   waves of the two added up (INTERFERENCE), so stripes too fine for the
+   picture fade into an even light like all others. A later opening that
+   cut less of the light than the hole (the edge of an iris, a lens or a
+   mirror) is its sharp shadow on the pattern (aperture.edges).
 
    INTERFERENCE. Light of one source and one wavelength sample adds as
    fields: I = Σ P_a|u_a|² + 2 Re Σ_(a<b) tr(G M_a J₀ M_b†)·γ(τ_ab)·u_a u_b*,
@@ -69,7 +74,8 @@
    the disc (gauss.shareInHole), and the cross terms: the overlap integral
    of the two Gaussians when both are inside it whole, else their sum over
    the disc, point by point.
-   Behind an aperture it counts the fitted Gaussian the tracer goes on with.
+   Behind a round aperture it counts the fitted Gaussian the tracer goes on
+   with, behind a slit or two the true pattern (slitInDisc).
 
    THE CAMERA: electrons = energy on a pixel (3.45 µm, whatever the grid's
    spacing) / hν × QE(λ), 10-bit counts, full at 11 000 e⁻ (§10).
@@ -215,20 +221,29 @@
 
   // M_a J₀ M_b†·γ(τ_ab): what beams a and b have in common.
   function crossMatrix(a, b, kind) {
-    var gamma = C.scale(envelope(kind, (a.group - b.group) / LIGHT, a.lam), alikeAcross(a, b));
+    var gamma = C.scale(envelope(kind, (a.group - b.group) / LIGHT, a.lam), alikeAcross(a, b, kind));
     return C.matScale(C.matMul(C.matMul(a.jones, a.J0), C.dagger(b.jones)), gamma);
   }
 
   // A beam worse than a perfect one (M² > 1: the lamp's) is in step with
   // itself only over a short way across, σ = w/√(M⁴ − 1). Two copies of it
   // that lie s apart across interfere by e^(−s²/2σ²), and not at all when a
-  // mirror has turned one of them left to right.
-  function alikeAcross(a, b) {
-    if (a.m2.h <= 1) return 1;
+  // mirror has turned one of them left to right. (Behind two slits a laser's
+  // beam has M² > 1 too, and is still one wave.)
+  function alikeAcross(a, b, kind) {
+    if (oneWave(kind) || a.m2.h <= 1) return 1;
     if (a.swaps !== b.swaps) return 0;
     var h = { x: -a.dir.y, y: a.dir.x };
-    var apart = (a.offset - b.offset) * dot(a.along, h) / shapeOf(a.qh, a.lam, a.m2.h).w;
-    return Math.exp(-apart * apart * (Math.pow(a.m2.h, 4) - 1) / 2);
+    return inStepOver((a.offset - b.offset) * dot(a.along, h), shapeOf(a.qh, a.lam, a.m2.h).w, a.m2.h);
+  }
+
+  function inStepOver(apart, w, m2) {
+    return Math.exp(-apart * apart * (m2 * m2 - 1) / (2 * w * w));
+  }
+
+  // A laser's light is one wave all over the beam.
+  function oneWave(kind) {
+    return O.sources.spectrumOf(kind).kind === "line";
   }
 
   // tr(G M_a J₀ M_b†)·γ(τ_ab): how strongly beams a and b interfere.
@@ -244,12 +259,13 @@
     return G.describe({ q: q, lam: lam, m2: m2, n: 1 });
   }
 
-  // A normalised 1-D Gaussian at the points x (∫|u|² dx = 1).
-  function gaussian(xs, w, curvature, k) {
+  // A normalised 1-D Gaussian at the points x (∫|u|² dx = 1), its wavefront
+  // round x = 0, its brightest place at `aside`.
+  function gaussian(xs, w, curvature, k, aside) {
     var norm = Math.pow(2 / (Math.PI * w * w), 0.25);
     return xs.map(function (x) {
-      var r = x * x;
-      return C.scale(C.expi(0.5 * k * curvature * r), norm * Math.exp(-r / (w * w)));
+      var off = x - aside;
+      return C.scale(C.expi(0.5 * k * curvature * x * x), norm * Math.exp(-off * off / (w * w)));
     });
   }
 
@@ -313,9 +329,10 @@
     return points;
   }
 
-  // The field across one clipped axis behind a slit: { values, norm } on
-  // `targets`, or null when it needs more points than the budget.
-  function slitAxis(q1, lam, lo, hi, m, targets, budget) {
+  // The field across one clipped axis behind a slit, of a beam with its
+  // middle at `aside`: { values, norm } on `targets`, or null when it needs
+  // more points than the budget.
+  function slitAxis(q1, lam, lo, hi, m, targets, budget, aside) {
     var shape = shapeOf(q1, lam, 1);
     var k = 2 * Math.PI / lam;
     var reach = reachOf(lo, hi, shape.curvature, m, lam);
@@ -324,7 +341,7 @@
     var n = pointsFor(lo, hi, shape.curvature, m, lam, farthest);
     if (n > budget) return null;
     var points = midpoints(lo, hi, n);
-    var field = gaussian(points, shape.w, shape.curvature, k);
+    var field = gaussian(points, shape.w, shape.curvature, k, aside);
     var norm = 0;
     field.forEach(function (value) { norm += C.abs2(value); });
     var step = (hi - lo) / n;
@@ -340,58 +357,137 @@
 
   // The sharp shadow of [lo, hi] on the Gaussian carried through m, for a
   // hole too big and too near for the integral (geometric optics).
-  function shadowAxis(q1, lam, lo, hi, m, targets) {
+  function shadowAxis(q1, lam, lo, hi, m, targets, aside) {
     var shape = shapeOf(q1, lam, 1);
     var magnification = m[0][0] + m[0][1] * shape.curvature;
     var values = carried(q1, m, lam, targets).map(function (value, i) {
       var back = targets[i] / magnification;
-      return back >= lo && back <= hi ? value : C.of(0);
+      if (back < lo || back > hi) return C.of(0);
+      // `carried` has the beam's middle at 0.
+      return C.scale(value, Math.exp((back * back - (back - aside) * (back - aside)) / (shape.w * shape.w)));
     });
-    return { values: values, norm: G.shareInSlit((hi - lo) / 2, -(hi + lo) / 2, shape.w) };
+    return { values: values, norm: G.shareInSlit((hi - lo) / 2, (hi + lo) / 2 - aside, shape.w) };
   }
 
-  // The 1/e² radius an axis has at the aperture.
-  function widthAt(q, lam) {
-    return shapeOf(q, lam, 1).w;
-  }
-
-  // The field of a beam diffracted by its last aperture, on the face's
-  // points (beam coordinates across, xs, and up, zs): an nz × nx array.
-  function diffracted(hit, faceAcross, ups) {
+  // The lit part of each slit of an aperture, and where its light goes on
+  // the face: [{ lo, hi, middle, reach }], all across, as the hole lies.
+  function slitsOf(hit) {
     var ap = hit.aperture;
-    // The hole's own left and right, which mirrors since may have swapped.
-    var across = faceAcross.map(function (x) { return x * hit.mirrored; });
+    var m = hit.abcd.h;
+    var curvature = shapeOf(ap.qh, hit.lam, 1).curvature;
+    var magnification = m[0][0] + m[0][1] * curvature;
+    return ap.open.map(function (slit) {
+      var lo = Math.max(slit[0], ap.aside - EDGE * ap.wh);
+      var hi = Math.min(slit[1], ap.aside + EDGE * ap.wh);
+      return {
+        lo: lo, hi: hi, middle: magnification * (lo + hi) / 2,
+        reach: reachOf(-(hi - lo) / 2, (hi - lo) / 2, curvature, m, hit.lam)
+      };
+    }).filter(function (slit) { return slit.hi > slit.lo; });
+  }
+
+  // The light behind a slit or two, on the face's points (across, as the
+  // hole lies, and up, ups): { rows: one for each slit, { values, turn },
+  // column }. turn: how much faster its phase turns across the face than
+  // that of light from the ray's own place in the hole (rad/m).
+  function behindSlits(hit, across, ups) {
+    var ap = hit.aperture;
     var lam = hit.lam;
-    var wh = widthAt(ap.qh, lam);
-    var wv = widthAt(ap.qv, lam);
+    var m = hit.abcd.h;
+    var slits = slitsOf(hit);
+    var lights = slits.map(function (slit) {
+      return slitAxis(ap.qh, lam, slit.lo, slit.hi, m, across, MAX_POINTS_SLIT, ap.aside);
+    });
+    var near = lights.some(function (light) { return !light; });
+    if (near) {
+      lights = slits.map(function (slit) { return shadowAxis(ap.qh, lam, slit.lo, slit.hi, m, across, ap.aside); });
+    }
+    var norm = lights.reduce(function (sum, light) { return sum + light.norm; }, 0);
+    return {
+      rows: lights.map(function (light, i) {
+        return {
+          values: light.values.map(function (value) { return C.scale(value, 1 / Math.sqrt(norm)); }),
+          turn: near || slits.length < 2 ? 0 : -Math.PI * (slits[i].lo + slits[i].hi) / (lam * m[0][1])
+        };
+      }),
+      column: upSlit(hit, ups)
+    };
+  }
+
+  // Two slits in light that is in step with itself over less than one of
+  // them (the lamp's): each slit's own light is the fitted Gaussian.
+  function behindLampSlits(hit, across, ups) {
+    var ap = hit.aperture;
+    var lam = hit.lam;
+    var one = oneSlit(ap);
+    var curvature = shapeOf(ap.qh, lam, 1).curvature;
+    var q = C.div(C.of(1), C.of(curvature, one.m2 * lam / (Math.PI * one.w * one.w)));
+    var shape = shapeOf(G.propagate(q, hit.abcd.h).q, lam, one.m2);
+    var k = 2 * Math.PI / lam;
+    var shares = ap.open.map(function (slit) { return G.part(slit[0] - ap.aside, slit[1] - ap.aside, ap.wh).share; });
+    var all = shares[0] + shares[1];
+    return {
+      rows: slitsOf(hit).map(function (slit, i) {
+        var places = across.map(function (x) { return x - slit.middle; });
+        return {
+          values: gaussian(places, shape.w, shape.curvature, k, 0).map(function (value) { return C.scale(value, Math.sqrt(shares[i] / all)); }),
+          turn: 0
+        };
+      }),
+      column: upSlit(hit, ups)
+    };
+  }
+
+  // The Gaussian fitted to the light of one slit (trace.js cutTo): its
+  // radius in the slit, and its M².
+  function oneSlit(ap) {
+    var fit = 0.505 * (ap.open[0][1] - ap.open[0][0]);
+    var w = 1 / Math.sqrt(1 / (ap.wh * ap.wh) + 1 / (fit * fit));
+    return { w: w, m2: Math.max(1, ap.m2h * w / ap.wh) };
+  }
+
+  // How far the light of an aperture's two slits is in step: 1 for a
+  // laser, 0 for the lamp, whose light is one wave only over micrometres.
+  function slitsInStep(hit) {
+    var ap = hit.aperture;
+    if (oneWave(hit.sourceKind)) return 1;
+    if (!inStep(hit.sourceKind, oneSlit(ap).m2)) return 0;
+    return inStepOver((ap.open[1][0] + ap.open[1][1] - ap.open[0][0] - ap.open[0][1]) / 2, ap.wh, ap.m2h);
+  }
+
+  // The light up and down behind a slit: cut by its ends where it reaches them.
+  function upSlit(hit, ups) {
+    var ap = hit.aperture;
+    var lam = hit.lam;
+    var half = ap.length / 2;
+    if (!inStep(hit.sourceKind, hit.m2.v)) {
+      var shape = shapeOf(hit.qv, lam, hit.m2.v);
+      return gaussian(ups, shape.w, shape.curvature, 2 * Math.PI / lam, 0);
+    }
+    if (half >= EDGE * ap.wv) return carried(ap.qv, hit.abcd.v, lam, ups);
+    var light = slitAxis(ap.qv, lam, -half, half, hit.abcd.v, ups, MAX_POINTS_SLIT, 0) ||
+      shadowAxis(ap.qv, lam, -half, half, hit.abcd.v, ups, 0);
+    return light.values.map(function (value) { return C.scale(value, 1 / Math.sqrt(light.norm)); });
+  }
+
+  // Is this place of an aperture open? (Across from the ray that goes on,
+  // and up from the beam's height.)
+  function isOpen(ap, x, z) {
+    return Math.pow(x - ap.centre, 2) + z * z <= ap.radius * ap.radius;
+  }
+
+  // The light behind a round hole (isOpen), the same points: the 2-D integral
+  // over the hole as two matrix products, Σ_n Ev[n][j] Σ_m mask(m, n) Eh[m][i].
+  function behindHole(hit, across, ups) {
+    var ap = hit.aperture;
+    var lam = hit.lam;
     var mh = hit.abcd.h;
     var mv = hit.abcd.v;
-    var h;
-    var v;
-    if (ap.hole === "slit") {
-      var loH = Math.max(ap.centre - ap.width / 2, -EDGE * wh);
-      var hiH = Math.min(ap.centre + ap.width / 2, EDGE * wh);
-      h = slitAxis(ap.qh, lam, loH, hiH, mh, across, MAX_POINTS_SLIT) || shadowAxis(ap.qh, lam, loH, hiH, mh, across);
-      if (ap.length / 2 >= EDGE * wv) {
-        v = { values: carried(ap.qv, mv, lam, ups), norm: 1 };
-      } else {
-        var half = ap.length / 2;
-        v = slitAxis(ap.qv, lam, -half, half, mv, ups, MAX_POINTS_SLIT) || shadowAxis(ap.qv, lam, -half, half, mv, ups);
-      }
-      var scale = 1 / Math.sqrt(h.norm * v.norm);
-      return { row: h.values.map(function (value) { return C.scale(value, scale); }), column: v.values };
-    }
-    return { rows: hole(ap, lam, wh, wv, mh, mv, across, ups) };
-  }
-
-  // A round hole: the 2-D integral over the hole as two matrix products,
-  // Σ_n Ev[n][j] Σ_m mask(m, n) Eh[m][i].
-  function hole(ap, lam, wh, wv, mh, mv, across, ups) {
     var a = ap.radius;
-    var loH = Math.max(ap.centre - a, -EDGE * wh);
-    var hiH = Math.min(ap.centre + a, EDGE * wh);
-    var loV = Math.max(-a, -EDGE * wv);
-    var hiV = Math.min(a, EDGE * wv);
+    var loH = Math.max(ap.centre - a, ap.aside - EDGE * ap.wh);
+    var hiH = Math.min(ap.centre + a, ap.aside + EDGE * ap.wh);
+    var loV = Math.max(-a, -EDGE * ap.wv);
+    var hiV = Math.min(a, EDGE * ap.wv);
     var shapeH = shapeOf(ap.qh, lam, 1);
     var shapeV = shapeOf(ap.qv, lam, 1);
     var reachH = reachOf(loH, hiH, shapeH.curvature, mh, lam);
@@ -413,9 +509,7 @@
       var scale = 1 / Math.sqrt(ap.share);
       return ups.map(function (z, j) {
         return across.map(function (x, i) {
-          var dx = x / magH - ap.centre;
-          var dz = z / magV;
-          return dx * dx + dz * dz <= a * a ? C.scale(C.mul(gh[i], gv[j]), scale) : C.of(0);
+          return isOpen(ap, x / magH, z / magV) ? C.scale(C.mul(gh[i], gv[j]), scale) : C.of(0);
         });
       });
     }
@@ -424,16 +518,13 @@
     var pointsV = midpoints(loV, hiV, nv);
     var stepH = (hiH - loH) / nh;
     var stepV = (hiV - loV) / nv;
-    var fieldH = gaussian(pointsH, shapeH.w, shapeH.curvature, k);
-    var fieldV = gaussian(pointsV, shapeV.w, shapeV.curvature, k);
+    var fieldH = gaussian(pointsH, shapeH.w, shapeH.curvature, k, ap.aside);
+    var fieldV = gaussian(pointsV, shapeV.w, shapeV.curvature, k, 0);
     var kh = kernel(pointsH, stepH, fieldH, mh, lam, across, reachH);
     var kv = kernel(pointsV, stepV, fieldV, mv, lam, ups, reachV);
     var norm = 0;
     var inside = pointsV.map(function (z1) {
-      return pointsH.map(function (x1) {
-        var dx = x1 - ap.centre;
-        return dx * dx + z1 * z1 <= a * a;
-      });
+      return pointsH.map(function (x1) { return isOpen(ap, x1, z1); });
     });
     pointsV.forEach(function (z1, n) {
       pointsH.forEach(function (x1, m) {
@@ -471,18 +562,81 @@
     });
   }
 
-  // Is the beam diffracted at the face, or does its Gaussian do?
-  // The lamp's light (M² > 1) is not diffracted: it is the sum of many
-  // independent beams, and its fitted Gaussian is what it looks like. So is
-  // a rod's or a gas tube's glow, however little of it a narrow bore leaves.
-  function clipped(hit) {
-    return Boolean(hit.aperture) && !/Glow$/.test(hit.sourceKind) && hit.aperture.share < FULL && hit.m2.h < 1.5 && hit.m2.v < 1.5;
+  // Is light of this M² one wave across a hole? The lamp's (M² > 1) is not:
+  // it is the sum of many independent beams, and its fitted Gaussian is what
+  // it looks like. Nor is a rod's or a gas tube's glow, however little of it
+  // a narrow bore leaves.
+  function inStep(kind, m2) {
+    return oneWave(kind) || (!/Glow$/.test(kind) && m2 < 1.5);
   }
 
-  // The field of one hit on the grid, power-normalised: its real and
-  // imaginary parts row by row (at j·nx + i). fitted: the Gaussian the
+  // Is the beam diffracted at the face, or does its Gaussian do?
+  function clipped(hit) {
+    var ap = hit.aperture;
+    if (!ap || !(ap.share < FULL)) return false;
+    if (ap.open) return inStep(hit.sourceKind, oneSlit(ap).m2);
+    return inStep(hit.sourceKind, hit.m2.h) && inStep(hit.sourceKind, hit.m2.v);
+  }
+
+  // Is its light cut by a slit or two, with a pattern of its own across?
+  function throughSlits(hit) {
+    return clipped(hit) && Boolean(hit.aperture.open);
+  }
+
+  // The shape of a hit's light on the face's points, and its phase there.
+  // column: a row across times a column up; rows one for each light (two
+  // behind a double slit). planes: behind a round hole, a whole row for each
+  // height.
+  function shapeOnFace(hit, across, ups, fitted) {
+    var ap = hit.aperture;
+    var k = 2 * Math.PI / hit.lam;
+    if (!fitted && ap) {
+      var mirrored = across.map(function (x) { return x * hit.mirrored; });       // the hole's own left and right
+      var phase = C.arg(ap.fh) + C.arg(ap.fv);
+      if (throughSlits(hit)) return Object.assign(behindSlits(hit, mirrored, ups), { phase: phase });
+      if (clipped(hit)) return { planes: behindHole(hit, mirrored, ups), phase: phase };
+      if (ap.open && ap.open.length > 1 && ap.share < FULL) return Object.assign(behindLampSlits(hit, mirrored, ups), { phase: phase });
+    }
+    var sh = shapeOf(hit.qh, hit.lam, hit.m2.h);
+    var sv = shapeOf(hit.qv, hit.lam, hit.m2.v);
+    return {
+      rows: [{ values: gaussian(across, sh.w, sh.curvature, k, 0), turn: 0 }],
+      column: gaussian(ups, sv.w, sv.curvature, k, 0),
+      phase: C.arg(hit.factor.h) + C.arg(hit.factor.v)
+    };
+  }
+
+  // Openings after the hole that cut off the edge of its light (trace.js
+  // cutTo): a function that says whether a place on the face is lit, or null
+  // for none. The light spreads from the hole to the opening and on to the
+  // face, so a place is told in units of the beam's width there; a beam that
+  // has crossed its middle on the way has changed sides.
+  function insideEdges(hit) {
+    var ap = hit.aperture;
+    if (!ap || !ap.edges.length) return null;
+    function size(q, m, m2) {
+      var spread = C.add(C.of(m[0][0]), C.div(C.of(m[0][1]), q));
+      return shapeOf(G.propagate(q, m).q, hit.lam, m2).w * (spread.re < 0 ? -1 : 1);
+    }
+    function sizes(h, v) {
+      return { h: size(ap.fitted.qh, h, ap.fitted.m2h), v: size(ap.fitted.qv, v, ap.fitted.m2v) };
+    }
+    var here = sizes(hit.abcd.h, hit.abcd.v);
+    var edges = ap.edges.map(function (edge) { return { edge: edge, there: sizes(edge.h, edge.v) }; });
+    return function (x, z) {
+      return edges.every(function (one) {
+        var across = (x * hit.mirrored / here.h * one.there.h - one.edge.centre) / one.edge.half;
+        var up = z / here.v * one.there.v / one.edge.up;
+        return across * across + up * up <= 1;
+      });
+    };
+  }
+
+  // The fields of one hit on the grid, power-normalised: a list of lights,
+  // one for each slit of a double slit, else one alone. Each has its real
+  // and imaginary parts row by row (at j·nx + i). fitted: the Gaussian the
   // tracer goes on with, even behind an aperture.
-  function fieldOf(hit, xs, zs, fitted) {
+  function fieldsOf(hit, xs, zs, fitted) {
     var lam = hit.lam;
     var k = 2 * Math.PI / lam;
     var nx = xs.length;
@@ -494,49 +648,37 @@
     var tilt = xs.map(function (x) { return C.expi(k * s * (x - hit.offset)); });
     var sh = shapeOf(hit.qh, lam, hit.m2.h);
     var sv = shapeOf(hit.qv, lam, hit.m2.v);
-    var re = new Float64Array(nx * nz);
-    var im = new Float64Array(nx * nz);
     var size = Math.sqrt(Math.abs(c) / hit.lit);
-    var i;
-    var j;
+    var inside = fitted ? null : insideEdges(hit);
+    // What those edges cut off is gone from the picture and from its power.
+    if (inside) hit.aperture.edges.forEach(function (edge) { size /= Math.sqrt(edge.share); });
 
-    // Its shape: a row across times a column up, or, behind a round hole,
-    // a whole row for each height.
-    var holeBehind = clipped(hit) && !fitted;
-    var shape = holeBehind
-      ? diffracted(hit, across, zs)
-      : { row: gaussian(across, sh.w, sh.curvature, k), column: gaussian(zs, sv.w, sv.curvature, k) };
-    var phase = k * hit.opl + (holeBehind
-      ? C.arg(hit.aperture.fh) + C.arg(hit.aperture.fv)
-      : C.arg(hit.factor.h) + C.arg(hit.factor.v));
-    var start = C.scale(C.expi(phase), size);
+    var shape = shapeOnFace(hit, across, zs, fitted);
+    var start = C.scale(C.expi(k * hit.opl + shape.phase), size);
     var turns = tilt.map(function (value) { return C.mul(value, start); });
-    for (j = 0; j < nz; j++) {
-      var values = shape.rows ? shape.rows[j] : shape.row;
-      var up = shape.rows ? C.of(1) : shape.column[j];
-      for (i = 0; i < nx; i++) {
-        var a = values[i].re * turns[i].re - values[i].im * turns[i].im;
-        var b = values[i].re * turns[i].im + values[i].im * turns[i].re;
-        re[j * nx + i] = a * up.re - b * up.im;
-        im[j * nx + i] = a * up.im + b * up.re;
-      }
-    }
-    if (hit.shadows.length) {
-      for (j = 0; j < nz; j++) {
-        for (i = 0; i < nx; i++) {
-          if (!G.inShadow(across[i], zs[j], sh.w, sv.w, hit.shadows)) continue;
-          re[j * nx + i] = 0;
-          im[j * nx + i] = 0;
+    return (shape.rows || [{ values: null, turn: 0 }]).map(function (row) {
+      var re = new Float64Array(nx * nz);
+      var im = new Float64Array(nx * nz);
+      for (var j = 0; j < nz; j++) {
+        var values = shape.planes ? shape.planes[j] : row.values;
+        var up = shape.planes ? C.of(1) : shape.column[j];
+        for (var i = 0; i < nx; i++) {
+          if (hit.shadows.length && G.inShadow(across[i], zs[j], sh.w, sv.w, hit.shadows)) continue;
+          if (inside && !inside(across[i], zs[j])) continue;
+          var a = values[i].re * turns[i].re - values[i].im * turns[i].im;
+          var b = values[i].re * turns[i].im + values[i].im * turns[i].re;
+          re[j * nx + i] = a * up.re - b * up.im;
+          im[j * nx + i] = a * up.im + b * up.re;
         }
       }
-    }
-    return {
-      re: re, im: im,
-      // How fast its phase turns along X at each column, and along Z at
-      // each row (rad/m), from its direction and curvature.
-      slopeX: across.map(function (x) { return k * (sh.curvature * x * c + s); }),
-      slopeZ: zs.map(function (z) { return k * sv.curvature * z; })
-    };
+      return {
+        re: re, im: im,
+        // How fast its phase turns along X at each column, and along Z at
+        // each row (rad/m), from its direction and curvature.
+        slopeX: across.map(function (x) { return k * (sh.curvature * x * c + s) + row.turn * c * hit.mirrored; }),
+        slopeZ: zs.map(function (z) { return k * sv.curvature * z; })
+      };
+    });
   }
 
   // A wave averaged over a cell of the grid across which its phase turns
@@ -621,6 +763,17 @@
     }
   }
 
+  // The same for all the lights of two beams of a group: the light of one
+  // slit meets that of the same slit as the beams do, and that of the other
+  // as far as the two slits are in step.
+  function addAllFringes(total, hitA, lightsA, lightsB, factor, xs, zs) {
+    lightsA.forEach(function (a, i) {
+      lightsB.forEach(function (b, j) {
+        addFringes(total, a, b, i === j || lightsA.length < 2 ? factor : C.scale(factor, slitsInStep(hitA)), xs, zs);
+      });
+    });
+  }
+
   // ----- The image -----
 
   // A plain array, for the engine's answer; rounding can leave a dark
@@ -650,15 +803,20 @@
     var groups = groupsOf(hits);
     var layers = groups.map(function (group, g) {
       var total = new Float64Array(size);
-      var fields = group.hits.map(function (hit) { return fieldOf(hit, xs, zs); });
-      fields.forEach(function (field, a) {
-        addBeam(total, field, group.hits[a].power, xs.length, sliceWidth(groups, g, a) / (step(xs) || 1));
+      var fields = group.hits.map(function (hit) { return fieldsOf(hit, xs, zs); });
+      // Each beam by itself, a double slit's with its stripes.
+      fields.forEach(function (lights, a) {
+        var power = group.hits[a].power;
+        lights.forEach(function (light) {
+          addBeam(total, light, power, xs.length, sliceWidth(groups, g, a) / (step(xs) || 1));
+        });
+        if (lights.length > 1) addFringes(total, lights[0], lights[1], C.of(power * slitsInStep(group.hits[a])), xs, zs);
       });
       for (var n = 0; n < size; n++) plain[n] += total[n];
       for (var a = 0; a < fields.length; a++) {
         for (var b = a + 1; b < fields.length; b++) {
           var factor = crossFactor(group.hits[a], group.hits[b], group.kind);
-          if (C.abs(factor) > 0) addFringes(total, fields[a], fields[b], factor, xs, zs);
+          if (C.abs(factor) > 0) addAllFringes(total, group.hits[a], fields[a], fields[b], factor, xs, zs);
         }
       }
       return {
@@ -732,25 +890,75 @@
     return Object.assign({}, hit, { shadows: [] });
   }
 
-  // 2 Re ∫ factor·u_a u_b* over a disc in the face's middle, point by point
-  // over the part of it that both beams reach.
-  function fringesInDisc(a, b, shapeA, shapeB, factor, radius) {
-    var n = 96;
-    var from = Math.max(-radius, shapeA.centre - EDGE * shapeA.wFace, shapeB.centre - EDGE * shapeB.wFace);
-    var to = Math.min(radius, shapeA.centre + EDGE * shapeA.wFace, shapeB.centre + EDGE * shapeB.wFace);
-    var up = Math.min(radius, EDGE * shapeA.wv, EDGE * shapeB.wv);
+  // Where each light of a hit (fieldsOf) lies along the face: [[from, to]].
+  function extentsOf(hit, shape) {
+    if (!throughSlits(hit)) return [[shape.centre - EDGE * shape.wFace, shape.centre + EDGE * shape.wFace]];
+    var c = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x });
+    return slitsOf(hit).map(function (slit) {
+      var middle = hit.offset + slit.middle * hit.mirrored / c;
+      var reach = slit.reach / Math.abs(c);
+      return [middle - reach, middle + reach];
+    });
+  }
+
+  // The light `add(total, xs, zs)` puts on the part of a disc in the face's
+  // middle between from and to and no higher than up, point by point.
+  function sumInDisc(radius, from, to, up, add) {
+    var nx = 240;
+    var nz = 96;
+    from = Math.max(from, -radius);
+    to = Math.min(to, radius);
+    up = Math.min(up, radius);
     if (to <= from) return 0;
-    var xs = midpoints(from, to, n);
-    var zs = midpoints(-up, up, n);
-    var total = new Float64Array(n * n);
-    addFringes(total, fieldOf(a, xs, zs, true), fieldOf(b, xs, zs, true), factor, xs, zs);
+    var xs = midpoints(from, to, nx);
+    var zs = midpoints(-up, up, nz);
+    var total = new Float64Array(nx * nz);
+    add(total, xs, zs);
     var sum = 0;
-    for (var j = 0; j < n; j++) {
-      for (var i = 0; i < n; i++) {
-        if (xs[i] * xs[i] + zs[j] * zs[j] <= radius * radius) sum += total[j * n + i];
+    for (var j = 0; j < nz; j++) {
+      for (var i = 0; i < nx; i++) {
+        if (xs[i] * xs[i] + zs[j] * zs[j] <= radius * radius) sum += total[j * nx + i];
       }
     }
-    return sum * (to - from) / n * 2 * up / n;
+    return sum * (to - from) / nx * 2 * up / nz;
+  }
+
+  // 2 Re ∫ factor·u_a u_b* over the disc, where both beams reach.
+  function fringesInDisc(a, b, shapeA, shapeB, factor, radius) {
+    var up = Math.min(EDGE * shapeA.wv, EDGE * shapeB.wv);
+    var sum = 0;
+    extentsOf(a, shapeA).forEach(function (one, i) {
+      extentsOf(b, shapeB).forEach(function (other, j) {
+        sum += sumInDisc(radius, Math.max(one[0], other[0]), Math.min(one[1], other[1]), up, function (total, xs, zs) {
+          var lightA = fieldsOf(a, xs, zs, !throughSlits(a))[i];
+          var lightB = fieldsOf(b, xs, zs, !throughSlits(b))[j];
+          addFringes(total, lightA, lightB, C.scale(factor, i === j || !throughSlits(a) ? 1 : slitsInStep(a)), xs, zs);
+        });
+      });
+    });
+    return sum;
+  }
+
+  // The share of a beam's light behind a slit or two that falls in the disc:
+  // each slit's own, and the stripes the two make together.
+  function slitInDisc(hit, shape, radius) {
+    var up = EDGE * shape.wv;
+    var extents = extentsOf(hit, shape);
+    var whole = !hit.shadows.length && !hit.aperture.edges.length && extents.every(function (one) {
+      return Math.hypot(Math.max(Math.abs(one[0]), Math.abs(one[1])), up) < radius;
+    });
+    if (whole) return 1;
+    var sum = 0;
+    extents.forEach(function (one, i) {
+      sum += sumInDisc(radius, one[0], one[1], up, function (total, xs, zs) {
+        addBeam(total, fieldsOf(hit, xs, zs)[i], 1, xs.length, 0);
+      });
+    });
+    if (extents.length < 2) return sum;
+    return sum + sumInDisc(radius, Math.max(extents[0][0], extents[1][0]), Math.min(extents[0][1], extents[1][1]), up, function (total, xs, zs) {
+      var lights = fieldsOf(hit, xs, zs);
+      addFringes(total, lights[0], lights[1], C.of(slitsInStep(hit)), xs, zs);
+    });
   }
 
   // The light of one group (one source's wavelength sample) inside a disc
@@ -760,6 +968,7 @@
     var hits = group.hits;
     var shapes = hits.map(axisOf);
     var shares = hits.map(function (hit, a) {
+      if (throughSlits(hit)) return slitInDisc(hit, shapes[a], radius);
       // The disc's middle as the beam sees it, along its own h.
       var side = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x }) >= 0 ? 1 : -1;
       return G.shareInHole(radius, -side * shapes[a].centre, shapes[a].wFace, shapes[a].wv, hit.shadows) / hit.lit;
@@ -770,7 +979,7 @@
       for (var b = a + 1; b < hits.length; b++) {
         var factor = crossFactor(hits[a], hits[b], group.kind);
         if (!(C.abs(factor) > 0)) continue;
-        if (shares[a] > FULL && shares[b] > FULL) {
+        if (shares[a] > FULL && shares[b] > FULL && !throughSlits(hits[a]) && !throughSlits(hits[b])) {
           if (sameShadows(hits[a], hits[b])) power += 2 * C.mul(overlap(shapes[a], shapes[b]), factor).re;
         } else {
           power += fringesInDisc(hits[a], hits[b], shapes[a], shapes[b], factor, radius);
@@ -903,8 +1112,9 @@
     var up = 0;
     hits.forEach(function (hit) {
       if (!(hit.power > 0.01 * most)) return;
-      // A hole's diffraction spreads wider than the Gaussian that fits it.
-      var widths = clipped(hit) ? 4 : 1.7;
+      // A hole's diffraction spreads wider than the Gaussian that fits it;
+      // a double slit's stripes are best seen in the middle of it.
+      var widths = clipped(hit) && !(throughSlits(hit) && hit.aperture.open.length > 1) ? 4 : 1.7;
       var shape = axisOf(hit);
       from = Math.min(from, shape.centre - widths * shape.wFace);
       to = Math.max(to, shape.centre + widths * shape.wFace);
@@ -1081,7 +1291,7 @@
     var both = C.matMul(C.matMul(a.jones, a.J0), C.dagger(b.jones));
     var size = Math.sqrt(a.power * b.power);
     var alike = Math.min(1, C.abs(C.add(C.scale(both[0][0], dot(a.dir, b.dir)), both[1][1])) / size);
-    var gamma = C.abs(envelope(group.kind, (a.group - b.group) / LIGHT, group.lam)) * alikeAcross(a, b);
+    var gamma = C.abs(envelope(group.kind, (a.group - b.group) / LIGHT, group.lam)) * alikeAcross(a, b, group.kind);
     // Fringes across the light: from the angle between the beams, and from
     // the difference of their wavefronts' curvatures.
     var reach = Math.min(one.wFace, other.wFace);
@@ -1092,8 +1302,8 @@
     // do not meet.
     var alikeShadows = sameShadows(a, b);
     var xs = [(a.offset + b.offset) / 2];
-    var fieldA = fieldOf(alikeShadows ? withoutShadows(a) : a, xs, [0], true);
-    var fieldB = fieldOf(alikeShadows ? withoutShadows(b) : b, xs, [0], true);
+    var fieldA = fieldsOf(alikeShadows ? withoutShadows(a) : a, xs, [0], true)[0];
+    var fieldB = fieldsOf(alikeShadows ? withoutShadows(b) : b, xs, [0], true)[0];
     var product = C.mul(C.of(fieldA.re[0], fieldA.im[0]), C.of(fieldB.re[0], -fieldB.im[0]));
     if (C.abs(product) === 0) return null;
     return {

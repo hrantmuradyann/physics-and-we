@@ -192,7 +192,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
   with G_ab = diag(k̂_a·k̂_b, 1) (h vectors of two beams meet at their angle) and τ_ab the difference of group delays. Different sources, different samples of the lamp, and light on opposite sides of the face add as intensities.
 - **Temporal coherence:** the lasers are ideal (§6), γ = 1 for any delay. For the lamp γ(τ) follows from its spectrum (Wiener–Khinchin): each sample is a slice of its band, whose envelope dies away with the group delay; the carrier comes from the phase path.
-- **Spatial coherence:** lasers are fully coherent. The lamp's beam is in step with itself across only σ = w/√(M⁴ − 1) (a Gaussian Schell-model beam; about 5 µm), so two copies of it lying s apart interfere by e^(−s²/2σ²), and not at all when a mirror has turned one of them left to right (`swaps`).
+- **Spatial coherence:** lasers are fully coherent. The lamp's beam is in step with itself across only σ = w/√(M⁴ − 1) (a Gaussian Schell-model beam, M⁴ = (M²)²; about 5 µm), so two copies of it lying s apart interfere by e^(−s²/2σ²), and not at all when a mirror has turned one of them left to right (`swaps`).
 - **White light** therefore interferes only at equal arms: each 10 nm sample has fringes of its own, and together they wash out within a couple of micrometres of path. The interferometer must also be well lined up: 0.1 mrad of tilt is enough to lose them.
 - **Light on the same way** (`detect.beams`): two pieces of one source's light that run along the same line, after a beam splitter has brought them together, are one beam. Its coherency matrix is J = Σ_ab M_a J₀ M_b†·γ_ab·∫u_a u_b*, its power tr J. The page draws and reads these sums, so an output where the light cancels has no beam. A Michelson's or a Mach–Zehnder's outputs together hold all the light that went in, less what the parts absorb.
 - **Fringes finer than a picture's points** are averaged over each point's cell: the cross term gets sin(u)/u, 2u being the turn of its phase across the cell, along each axis. Without it, fine rings showed false patterns.
@@ -210,7 +210,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
   - a slit is a product of two 1-D integrals (closed form with the complex error function, or quadrature);
   - a round aperture is a 1-D integral over one axis of the closed-form integral over the other.
 - The engine (stage P5) does both by the midpoint rule over the part of the hole the light reaches (within 3w of the beam's centre), with at least 4 points per fringe of the kernel's fastest phase out to where the pattern is followed (the geometric image plus 5 zeros of a slit as wide as the light). A round hole is two matrix products, about 2×10⁷ operations at most for a 200 × 200 picture. The points needed are about 16 times the Fresnel number a²/(λB) plus 40, so where that would pass the budget (2048 points across a slit, 256 per axis of a round hole: a hole close to the detector, Fresnel number over about 125 for a slit, 13 for a round hole), the detector shows the hole's sharp shadow on the beam carried on, as geometric optics gives it. A hole passing more than 99.99 % of the beam is not diffracted.
-- Only the last hard aperture on a path is diffracted exactly; earlier ones are replaced by their fitted Gaussian.
+- Only one hard aperture on a path is diffracted exactly: the last slit or pinhole, with the light of earlier ones taken as their fitted Gaussian. The edge of a wide round opening (an iris, lens or mirror more than 0.5 mm in radius) that cuts less of the light than the hole before it leaves that hole's pattern and cuts its edge off as a sharp shadow (§16).
 - The lamp (M² ≫ 1) is not diffracted: its light is incoherent across the hole, so the hole's sharp shadow, blurred by the beam's own spread, is what a detector sees. Behind a hole it keeps its divergence: its M² falls with its width, M²·w_new/w (at least 1), so a slit narrows the lamp's beam without making it parallel (stage P6).
 - The beam drawn after an aperture goes on as the Gaussian with the largest overlap with the clipped field, carrying all the transmitted power. For a uniformly lit round hole of radius a that is w = 0.892a (81.5 % overlap); for a slit of width b, w = 0.505b (89 %).
 
@@ -218,7 +218,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 
 - **Screen** (white card): shows the irradiance as an eye would: brightness as CIE lightness (a cube root), against the brightest place there would be without interference, so a dark fringe or a dark output looks dark, in the light's colours (the laser page's `materials.beam(λ)`). Its card shows a square of it close up (`detect.closeUp`), 2 mm to 6 cm wide. Behind a prism or a grating each sample of the lamp is spread over the slice it stands for, half way to the samples beside it.
 - **Camera** (like CS165MU): 1440 × 1080 pixels of 3.45 µm (4.97 × 3.73 mm), 10-bit, full well 11 000 e⁻, exposure 0.040 ms – 26.8 s, no noise in the model. Electrons = energy on the pixel / hν × QE(λ); QE: 52.5 % (405 nm), 65.4 (450), 68.7 (500), 69.5 (550), 67.2 (600), 59.5 (650), 49.6 (700). It saturates: a bare 5 mW HeNe gives 1.8×10⁷ e⁻ on its centre pixel in 40 µs, 1700× full well, so it needs OD ≥ 3.3, as in the lab.
-- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, from 50 nW up, ±3 %; a real head stops at 50 mW, this one has no upper limit (the owner's wish, 2026-12-31), so a ruby laser's light is read too. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
+- **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, from 50 nW up, ±3 %; a real head stops at 50 mW, this one has no upper limit (the owner's wish, 2026-12-31), so a ruby laser's light is read too. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind a round hole the meter counts the fitted Gaussian, behind a slit or two the true pattern, summed over the disc (§16).
 - Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
 - **Spectrometer** (a fibre spectrometer: a Ø10 mm collecting lens, a fibre, a box with a display): how much light of each colour comes in, §17.
@@ -240,7 +240,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | λ/2, λ/4 | WPH10M-, WPQ10M- (405, 532, 633) | zero-order quartz, §5 |
 | Lens | LA1xxx / LC1xxx, N-BK7, AR | R_s = f(n − 1) at 587.6 nm; f = 25.3 … 996.7 mm (plano-convex), −50, −75, −100 mm (plano-concave); real thickness |
 | Iris | ID25 | Ø1.4–25 mm |
-| Slits | mounted slits | 5–500 µm wide, 3 mm long |
+| Slits | mounted slits | 5–500 µm wide, 3 mm long; two of them 0.1–1 mm apart, middle to middle (§16) |
 | Pinholes | P25D, P50D, P100D | 25, 50, 100 µm |
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
 | Colour filters | the red, green and blue glass or coated filters of a colour set | Ø1", 3.5 mm thick, §17 |
@@ -266,6 +266,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Prism minimum deviation, N-SF11 | 65.57° at 632.8 nm (maker 65.5°), 67.64° at 532, 74.16° at 405; per face at that angle R_s 29.4 %, R_p 0.10 % |
 | Grating 300 /mm, normal incidence, first order | 10.94° (632.8 nm), 9.18° (532), 6.98° (405) |
 | Slit 100 µm, 1 m, 632.8 nm | first zero at 6.33 mm |
+| Two slits 250 µm apart, 40 µm wide, 1 m, 632.8 nm | stripes 2.53 mm apart, one slit's first zero at 15.8 mm (§16) |
 | Pinhole 50 µm | first dark ring at 1.22λ/D = 15.4 mrad |
 | Michelson | one fringe per λ/2 = 316.4 nm; lossless outputs add up to the input; plain mirrors at equal arms 4.37 mW on the screen, one λ/4 further 0 |
 | Two partly reflecting mirrors, R = 0.8, 5 cm apart | between 1.2 % and 93 % through (the HeNe's beam spreads, so not quite 100 %), all of it out one way or the other |
@@ -446,6 +447,36 @@ What the engine says of a rod: `open` (no light comes back to it), `loss` (more 
 Sources: A. G. Fox, T. Li, *Bell System Technical Journal* 40, 453 (1961), for the wave between two mirrors; A. E. Siegman, *Lasers* (1986), ch. 14 to 16, for the matrices and the shapes; *Applied Optics* 8, 2241 (1969), doi 10.1364/AO.8.002241, for how a turned mirror weakens a laser.
 
 ## 16. Slits, slides and photons (2027-01-02)
+
+### The double slit
+
+Two equal slits of width b, their middles d apart (`slit`, shape `"double"`; d 0.1–1 mm, b 5–500 µm and at most 0.8d, so that metal is left between them).
+
+**Textbook.** Far away the light is one slit's pattern times the stripes of two points:
+
+  I(x) = 4 I₁ sinc²(bx/λL) cos²(πdx/λL)
+
+- Bright stripes λL/d apart; one slit's light ends at λL/b. Where d/b is whole, that stripe is missing.
+- The middle is four times as bright as one slit makes it.
+- One slit lit more than the other: contrast V = 2√(I₁I₂)/(I₁ + I₂).
+- Turned by θ, the slits are d·cos θ apart and b·cos θ wide.
+
+**In the engine.** The share through is the sum of the two slits' shares. Each slit's light is the Collins integral of §9, and the two are added as waves, so it is right near the slits, behind lenses and for a beam beside the middle too. Each slit counts as a light of its own: where the stripes between the two are finer than a picture's point, the point shows their mean instead of a false pattern.
+
+**The beam that goes on** (what is drawn, and what the next part gets) is one Gaussian round both slits with the same second moments as their light: at the slits w² = w_b² + 4Σpᵢxᵢ², with w_b the fitted radius of one slit (0.505b, §9), xᵢ the slits' places and pᵢ their shares of the light; far away it spreads as one slit's light does. Its M² is therefore more than 1, though a laser's light stays one wave. The two beams between the slits and where they merge are drawn as one.
+
+**Which light makes stripes.** A laser's always. Lamp light is in step with itself over σ = w/√(M⁴ − 1), about 5 µm near the lamp; the stripes weaken by e^(−s²/2σ²), so of slits 0.1 mm or more apart none are left: each slit's light is then a fitted Gaussian and the two are added as brightness. Farther from the lamp, or behind a pinhole, its light is in step over more, and a real lab sees stripes in it; here so little of it gets through narrow slits that it falls under 10⁻⁶ of the lamp's light and is not traced (§7): the screen stays dark. A rod's glow makes none.
+
+**Light beside a beam's middle.** A hole there gets the beam's true slope of brightness, so the slit nearer the middle gets more.
+
+**Openings after the slits.** An iris, lens or mirror wider than 0.5 mm in radius that only cuts the pattern's edge cuts it sharply, without the fringes of its own edge. Not modelled:
+
+- a second slit or pinhole standing in the stripes gets the fitted Gaussian's light, not a bright or a dark stripe;
+- a part that catches only the side of the pattern, clear of its middle, loses the stripes in what it sends on.
+
+**Between a laser's mirrors** (§15) the metal between the slits stops the wave too (`block` in waves.js).
+
+**Ready setup:** 532 nm, b = 30 µm, d = 150 µm, L = 0.9 m: stripes 3.19 mm apart, the fifth missing. Checked in `tests/playground/double-slit.test.js`, also against Huygens' waves added up one by one.
 
 ## 17. Glass, colours and polarization (2027-01-02)
 

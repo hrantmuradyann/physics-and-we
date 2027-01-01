@@ -119,7 +119,11 @@ function settingsOf(O, kind) {
   if (kind === "lens") list.push({ focal: -0.05 }, { focal: 0.05, flip: true });
   if (kind === "stageMirror") list.push({ travel: 12e-3 });
   if (kind === "iris") list.push({ diameter: 5e-3 });
-  if (kind === "slit") list.push({ shape: "pinhole" });
+  if (kind === "slit") {
+    const apart = O.parts.SLITS.separation;
+    list.push({ shape: "pinhole" }, { shape: "double" });
+    list.push({ shape: "double", separation: apart.min, width: O.parts.slitMaxWidth(apart.min) }, { shape: "double", separation: apart.max, width: 500e-6 });
+  }
   // The screen's card at its smallest, its widest and its highest.
   if (kind === "screen") {
     const card = O.parts.SCREEN_SIZES;
@@ -365,15 +369,25 @@ function worksProblems(O, kind, settings) {
 }
 
 // A slit or a pinhole is too fine to cut into the model's foil: it is drawn
-// as a light line or dot. Light goes through it both ways, so it must be
-// the first thing seen in the middle from the front and from behind, not
-// solid foil (the owner found that, 2026-12-31).
-function openingProblems(model, settings) {
+// as a light line or dot, a double slit as two lines. Light goes through it
+// both ways, so across the middle, from the front and from behind, there must
+// be as many openings to see as the engine's foil has, not solid foil (the
+// owner found that, 2026-12-31).
+function openingProblems(O, model, kind, settings) {
   if (!model.fineOpening) return [];
+  const hole = O.parts.build({ kind: kind, settings: settings }).faces.find(function (face) { return face.type === "aperture"; });
+  const wanted = hole.open ? hole.open.length : 1;
   const problems = [];
   [[-1, "the front"], [1, "behind"]].forEach(function (side) {
-    const seen = model.all({ x: side[0] * 0.1, y: 0 }, { x: -side[0] * 0.1, y: 0 });
-    if (!seen.length || !seen[0].opening) problems.push(nameOf(settings) + ", from " + side[1] + ": solid metal where its opening is");
+    let count = 0;
+    let before = false;
+    for (let y = -4e-3; y <= 4e-3; y += 0.1e-3) {
+      const seen = model.all({ x: side[0] * 0.1, y: y }, { x: -side[0] * 0.1, y: y });
+      const open = seen.length > 0 && seen[0].opening;
+      if (open && !before) count += 1;
+      before = open;
+    }
+    if (count !== wanted) problems.push(nameOf(settings) + ", from " + side[1] + ": " + count + " openings to see, not " + wanted);
   });
   return problems;
 }
@@ -506,7 +520,7 @@ function check(tools, kind, build) {
       const model = modelOf(tools, kind, settings, build);
       found.stands = found.stands.concat(standsProblems(tools, kind, settings, model));
       const light = lightAgainstModel(tools, kind, settings, model);
-      found.works = found.works.concat(openingProblems(model, settings));
+      found.works = found.works.concat(openingProblems(tools.O, model, kind, settings));
       model.dispose();
       found.metal = found.metal.concat(light.through);
       found.nothing = found.nothing.concat(light.empty);

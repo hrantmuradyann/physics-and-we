@@ -332,7 +332,8 @@
       angle: way.angle + way.swaps * (way.h[1][0] * ray.x + way.h[1][1] * ray.angle),
       cuts: way.cuts.map(function (cut) {
         var here = cut.h[0][0] * ray.x + cut.h[0][1] * ray.angle;
-        return { h: cut.h, v: cut.v, from: cut.from - here, to: cut.to - here, up: cut.up };
+        var bar = cut.bar && [cut.bar[0] - here, cut.bar[1] - here];
+        return { h: cut.h, v: cut.v, from: cut.from - here, to: cut.to - here, up: cut.up, bar: bar };
       })
     };
   }
@@ -343,6 +344,7 @@
     var m = upright ? way.v : way.h;
     if (Math.abs(m[0][1]) < 1e-6) return way.cuts;
     return way.cuts.filter(function (cut) {
+      if (cut.bar && !upright) return true;          // metal in the middle
       var c = upright ? cut.v : cut.h;
       var end = c[0][1] / m[0][1];
       var start = c[0][0] - end * m[0][0];
@@ -372,6 +374,7 @@
       wave.through(G.multiply(here, inverse(before)), 0);
       if (upright) wave.cut(-cut.up, cut.up);
       else wave.cut(cut.from, cut.to);
+      if (cut.bar && !upright) wave.block(cut.bar[0], cut.bar[1]);
       before = here;
     });
     wave.through(G.multiply(all, inverse(before)), aside);

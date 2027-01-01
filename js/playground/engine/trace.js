@@ -74,7 +74,13 @@
    abcd { h, v }: the matrices from the last aperture to here (identity
    without one), for the diffraction of stage P5. aperture: { partId, hole,
    offset, centre (the hole's centre across the beam, along h), share,
-   radius, width, length, qh, qv, wh, wv, fh, fv (the beam as it arrived) }.
+   radius, length, open (a slit's, or each of two slits', [from, to] across
+   the beam), aside (where the arriving light's middle is across it: not 0
+   when only the light beside that middle falls on the hole), qh, qv, wh, wv,
+   m2h, fh, fv (the beam as it arrived, q as of a beam with M² = 1), fitted
+   { qh, qv, m2h, m2v } (the beam that goes on), edges (later openings that
+   cut less of the light than this hole: { h, v (the matrices to there),
+   centre, half, up, share }) }.
 
    Limits (doc §7): at most 64 interactions on one path (flags.limited),
    2000 segments in all (flags.truncated); light below 10⁻⁶ of its
@@ -96,7 +102,12 @@
    - Thin parts (polarizer, wave plates, filter, one-way mirror, apertures,
      detectors) are planes; a beam passes them where its central ray crosses.
    - A beam that is cut, by a hole or by the edge of an optic's opening,
-     goes on as the fitted Gaussian of doc §9, 1/w² + 1/w_fit². The light
+     goes on as the fitted Gaussian of doc §9, 1/w² + 1/w_fit². Behind two
+     slits it is one Gaussian round both: as wide as they are apart, and
+     spreading as the light of one slit does (doc §16). Behind several holes
+     the detectors show the pattern of one: of the last slit or pinhole,
+     or of the hole that cut the light most when only the edge of an iris, a
+     lens or a mirror came after it (cutTo). The light
      outside the whole part goes on past it unchanged (the owner,
      2026-12-31: "should work for everything"; a beam that skips the part's
      faces, `skip`); what falls on the metal between stops. A part's outline
@@ -124,6 +135,7 @@
   var MIN_SHARE = 1e-6;
   var CLIP = 1e-3;              // a part cuts a beam with more than this share outside its opening
   var RAYS = 24;                // the rays across a wide beam that find a part's windows
+  var WIDE_HOLE = 0.5e-3;       // m: the radius from which a later hole counts as an edge only (cutTo)
   var NEAR_GRAZING = Math.PI / 2 - 1e-6;
   var IDENTITY = [[1, 0], [0, 1]];
   var FAN = 4;                  // open()'s search: 9 beams, 2° apart
@@ -285,7 +297,7 @@
       jones: C.identity(), opl: 0, group: 0,
       depth: 0, parent: -1, aperture: null, abcd: null, mirrored: 1, swaps: 1,
       shadows: [], lit: 1,
-      came: place.id, skip: [], aimed: null, before: null, whole: null, launch: null, cuts: null
+      came: place.id, skip: [], aimed: null, before: null, aside: 0, cutShare: null, whole: null, launch: null, cuts: null
     };
   }
 
@@ -918,14 +930,17 @@
       if (round && one.face.type !== "aperture") {
         middle = share > 1 - CLIP ? arrived : cutTo(arrived, share, w.h, w.v, 0.892 * (one.to - one.from) / 2, 0.892 * one.face.clear, {
           partId: place.id, hole: "round", offset: (one.from + one.to) / 2, share: share,
-          radius: Math.sqrt(one.face.clear * (one.to - one.from) / 2), width: null, length: null, centre: (one.from + one.to) / 2
+          radius: Math.sqrt(one.face.clear * (one.to - one.from) / 2), length: null, centre: (one.from + one.to) / 2
         });
         return;
       }
       var up = one.face.hole === "slit" ? one.face.length / 2 : one.face.clear || one.face.radius;
-      var light = beforePart(piece(arrived, G.part(one.from, one.to, w.h), share, up, w.h), place);
+      var inside = one.face.open ? inSlits(openAcross(arrived, one.face), 0, w.h) : G.part(one.from, one.to, w.h);
+      var light = beforePart(piece(arrived, inside, share, up, w.h), place);
       light.aimed = place.id;
       light.before = { qh: arrived.qh, qv: arrived.qv, m2h: arrived.m2h, m2v: arrived.m2v };
+      light.aside = -inside.middle;
+      light.cutShare = share;
       beside.push(light);
     });
     return { middle: middle, beside: beside, gaps: gaps, taken: taken };
@@ -972,7 +987,7 @@
     // One window, cut to its opening's edges where it comes to them.
     function windowOf(from, to, face, near) {
       if (!face) return { from: from, to: to, face: null, whole: false };
-      var size = (face.clear || face.radius || face.width / 2) * Math.max(0.05, cosOn(arrived, face));
+      var size = (face.clear || face.outer) * Math.max(0.05, cosOn(arrived, face));
       var centre = across(arrived, face.type === "aperture" ? face.mid : place);
       if (Math.abs(from - (centre - size)) < near) from = centre - size;
       if (Math.abs(to - (centre + size)) < near) to = centre + size;
@@ -1034,7 +1049,7 @@
     if (face.type === "mirror") return dot(dir, face.normal) < 0 ? on(S.reflect(dir, face.normal), medium) : metal;
     if (face.type === "oneway") return on(dot(dir, face.axis) >= 0 ? dir : S.reflect(dir, face.normal), medium);
     if (face.type === "aperture") {
-      return Math.abs(dot(minus(hit.point, face.mid), face.along)) < (face.radius || face.width / 2) ? on(dir, medium) : metal;
+      return Math.abs(dot(minus(hit.point, face.mid), face.along)) < face.outer ? on(dir, medium) : metal;
     }
     if (face.inside === undefined) return on(dir, medium);
     var normal = normalAt(face, hit.point);
@@ -1060,7 +1075,7 @@
     var face = one.face;
     var cos = Math.max(0.05, cosOn(arrived, face));
     var centre = across(arrived, place);
-    if (face.hole === "slit") return G.shareInBox((one.to - one.from) / 2, face.length / 2, (one.from + one.to) / 2, w.h, w.v, arrived.shadows) / arrived.lit;
+    if (face.hole === "slit") return shareInSlits(arrived, openAcross(arrived, face), face.length, w.h, w.v);
     var size = face.clear || face.radius;
     var whole = G.shareInHole(size, centre / cos, w.h / cos, w.v, arrived.shadows) / arrived.lit;
     var from = Math.max(one.from, centre - size * cos);
@@ -1077,6 +1092,43 @@
       sum += Math.sqrt(2 / Math.PI) / w.h * Math.exp(-2 * x * x / (w.h * w.h)) * (to - from) / STRIPS * G.part(-up, up, w.v).share;
     }
     return Math.min(1, sum / all) * whole;
+  }
+
+  // A slit part's openings across a beam, [[from, to], …] (m beside its
+  // middle, along h): narrower when it meets them at an angle.
+  function openAcross(arrived, face) {
+    var cos = Math.abs(dot(arrived.dir, face.normal));
+    var centre = across(arrived, face.mid);
+    return face.open.map(function (slit) { return [centre + cos * slit[0], centre + cos * slit[1]]; });
+  }
+
+  // The share of a beam's light in these slits, each as long as the others.
+  function shareInSlits(arrived, open, length, wh, wv) {
+    return open.reduce(function (sum, slit) {
+      return sum + G.shareInBox((slit[1] - slit[0]) / 2, length / 2, (slit[0] + slit[1]) / 2, wh, wv, arrived.shadows);
+    }, 0) / arrived.lit;
+  }
+
+  // The light in all of these slits together, of a beam of radius w with its
+  // middle at `aside`, like gauss.part: its share, its middle and its radius
+  // (twice its standard deviation). spread: the radius only the distance of
+  // the slits from x = 0 gives it, 0 for one slit.
+  function inSlits(open, aside, w) {
+    var pieces = open.map(function (slit) { return G.part(slit[0] - aside, slit[1] - aside, w); });
+    var share = 0;
+    var middle = 0;
+    pieces.forEach(function (one) {
+      share += one.share;
+      middle += one.share * (one.middle + aside);
+    });
+    middle /= share;
+    var around = 0;
+    var spread = 0;
+    pieces.forEach(function (one, i) {
+      around += one.share / share * (one.w * one.w / 4 + Math.pow(one.middle + aside - middle, 2));
+      if (open.length > 1) spread += one.share / share * Math.pow((open[i][0] + open[i][1]) / 2, 2);
+    });
+    return { share: share, middle: middle, w: 2 * Math.sqrt(around), spread: 2 * Math.sqrt(spread) };
   }
 
   // A ray, or a beam, taken back along its way to just before the part.
@@ -1134,16 +1186,18 @@
   // rod (whole), and where the opening's edges are across it.
   function noted(arrived, hit) {
     var face = hit.face;
-    var up = arrived.medium === "air" && face.clear || face.type === "aperture" && (face.radius || face.width / 2);
+    var up = arrived.medium === "air" && face.clear || face.type === "aperture" && face.outer;
     if (!up) return arrived;
     var cos = Math.max(0.05, Math.abs(dot(arrived.dir, face.axis)));
     if (face.cage) cos = Math.max(cos, Math.abs(dot(arrived.dir, face.across)));
     var centre = across(arrived, face.part) * arrived.swaps;
+    // The metal between two slits.
+    var bar = face.open && face.open.length > 1 ? [centre + face.open[0][1] * cos, centre + face.open[1][0] * cos] : null;
     return Object.assign({}, arrived, {
       cuts: arrived.cuts.concat({
         h: arrived.whole.h, v: arrived.whole.v,
         from: centre - up * cos, to: centre + up * cos,
-        up: face.hole === "slit" ? face.length / 2 : up
+        up: face.hole === "slit" ? face.length / 2 : up, bar: bar
       })
     });
   }
@@ -1237,7 +1291,7 @@
 
       case "aperture":
         // A pencil goes through whole: its cut is noted already.
-        if (arrived.cuts) return Math.abs(along()) < (face.radius || face.width / 2) ? [onward(arrived, {})] : finish("stopped");
+        if (arrived.cuts) return Math.abs(along()) < face.outer ? [onward(arrived, {})] : finish("stopped");
         return aperture(arrived, face, along(), finish);
 
       case "grating":
@@ -1256,8 +1310,9 @@
     return C.diag(C.of(Math.sqrt(trans) * ghost.transH / headOn.transH), C.of(Math.sqrt(trans) * ghost.transV / headOn.transV));
   }
 
-  // An iris, slit or pinhole: the share of the beam through it, and the
-  // beam that goes on (doc §9).
+  // An iris, one slit or two, or a pinhole: the share of the beam through it,
+  // and the beam that goes on (doc §9). Light falling between two slits goes
+  // on too: what is beside its middle goes through them.
   function aperture(arrived, face, offset, finish) {
     var lam = arrived.lam;
     var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
@@ -1266,44 +1321,49 @@
     // is there (along h).
     var cos = Math.abs(dot(arrived.dir, face.normal));
     var centre = -offset * cos * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1);
-    var share;
-    var fitH;
-    var fitV;
+    var open = face.open ? openAcross(arrived, face) : null;
+    var aside = 0;
+    var share;                    // of the light here that gets through
+    var cutShare;                 // and of the whole beam's
     if (arrived.aimed === face.part.id) {
       // Light beside its beam's middle, already only what falls on the hole
-      // (meetBeside): as wide as the whole beam was, its middle on the hole.
+      // (meetBeside): as wide as the whole beam was, its own middle on the
+      // hole, the whole beam's `aside` from there.
       share = 1;
+      cutShare = arrived.cutShare;
+      aside = arrived.aside;
       Object.assign(arrived, arrived.before);
       wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
       wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
-      fitH = (face.hole === "slit" ? 0.505 * face.width : 0.892 * face.radius) * cos;
-      fitV = face.hole === "slit" ? 0.505 * face.length : 0.892 * face.radius;
-    } else if (face.hole === "slit") {
-      if (Math.abs(offset) > face.width / 2) return finish("stopped");
-      share = G.shareInBox(cos * face.width / 2, face.length / 2, centre, wh, wv, arrived.shadows) / arrived.lit;
-      fitH = 0.505 * face.width * cos;
-      fitV = 0.505 * face.length;
     } else {
-      if (Math.abs(offset) > face.radius) return finish("stopped");
-      share = G.shareInHole(face.radius, centre / cos, wh / cos, wv, arrived.shadows) / arrived.lit;
-      fitH = 0.892 * face.radius * cos;
-      fitV = 0.892 * face.radius;
+      if (Math.abs(offset) > face.outer) return finish("stopped");
+      share = open
+        ? shareInSlits(arrived, open, face.length, wh, wv)
+        : G.shareInHole(face.radius, centre / cos, wh / cos, wv, arrived.shadows) / arrived.lit;
+      // All of it goes through: the pattern of an earlier hole stays.
+      if (share > 1 - CLIP && arrived.aperture) return [onward(arrived, {})];
+      cutShare = share;
     }
-    return [cutTo(arrived, share, wh, wv, fitH, fitV, {
-      partId: face.part.id, hole: face.hole, offset: offset, share: share,
-      radius: face.hole === "round" ? face.radius : null,
-      width: face.hole === "slit" ? face.width : null,
-      length: face.hole === "slit" ? face.length : null,
-      centre: centre
-    })];
+    return [cutTo(arrived, share, wh, wv,
+      open ? 0.505 * (open[0][1] - open[0][0]) : 0.892 * face.radius * cos,
+      open ? 0.505 * face.length : 0.892 * face.radius, {
+        partId: face.part.id, hole: face.hole, offset: offset, share: cutShare,
+        radius: open ? null : face.radius,
+        length: open ? face.length : null,
+        open: open, aside: aside, centre: centre
+      })];
   }
 
   // A beam cut by a hole: its share through, fitted to the hole's sizes
   // fitH, fitV across and up (doc §9), and the hole kept for the
   // diffraction behind it (detect.js), with the beam and amplitude
-  // factors it had there.
+  // factors it had there. Two slits (hole.open; fitH: of one of them) send on
+  // one beam round both, its second moments theirs: near them as wide as they
+  // are apart, far away as wide as the light of one slit. So its M² is more
+  // than 1, though a laser's light is still in step across it.
   function cutTo(arrived, share, wh, wv, fitH, fitV, hole) {
     var lam = arrived.lam;
+    var older = arrived.aperture;
     var newH = 1 / Math.sqrt(1 / (wh * wh) + 1 / (fitH * fitH));
     var newV = 1 / Math.sqrt(1 / (wv * wv) + 1 / (fitV * fitV));
     var child = onward(arrived, { through: scalar(Math.sqrt(share)) });
@@ -1312,17 +1372,36 @@
     // the width (a laser's M² stays 1, and the narrow beam spreads more).
     child.m2h = Math.max(1, arrived.m2h * newH / wh);
     child.m2v = Math.max(1, arrived.m2v * newV / wv);
+    if (hole.open && hole.open.length > 1) {
+      var spread = inSlits(hole.open, hole.aside, wh).spread;
+      var both = Math.sqrt(newH * newH + spread * spread);
+      child.m2h *= both / newH;
+      newH = both;
+    }
     child.qh = narrowed(arrived.qh, lam, child.m2h, newH);
     child.qv = narrowed(arrived.qv, lam, child.m2v, newV);
-    child.aperture = Object.assign({
-      qh: arrived.qh, qv: arrived.qv, wh: wh, wv: wv, fh: arrived.fh, fv: arrived.fv
-    }, hole);
-    child.abcd = { h: IDENTITY, v: IDENTITY };
     // The hole's own edge decides what goes on: earlier shadows are only
     // counted in its share.
-    child.mirrored = 1;
     child.shadows = [];
     child.lit = 1;
+    if (older && older.share < share && hole.radius > WIDE_HOLE) {
+      // An earlier hole made the light what it is; this one only cuts off
+      // its edge, as a sharp shadow.
+      child.aperture = Object.assign({}, older, {
+        edges: older.edges.concat({
+          h: arrived.abcd.h, v: arrived.abcd.v, centre: hole.centre * arrived.mirrored,
+          half: fitH / 0.892, up: fitV / 0.892, share: share
+        })
+      });
+      return child;
+    }
+    child.aperture = Object.assign({
+      qh: narrowed(arrived.qh, lam, 1, wh), qv: narrowed(arrived.qv, lam, 1, wv), wh: wh, wv: wv,
+      m2h: arrived.m2h, fh: arrived.fh, fv: arrived.fv,
+      fitted: { qh: child.qh, qv: child.qv, m2h: child.m2h, m2v: child.m2v }, edges: [], open: null, aside: 0
+    }, hole);
+    child.abcd = { h: IDENTITY, v: IDENTITY };
+    child.mirrored = 1;
     return child;
   }
 

@@ -36,7 +36,9 @@
        "polarizer" thin, tPass and tBlock at the wavelength, axis theta
        "waveplate" thin, its fast axis at theta, made for design, kind
        "aperture"  a hole (round: radius; slit: width × length) in an
-                   opaque plate as wide as the face
+                   opaque plate as wide as the face; outer: half of it from
+                   its one outer edge to the other. open, for slits: each
+                   one's [from, to] across the plate, one or two of them
        "filter"    thin absorbing glass: trans = 10^(−OD), or a colour
                    filter's, by its colour (filterAt), and its front
                    face's ghost
@@ -60,8 +62,11 @@
    design, size }, partMirror { refl, size } (refl: the share it reflects),
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
-   diameter, size }, nd { od, size }, gasLamp { on, gas } (sources.js
-   GASES), colourFilter { colour, size } (FILTERS), mirror and bsPlate { size }, screen
+   separation, diameter, size } (shape "slit", "double" or "pinhole";
+   separation: of the double slit's two, middle to middle, their width at
+   most slitMaxWidth(separation)), nd { od, size }, gasLamp { on, gas }
+   (sources.js GASES), colourFilter { colour, size } (FILTERS), mirror and
+   bsPlate { size }, screen
    { width, height } (its card, SCREEN_SIZES), ruby and ndYag { length }
    (media.js), heneTube { on, current } (A), flashlamp, pumpDiode and
    pumpGreen { on, power } (W: pumping.js LAMP, sources.js), dichroic
@@ -110,7 +115,7 @@
     quarterWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
     lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
     iris: Object.freeze({ diameter: 25 * mm }),
-    slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
+    slit: Object.freeze({ shape: "slit", width: 100e-6, separation: 250e-6, diameter: 50e-6, size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
     colourFilter: Object.freeze({ colour: "red", size: INCH }),
     ruby: Object.freeze({ length: O.media.get("ruby").length.usual }),
@@ -145,6 +150,18 @@
     halfWave: sizes(50 * mm),
     quarterWave: sizes(50 * mm)
   });
+
+  // The slits (m): how wide one is, and how far apart the double slit's
+  // two are, middle to middle. Metal must be left between them.
+  var SLITS = Object.freeze({
+    shapes: Object.freeze(["slit", "double", "pinhole"]),
+    width: Object.freeze({ min: 5e-6, max: 500e-6 }),
+    separation: Object.freeze({ min: 100e-6, max: 1 * mm })
+  });
+  // Rounded to 0.1 µm, so that the page's slider can say it exactly.
+  function slitMaxWidth(separation) {
+    return Math.min(SLITS.width.max, Math.round(0.8 * separation * 1e7) / 1e7);
+  }
 
   // The viewing screen's card, as wide and as high as the visitor sets it
   // (the owner's wish, 2026-12-31). Its middle is at the beam's height,
@@ -509,10 +526,12 @@
     if (kind === "partMirror") check.between(where, "refl", settings.refl, PART_REFL.min, PART_REFL.max);
     if (kind === "iris") check.between(where, "diameter", settings.diameter, 1.4 * mm, 25 * mm);
     if (kind === "slit") {
-      if (settings.shape !== "slit" && settings.shape !== "pinhole") {
-        check.fail(where, 'shape must be "slit" or "pinhole", got ' + check.describe(settings.shape) + ".");
+      if (SLITS.shapes.indexOf(settings.shape) === -1) {
+        check.fail(where, "shape must be one of " + SLITS.shapes.join(", ") + ", got " + check.describe(settings.shape) + ".");
       }
-      check.between(where, "width", settings.width, 5e-6, 500e-6);
+      check.between(where, "separation", settings.separation, SLITS.separation.min, SLITS.separation.max);
+      check.between(where, "width", settings.width, SLITS.width.min,
+        settings.shape === "double" ? slitMaxWidth(settings.separation) : SLITS.width.max);
       check.between(where, "diameter", settings.diameter, 25e-6, 100e-6);
     }
     if ("length" in defaults) {
@@ -602,13 +621,11 @@
       case "lens":
         return lens(s);
       case "iris":
-        return thin("aperture", 12.5 * mm, 21.85 * mm, { hole: "round", radius: s.diameter / 2 }).concat(body({
+        return thin("aperture", 12.5 * mm, 21.85 * mm, { hole: "round", radius: s.diameter / 2, outer: s.diameter / 2 }).concat(body({
           from: -3.3 * mm, to: 3.3 * mm, half: 21.85 * mm, holeFrom: 12.5 * mm, holeTo: 12.5 * mm, holeSides: 0
         }));
       case "slit":
-        return thin("aperture", k * 11.5 * mm, k * 16.5 * mm, s.shape === "slit"
-          ? { hole: "slit", width: s.width, length: SLIT_LENGTH }
-          : { hole: "round", radius: s.diameter / 2 }).concat(ringMount(k * 11.5 * mm, k));
+        return thin("aperture", k * 11.5 * mm, k * 16.5 * mm, slitHole(s)).concat(ringMount(k * 11.5 * mm, k));
       case "nd":
         return thin("filter", k * 11.5 * mm, k * 16.5 * mm, { trans: Math.pow(10, -s.od), glass: "nbk7" }, true)
           .concat(ringMount(k * 11.5 * mm, k));
@@ -665,6 +682,18 @@
           .concat(housingBehind(12 * mm, 20 * mm, Infinity));
     }
     return [];
+  }
+
+  // The hole in the slit part's foil.
+  function slitHole(s) {
+    var half = s.width / 2;
+    if (s.shape === "pinhole") return { hole: "round", radius: s.diameter / 2, outer: s.diameter / 2 };
+    if (s.shape === "slit") return { hole: "slit", length: SLIT_LENGTH, outer: half, open: [[-half, half]] };
+    var middle = s.separation / 2;
+    return {
+      hole: "slit", length: SLIT_LENGTH, outer: middle + half,
+      open: [[-middle - half, -middle + half], [middle - half, middle + half]]
+    };
   }
 
   // A rotation mount (polarizer, wave plates): its ring and the narrower
@@ -830,6 +859,8 @@
     build: build,
     SIZES: SIZES,
     SCREEN_SIZES: SCREEN_SIZES,
+    SLITS: SLITS,
+    slitMaxWidth: slitMaxWidth,
     PART_REFL: Object.freeze(PART_REFL),
     DICHROIC_LINES: Object.freeze(DICHROIC.map(function (one) { return one.line; })),
     lensMaxDiameter: lensMaxDiameter,

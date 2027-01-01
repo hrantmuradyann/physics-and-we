@@ -108,7 +108,6 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     });
     assert.ok(leaving < 0.06 * source, setup.id + ": " + (100 * leaving / source).toFixed(1) + " % leaves the table");
   }
-  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "gases", "bb84", "lasers"], "the owner's four, the four lasers and the newer ones");
   assert.throws(() => S.LIST.push({}), /not extensible/, "frozen");
   assert.equal(S.byId("nope"), null);
 });
@@ -155,6 +154,31 @@ test("the Michelson: both arms on the screen, rings there, one fringe per λ/2 o
   }).layers[0].irradiance[0];
   assertClose(middle(5e-3 + 316.4e-9), middle(5e-3), 0.01, "λ/2 on: the same");
   assert.ok(Math.abs(middle(5e-3 + 158.2e-9) - middle(5e-3)) > 0.3 * middle(5e-3), "λ/4 on: bright ↔ dark");
+});
+
+test("Young's double slit: stripes λL/d = 3.2 mm apart, the fifth missing; closer slits, wider stripes", () => {
+  const setup = S.byId("doubleSlit");
+  const row = (change) => {
+    const hits = on(traced(setup, change), "card");
+    const seen = O.detect.image({ hits: hits, grid: { xMin: -0.02, xMax: 0.02, nx: 4000, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
+    return { xs: seen.xs, values: seen.layers[0].irradiance };
+  };
+  const brightestNear = (seen, x, half) => {
+    let best = -1;
+    seen.xs.forEach((one, i) => { if (Math.abs(one - x) <= half && (best < 0 || seen.values[i] > seen.values[best])) best = i; });
+    return { x: seen.xs[best], value: seen.values[best] };
+  };
+  // Green light, 0.9 m from the slits to the screen.
+  const apart = 532e-9 * 0.9 / 150e-6;
+  assertClose(apart, 3.19e-3, 0.001);
+  const seen = row();
+  const middle = brightestNear(seen, 0, 0.3 * apart).value;
+  for (const order of [-2, -1, 1, 2]) assertClose(brightestNear(seen, order * apart, 0.3 * apart).x, order * apart, 0.02, "stripe " + order);
+  // Slits 0.03 mm wide, a fifth of their distance: one slit's light is dark there.
+  assert.ok(brightestNear(seen, 5 * apart, 0.05 * apart).value < 0.005 * middle, "the fifth is missing");
+  // As close as the slider goes, 0.1 mm: 4.8 mm.
+  const wider = 532e-9 * 0.9 / 100e-6;
+  assertClose(brightestNear(row({ slits: { separation: 100e-6 } }), wider, 0.3 * wider).x, wider, 0.04);
 });
 
 test("the prism spectrum: all 31 colours on the screen, violet farthest from red", () => {

@@ -90,7 +90,7 @@
   // data/playground.json's controls. page: kept by the page, not the engine
   // (the camera's exposure, how a photon source shoots). places: how many
   // decimals a length in cm shows. only: { key, is }, shown only while
-  // another setting has that value (the slit's shape).
+  // another setting has that value, or one of them (the slit's shape).
   var FOCALS = [25, 30, 35, 40, 50, 60, 75, 100, 125, 150, 175, 200, 250, 300, 400, 500, 750, 1000];
   var FOCAL_CHOICES = FOCALS.slice().reverse().map(function (f) { return -f * MM; })
     .concat(FOCALS.map(function (f) { return f * MM; }));
@@ -164,8 +164,11 @@
     ]),
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
-      { key: "shape", type: "choice", word: "shape", values: ["slit", "pinhole"] },
-      { key: "width", type: "range", word: "width", min: 5e-6, max: 500e-6, log: true, unit: "m", digits: 3, only: { key: "shape", is: "slit" } },
+      { key: "shape", type: "choice", word: "shape", values: ["slit", "double", "pinhole"] },
+      // The double slit's two, middle to middle, in steps of 0.01 mm (the
+      // engine's range, parts.js SLITS); their width stays below it (fitSlits).
+      { key: "separation", type: "range", word: "separation", min: 100e-6, max: 1 * MM, steps: 90, unit: "m", digits: 3, only: { key: "shape", is: "double" } },
+      { key: "width", type: "range", word: "width", min: 5e-6, max: 500e-6, log: true, unit: "m", digits: 3, only: { key: "shape", is: ["slit", "double"] } },
       { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", only: { key: "shape", is: "pinhole" } },
       SIZE
     ],
@@ -198,9 +201,11 @@
       "gasLamp", "colourFilter", "spectrometer"
     ],
     setups: [
-      "gases"
+      "gases",
+      "doubleSlit"
     ],
     settings: [
+      "slit.shape", "slit.separation"
     ]
   };
   // Each setting has a "?" that says what it does (the owner's wish,
@@ -1432,7 +1437,7 @@
     return (CONTROLS[part.kind] || []).filter(function (control) {
       if (!control.only) return true;
       var holder = control.only.key in part.page ? part.page : part.settings;
-      return holder[control.only.key] === control.only.is;
+      return [].concat(control.only.is).indexOf(holder[control.only.key]) !== -1;
     }).map(function (control) {
       if (!control.sized && !control.screen) return control;
       var range = control.screen ? engine().parts.SCREEN_SIZES[control.key] : engine().parts.SIZES[part.kind];
@@ -1467,6 +1472,16 @@
     var widest = Math.floor(parts.lensMaxDiameter(settings.focal) * 1e4) / 1e4;
     var size = settings.size === undefined ? parts.DEFAULTS.lens.size : settings.size;
     return size > widest ? Object.assign({}, settings, { size: widest }) : settings;
+  }
+
+  // Two slits with metal left between them (parts.js slitMaxWidth): slits
+  // brought closer get narrower, and their width's slider stops there.
+  function fitSlits(settings) {
+    var parts = engine().parts;
+    var all = Object.assign({}, parts.DEFAULTS.slit, settings);
+    if (all.shape !== "double") return settings;
+    var widest = parts.slitMaxWidth(all.separation);
+    return all.width > widest ? Object.assign({}, settings, { width: widest }) : settings;
   }
 
   // A length in cm, the owner's wish (2026-12-31): "10 cm", "−2.5 cm",
@@ -1769,6 +1784,16 @@
           input.value = String(toPosition(control, value));
         }
       }
+      if (part.kind === "slit") {
+        part.settings = fitSlits(part.settings);
+        if (key === "width" && part.settings.width !== value) {
+          value = part.settings.width;
+          input.value = String(toPosition(control, value));
+        }
+        // The slits' width follows their distance in its own row: the rows
+        // made again would end the drag.
+        if (key === "separation") showWidth(current, part);
+      }
     }
     var row = closest(input, ".playground-control");
     var shows = row ? row.querySelector(".playground-control__value") : null;
@@ -1787,6 +1812,18 @@
     if (!control.table) settingChanged();
     else if (done) placed(current);
     if (!isNote(part.kind)) schedule(!done);
+  }
+
+  // The slit width on the card, after something else has changed it.
+  function showWidth(current, part) {
+    var input = current.container.querySelector("#playground-setting-width");
+    if (!input) return;
+    var control = controlOf(part, "width");
+    var width = valueOf(part, control);
+    input.value = String(toPosition(control, width));
+    var text = valueText(current, control, width);
+    input.setAttribute("aria-valuetext", text);
+    closest(input, ".playground-control").querySelector(".playground-control__value").textContent = text;
   }
 
   // ----- Choosing -----

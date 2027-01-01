@@ -175,6 +175,10 @@ test("the screen has a width and a height slider, their ranges the engine's; the
     assert.ok(parts.SCREEN_SIZES[key].min < parts.DEFAULTS.screen[key] && parts.DEFAULTS.screen[key] < parts.SCREEN_SIZES[key].max, key);
   }
   assert.match(page, /engine\(\)\.parts\.SCREEN_SIZES\[control\.key\]/);
+  // The double slit's distance: the engine's range, and its choices.
+  assert.deepEqual([parts.SLITS.separation.min, parts.SLITS.separation.max], [100e-6, 1e-3]);
+  assert.match(page, /key: "separation", type: "range", word: "separation", min: 100e-6, max: 1 \* MM/);
+  assert.match(page, /word: "shape", values: \["slit", "double", "pinhole"\]/);
 });
 
 test("the photon source shoots by itself, so many a second, or once for a click on the card or on the table", () => {

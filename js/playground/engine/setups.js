@@ -18,8 +18,9 @@
    middle. `chosen` is the part whose card opens with the setup: the one to
    play with (none: the whole table in sight, no card over it). Four of
    them are the owner's choice (2026-12-31): Malus's law, the Michelson,
-   the prism's spectrum and BB84; the gases' spectra (2027-01-02); the four lasers side by side came the
-   same day, also the owner's wish (a ruby laser alone before).
+   the prism's spectrum and BB84; the four lasers side by side came the
+   same day, also the owner's wish (a ruby laser alone before). The others
+   came on 2027-01-02.
 
    Tests: tests/playground/setups.test.js (every setup traced: the light
    reaches its detectors and shows what the setup is for)
@@ -132,6 +133,20 @@
         part("arm1", "stageMirror", hole(6), AXIS, 180 * DEG, { travel: 5e-3 }),
         part("arm2", "mirror", hole(0), hole(6), -90 * DEG),
         part("card", "screen", hole(0), hole(-10), -90 * DEG)
+      ]
+    },
+    {
+      // Young's double slit: two slits 0.03 mm wide and 0.15 mm apart, as on
+      // a school's slit plate, and the screen 0.9 m behind them. The stripes
+      // are λL/d = 3.2 mm apart, and every fifth is missing (d = 5b). The
+      // green laser's beam, 3.5 mm wide, lights both slits evenly. The light
+      // comes towards the viewer, so the screen shows its face.
+      id: "doubleSlit",
+      chosen: "slits",
+      parts: [
+        part("laser", "green", hole(5), hole(19), -90 * DEG),
+        part("slits", "slit", hole(5), hole(17), -90 * DEG, { shape: "double", width: 30e-6, separation: 150e-6 }),
+        part("card", "screen", hole(5), hole(-19), -90 * DEG)
       ]
     },
     {
