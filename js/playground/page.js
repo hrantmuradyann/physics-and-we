@@ -173,6 +173,18 @@
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
+  // What was added from 2027-01-02 on, shown on a green background (the
+  // owner's wish, to see it all at a glance): parts by kind, ready setups by
+  // id, and new settings of older parts as "kind.key". To turn everything to
+  // normal: css/playground.css, "New since".
+  var NEW = {
+    parts: [
+    ],
+    setups: [
+    ],
+    settings: [
+    ]
+  };
   // Each setting has a "?" that says what it does (the owner's wish,
   // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
@@ -1409,6 +1421,7 @@
     controls.forEach(function (control) {
       var id = "playground-setting-" + control.key;
       var row = make("div", "playground-control");
+      if (NEW.settings.indexOf(part.kind + "." + control.key) !== -1) row.className += " playground-new";
       if (control.type === "button") {
         var press = make("button", "playground-control__button", word(current, "controls." + control.word));
         press.type = "button";
@@ -1684,6 +1697,16 @@
       if (tile.getAttribute("data-id") === kind) found = tile;
     });
     return found;
+  }
+
+  // The green background of what is new (NEW).
+  function markNew(container) {
+    each(container, "[data-playground-part]", function (tile) {
+      if (NEW.parts.indexOf(tile.getAttribute("data-id")) !== -1) tile.classList.add("playground-new");
+    });
+    each(container, "[data-playground-setup]", function (button) {
+      if (NEW.setups.indexOf(button.getAttribute("data-id")) !== -1) button.classList.add("playground-new");
+    });
   }
 
   function showPictures(container) {
@@ -1975,6 +1998,7 @@
     current.container.addEventListener("dragstart", current.onDragStart);
     build = current;
     markButtons(current.container);
+    markNew(current.container);
     showPictures(current.container);
     showSetups(current);
     showChosen(current);

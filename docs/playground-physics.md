@@ -428,3 +428,7 @@ What the engine says of a rod: `open` (no light comes back to it), `loss` (more 
 **How it is checked.** `tests/playground/lasers.test.js`: folded cavities and rings thrown together at random against straight ones of the same length, whole tables moved and turned, a mirror turned in small steps without a jump, the other wave program, several rods. `tests/playground/laser-checks.js`: every part between the mirrors, anywhere and turned any way, so a new part is checked as soon as it is in the engine's list (`docs/playground-part-rules.md`, rule 11).
 
 Sources: A. G. Fox, T. Li, *Bell System Technical Journal* 40, 453 (1961), for the wave between two mirrors; A. E. Siegman, *Lasers* (1986), ch. 14 to 16, for the matrices and the shapes; *Applied Optics* 8, 2241 (1969), doi 10.1364/AO.8.002241, for how a turned mirror weakens a laser.
+
+## 16. Slits, slides and photons (2027-01-02)
+
+## 17. Glass, colours and polarization (2027-01-02)

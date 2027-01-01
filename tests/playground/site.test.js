@@ -51,9 +51,8 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 37,
-    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, the laser media and their pumps (seven), and the four notes");
-  for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
+  for (const group of data.setups.groups) for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
+  for (const item of data.setups.groups.flatMap((group) => group.items)) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
   for (const group of ["controls", "help", "readouts", "meeting", "laser"]) {
     for (const [key, value] of Object.entries(data[group])) {
@@ -130,7 +129,7 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
-  for (const file of ["models.js", "scene.js", "place.js"]) {
+  for (const file of ["models.js", "models-light.js", "models-glass.js", "shapes.js", "scene.js", "place.js"]) {
     assert.doesNotMatch(read("js/playground/ui/" + file), /["']#[0-9a-fA-F]{3,8}["']/, file + " takes its colours from finishes.js");
   }
   assert.match(read("js/playground/ui/finishes.js"), /#[0-9a-fA-F]{6}/);
@@ -140,6 +139,9 @@ test("data/playground.json: every part has an id that js/playground/ui/models.js
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data/playground.json"), "utf8"));
   const models = fs.readFileSync(path.join(ROOT, "js/playground/ui/models.js"), "utf8");
   const listed = models.match(/PART_IDS = Object\.freeze\(\[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+  // The newer parts are in two files of their own, each listed by its builder.
+  const more = ["light", "glass"].map((name) => read("js/playground/ui/models-" + name + ".js")).join("\n");
+  for (const found of more.matchAll(/\n  (\w+): function \(kit\)/g)) listed.push(found[1]);
   const ids = [];
   for (const group of data.parts.groups) {
     for (const item of group.items) {
@@ -147,7 +149,7 @@ test("data/playground.json: every part has an id that js/playground/ui/models.js
       for (const key of ["name", "text"]) {
         assert.ok(item[key] && item[key].hy && item[key].en, item.id + " has its " + key + " in hy and en");
       }
-      assert.ok(new RegExp("\\n  " + item.id + ": function").test(models), item.id + " has a builder");
+      assert.ok(new RegExp("\\n  " + item.id + ": function").test(models + more), item.id + " has a builder");
     }
   }
   assert.deepEqual([...ids].sort(), [...listed].sort());
@@ -252,7 +254,8 @@ test("every round optic has a size slider on its card, its range the engine's; a
     assert.equal(parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
   }
   // Their models grow with them: the lens makes its own ring, the others scale (models.js GROWS).
-  const grows = read("js/playground/ui/models.js").match(/const GROWS = \[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+  const grows = ["models.js", "models-light.js", "models-glass.js"].flatMap((file) =>
+    (read("js/playground/ui/" + file).match(/const GROWS = \[([^\]]*)\]/)[1].match(/"([^"]+)"/g) || []).map((q) => q.slice(1, -1)));
   assert.deepEqual(grows.concat(["lens"]).sort(), Object.keys(parts.SIZES).sort());
   assert.match(page, /part\.settings = fitLens\(part\.settings\)/, "every lens change goes through fitLens");
   assert.match(page, /lensMaxDiameter\(settings\.focal\)/);

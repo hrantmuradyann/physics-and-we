@@ -44,16 +44,23 @@
              under the buttons (data-playground-try). -->
         <div class="playground-setups">
           <h2 class="playground-box__title" data-text="setups.title"></h2>
-          <ul class="playground-setups__list" data-list="setups.items">
+          <div class="playground-setups__groups" data-list="setups.groups">
             <template>
-              <li class="playground-setups__item">
-                <button class="playground-setup" type="button" data-playground-setup data-route-id="id" aria-pressed="false">
-                  <span data-text="name"></span>
-                  <span data-playground-setup-try data-text="try" hidden></span>
-                </button>
-              </li>
+              <div class="playground-setups__group">
+                <h3 class="playground-parts__group-title" data-text="title"></h3>
+                <ul class="playground-setups__list" data-list="items">
+                  <template>
+                    <li class="playground-setups__item">
+                      <button class="playground-setup" type="button" data-playground-setup data-route-id="id" aria-pressed="false">
+                        <span data-text="name"></span>
+                        <span data-playground-setup-try data-text="try" hidden></span>
+                      </button>
+                    </li>
+                  </template>
+                </ul>
+              </div>
             </template>
-          </ul>
+          </div>
           <p class="playground-setups__try" data-playground-try aria-live="polite"></p>
         </div>
 

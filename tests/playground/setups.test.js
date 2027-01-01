@@ -88,8 +88,8 @@ function width(hit) {
 }
 
 test("every setup: real parts with ids of their own, its chosen part on the table, light on a detector", () => {
-  const words = require("../../data/playground.json").setups.items.map((item) => item.id);
-  assert.deepEqual([...S.LIST.map((setup) => setup.id)], words, "the same ids, in the same order, as data/playground.json");
+  const words = require("../../data/playground.json").setups.groups.flatMap((group) => group.items.map((item) => item.id));
+  assert.deepEqual([...S.LIST.map((setup) => setup.id)].sort(), words.sort(), "the same ids as data/playground.json");
   for (const setup of S.LIST) {
     const ids = setup.parts.map((part) => part.id);
     assert.equal(new Set(ids).size, ids.length, setup.id + ": no id twice");

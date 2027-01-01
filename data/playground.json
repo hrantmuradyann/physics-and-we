@@ -589,64 +589,96 @@
         "en": "Nd:YAG"
       }
     },
-    "items": [
+    "groups": [
       {
-        "id": "malus",
-        "name": {
-          "hy": "Մալյուսի օրենքը",
-          "en": "Malus's law"
+        "title": {
+          "hy": "Լույս և ալիքներ",
+          "en": "Light and waves"
         },
-        "try": {
-          "hy": "Պտտի՛ր բևեռացուցիչը և հետևի՛ր հզորաչափին։",
-          "en": "Turn the polarizer and watch the meter."
-        }
+        "items": [
+          {
+            "id": "malus",
+            "name": {
+              "hy": "Մալյուսի օրենքը",
+              "en": "Malus's law"
+            },
+            "try": {
+              "hy": "Պտտի՛ր բևեռացուցիչը և հետևի՛ր հզորաչափին։",
+              "en": "Turn the polarizer and watch the meter."
+            }
+          },
+          {
+            "id": "michelson",
+            "name": {
+              "hy": "Մայքելսոնի ինտերֆերաչափ",
+              "en": "Michelson interferometer"
+            },
+            "try": {
+              "hy": "Շարժի՛ր հայելին միկրոմետրով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։ Ստեղնաշարի սլաքներով օղակները շարժվում են մեկ առ մեկ։",
+              "en": "Move the mirror with the micrometer: the rings come out of the middle or sink into it. The arrow keys move them one by one."
+            }
+          }
+        ]
       },
       {
-        "id": "michelson",
-        "name": {
-          "hy": "Մայքելսոնի ինտերֆերաչափ",
-          "en": "Michelson interferometer"
+        "title": {
+          "hy": "Գույներ",
+          "en": "Colours"
         },
-        "try": {
-          "hy": "Շարժի՛ր հայելին միկրոմետրով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։ Ստեղնաշարի սլաքներով օղակները շարժվում են մեկ առ մեկ։",
-          "en": "Move the mirror with the micrometer: the rings come out of the middle or sink into it. The arrow keys move them one by one."
-        }
+        "items": [
+          {
+            "id": "prismSpectrum",
+            "name": {
+              "hy": "Պրիզմայի սպեկտր",
+              "en": "Prism spectrum"
+            },
+            "try": {
+              "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
+              "en": "Make the slit narrower and the colours get sharper."
+            }
+          }
+        ]
       },
       {
-        "id": "prismSpectrum",
-        "name": {
-          "hy": "Պրիզմայի սպեկտր",
-          "en": "Prism spectrum"
+        "title": {
+          "hy": "Քվանտային",
+          "en": "Quantum"
         },
-        "try": {
-          "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
-          "en": "Make the slit narrower and the colours get sharper."
-        }
+        "items": [
+          {
+            "id": "bb84",
+            "name": {
+              "hy": "Քվանտային բանալի (BB84)",
+              "en": "Quantum key (BB84)"
+            },
+            "try": {
+              "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
+              "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
+            }
+          }
+        ]
       },
       {
-        "id": "bb84",
-        "name": {
-          "hy": "Քվանտային բանալի (BB84)",
-          "en": "Quantum key (BB84)"
+        "title": {
+          "hy": "Լազերներ",
+          "en": "Lasers"
         },
-        "try": {
-          "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
-          "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
-        }
-      },
-      {
-        "id": "lasers",
-        "name": {
-          "hy": "Չորս լազեր",
-          "en": "Four lasers"
-        },
-        "try": {
-          "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
-          "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
-        }
+        "items": [
+          {
+            "id": "lasers",
+            "name": {
+              "hy": "Չորս լազեր",
+              "en": "Four lasers"
+            },
+            "try": {
+              "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
+              "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
+            }
+          }
+        ]
       }
     ],
-    "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
+    "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). groups: the setups under their headings; each item's id must match a setup in js/playground/engine/setups.js (tests/playground/setups.test.js). name is the button's word, try one line on what to do."
   },
   "controls": {
     "_readme": "The words of the chosen part's settings on the board's card (js/playground/page.js).",

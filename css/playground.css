@@ -877,6 +877,10 @@ html.playground-open #site-footer {
   border-bottom: 1px solid var(--line);
 }
 
+.playground-setups__group + .playground-setups__group {
+  margin-top: 0.6rem;
+}
+
 .playground-setups__list {
   display: flex;
   flex-wrap: wrap;
@@ -944,4 +948,14 @@ html.playground-open #site-footer {
   .playground-note__picture {
     max-height: 9rem;
   }
+}
+
+/* ----- New since 2027-01-02: a green background -----
+   Everything added that night, so the owner sees it at a glance (the
+   owner's wish). Parts, setups and settings get the class from page.js's
+   list NEW; new buttons and boxes have it in the HTML. To turn everything
+   to normal, delete this rule, NEW in page.js and --color-new in
+   css/style.css. */
+.playground .playground-new {
+  background-color: var(--color-new);
 }

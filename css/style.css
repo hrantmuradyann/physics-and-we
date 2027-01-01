@@ -58,6 +58,7 @@
   --hover-line: #304a6b;                      /* a card under the mouse, an open FAQ */
   --hover-tint: transparent;
   --ghost-bg: #ffffff;                        /* .btn--ghost */
+  --color-new: #cdeed2;                        /* the playground: added on 2027-01-02 (css/playground.css .playground-new) */
   --ghost-border: #304a6b;
   --ghost-bg-hover: #f1f4f8;
   --ghost-border-hover: #304a6b;
