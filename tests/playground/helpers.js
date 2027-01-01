@@ -37,7 +37,8 @@ const ENGINE_FILES = [
   "slide.js",
   "detect.js",
   "setups.js",
-  "challenges.js"
+  "challenges.js",
+  "aim.js"
 ];
 
 // mistake (optional): { file, from, to }, one piece of code changed on the

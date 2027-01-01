@@ -174,6 +174,11 @@
             </button>
             <h2 class="playground-note__name" data-playground-inspect-name></h2>
             <p class="playground-note__text" data-playground-inspect-text></p>
+            <!-- Turns the mirror so its light goes to the part clicked next
+                 (page.js, only for the parts of OpticsEngine.aim.KINDS). -->
+            <div class="playground-note__actions" data-playground-aim-row hidden>
+              <button class="playground-note__remove playground-new" type="button" data-playground-aim data-text="inspector.aim"></button>
+            </div>
             <figure class="playground-note__figure" data-playground-figure hidden>
               <canvas class="playground-note__picture" data-playground-figure-canvas></canvas>
               <figcaption class="playground-note__caption" data-playground-figure-caption></figcaption>
@@ -210,6 +215,10 @@
             <p class="playground-view__note" data-playground-board-note="mirrorBack" data-text="notes.mirrorBack" hidden></p>
             <p class="playground-view__note" data-playground-board-note="infrared" data-text="notes.infrared" hidden></p>
             <p class="playground-view__note playground-new" data-playground-polarization-note data-text="notes.polarization" hidden></p>
+            <div class="playground-view__note playground-aim playground-new" data-playground-aim-note hidden>
+              <p data-text="notes.aim"></p>
+              <button class="playground-tool" type="button" data-playground-aim-cancel data-text="inspector.aimCancel"></button>
+            </div>
             <p class="playground-view__note playground-new" data-playground-ruler-note data-text="notes.ruler" hidden></p>
             <p class="playground-view__note playground-view__keys playground-new" data-playground-ruler-note data-text="notes.rulerKeys" hidden></p>
             <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint"></p>

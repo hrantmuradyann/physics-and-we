@@ -680,6 +680,14 @@
     "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
   },
   "inspector": {
+    "aim": {
+      "hy": "Ուղղել դեպի մաս",
+      "en": "Aim at a part"
+    },
+    "aimCancel": {
+      "hy": "Չեղարկել",
+      "en": "Cancel"
+    },
     "duplicate": {
       "hy": "Եվս մեկը",
       "en": "Duplicate"
@@ -936,15 +944,15 @@
       {
         "id": "crossed",
         "name": {
-          "hy": "Խաչված բևեռացուցիչների միջով",
+          "hy": "Խաչված բևեռացնողների միջով",
           "en": "Through crossed polarizers"
         },
         "goal": {
-          "hy": "Այս երկու բևեռացուցիչները խաչված են և կանգնեցնում են ողջ լույսը։ Երկուսն էլ թո՛ղ այնպես, ինչպես կան, և այնուամենայնիվ լազերի հզորության մեկ քսաներորդը երկուսի միջով հասցրո՛ւ հզորաչափին։",
+          "hy": "Այս երկու բևեռացնողները խաչված են և կանգնեցնում են ողջ լույսը։ Երկուսն էլ թո՛ղ այնպես, ինչպես կան, և այնուամենայնիվ լազերի հզորության մեկ քսաներորդը երկուսի միջով հասցրո՛ւ հզորաչափին։",
           "en": "These two polarizers are crossed and stop all the light. Leave both as they are, and still get a twentieth of the laser's power through the two of them to the meter."
         },
         "hint": {
-          "hy": "Կարևորն այն է, թե լույսն ինչպես է տատանվում, երբ հասնում է երկրորդին։ Նրանց արանքում դի՛ր մի բան, որը դա փոխում է։ Նույնիսկ երրորդ բևեռացուցիչը կարող է։",
+          "hy": "Կարևորն այն է, թե լույսն ինչպես է տատանվում, երբ հասնում է երկրորդին։ Նրանց արանքում դի՛ր մի բան, որը դա փոխում է։ Նույնիսկ երրորդ բևեռացնողը կարող է։",
           "en": "What counts is how the light swings when it meets the second one. Put something between them that changes that. Even a third polarizer can."
         }
       },
@@ -1871,6 +1879,42 @@
     "rulerKeys": {
       "hy": "Shift՝ ազատ չափել, Esc՝ հանել քանոնը։",
       "en": "Shift: measure freely. Esc: put the ruler away."
+    },
+    "aim": {
+      "hy": "Սեղմի՛ր այն մասին, որին պետք է հասնի լույսը։ Եթե սեղմես այն մասին, որտեղից լույսը գալիս է, այն ետ կգնա նույն ճանապարհով։",
+      "en": "Click the part the light should go to. Click the one it comes from to send it straight back."
+    },
+    "aimAimed": {
+      "hy": "Ուղղված է։ Լույսը գնում է դեպի՝ {part}։",
+      "en": "Aimed. The light goes to: {part}."
+    },
+    "aimBack": {
+      "hy": "Լույսը վերադառնում է նույն ճանապարհով։",
+      "en": "The light goes straight back the way it came."
+    },
+    "aimStops": {
+      "hy": "Ուղղված է, բայց ճանապարհին լույսը հանդիպում է մեկ այլ մասի՝ {part}։",
+      "en": "Aimed, but on the way the light meets another part: {part}."
+    },
+    "aimThrough": {
+      "hy": "Ուղղված է, բայց այս հայելին այս լույսը բաց է թողնում։",
+      "en": "Aimed, but this mirror lets this light through."
+    },
+    "aimNoLight": {
+      "hy": "Այս հայելուն դեռ լույս չի հասնում։ Նախ ճառագայթ ուղղի՛ր դեպի այն։",
+      "en": "No light reaches this mirror yet. Bring a beam to it first."
+    },
+    "aimMisses": {
+      "hy": "Լույսը կանցներ հայելու ապակու կողքով։ Տեղափոխի՛ր հայելին այնպես, որ լույսն ընկնի նրա մեջտեղը։",
+      "en": "The light would miss this mirror's glass. Move the mirror so the light falls on its middle."
+    },
+    "aimBehind": {
+      "hy": "Չի ստացվի. այդ մասը լույսի գրեթե ուղիղ ճանապարհին է, իսկ հայելին լույսը միայն կողք կարող է թեքել։",
+      "en": "Out of reach: that part is nearly straight ahead of the light. A mirror can only turn the light aside."
+    },
+    "aimSeveral": {
+      "hy": "Մի քանի ճառագայթ է հասնում. հաշվի է առնված ամենաուժեղը։",
+      "en": "Several beams arrive; this is for the strongest."
     },
     "linkCopied": {
       "hy": "Հղումը պատճենված է. ով այն բացի, կտեսնի այս սեղանը։",

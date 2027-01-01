@@ -378,6 +378,7 @@
   var challengeSaid = false;      // it was done since then, and the board has said so
   var challengesDone = null;      // { id: true }, from localStorage (readChallenges)
   var CHALLENGES_KEY = "playground-challenges-done";
+  var aiming = null;              // the id of the mirror whose light the next click gives a target
   var rulerOn = false;            // the ruler is out; survives rebuilds
   // What a wavelength's colour is called (the borders are soft to the eye).
   var COLOUR_NAMES = [
@@ -2256,7 +2257,11 @@
     var container = current.container;
     var tile = chosen ? tileFor(container, chosen.kind) : null;
     if (!tile || !partById(chosen.id)) chosen = null;
-    each(container, "[data-playground-inspect]", function (box) { box.hidden = !chosen; });
+    if (!chosen || chosen.id !== aiming) aiming = null;
+    // While a mirror is aimed its card makes room for the parts behind it.
+    each(container, "[data-playground-inspect]", function (box) { box.hidden = !chosen || aiming !== null; });
+    each(container, "[data-playground-aim-note]", function (note) { note.hidden = aiming === null; });
+    each(container, "[data-playground-aim-row]", function (row) { row.hidden = !chosen || engine().aim.KINDS.indexOf(chosen.kind) === -1; });
     if (tile) {
       var name = tile.querySelector(".playground-part__name");
       var text = tile.querySelector("[data-playground-part-text]");
@@ -2277,6 +2282,47 @@
     var again = chosen && chosen.id === id && (chosen.piece || "part") === which;
     chosen = !part || again ? null : { kind: part.kind, id: id, piece: which };
     showChosen(current);
+  }
+
+  // ----- "Aim at a part" -----
+
+  function startAiming(current, id) {
+    if (rulerOn) setRuler(current, false);    // it would take the clicks
+    aiming = id;
+    showChosen(current);
+  }
+
+  function stopAiming(current) {
+    if (aiming === null) return;
+    aiming = null;
+    showChosen(current);
+  }
+
+  // The part clicked: the mirror turns, exactly, so that the light arriving
+  // on it goes there (engine/aim.js). One step for Undo.
+  function aimAt(current, targetId) {
+    if (targetId === aiming || isNote(partById(targetId).kind)) return;
+    var mirror = partById(aiming);
+    var found = engine().aim.at(forTracer({ rods: rodsNow().forTrace, id: mirror.id, target: targetId }));
+    aiming = null;
+    if (found.angle !== null) {
+      mirror.angle = found.angle;
+      current.scene.movePart(mirror.id, { x: mirror.x, y: mirror.y, angle: mirror.angle });
+      placed(current);
+      schedule();
+    }
+    showChosen(current);
+    var key = { aimed: "aimAimed", back: "aimBack", through: "aimThrough", noLight: "aimNoLight", misses: "aimMisses", behind: "aimBehind" }[found.says];
+    if (found.stopsAt !== null) key = "aimStops";
+    var named = partById(found.stopsAt !== null ? found.stopsAt : targetId);
+    var text = word(current, "notes." + key).replace("{part}", nameOf(current, named.kind));
+    showMessage(current, found.several ? text + " " + word(current, "notes.aimSeveral") : text);
+  }
+
+  // A part's name, as on its tile.
+  function nameOf(current, kind) {
+    var tile = tileFor(current.container, kind);
+    return tile ? tile.querySelector(".playground-part__name").textContent : "";
   }
 
   // A part or its box moved (or turned) on the table: its new places, the
@@ -2359,7 +2405,8 @@
         area: engine().setups.LIGHT_BOUNDS,   // parts go anywhere on the table (the owner, 2026-12-31)
         onPick: function (id, touched) {
           if (build !== current || !id) return;
-          if (touched && touched.control === "power") pressPower(current, id);
+          if (aiming !== null) aimAt(current, id);
+          else if (touched && touched.control === "power") pressPower(current, id);
           else if (touched && touched.control === "shoot") shootOne(current, id);
           else choosePart(current, id, touched && touched.piece);
         },
@@ -2369,7 +2416,7 @@
         onLetGo: function () {
           if (build !== current) return;
           hideBeam(current);
-          if (!chosen) return;
+          if (!chosen || aiming !== null) return;     // a click beside the target: try again
           chosen = null;
           showChosen(current);
         },
@@ -2526,11 +2573,20 @@
         undo(current, true);
         return;
       }
+      if (closest(click.target, "[data-playground-aim]")) {
+        if (chosen) startAiming(current, chosen.id);
+        return;
+      }
+      if (closest(click.target, "[data-playground-aim-cancel]")) {
+        stopAiming(current);
+        return;
+      }
       if (closest(click.target, "[data-playground-duplicate]")) {
         if (chosen) duplicatePart(current, chosen.id);
         return;
       }
       if (closest(click.target, "[data-playground-ruler]")) {
+        stopAiming(current);
         setRuler(current, !rulerOn);
         return;
       }
@@ -2583,6 +2639,7 @@
         hideBeam(current);
         showLink(current, null);
         if (rulerOn) setRuler(current, false);
+        stopAiming(current);
       }
       if (key.target && (key.target.type === "search" || key.target.type === "text" || key.target.type === "textarea")) return;   // its own undo
       if (!(key.ctrlKey || key.metaKey) || key.altKey) return;

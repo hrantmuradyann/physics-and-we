@@ -414,6 +414,32 @@ html.playground-open #site-footer {
   display: none;
 }
 
+/* While a mirror is aimed: what to click, and Cancel (a phone has no Esc). */
+.playground-aim:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.playground-aim p {
+  margin: 0;
+}
+
+.playground-aim .playground-tool {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+}
+
+.playground-note__actions[hidden] {
+  display: none;
+}
+
+/* The board's hint about dragging makes room for it. */
+[data-playground-aim-note]:not([hidden]) ~ .playground-view__hint {
+  display: none;
+}
+
 .playground-ruler__line {
   position: absolute;
   height: 3px;
