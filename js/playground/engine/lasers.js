@@ -230,7 +230,11 @@
   // The rays out of one rod's end after this way and the rod at its end.
   function alongWay(rays, way) {
     var here = Object.assign({}, rays, { x: rays.x - way.launch.x, angle: rays.angle - way.launch.angle });
-    way.cuts.forEach(function (cut) { keep(way.rod, here, cut.h[0][0], cut.h[0][1], cut.from, cut.to); });
+    way.cuts.forEach(function (cut) {
+      // Something on one side only: no need to keep to the middle of it all.
+      var wide = cut.oneSided ? Math.max(4 * way.rod.half, Math.min(-cut.from, cut.to)) : Infinity;
+      keep(way.rod, here, cut.h[0][0], cut.h[0][1], Math.max(cut.from, -wide), Math.min(cut.to, wide));
+    });
     var there = moved(here, way.h);
     there.x = way.x + way.swaps * there.x;
     there.angle = way.angle + way.swaps * there.angle;

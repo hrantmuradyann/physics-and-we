@@ -428,6 +428,8 @@ For the ruby laser's own cavity (mirrors 40 cm apart, 99 % and 80 %) this gives,
 | 0.2° | 6.1 | 198 kW |
 | 0.3° | more than any lamp here gives (6.2) | none |
 
+**What stands beside the light** cuts it as an opening does (since 2027-01-02; before, a beam block pushed in from the side did nothing until it reached the middle, where the laser went out at once). For each piece of a way, `trace.js` `besideNoted` looks how far light running beside it gets before any other part, or the same part's metal, is in its way, and the wave is cut there. With the near edge of a beam block 2, 1, 0, −1 and −2 mm from the axis of a 3 mm radius ruby rod (mirrors 50 cm apart, 99 % and 80 %) a round loses 21.4, 21.9, about 23, 26 and 57 % (21.2 % without it), the beam keeps to the free side, and at −2.5 mm nothing is left.
+
 A wave followed by another program, in a picture four times as wide with twice the points, gives the same within 5 % up to 0.05° (`lasers.test.js`), and within 7 % at 0.2°. The same comparison holds for a lens of 1, 0.5, 0.2 or 0.15 m between the mirrors.
 
 A real cavity of flat mirrors loses its laser at a smaller angle than this. Its mirrors are usually farther apart, its gain is smaller, and its light makes many more rounds. Here the gain of one pass can reach 6, which makes up for much.
@@ -447,7 +449,7 @@ What the engine says of a rod: `open` (no light comes back to it), `loss` (more 
 **Assumptions and limits**
 
 - **Level light.** Ruby's red line is mostly polarized across its optic axis (upright here). How much less it amplifies level light is taken as a tenth, for want of a source: an assumption. It decides only setups that force the light to be level, such as a polarizer turned to 0° between the mirrors, which here never lase.
-- One shape of light at each end, the one that loses least; a real laser often runs in several at once. The rod amplifies all of it evenly.
+- One shape of light at each end, the one that loses least; a real laser often runs in several at once. The rod amplifies all of it evenly. So a laser squeezed into a part of its rod gives more here than a real one, which could use only the ions in that part.
 - The rod does not heat up, so it does not bend its light.
 - A rod pumped by a laser amplifies only where the pump's thin beam runs. Its laser's beam is taken as thin as that; the loss of the way round is still that of light as wide as the rod allows.
 - Where a lens only just holds the light together, its shape swings for hundreds of rounds. The engine takes the mean of the later ones, good to a few percent of the gain.

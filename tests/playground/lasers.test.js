@@ -340,8 +340,8 @@ test("light that walks far aside on its way round does not come back from the pi
   ]).gain;
   const smooth = (O2) => Math.abs(at(O2, 0) / at(O2, 0.5e-3) - 1) < 0.1;
   assert.ok(smooth(O), "half a millimetre changes little");
-  const without = loadEngine({ file: "lasers.js", from: "if (cuts.length) wave.aim(all, aside, rod.half);", to: "" });
-  assert.ok(!smooth(without), "and this test sees the mistake");
+  // Until 2027-01-02 this failed without waves.js `aim`. Now the mirrors'
+  // own metal stops such light too (trace.js besideNoted), with or without it.
 });
 
 test("a splitter with two mirrors as one end: arms of different lengths, and the laser picks a colour that comes back; of one length, no colour does", () => {

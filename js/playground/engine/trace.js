@@ -140,6 +140,8 @@
   var IDENTITY = [[1, 0], [0, 1]];
   var FAN = 4;                  // open()'s search: 9 beams, 2° apart
   var FAN_STEP = 2 * Math.PI / 180;
+  var BESIDE = 0.02;            // m: how far beside a pencil its notes look (besideNoted)
+  var BESIDE_STEP = 0.5e-3;     // and how finely: nothing on the table is thinner
   var REFLECTS = ["mirror", "split", "oneway"];
 
   // ----- Small helpers -----
@@ -438,6 +440,12 @@
         var found = follow(placed, bounds, [light], { ends: rod.kind });
         found.arrivals.forEach(function (one) {
           launches.push({ x: one.beam.launch.x, angle: one.beam.launch.angle, path: one.beam.path });
+          // Some of it was stopped on the way: where the middle is in that
+          // shadow, light beside it may still get through.
+          if (!one.beam.shadows.length) return;
+          [-0.75, -0.4, 0.4, 0.75].forEach(function (part) {
+            launches.push({ x: part * rod.medium.radius, angle: one.beam.launch.angle, path: one.beam.path + " " + part });
+          });
         });
         mirror = mirror || found.segments.some(meetsMirror);
       }
@@ -456,7 +464,7 @@
         lam: from.medium.lam, w0h: 1e-3, w0v: 1e-3, m2h: 1, m2v: 1, J: C.identity()
       }, 0, from.kind), launch);
       light.cuts = [];
-      return follow(placed, bounds, [light], { ends: from.kind, pencil: true }).arrivals.map(function (one) {
+      return follow(placed, bounds, [light], { ends: from.kind, pencil: true, placed: placed }).arrivals.map(function (one) {
         var rod = one.face.part;
         var enters = one.face.rodEnd;
         // The way in is the way out of the rod's other end.
@@ -583,7 +591,7 @@
         abcd: beam.abcd ? { h: G.multiply(space, beam.abcd.h), v: G.multiply(space, beam.abcd.v) } : null,
         whole: beam.whole ? { h: G.multiply(space, beam.whole.h), v: G.multiply(space, beam.whole.v) } : null,
         shadows: carried(beam.shadows, beam.qh, space),
-        parent: index_
+        pieceLength: length, parent: index_
       });
       // A rod has absorbed some of it on the way, or made it stronger.
       if (medium.alpha) {
@@ -681,7 +689,8 @@
       record.finish.kind = "into-rod";
       arrivals.push({ beam: arrived, face: hit.face });
     } else if (options.pencil) {
-      children = act(noted(arrived, hit), hit, record, hits, flags, index);
+      children = act(noted(besideNoted(arrived, hit, options.placed), hit), hit, record, hits, flags, index);
+      children.forEach(function (child) { child.left = hit.face; });
     } else if (fresh && arrived.medium === "air" && (hit.face.clear || hit.face.type === "aperture")) {
       parted = throughWindows(arrived, place, index);
       children = parted.beside;
@@ -1236,6 +1245,77 @@
         up: face.hole === "slit" ? face.length / 2 : up, bar: bar
       })
     });
+  }
+
+  // A pencil's note of what stands beside it on the piece of its way that
+  // ends here: a beam block pushed in from the side, the corner of a cage, a
+  // lens's edge. For each part, how far light running beside the pencil gets
+  // before something of that part is in its way: a cut with an edge on that
+  // side only (the other edge is BESIDE away). Glass in the way counts too:
+  // light that goes through it goes another way.
+  // arrived.left: the face this piece began on.
+  function besideNoted(arrived, hit, placed) {
+    var dir = arrived.dir;
+    var side = { x: -dir.y, y: dir.x };
+    var length = arrived.pieceLength;
+    var begins = { x: arrived.origin.x - length * dir.x, y: arrived.origin.y - length * dir.y };
+    var left = arrived.left;
+    var cuts = [];
+
+    function distanceTo(face, origin) {
+      return face.shape === "arc" ? toArc(face, origin, dir) : S.toSegment(origin, dir, face.a, face.b);
+    }
+
+    // Where light `aside` from the pencil meets this part between the two
+    // faces: the distance along the pencil, or null.
+    function met(place, aside) {
+      var back = 0.05;
+      var origin = { x: begins.x + aside * side.x - back * dir.x, y: begins.y + aside * side.y - back * dir.y };
+      var from = left ? distanceTo(left, origin) : back;
+      if (!(from < back + length)) from = back;
+      var to = distanceTo(hit.face, origin);
+      if (to === Infinity) to = back + length;
+      var first = Infinity;
+      facesAt(place).forEach(function (face) {
+        var start = { x: origin.x + (from + 1e-5) * dir.x, y: origin.y + (from + 1e-5) * dir.y };
+        first = Math.min(first, from + 1e-5 + distanceTo(face, start));
+      });
+      return first < to - 1e-5 ? first - back : null;
+    }
+
+    placed.forEach(function (place) {
+      if (arrived.medium !== "air" && place !== hit.face.part) return;
+      // A rod's own rings are its edge, which the light is cut to anyway.
+      if (place.medium && (place === hit.face.part || !left)) return;
+      var centre = { x: place.x - begins.x, y: place.y - begins.y };
+      if (Math.abs(dot(centre, side)) > place.size + BESIDE) return;
+      if (dot(centre, dir) < -place.size || dot(centre, dir) > length + place.size) return;
+      [1, -1].forEach(function (sign) {
+        var free = 0;
+        var blocked = null;
+        for (var aside = BESIDE_STEP; aside <= BESIDE && blocked === null; aside += BESIDE_STEP) {
+          if (met(place, sign * aside) === null) free = aside;
+          else blocked = aside;
+        }
+        if (blocked === null) return;
+        for (var i = 0; i < 12; i++) {
+          var half = (free + blocked) / 2;
+          if (met(place, sign * half) === null) free = half;
+          else blocked = half;
+        }
+        // From the end of this piece back to where the thing stands (inside
+        // glass, a few mm at most: its end will do).
+        var at = arrived.medium === "air" ? Math.max(0, met(place, sign * blocked)) : length;
+        var step = [[1, at - length], [0, 1]];
+        var right = sign * arrived.swaps > 0;
+        cuts.push({
+          h: G.multiply(step, arrived.whole.h), v: G.multiply(step, arrived.whole.v),
+          from: right ? -BESIDE : -blocked, to: right ? blocked : BESIDE,
+          up: BESIDE, bar: null, oneSided: true
+        });
+      });
+    });
+    return cuts.length ? Object.assign({}, arrived, { cuts: arrived.cuts.concat(cuts) }) : arrived;
   }
 
   // Where a point (a part's centre) is across the beam, along h = z × k.

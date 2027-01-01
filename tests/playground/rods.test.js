@@ -357,3 +357,26 @@ test("how a laser's light is polarized: unpolarized where nothing favours a dire
   }
   assertClose(degree(light([part("rod", "ruby", 0), lamp(100e3)].concat(mirrors(0.8, 0.2))).rods.rod), 1, 1e-6);
 });
+
+test("something pushed into a laser's light from the side: the laser loses more and more, keeps to the free side, and stops only when hardly a gap is left", () => {
+  // The rod's radius is 3 mm. edge: where the near edge of the part stands, beside the axis.
+  const with_ = (kind, edge, x) => {
+    const reach = O.parts.build({ kind: kind, settings: {} }).reach;
+    return light([part("rod", "ruby", 0), lamp(200e3), part("x", kind, x || 0.15, {}, 0, reach + edge)].concat(mirrors(0.8, 0.3))).rods.rod;
+  };
+  const free = light([part("rod", "ruby", 0), lamp(200e3)].concat(mirrors(0.8, 0.3))).rods.rod;
+  for (const kind of ["block", "lens"]) {
+    assertClose(with_(kind, 5 * mm).loss, free.loss, 1e-6, kind + ": well beside the light it does nothing");
+    let before = free.loss;
+    for (const edge of [2, 1, 0.1, -0.1, -1, -2]) {
+      const rod = with_(kind, edge * mm);
+      assert.equal(rod.says, "lases", kind + " at " + edge + " mm");
+      assert.ok(rod.loss > before && rod.loss < before + 0.45, kind + " at " + edge + " mm: " + rod.loss + " after " + before);
+      assert.ok(rod.front.x < 0 && rod.front.x - rod.front.wh < edge * mm, "its beam is on the free side");
+      before = rod.loss;
+    }
+    assert.notEqual(with_(kind, -3.2 * mm).says, "lases");
+  }
+  // On the other side of the rod it is the same.
+  assertClose(with_("block", 1 * mm, -0.15).loss, with_("block", 1 * mm).loss, 0.02);
+});
