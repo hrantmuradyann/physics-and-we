@@ -373,6 +373,10 @@
   var rods = { key: "", ways: "", loops: null, time: 0, found: null };   // what the laser media on the table do (rodsNow)
   var showPolarization = false;   // the marks on the beams (See the polarization); survives rebuilds
   var lightsOff = false;          // the room's lights (Lights off); survives rebuilds
+  var challenge = null;           // the id of the challenge the visitor has opened
+  var challengeSaid = false;      // it was done since then, and the board has said so
+  var challengesDone = null;      // { id: true }, from localStorage (readChallenges)
+  var CHALLENGES_KEY = "playground-challenges-done";
   var rulerOn = false;            // the ruler is out; survives rebuilds
   // What a wavelength's colour is called (the borders are soft to the eye).
   var COLOUR_NAMES = [
@@ -506,9 +510,9 @@
     if (!E || !E.setups) return;
     var setup = E.setups.byId(id) || E.setups.LIST[0];
     setupId = setup.id;
+    challenge = null;
     table = setup.parts.map(function (part) {
-      var settings = Object.assign({}, E.parts.DEFAULTS[part.kind] || {}, part.settings || {});
-      return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings, page: Object.assign(pageFor(part.kind), (setup.pages || {})[part.id]) };
+      return fullPart(part, (setup.pages || {})[part.id]);
     }).concat((setup.notes || []).map(function (note) {
       var page = Object.assign(pageFor("note"), { words: note.id, size: note.size, colour: note.colour });
       return { id: note.id, kind: "note", x: note.x, y: note.y, angle: note.angle, settings: {}, page: page };
@@ -518,6 +522,15 @@
     seen = null;
     var first = setup.chosen ? partById(setup.chosen) : null;
     chosen = first ? { kind: first.kind, id: first.id } : null;
+  }
+
+  // A part of a ready setup or a challenge with every setting it has.
+  function fullPart(part, page) {
+    return {
+      id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle,
+      settings: Object.assign({}, engine().parts.DEFAULTS[part.kind] || {}, part.settings || {}),
+      page: Object.assign(pageFor(part.kind), page)
+    };
   }
 
   // What a note says: the visitor's own words, or a ready setup's.
@@ -564,10 +577,10 @@
   // fromSetup: a setup was just loaded (its button stays pressed).
   function placed(current, fromSetup) {
     var now = JSON.stringify(table);
-    if (kept && now === kept.table && kept.setupId === setupId) return;   // nothing moved (a drop put back)
+    if (kept && now === kept.table && kept.setupId === setupId && (kept.challenge || null) === challenge) return;   // nothing moved (a drop put back)
     if (!fromSetup) setupId = null;
     if (kept) steps.add(kept);
-    kept = { setupId: setupId, table: now };
+    kept = { setupId: setupId, table: now, challenge: challenge };
     keepTable();
     showSetups(current);
     showTableButtons(current);
@@ -582,7 +595,7 @@
   }
 
   function keepNow() {
-    if (kept) kept = { setupId: kept.setupId, table: JSON.stringify(table) };
+    if (kept) kept = { setupId: kept.setupId, table: JSON.stringify(table), challenge: challenge };
     keepTable();
   }
 
@@ -593,6 +606,7 @@
     kept = state;
     setupId = kept.setupId;
     table = JSON.parse(kept.table);
+    if ((kept.challenge || null) !== challenge) openChallenge(current, kept.challenge || null);
     if (chosen && !partById(chosen.id)) chosen = null;
     tableReplaced(current);
   }
@@ -685,6 +699,7 @@
     if (!fromLink || kept !== fromLink) ownTable = kept;     // not a link's table nobody touched
     table = opened.table;
     setupId = opened.setupId;
+    openChallenge(current, null);
     chosen = null;
     canvases = {};
     photographs = {};
@@ -721,6 +736,87 @@
       field.focus({ preventScroll: true });
       field.select();
     });
+  }
+
+  // ----- The challenges -----
+  //
+  // Each has a goal for the light and a table to start from
+  // (OpticsEngine.challenges). Only the one the visitor has opened is
+  // checked, after a full trace: so never in the middle of a drag.
+
+  function readChallenges() {
+    if (challengesDone) return;
+    challengesDone = {};
+    try {
+      var saved = JSON.parse(global.localStorage.getItem(CHALLENGES_KEY));
+      if (saved && typeof saved === "object") challengesDone = saved;
+    } catch (error) { /* private browsing, or not ours: none done */ }
+  }
+
+  function openChallenge(current, id) {
+    challenge = id;
+    challengeSaid = false;
+    showChallenges(current);
+  }
+
+  function showChallenges(current) {
+    readChallenges();
+    var count = 0;
+    var all = 0;
+    each(current.container, "[data-playground-challenge]", function (button) {
+      var id = button.getAttribute("data-id");
+      var isDone = challengesDone[id] === true;
+      all += 1;
+      if (isDone) count += 1;
+      button.setAttribute("aria-expanded", id === challenge ? "true" : "false");
+      button.parentNode.hidden = challenge !== null && id !== challenge;
+      button.parentNode.querySelector("[data-playground-challenge-body]").hidden = id !== challenge;
+      button.querySelector("[data-playground-challenge-tick]").toggleAttribute("hidden", !isDone);
+      var says = button.querySelector("[data-playground-challenge-done]");
+      says.hidden = !isDone;
+      says.textContent = word(current, "challenges.doneWord");
+    });
+    each(current.container, "[data-playground-challenge-lead]", function (line) { line.hidden = challenge !== null; });
+    each(current.container, "[data-playground-challenge-word]", function (element) {
+      element.textContent = word(current, "challenges." + element.getAttribute("data-playground-challenge-word"));
+    });
+    each(current.container, "[data-playground-challenge-count]", function (line) { line.textContent = count + " / " + all; });
+  }
+
+  // The challenge's starting table over the visitor's own: one step for Undo.
+  function startChallenge(current, id) {
+    if (!current.module) return;
+    table = engine().challenges.byId(id).parts.map(function (part) { return fullPart(part); });
+    setupId = null;
+    chosen = null;
+    canvases = {};
+    photographs = {};
+    openChallenge(current, id);
+    giveBoxes(current.module);
+    placed(current, true);
+    tableReplaced(current);
+  }
+
+  function closeChallenge(current) {
+    openChallenge(current, null);
+    keepNow();
+  }
+
+  // `found` is the last full trace and what the detectors saw (recompute).
+  function checkChallenge(current, found, rodsFound) {
+    if (!challenge || challengeSaid) return;
+    var done = engine().challenges.done({
+      id: challenge, segments: found.result.segments, hits: found.result.hits, rods: rodsFound,
+      light: found.light.map(function (beam) { return { index: beam.index, power: beam.power, J: beam.J }; })
+    });
+    if (!done) return;
+    challengeSaid = true;
+    challengesDone[challenge] = true;
+    try {
+      global.localStorage.setItem(CHALLENGES_KEY, JSON.stringify(challengesDone));
+    } catch (error) { /* private browsing or full: the tick is not kept for the next visit */ }
+    showChallenges(current);
+    say(current, "challengeDone");
   }
 
   // ----- A picture of the table -----
@@ -1106,6 +1202,7 @@
       });
       showReadouts(current);
       fullTime = now() - started;
+      if (!quick) checkChallenge(current, found, lit.rods);
     } catch (error) {
       if (global.console) global.console.error(error);
       return;
@@ -2092,7 +2189,10 @@
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings, part.page);
     if (!control.table) settingChanged(current);
     else if (done) placed(current);
-    if (!isNote(part.kind)) schedule(!done);
+    // Only a slider has steps on its way. A list or a tick is done at once:
+    // its "change" event may never come, as its row may just have been made
+    // again.
+    if (!isNote(part.kind)) schedule(input.type === "range" && !done);
   }
 
   // The slit width on the card, after something else has changed it.
@@ -2198,6 +2298,7 @@
   function chooseSetup(current, id) {
     loadSetup(id);
     showSetups(current);
+    showChallenges(current);
     showChosen(current);
     if (current.scene) {
       giveBoxes(current.module);
@@ -2354,6 +2455,24 @@
         chooseSetup(current, setup.getAttribute("data-id"));
         return;
       }
+      var goal = closest(click.target, "[data-playground-challenge]");
+      if (goal) {
+        // The open one again closes it; its table stays.
+        if (goal.getAttribute("data-id") === challenge) closeChallenge(current);
+        else {
+          startChallenge(current, goal.getAttribute("data-id"));
+          goal.parentNode.scrollIntoView({ block: "nearest" });
+        }
+        return;
+      }
+      if (closest(click.target, "[data-playground-challenge-close]")) {
+        closeChallenge(current);
+        return;
+      }
+      if (closest(click.target, "[data-playground-challenge-again]")) {
+        startChallenge(current, challenge);
+        return;
+      }
       var mark = closest(click.target, "[data-playground-mark]");
       if (mark) {
         stepToMark(current, mark);
@@ -2482,6 +2601,7 @@
     markButtons(current.container);
     markSwitches(current.container);
     markNew(current.container);
+    showChallenges(current);
     showPictures(current.container);
     showSetups(current);
     showChosen(current);

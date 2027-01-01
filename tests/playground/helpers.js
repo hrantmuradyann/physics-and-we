@@ -35,7 +35,8 @@ const ENGINE_FILES = [
   "lasers.js",
   "rods.js",
   "detect.js",
-  "setups.js"
+  "setups.js",
+  "challenges.js"
 ];
 
 // mistake (optional): { file, from, to }, one piece of code changed on the

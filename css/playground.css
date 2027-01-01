@@ -4,6 +4,7 @@
      .container--playground  the page's own, wider container
      .playground-stage       setups and parts | the table; one column on a phone
      .playground-setups      the ready setups, at the top of the parts' column
+     .playground-challenges  the challenges, folded, under them
      .playground-view        the 3D table (its canvas is made by js/playground/),
                              with the eye button in its corner, the chosen
                              part's card (.playground-note) and the notes under it
@@ -1147,6 +1148,124 @@ html.playground-open #site-footer {
   display: none;
 }
 
+/* ----- The challenges, under the ready setups: one line until opened ----- */
+
+.playground-challenges {
+  margin-bottom: 1.1rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 4px;
+}
+
+.playground-challenges summary {
+  cursor: pointer;
+}
+
+.playground-challenges summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.playground-challenges__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.playground-challenges__count {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.playground-challenges .playground-parts__hint {
+  margin: 0.4rem 0 0.6rem;
+  color: var(--text);
+}
+
+.playground-challenges__list {
+  display: grid;
+  gap: 0.3rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.playground-challenges__item[hidden] {
+  display: none;
+}
+
+.playground-challenge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playground-challenge:hover {
+  border-color: var(--heading);
+}
+
+.playground-challenge:focus-visible,
+.playground-challenge__again:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.playground-challenge[aria-expanded="true"] {
+  border-color: var(--heading);
+  font-weight: 600;
+}
+
+.playground-challenge__tick {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--heading);
+}
+
+.playground-challenge__tick[hidden],
+.playground-challenge__body[hidden] {
+  display: none;
+}
+
+.playground-challenge__body {
+  padding: 0.5rem 0.2rem 0.5rem;
+  font-size: 0.84rem;
+}
+
+.playground-challenge__body p {
+  margin: 0 0 0.5rem;
+}
+
+.playground-challenge__hint summary {
+  margin-bottom: 0.3rem;
+  color: var(--accent);
+}
+
+.playground-challenge__again {
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.playground-challenge__again + .playground-challenge__again {
+  margin-left: 1rem;
+}
+
 /* On a phone the pinned board is a little over half the screen, the parts
    scroll under it, and the chosen part's card is a strip along the board's
    bottom that scrolls in itself, so the table stays in sight above it.
@@ -1158,6 +1277,11 @@ html.playground-open #site-footer {
       "tools"
       "parts";
     gap: 0.5rem;
+  }
+
+  /* An opened challenge comes to just under the board, not behind it. */
+  .playground-challenges__item {
+    scroll-margin-top: calc(max(60vh, 300px) + 1.5rem);
   }
 
   /* The board alone is pinned, the tools under it scroll with the page. */

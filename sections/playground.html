@@ -13,8 +13,8 @@
   No page head (the owner's choice, 2026-12-30): the table comes first.
 
   THE BLOCKS (css/playground.css places them):
-    parts     the ready setups (each puts its parts on the table), then the
-              parts, by group
+    parts     the ready setups (each puts its parts on the table), the
+              challenges (folded), then the parts, by group
     view      the table, pinned beside the parts as the page scrolls, with
               the eye button that switches its view, Undo and Clear under
               it, the chosen part's card (its settings, what reaches it and
@@ -63,6 +63,42 @@
           </div>
           <p class="playground-setups__try" data-playground-try aria-live="polite"></p>
         </div>
+
+        <!-- The challenges, folded: a goal to reach with the light, each with
+             its starting table (js/playground/engine/challenges.js, the same
+             ids). js/playground/page.js opens one at a time (the others are
+             put away, so the parts stay near), shows the tick
+             (data-playground-challenge-tick) of those done and how many
+             (data-playground-challenge-count). -->
+        <details class="playground-challenges playground-new">
+          <summary class="playground-challenges__head">
+            <span class="playground-challenges__title" data-text="challenges.title"></span>
+            <span class="playground-challenges__count" data-playground-challenge-count></span>
+          </summary>
+          <p class="playground-parts__hint" data-playground-challenge-lead data-text="challenges.lead"></p>
+          <ol class="playground-challenges__list" data-list="challenges.items">
+            <template>
+              <li class="playground-challenges__item">
+                <button class="playground-challenge" type="button" data-playground-challenge data-route-id="id" aria-expanded="false">
+                  <span data-text="name"></span>
+                  <svg class="playground-challenge__tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-playground-challenge-tick hidden>
+                    <path d="M4 12.5 L10 18.5 L20 6.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span class="playground-hidden" data-playground-challenge-done hidden></span>
+                </button>
+                <div class="playground-challenge__body" data-playground-challenge-body hidden>
+                  <p data-text="goal"></p>
+                  <details class="playground-challenge__hint">
+                    <summary data-playground-challenge-word="hintWord"></summary>
+                    <p data-text="hint"></p>
+                  </details>
+                  <button class="playground-challenge__again" type="button" data-playground-challenge-again data-playground-challenge-word="again"></button>
+                  <button class="playground-challenge__again" type="button" data-playground-challenge-close data-playground-challenge-word="all"></button>
+                </div>
+              </li>
+            </template>
+          </ol>
+        </details>
 
         <h2 class="playground-box__title" id="playground-parts-title" data-text="parts.title"></h2>
         <p class="playground-parts__hint" data-text="parts.hint"></p>

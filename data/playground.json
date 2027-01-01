@@ -840,6 +840,155 @@
     ],
     "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). groups: the setups under their headings; each item's id must match a setup in js/playground/engine/setups.js (tests/playground/setups.test.js). name is the button's word, try one line on what to do."
   },
+  "challenges": {
+    "title": {
+      "hy": "Մարտահրավերներ",
+      "en": "Challenges"
+    },
+    "lead": {
+      "hy": "Ամեն մեկը նոր սեղան է բացում։ Ցանկացած եղանակ, որ աշխատում է, ճիշտ է։ «Չեղարկել» կոճակը կվերադարձնի քո սեղանը։",
+      "en": "Each puts a new table down. Any way that works is right. Undo brings your table back."
+    },
+    "hintWord": {
+      "hy": "Հուշում",
+      "en": "Hint"
+    },
+    "again": {
+      "hy": "Սկսել նորից",
+      "en": "Start over"
+    },
+    "all": {
+      "hy": "Բոլոր մարտահրավերները",
+      "en": "All challenges"
+    },
+    "doneWord": {
+      "hy": "կատարված է",
+      "en": "done"
+    },
+    "items": [
+      {
+        "id": "corner",
+        "name": {
+          "hy": "Անկյան հետևում",
+          "en": "Around the corner"
+        },
+        "goal": {
+          "hy": "Ստիպի՛ր լազերի լույսին թեքվել։ Այն պետք է հասնի հզորաչափին ուղիղ անկյան տակ այն ուղղության նկատմամբ, որով դուրս է եկել լազերից, և պահպանի իր հզորության առնվազն մեկ երրորդը։",
+          "en": "Make the laser's light turn a corner. It should reach the power meter at a right angle to the way it left the laser, with at least a third of its power."
+        },
+        "hint": {
+          "hy": "Ճառագայթի ճանապարհին հայելի՛ դիր և պտտի՛ր 45°-ով՝ լույսի եկած և գնալիք ուղղությունների ճիշտ մեջտեղում։",
+          "en": "Put a mirror in the beam and turn it to 45°, halfway between where the light comes from and where it should go."
+        }
+      },
+      {
+        "id": "halves",
+        "name": {
+          "hy": "Հավասար բաժին",
+          "en": "Fair shares"
+        },
+        "goal": {
+          "hy": "Մեկ լազերի լույսը բաժանի՛ր երկու հզորաչափի միջև այնպես, որ նրանք նույնը ցույց տան՝ մինչև 5 % տարբերությամբ։ Ամեն մեկին պետք է հասնի լազերի հզորության առնվազն մեկ հինգերորդը։",
+          "en": "Share the light of one laser between two power meters so that they read the same, to within 5 %. Each should get at least a fifth of the laser's power."
+        },
+        "hint": {
+          "hy": "Որոշ մասեր լույսի մի մասը բաց են թողնում, մնացածն ուղարկում են կողք։ Փորձի՛ր խորանարդները կամ կիսաթափանցիկ հայելին։",
+          "en": "Some parts let a share of the light through and send the rest aside. Try the cubes, or a mirror that reflects only partly."
+        }
+      },
+      {
+        "id": "green",
+        "name": {
+          "hy": "Միայն կանաչը",
+          "en": "Only the green"
+        },
+        "goal": {
+          "hy": "Լամպի սպիտակ լույսի մեջ բոլոր գույները կան։ Թո՛ղ էկրանին հասնի միայն կանաչը։",
+          "en": "The lamp's white light has every colour in it. Let only its green reach the screen."
+        },
+        "hint": {
+          "hy": "Գունավոր ապակին պահում է մյուս գույները, բայց լամպի ճառագայթը լայն է. ոչինչ չպետք է անցնի եզրի կողքով։ Կամ պրիզմայով բաժանի՛ր գույները և որսա՛ կանաչը։",
+          "en": "Coloured glass holds the other colours back, but the lamp's beam is wide: none of it may slip past the edge. Or spread the colours with a prism and catch the green."
+        }
+      },
+      {
+        "id": "crossed",
+        "name": {
+          "hy": "Խաչված բևեռացուցիչների միջով",
+          "en": "Through crossed polarizers"
+        },
+        "goal": {
+          "hy": "Այս երկու բևեռացուցիչները խաչված են և կանգնեցնում են ողջ լույսը։ Երկուսն էլ թո՛ղ այնպես, ինչպես կան, և այնուամենայնիվ լազերի հզորության մեկ քսաներորդը երկուսի միջով հասցրո՛ւ հզորաչափին։",
+          "en": "These two polarizers are crossed and stop all the light. Leave both as they are, and still get a twentieth of the laser's power through the two of them to the meter."
+        },
+        "hint": {
+          "hy": "Կարևորն այն է, թե լույսն ինչպես է տատանվում, երբ հասնում է երկրորդին։ Նրանց արանքում դի՛ր մի բան, որը դա փոխում է։ Նույնիսկ երրորդ բևեռացուցիչը կարող է։",
+          "en": "What counts is how the light swings when it meets the second one. Put something between them that changes that. Even a third polarizer can."
+        }
+      },
+      {
+        "id": "circle",
+        "name": {
+          "hy": "Պտտվող լույս",
+          "en": "Light that turns"
+        },
+        "goal": {
+          "hy": "Այնպես արա՛, որ լազերի լույսն էկրանին հասնի շրջանային բևեռացումով։ Սեղմի՛ր էկրանին՝ լույսի բևեռացումը կարդալու համար։",
+          "en": "Make the laser's light circularly polarized when it reaches the screen. Click the screen to read how its light is polarized."
+        },
+        "hint": {
+          "hy": "λ/4 թիթեղը դա կանի, եթե լույսը տատանվում է թիթեղի առանցքի նկատմամբ 45° անկյան տակ։",
+          "en": "A λ/4 plate does it, if the light swings at 45° to the plate's axis."
+        }
+      },
+      {
+        "id": "wider",
+        "name": {
+          "hy": "Երեք անգամ ավելի լայն",
+          "en": "Three times wider"
+        },
+        "goal": {
+          "hy": "Լազերի ճառագայթը դարձրո՛ւ մոտ երեք անգամ ավելի լայն, քան դուրս է գալիս լազերից, բայց զուգահեռ. էկրանի ճանապարհին այն ո՛չ պետք է լայնանա, ո՛չ նեղանա։",
+          "en": "Make the laser's beam about three times wider than it leaves the laser, and still parallel: it should neither spread nor shrink on its way to the screen."
+        },
+        "hint": {
+          "hy": "Երկու ոսպնյակ. առաջինը լայնացնում է լույսը, երկրորդը նորից դարձնում է զուգահեռ։ Երկրորդի կիզակետային հեռավորությունը պետք է երեք անգամ մեծ լինի, իսկ երկուսի կիզակետերը՝ նույն տեղում։",
+          "en": "Two lenses: the first makes the light spread, the second makes it parallel again. Its focal length should be three times longer, and both focal points should meet at one place."
+        }
+      },
+      {
+        "id": "stripes",
+        "name": {
+          "hy": "Լույս գումարած լույս՝ մութ",
+          "en": "Light plus light is dark"
+        },
+        "goal": {
+          "hy": "Էկրանին ստացի՛ր առնվազն երեք լուսավոր շերտ կամ օղակ՝ արանքները մութ, այնպես, որ լազերի լույսը հանդիպի ինքն իրեն։",
+          "en": "Draw at least three bright stripes or rings on the screen, with dark between them, by letting the laser's light meet itself."
+        },
+        "hint": {
+          "hy": "Լույսին երկու ճանապարհ տո՛ւր դեպի նույն տեղը։ Ամենաարագը լազերին մոտ դրված երկու նեղ ճեղքն է, բայց երկու հայելին և ճառագայթաբաժանիչ խորանարդն էլ կարող են։",
+          "en": "Give the light two ways to the same place. Two narrow slits close to the laser are the quickest; two mirrors and a beamsplitter cube do it too."
+        }
+      },
+      {
+        "id": "laser",
+        "name": {
+          "hy": "Կառուցի՛ր լազեր",
+          "en": "Build a laser"
+        },
+        "goal": {
+          "hy": "Հելիումով և նեոնով լցված այս լուսարձակող խողովակը կարող է լազեր դառնալ, բայց մի բան պակասում է։ Նրանից կամ մի բյուրեղից լազերային ճառագայթ ստացի՛ր և ուղղի՛ր հզորաչափին։",
+          "en": "This glowing tube of helium and neon could be a laser, but something is missing. Get a laser beam out of it, or out of a crystal, onto the power meter."
+        },
+        "hint": {
+          "hy": "Լույսը պետք է նորից ու նորից անցնի գազի միջով. երկու ծայրերում հայելի՛ դիր՝ դեմքով դեպի խողովակը։ Հզորաչափի կողմինը պետք է մի քիչ լույս բաց թողնի՝ մոտ 1 կամ 2 %։ Սեղմի՛ր խողովակին՝ կարդալու, թե ինչն է դեռ պակասում։",
+          "en": "The light must run through the gas again and again: put a mirror at each end, facing the tube. The mirror on the meter's side must let a little out, about 1 or 2 %. Click the tube to read what it still needs."
+        }
+      }
+    ],
+    "_readme": "The challenges. Each item's id must match one in js/playground/engine/challenges.js, where its starting table and the exact goal are: if a number in a goal changes here, change it there too. goal: what the light must do, hint: opens on request."
+  },
   "controls": {
     "_readme": "The words of the chosen part's settings on the board's card (js/playground/page.js).",
     "on": {
@@ -1712,6 +1861,10 @@
     "badLink": {
       "hy": "Այս հղումը վնասված է կամ կիսատ, ուստի բացվեց սովորական սեղանը։",
       "en": "This link is damaged or cut short, so here is the usual table."
+    },
+    "challengeDone": {
+      "hy": "Ստացվեց։ Մարտահրավերն արդեն նշված է որպես կատարված։",
+      "en": "You did it! The challenge has its tick now."
     },
     "noPicture": {
       "hy": "Այս բրաուզերը չկարողացավ պահել նկարը։",
