@@ -417,6 +417,8 @@ Mirrors never give back more light than they get. Between two good mirrors (a se
 
 A one-way mirror cannot be an end mirror: what it sends back has its polarization turned by 90°, and it absorbs that light the next time. The rod's card says so.
 
+**How it is polarized.** The light starts from the glow, which has no polarization, and goes round for about a second (2³⁰ rounds of the matrix). If one polarization grows even a little better, it ends up with all the light: a ruby's laser is upright, and a polarizer between the mirrors sets any laser's. Where nothing favours one, both keep growing alike and the laser is unpolarized: Nd:YAG and the helium-neon tube between plain mirrors, as real ones without a Brewster window or another polarizing part are (sold as "randomly polarized": at any moment their light has some polarization, but it wanders). Until 2027-01-02 the engine gave these an arbitrary slanted one.
+
 **5. How strong?** The light and the ions settle together. Light that crosses a rod takes ions down, the pump lifts them again, and the power is where neither changes any more: each rod's gain is then exactly what its light needs. All rods of one medium on the table share this balance (light of one line goes through the others), so two rods between the same mirrors help each other, a rod outside the mirrors makes the laser's light stronger ("amplifies"), and an unlit rod absorbs.
 
 What the engine says of a rod: `open` (no light comes back to it), `loss` (more is lost than its pump at its strongest makes up for), `weak` (its pump is too weak), `lases`, `amplifies`.

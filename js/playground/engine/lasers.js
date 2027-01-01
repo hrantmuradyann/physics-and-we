@@ -599,6 +599,54 @@
   // The matrix of all links at the wavelength lam, each rod's gain in it:
   // for each end, level and upright light. line: the middle of the laser's
   // line (whole waves of it are left out, for the sake of small numbers).
+  // How the light at every end is polarized once the laser has run for a
+  // while. It starts from the glow, which has no polarization, and goes round
+  // 2^DOUBLINGS times, about a second. Whatever polarization grows even a
+  // little better then has all the light; where nothing on the table favours
+  // one, both stay, and the laser is unpolarized, as a real one is that has no
+  // polarizing part in it. For each end a coherency matrix of 1 W, or null.
+  function settled(m, n) {
+    var DOUBLINGS = 30;
+    var all = m;
+    for (var k = 0; k < DOUBLINGS; k++) {
+      var next = [];
+      var most = 0;
+      for (var a = 0; a < n; a++) {
+        for (var b = 0; b < n; b++) {
+          var re = 0;
+          var im = 0;
+          for (var c = 0; c < n; c++) {
+            var p = all[a * n + c];
+            var q = all[c * n + b];
+            re += p.re * q.re - p.im * q.im;
+            im += p.re * q.im + p.im * q.re;
+          }
+          next.push({ re: re, im: im });
+          most = Math.max(most, Math.abs(re), Math.abs(im));
+        }
+      }
+      if (!(most > 1e-150)) return [];
+      all = next.map(function (one) { return { re: one.re / most, im: one.im / most }; });
+    }
+    var ends = [];
+    for (var node = 0; node < n / 2; node++) {
+      var J = [[C.of(0), C.of(0)], [C.of(0), C.of(0)]];
+      for (var from = 0; from < n; from++) {
+        var h = all[2 * node * n + from];
+        var v = all[(2 * node + 1) * n + from];
+        J[0][0] = C.add(J[0][0], C.of(C.abs2(h)));
+        J[0][1] = C.add(J[0][1], C.mul(h, C.conj(v)));
+        J[1][0] = C.add(J[1][0], C.mul(v, C.conj(h)));
+        J[1][1] = C.add(J[1][1], C.of(C.abs2(v)));
+      }
+      var power = J[0][0].re + J[1][1].re;
+      ends.push(power > 1e-18 ? J.map(function (row) {
+        return row.map(function (one) { return C.scale(one, 1 / power); });
+      }) : null);
+    }
+    return ends;
+  }
+
   function matrixAt(links, count, gains, lam, line) {
     var n = 2 * count;
     var m = [];
@@ -718,9 +766,11 @@
       var lam = links.length ? bestColour(links, count, gains, rod.medium) : rod.lam;
       var part = heldBack(links, count, lam, rod.lam);
       if (part < 1) links = links.map(function (link) { return Object.assign({}, link, { wave: C.scale(link.wave, part) }); });
+      var matrix = matrixAt(links, count, gains, lam, rod.lam);
+      var mode = growth(matrix, 2 * count);
       var group = {
-        members: members, links: links, lam: lam, line: rod.lam,
-        mode: growth(matrixAt(links, count, gains, lam, rod.lam), 2 * count)
+        members: members, links: links, lam: lam, line: rod.lam, mode: mode,
+        polarized: mode.by > 1 ? settled(matrix, 2 * count) : []
       };
       Object.keys(members).forEach(function (member) { groupOfRod[member] = group; });
       groups.push(group);
@@ -802,28 +852,24 @@
     var full = [];                     // for each end: all the light its group's rods could make, W
     var polarized = [];
     groups.forEach(function (group) {
-      // Each end's polarization, from the light that grows most.
+      // Each end's polarization (upright where no light grows).
       for (var node = 0; node < count; node++) {
         if (!group.members[node >> 1]) continue;
-        var h = group.mode.vector[2 * node];
-        var v = group.mode.vector[2 * node + 1];
-        var size = Math.sqrt(C.abs2(h) + C.abs2(v));
-        polarized[node] = group.mode.by > 0 && size > 1e-9
-          ? [C.scale(h, 1 / size), C.scale(v, 1 / size)] : [C.of(0), C.of(1)];
+        polarized[node] = group.polarized[node] || [[C.of(0), C.of(0)], [C.of(0), C.of(1)]];
       }
       // What comes into each end's rod for 1 W out of another end.
       var between = {};
       group.links.forEach(function (link) {
         var key = link.from + ">" + link.to;
         var wave = C.mul(link.wave, C.expi(2 * Math.PI * (link.opl / group.lam - Math.floor(link.opl / group.line))));
-        var sent = polarized[link.from];
-        if (!between[key]) between[key] = { from: link.from, to: link.to, h: C.of(0), v: C.of(0) };
-        var sum = between[key];
-        sum.h = C.add(sum.h, C.mul(wave, C.add(C.mul(link.jones[0][0], sent[0]), C.mul(link.jones[0][1], sent[1]))));
-        sum.v = C.add(sum.v, C.mul(wave, C.add(C.mul(link.jones[1][0], sent[0]), C.mul(link.jones[1][1], sent[1]))));
+        if (!between[key]) between[key] = { from: link.from, to: link.to, jones: [[C.of(0), C.of(0)], [C.of(0), C.of(0)]] };
+        between[key].jones = between[key].jones.map(function (row, a) {
+          return row.map(function (one, b) { return C.add(one, C.mul(wave, link.jones[a][b])); });
+        });
       });
       var found = Object.keys(between).map(function (key) {
-        return { from: between[key].from, to: between[key].to, h: C.abs2(between[key].h), v: C.abs2(between[key].v) };
+        var comes = O.polar.transform(between[key].jones, polarized[between[key].from]);
+        return { from: between[key].from, to: between[key].to, h: comes[0][0].re, v: comes[1][1].re };
       });
       // Ways that end together were added as powers here, and as waves in
       // the light that grows: the same growth for both.
@@ -893,7 +939,6 @@
   function beamOf(table, state, node, lam, pump) {
     var power = state.out[node];
     if (!power || !table.nodes[node]) return null;
-    var e = state.polarized[node];
     var shape = Object.assign({}, table.nodes[node].shape);
     // Only the channel that a thin pump beam makes amplifies.
     if (pump.spot < table.nodes[node].spot) {
@@ -901,10 +946,9 @@
     }
     return Object.assign({
       power: power, lam: lam,
-      J: [
-        [C.of(power * C.abs2(e[0])), C.scale(C.mul(e[0], C.conj(e[1])), power)],
-        [C.scale(C.mul(e[1], C.conj(e[0])), power), C.of(power * C.abs2(e[1]))]
-      ]
+      J: state.polarized[node].map(function (row) {
+        return row.map(function (one) { return C.scale(one, power); });
+      })
     }, shape);
   }
 

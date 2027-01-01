@@ -333,3 +333,27 @@ test("the glow runs out of both ends, alone or with one mirror, spreading 2 mrad
 test("a table without a laser medium: nothing to do", () => {
   assert.equal(Object.keys(light([part("card", "screen", 0)]).rods).length, 0);
 });
+
+test("how a laser's light is polarized: unpolarized where nothing favours a direction, along a polarizer between the mirrors, upright from ruby", () => {
+  const degree = (rod) => O.polar.ellipse(rod.front.J).degree;
+  // Nd:YAG, and the gas tube without Brewster windows, between plain mirrors.
+  for (const kind of ["ndYag", "heneTube"]) {
+    const pump = kind === "ndYag" ? [lamp(20e3)] : [];
+    const settings = kind === "ndYag" ? {} : { on: true };
+    for (const y of [0, 0.3]) {
+      const moved = [part("rod", kind, 0, settings)].concat(pump, mirrors(0.98, 0.2)).map((one) => Object.assign({}, one, { y: one.y + y }));
+      const rod = light(moved).rods.rod;
+      assert.equal(rod.says, "lases", kind);
+      assert.ok(degree(rod) < 1e-3, kind + ": " + degree(rod));
+      assertClose(O.polar.power(rod.front.J), rod.front.power, 1e-9);
+    }
+  }
+  for (const theta of [0, 30, 90]) {
+    const rod = light([part("rod", "ndYag", 0), lamp(20e3), part("pol", "polarizer", 0.1, { theta: theta * Math.PI / 180 })].concat(mirrors(0.5, 0.2))).rods.rod;
+    assert.equal(rod.says, "lases");
+    const e = O.polar.ellipse(rod.front.J);
+    assertClose(e.degree, 1, 1e-6);
+    assertClose(Math.abs(Math.cos(e.azimuth - theta * Math.PI / 180)), 1, 1e-6);
+  }
+  assertClose(degree(light([part("rod", "ruby", 0), lamp(100e3)].concat(mirrors(0.8, 0.2))).rods.rod), 1, 1e-6);
+});
