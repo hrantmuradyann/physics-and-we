@@ -179,7 +179,7 @@ function strengthOf(piece, r) {
 // its radius is r? As soon as it can be seen. The way single photons go is
 // not drawn as a beam, but it counts too where more than one in ten goes.
 export function isSeen(piece, r) {
-  if (piece.segment.sourceKind === "photonSource") return piece.share > PHOTONS_SEEN;
+  if (["photonSource", "pairSource"].indexOf(piece.segment.sourceKind) !== -1) return piece.share > PHOTONS_SEEN;
   return strengthOf(piece, r) > SEEN_STRENGTH;
 }
 

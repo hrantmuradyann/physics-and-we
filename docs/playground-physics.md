@@ -171,6 +171,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; each sample a slice 10 nm wide: \|γ\| = ½ at 1 µm |
 | Gas lamp | a discharge tube (a spectrum tube) behind the white lamp's collimator | its gas's lines in 400–700 nm, §17 | 2 mW in the visible (assumed) | as the white lamp: Ø24 mm, 2.0° half divergence | unpolarized | each line 0.01 nm wide, \|γ\| = ½ at about 1.3 cm (546 nm) |
 | Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second to begin with (slowed down so each can be seen; the visitor sets 0.5–20, or shoots them one by one, and the chances stay the same): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one perfect colour |
+| Entangled photon source | a crystal in a tube, one photon out of each end (§16) | 632.8 nm, both | 2 pairs a second to begin with; each of the two beams as strong as the single-photon source's | w₀ = 0.5 mm | each alone unpolarized | one perfect colour |
 
 Divergence and polarization of the two diode modules are not on the maker's current page; those numbers are assumptions.
 
@@ -534,6 +535,46 @@ A black plate with an open letter F (`slide`; `parts.js` `LETTER`, three boxes, 
 **Between a laser's mirrors** (§15) a thin beam passes where the letter is open in its middle row, and the opening round that place cuts the wave: with the helium–neon tube the loss of a round trip is too high and the laser stops.
 
 **Ready setup `lensImage`:** f = 100 mm, a = 150, b = 300 mm, size −2.0. Checked in `tests/playground/slide.test.js` against the lens formula, single rays followed by hand (the blur) and Huygens' waves (laser light, to 1 % of the brightest place).
+
+### The entangled photon source
+
+A crystal inside a small tube splits single ultraviolet photons (316.4 nm) into two of half the energy (spontaneous parametric down-conversion, SPDC). The two leave at the same moment, one out of each end of the tube (`pairSource`). Both have 632.8 nm, so that the kit's wave plates and cubes fit; real sources usually give 810 nm from a 405 nm laser.
+
+**The state.** The two photons always have the same direction of polarization *in space*, whatever that direction is:
+
+  |ψ⟩ = (|y⟩|y⟩ + |z⟩|z⟩)/√2, y level and across the beams, z up
+
+(for a tube along the table's x). The engine measures each photon in its beam's own basis h = ẑ × k̂, v = ẑ (§0). The two beams run opposite ways, so h₁ = +y and h₂ = −y, and the same state is
+
+  |ψ⟩ = (−|h⟩₁|h⟩₂ + |v⟩₁|v⟩₂)/√2
+
+The sign matters. With both angles counted from h to v, each looking into its own beam, two axes that are parallel in space stand at θ and 180° − θ.
+
+**What the visitor sees.** A polarizer's axis is fixed in space by its θ and by how the part is turned on the table, whichever side the light comes from. So for two polarizers turned the same way on the table, equal θ on the cards means parallel axes, and both photons of a pair pass with
+
+  P(both) = ½ cos²(θ₁ − θ₂) × T²
+
+With one of them turned round by 180° its θ is counted the other way, and the same formula holds for the real angle between the axes.
+
+**Each detector as four numbers.** Whatever stands on a photon's way, mirrors, plates, an interferometer, the chance that detector D clicks is linear in the photon's polarization. With its Stokes vector s = (1, s₁, s₂, s₃) (§5)
+
+  P(D) = Σ e_k s_k
+
+The four numbers e (the detector's *answer*) say the same as the 2 × 2 matrix E_D of the textbooks, E_D = e₀·1 + e₁σ_z + e₂σ_x + e₃σ_y. They come from the traced light: what the detector gets for unpolarized light is e₀; for h, for 45° and for circular light it is e₀ + e₁, e₀ + e₂, e₀ + e₃. E_D is a possible measurement when e₀ ≥ √(e₁² + e₂² + e₃²), and for all detectors together Σ e₀ + |Σ(e₁, e₂, e₃)| ≤ 1. A photon camera has such four numbers for every place on its sensor.
+
+**Two detectors.** In the state above ⟨σ_z⊗σ_z⟩ = 1, ⟨σ_x⊗σ_x⟩ = −1, ⟨σ_y⊗σ_y⟩ = 1, and every single ⟨σ⟩ is 0. So
+
+  P(D₁ and D₂) = e₀f₀ + e₁f₁ − e₂f₂ + e₃f₃,  P(D₁) = e₀
+
+P(D₁) has nothing of the other side in it: turning a part there never changes what a detector here counts. Only when the two lists are compared does anything show, so the pairs cannot carry a message.
+
+**One pair, drawn.** The first photon's end is drawn by its chances e₀ (a detector, a place on a camera, or lost: e = 1 − Σ of all the others). Its partner then has the polarization s = (e₀, e₁, −e₂, e₃)/e₀, and its end is drawn by P(D) = Σ f_k s_k. This gives exactly the chances above, in either order; which photon is called the first does not matter.
+
+**CHSH.** With E(a, b) = P(same) − P(different) for the two outputs of a polarizing cube on each side, S = E(a, b) − E(a, b′) + E(a′, b) + E(a′, b′) is at most 2 for anything agreed on beforehand. The pairs give 2√2 = 2.83 at a = 0°, a′ = 45°, b = 22.5°, b′ = 67.5°. Pairs that are only a mixture of |hh⟩ and |vv⟩ (e₁f₁ kept, the other two terms gone) give at most 2.
+
+**In the engine.** `detect.counter` and `detect.photonCamera` give `pairs: [{ source, photon (0 from the front end, 1 from the back), answer, places }]`; `pairs.js` has the state, `together`, `partnerOf` and `draw` (from eight random numbers; the page draws them).
+
+**Simplified.** One pair at a time, never two; no photon is lost in the source; the light is one perfect colour (real pairs have a coherence length of about a tenth of a millimetre, so a real interferometer needs equal arms to that). Each photon interferes only with itself. Where mirrors bring both photons of a pair onto one splitter they are worked out one by one, as if they came at slightly different times: that real ones then leave together (Hong–Ou–Mandel) is not shown.
 
 ## 17. Glass, colours and polarization (2027-01-02)
 

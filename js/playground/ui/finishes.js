@@ -77,6 +77,7 @@ export const FINISHES = Object.freeze({
   supply: "#2a2c30",         // a source's box, dark painted steel
   button: "#c6c9cd",         // its push button's light grey cap
   trigger: "#b8261f",        // the photon source's trigger, a red cap
+  pairGlow: "#8a63ff",       // the ultraviolet light in the pair source's crystal, as its faint violet shine
   powerOff: "#26302a",       // the button's ring, unlit
   powerOn: "#3be070",        // lit green while the light is on
   emissionOff: "#3a3020",    // the "light out" lamp, unlit

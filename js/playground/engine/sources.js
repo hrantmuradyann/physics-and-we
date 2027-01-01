@@ -8,11 +8,16 @@
    (detect.counter) turns the share of it that reaches it into the chance
    that it clicks for each photon.
 
+   The entangled photon source (pairSource, doc §16) sends two such photons
+   at once, one out of each end: beam 0 from its front, beam 1 (end: "back")
+   from its back, each unpolarized on its own; what they have in common is
+   pairs.js's.
+
    PART OF THE OPTICS PLAYGROUND'S ENGINE (stage P4). What each source sends
    out, as the beams the tracer starts from:
 
      OpticsEngine.sources.beamsOf("hene")
-       → [{ lam, power, w0h, w0v, m2h, m2v, J }]
+       → [{ lam, power, w0h, w0v, m2h, m2v, J }]   (end: "back" on a pair's second)
      OpticsEngine.sources.beamsOf("pumpDiode", { power: 10 })
 
    The two pump lasers (PUMPS: the infrared one for Nd:YAG, the strong green
@@ -153,6 +158,15 @@
       w0h: 0.5 * mm, w0v: 0.5 * mm,
       angle: 0, ratio: 1000,                             // horizontal, 1000:1
       spectrum: ONE_COLOUR
+    }),
+    // Two photons at a time. power: of one of its two beams. The same beam
+    // and colour as the single-photon source's (real pairs: mostly 810 nm).
+    pairSource: Object.freeze({
+      lam: 632.8 * nm, photons: true, pairs: true, rate: PHOTONS_A_SECOND,
+      power: PHOTONS_A_SECOND * PLANCK * LIGHT / (632.8 * nm),
+      w0h: 0.5 * mm, w0v: 0.5 * mm,
+      angle: 0, ratio: 1,
+      spectrum: ONE_COLOUR
     })
   });
 
@@ -228,11 +242,12 @@
     if (kind === "tunable" && settings && settings.lam !== undefined) {
       lam = check.between("OpticsEngine.sources.beamsOf", "lam", settings.lam, source.lamMin, source.lamMax);
     }
-    return [{
+    var beam = {
       lam: lam, power: power,
       w0h: source.w0h, w0v: source.w0v, m2h: 1, m2v: 1,
       J: O.polar.coherency({ power: power, angle: source.angle, ratio: source.ratio })
-    }];
+    };
+    return source.pairs ? [beam, Object.assign({ end: "back" }, beam)] : [beam];
   }
 
   O.sources = Object.freeze({

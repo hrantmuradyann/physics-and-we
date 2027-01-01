@@ -12,8 +12,9 @@
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
        → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
      OpticsEngine.detect.meter({ hits: hits }) → { power, underRange }
-     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], light, lit }
+     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], pairs, light, lit }
      OpticsEngine.detect.photonCamera({ hits: hits }) → the same, each chance with its places
+     (pairs: of the entangled pairs' photons, pairs.js)
      OpticsEngine.detect.landing({ places: one of them, random: [r1, r2, r3] }) → { x, z }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
@@ -91,6 +92,7 @@
   var O = root.OpticsEngine = root.OpticsEngine || {};
   var C = O.complex;
   var G = O.gauss;
+  var P = O.polar;
   var check = root.LaserEngine.check;
   var LIGHT = 299792458;             // m/s, exact (SI)
   var PLANCK = 6.62607015e-34;       // J·s, exact (SI)
@@ -1401,13 +1403,89 @@
     var hits = readHits(where, params.hits);
     var chances = [];
     var light = 0;
-    groupsOf(hits).forEach(function (group) {
+    var apart = pairsApart(hits);
+    var pairs = apart.photons.map(function (one) {
+      return {
+        source: one.source, photon: one.photon,
+        answer: answerTo(one, function (own) {
+          return groupsOf(own).reduce(function (sum, group) { return sum + Math.max(0, powerInDisc(group, COUNTER.radius)); }, 0);
+        })
+      };
+    });
+    groupsOf(apart.others).forEach(function (group) {
       var power = Math.max(0, powerInDisc(group, COUNTER.radius));
       var source = O.sources.SOURCES[group.kind];
       if (source && source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
       else light += power;
     });
-    return { chances: chances, light: light, lit: light > COUNTER.lightFloor };
+    return { chances: chances, pairs: pairs, light: light, lit: light > COUNTER.lightFloor };
+  }
+
+  // ----- The photons of entangled pairs (doc §16) -----
+  //
+  // Whether a detector clicks for such a photon depends on its polarization,
+  // and that on what happened to its partner (pairs.js). So for each photon
+  // the detector has an `answer`, four numbers [e0, e1, e2, e3]: a photon
+  // with the Stokes vector [1, s1, s2, s3] makes it click with the chance
+  // e0 + e1·s1 + e2·s2 + e3·s3. They are found by asking: how much light is
+  // there if the source's is unpolarized, level, at 45°, circular?
+  var ASKED = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 0, 1, 0], [1, 0, 0, 1]];
+
+  // The hits of pair sources, photon by photon, and all the others.
+  function pairsApart(hits) {
+    var photons = [];
+    var others = [];
+    var byKey = {};
+    hits.forEach(function (hit) {
+      var source = O.sources.SOURCES[hit.sourceKind];
+      if (!source || !source.pairs) {
+        others.push(hit);
+        return;
+      }
+      var key = hit.source + "#" + hit.sample;
+      if (!byKey[key]) {
+        byKey[key] = { source: hit.source, photon: hit.sample, sent: source.power, hits: [] };
+        photons.push(byKey[key]);
+      }
+      byKey[key].hits.push(hit);
+    });
+    return { photons: photons, others: others };
+  }
+
+  // The same light, had its source sent it with this Stokes vector.
+  function asIf(hits, stokes, sent) {
+    var J0 = P.fromStokes(stokes.map(function (value) { return value * sent; }));
+    return hits.map(function (hit) {
+      return Object.assign({}, hit, { J0: J0, power: P.power(P.transform(hit.jones, J0)) });
+    });
+  }
+
+  // A trace's segments or hits, had their source sent out light with this
+  // Stokes vector (the page's, for the way a pair's second photon takes).
+  function polarizedAs(params) {
+    check.params("OpticsEngine.detect.polarizedAs", params, ["pieces", "stokes"]);
+    return params.pieces.map(function (piece) {
+      return asIf([piece], params.stokes, O.sources.SOURCES[piece.sourceKind].power)[0];
+    });
+  }
+
+  function answerTo(photon, measure) {
+    var seen = ASKED.map(function (stokes) { return measure(asIf(photon.hits, stokes, photon.sent)) / photon.sent; });
+    return seen.map(function (value, i) { return i === 0 ? value : value - seen[0]; });
+  }
+
+  // The answer of every place on the photon camera: places.sums[k][n] is
+  // e_k of the cells 0 to n added up. null: none of its light gets there.
+  function placesOfPair(photon) {
+    var asked = ASKED.map(function (stokes) { return placesOf(asIf(photon.hits, stokes, photon.sent)); });
+    if (!asked[0]) return null;
+    var grid = asked[0];
+    var cell = (grid.xMax - grid.xMin) / grid.nx * (grid.zMax - grid.zMin) / grid.nz / photon.sent;
+    return Object.assign({}, grid, {
+      sums: asked.map(function (one, k) {
+        return one.sums.map(function (sum, n) { return cell * (k === 0 ? sum : sum - grid.sums[n]); });
+      })
+    });
   }
 
   // ----- The photon camera -----
@@ -1424,7 +1502,15 @@
     check.params(where, params, ["hits"]);
     var bySource = {};
     var ordinary = [];
-    readHits(where, params.hits).forEach(function (hit) {
+    var apart = pairsApart(readHits(where, params.hits));
+    var pairs = [];
+    apart.photons.forEach(function (one) {
+      var places = placesOfPair(one);
+      if (!places) return;
+      var answer = places.sums.map(function (sums) { return sums[sums.length - 1]; });
+      if (answer[0] > 0) pairs.push({ source: one.source, photon: one.photon, answer: answer, places: places });
+    });
+    apart.others.forEach(function (hit) {
       var source = O.sources.SOURCES[hit.sourceKind];
       if (!source || !source.photons) ordinary.push(hit);
       else (bySource[hit.source] = bySource[hit.source] || []).push(hit);
@@ -1443,7 +1529,7 @@
       // In a disc as big as the square sensor.
       light += Math.max(0, powerInDisc(group, PHOTON_CAMERA.size / Math.sqrt(Math.PI)));
     });
-    return { chances: chances, light: light, lit: light > PHOTON_CAMERA.lightFloor };
+    return { chances: chances, pairs: pairs, light: light, lit: light > PHOTON_CAMERA.lightFloor };
   }
 
   // The light of one source on the sensor: a grid over the part of it the
@@ -1552,6 +1638,7 @@
     counter: counter,
     PHOTON_CAMERA: PHOTON_CAMERA,
     photonCamera: photonCamera,
+    polarizedAs: polarizedAs,
     landing: landing,
     SPECTROMETER: SPECTROMETER,
     spectrum: spectrum,

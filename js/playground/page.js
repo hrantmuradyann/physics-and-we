@@ -149,6 +149,11 @@
       { key: "rate", type: "range", word: "rate", min: 0.5, max: 1000, log: true, unit: "", digits: 2, page: true, only: { key: "auto", is: true } },
       { key: "shoot", type: "button", word: "shoot", action: "shoot", only: { key: "auto", is: false } }
     ]),
+    pairSource: SWITCH_ON.concat([
+      { key: "auto", type: "switch", word: "auto", page: true },
+      { key: "rate", type: "range", word: "pairRate", min: 0.5, max: 1000, log: true, unit: "", digits: 2, page: true, only: { key: "auto", is: true } },
+      { key: "shoot", type: "button", word: "shootPair", action: "shoot", only: { key: "auto", is: false } }
+    ]),
     mirror: [SIZE],
     curvedMirror: [{ key: "focal", type: "choice", word: "focal", values: [0.05, 0.1, 0.2, 0.5, 1, -0.05, -0.1, -0.25], unit: "cm" }, SIZE],
     partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.99, steps: 89, unit: "%", digits: 2 }, SIZE],
@@ -223,7 +228,11 @@
       { key: "width", type: "range", word: "screenWidth", unit: "cm", digits: 3, screen: true },
       { key: "height", type: "range", word: "screenHeight", unit: "cm", digits: 3, screen: true }
     ],
-    photonCamera: [{ key: "clearPicture", type: "button", word: "clearPicture", action: "clearPicture" }],
+    photonCamera: [
+      // Of entangled pairs only (withPairs: shown while their source is on the table).
+      { key: "together", type: "switch", word: "together", page: true, withPairs: true },
+      { key: "clearPicture", type: "button", word: "clearPicture", action: "clearPicture" }
+    ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
   // What was added from 2027-01-02 on, shown on a green background (the
@@ -234,11 +243,13 @@
     parts: [
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
       "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
-      "tunable", "sugarTube", "faraday"
+      "tunable", "sugarTube", "faraday",
+      "pairSource"
     ],
     setups: [
       "gases", "brewster", "sugar",
-      "doubleSlit", "photonSlit", "lensImage"
+      "doubleSlit", "photonSlit", "lensImage",
+      "entangled", "eraser"
     ],
     settings: [
       "slit.shape", "slit.separation", "photonSource.rate"
@@ -248,7 +259,7 @@
   // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
   var HELP_GROUPS = {
-    source: ["hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource", "pumpDiode", "pumpGreen"],
+    source: ["hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource", "pairSource", "pumpDiode", "pumpGreen"],
     mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate"],
     medium: ["ruby", "ndYag", "heneTube"],
     note: ["note", "notePage", "noteTape", "noteArrow"]
@@ -354,7 +365,9 @@
   var pendingQuick = false;       // ... during a drag (schedule)
   var fullTime = 0;               // ms the last full trace and detectors took
   var QUICK_LIMIT = 30;
-  var photographs = {};           // by photon camera id: { dots (ui/photon-picture.js), chances: those it was made with }
+  // By photon camera id: { dots (ui/photon-picture.js), together (of these, those whose
+  // partner was caught), chances: the light it was made with }.
+  var photographs = {};
   // Finding the lasers on a table took longer than this (ms; bare glass in a
   // rod's light: many faint ways round it): a drag then moves only the part,
   // and the light follows when it is let go.
@@ -374,13 +387,15 @@
   var photonTimer = 0;            // the single-photon sources' clock (stage P10)
   var PHOTON_TICK = 50;           // ms between two of its ticks
   var photonAt = 0;               // ms: its last tick
+  var MOST_TOGETHER = 6;          // rows of two detectors on the pair source's card
   var COUNT_EVERY = 200;          // ms: the card's counts are written no more often
   var countsDue = false;          // new counts for the chosen part's card
   var countsShown = -Infinity;    // ms: when it last showed them
   var photonsDue = {};            // by source id: how much of its next photon's wait is over (1: it goes)
-  var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
+  var counts = { sent: {}, clicks: {}, together: {} };   // photons (or pairs) sent by each source, clicks of each detector, and of two for one pair (togetherKey)
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
+  var pairsKey = "";              // of these, those of the pairs' photons (forgetPartners)
   var rods = { key: "", ways: "", loops: null, time: 0, found: null };   // what the laser media on the table do (rodsNow)
   var showPolarization = false;   // the marks on the beams (See the polarization); survives rebuilds
   var lightsOff = false;          // the room's lights (Lights off); survives rebuilds
@@ -511,10 +526,12 @@
   function pageFor(kind) {
     var page = {};
     if (kind === "camera") page.exposure = EXPOSURE;
-    if (kind === "photonSource") {
+    var source = engine().sources.SOURCES[kind];
+    if (source && source.photons) {
       page.auto = true;
-      page.rate = engine().sources.SOURCES.photonSource.rate;
+      page.rate = source.rate;
     }
+    if (kind === "photonCamera") page.together = false;
     if (isNote(kind)) {
       CONTROLS[kind].forEach(function (control) { page[control.key] = control.values ? control.values[0] : ""; });
       page.words = "";            // a ready setup's note: its words' name in setups.notes, until the visitor writes on it
@@ -583,8 +600,13 @@
   // "Shoot one photon" on the card, or the source's trigger on the table.
   function shootOne(current, id) {
     var part = partById(id);
-    if (!part || part.kind !== "photonSource" || part.settings.on === false || !seen || !current.scene) return;
-    sendPhotons(current, part, 1);
+    if (!part || !sendsPhotons(part.kind) || part.settings.on === false || !seen || !current.scene) return;
+    sendFrom(current, part, 1);
+  }
+
+  function sendFrom(current, source, many) {
+    if (source.kind === "pairSource") sendPairs(current, source, many);
+    else sendPhotons(current, source, many);
   }
 
   // ----- Keeping the table: Undo, and localStorage -----
@@ -1215,7 +1237,7 @@
           counters.push({ id: part.id, lit: found.counters[part.id].lit });
         } else if (part.kind === "photonCamera") {
           found.counters[part.id] = E.detect.photonCamera({ hits: hits });
-          photographOf(current, part.id, found.counters[part.id].chances);
+          photographOf(current, part.id, lightOnSensor(found.counters[part.id]));
           paintPhotograph(current, part.id, found.counters[part.id].lit);
           cameras.push({ id: part.id, canvas: canvasOf(part) });
         }
@@ -1224,8 +1246,14 @@
       var key = chancesKey(found.counters);
       if (key !== chanceKey) {
         chanceKey = key;
-        counts = { sent: {}, clicks: {} };
+        counts = { sent: {}, clicks: {}, together: {} };
         countsAt += 1;
+      }
+      var pairsNow = Object.keys(found.counters).sort().map(function (id) { return id + pairsText(found.counters[id]); }).join(";");
+      // With the source off, or out of sight, the pictures stay as they are.
+      if (pairsNow.indexOf("&") !== -1 && pairsNow !== pairsKey) {
+        pairsKey = pairsNow;
+        forgetPartners(current);
       }
       current.scene.showLight({
         segments: light, pumps: pumps, rods: glowing, screens: screens, meters: meters, cameras: cameras, counters: counters
@@ -1356,7 +1384,17 @@
 
   function isPhotonSource(id) {
     var part = partById(id);
-    return !!part && part.kind === "photonSource";
+    return !!part && sendsPhotons(part.kind);
+  }
+
+  // A source of single photons, or of entangled pairs of them.
+  function sendsPhotons(kind) {
+    return kind === "photonSource" || kind === "pairSource";
+  }
+
+  // The power the trace gives a photon source's beam (each of the pair source's two).
+  function photonPower() {
+    return engine().sources.SOURCES.photonSource.power;
   }
 
   // Does it catch single photons, each at most once (pickDetector)?
@@ -1369,8 +1407,14 @@
     return Object.keys(counters).sort().map(function (id) {
       return id + ":" + counters[id].chances.map(function (one) {
         return one.source + "=" + one.chance.toFixed(6);
-      }).join(",");
+      }).join(",") + pairsText(counters[id]);
     }).join(";");
+  }
+
+  function pairsText(counter) {
+    return counter.pairs.map(function (one) {
+      return "&" + one.source + one.photon + "=" + one.answer.map(function (value) { return value.toFixed(6); }).join(",");
+    }).join("");
   }
 
   // One of the items, each as likely as its weight; null if none weighs anything.
@@ -1392,34 +1436,65 @@
   function photographOf(current, id, chances) {
     var shot = photographs[id];
     if (!shot || (chances.length && shot.chances.length && !sameLight(shot.chances, chances))) {
-      shot = photographs[id] = { dots: current.module.newPicture(), chances: [] };
+      shot = photographs[id] = { dots: current.module.newPicture(), together: current.module.newPicture(), chances: [] };
     }
     if (chances.length) shot.chances = chances;
     return shot;
+  }
+
+  // The light on a photon camera: its chances, each with its places, a pair's
+  // photons too. sums: what sameLight compares.
+  function lightOnSensor(counter) {
+    return counter.chances.map(function (one) {
+      return { source: one.source, chance: one.chance, places: one.places, sums: [one.places.sums] };
+    }).concat(counter.pairs.map(function (one) {
+      return { source: one.source + "#" + one.photon, chance: one.answer[0], places: one.places, sums: one.places.sums };
+    }));
+  }
+
+  // The dots whose partner was caught depend on what stands on the partner's
+  // way too: with another answer there, they start again.
+  function forgetPartners(current) {
+    Object.keys(photographs).forEach(function (id) {
+      if (!partById(id) || !seen.counters[id]) return;
+      photographs[id].together = current.module.newPicture();
+      paintPhotograph(current, id, seen.counters[id].lit);
+    });
+  }
+
+  // The picture the card's switch asks for.
+  function dotsOf(part) {
+    return part.page.together && hasPairs() ? photographs[part.id].together : photographs[part.id].dots;
+  }
+
+  function hasPairs() {
+    return table.some(function (part) { return part.kind === "pairSource"; });
   }
 
   // Are these chances, with their places, the same light?
   function sameLight(before, after) {
     return before.length === after.length && before.every(function (one, i) {
       var other = after[i];
-      var sums = one.places.sums;
-      var all = sums[sums.length - 1];
+      var all = one.sums[0][one.sums[0].length - 1];
       return one.source === other.source && Math.abs(one.chance - other.chance) < 1e-6 &&
         ["xMin", "xMax", "zMax"].every(function (edge) { return Math.abs(one.places[edge] - other.places[edge]) < 1e-9; }) &&
-        sums.every(function (sum, n) { return Math.abs(sum - other.places.sums[n]) < 1e-6 * all; });
+        one.sums.every(function (sums, k) {
+          return sums.every(function (sum, n) { return Math.abs(sum - other.sums[k][n]) < 1e-6 * all; });
+        });
     });
   }
 
   // blinded: ordinary light on it, the whole picture white.
   function paintPhotograph(current, id, blinded) {
     var part = partById(id);
-    if (part) current.module.paintPicture(canvasOf(part), photographs[id].dots, blinded);
+    if (part) current.module.paintPicture(canvasOf(part), dotsOf(part), blinded);
   }
 
   // "Clear the picture" on the card.
   function clearPicture(current, id) {
     if (!photographs[id] || !current.module) return;
     photographs[id].dots = current.module.newPicture();
+    photographs[id].together = current.module.newPicture();
     showNewDots(current, id);
     showReadouts(current);
   }
@@ -1465,20 +1540,34 @@
   // The way the photon goes: the trace's segments from the source to the
   // detector that clicks, or, for a lost photon, to one of the places its
   // light ends (weighted by the light that ends there). { points, lam } or null.
-  function photonPath(sourceId, target) {
+  // ofPair (a pair's photon only): { photon (0 or 1), stokes: its polarization }.
+  function photonPath(sourceId, target, ofPair) {
     var segments = seen.result.segments;
+    var light = seen.light;
+    var hits = seen.result.hits;
+    if (ofPair) {
+      var detect = engine().detect;
+      var isIts = function (piece) { return piece.source === sourceId && piece.sample === ofPair.photon; };
+      hits = detect.polarizedAs({ pieces: hits.filter(isIts), stokes: ofPair.stokes });
+      // Every piece keeps its number, which is how they name each other.
+      segments = segments.map(function (piece) {
+        return isIts(piece) ? detect.polarizedAs({ pieces: [piece], stokes: ofPair.stokes })[0] : Object.assign({}, piece, { source: null });
+      });
+      light = lightOf({ segments: segments });
+    }
     var end = null;
     if (target) {
-      var hit = pickWeighted(seen.result.hits.filter(function (one) {
+      var hit = pickWeighted(hits.filter(function (one) {
         return one.partId === target && one.source === sourceId;
       }), function (one) { return one.power; });
       if (hit) end = hit.segment;
     } else {
-      var ends = seen.light.filter(function (segment) {
+      var ends = light.filter(function (segment) {
         if (segment.source !== sourceId || segment.finish.kind === "optic") return false;
         var on = segment.finish.partId ? partById(segment.finish.partId) : null;
         return !(segment.finish.kind === "detected" && on && catchesPhotons(on.kind));
       });
+      ends = ends.concat(takenInside(segments, sourceId));
       var last = pickWeighted(ends, function (segment) { return segment.power; });
       if (last) end = last.index;
     }
@@ -1490,6 +1579,20 @@
     return { points: points, lam: chain[0].lam };
   }
 
+  // The light that ends inside a part, such as a polarizer: what comes to it
+  // and does not go on. [{ index, power }]
+  function takenInside(segments, sourceId) {
+    var goesOn = {};
+    segments.forEach(function (segment) { goesOn[segment.parent] = (goesOn[segment.parent] || 0) + segment.power; });
+    var taken = [];
+    segments.forEach(function (segment, i) {
+      if (segment.source !== sourceId || segment.finish.kind !== "optic") return;
+      var power = segment.power - (goesOn[i] || 0);
+      if (power > 1e-3 * segment.power) taken.push({ index: i, power: power });
+    });
+    return taken;
+  }
+
   // So many photons of a source at once. Where each ends is drawn by itself;
   // only the first is seen on its way, as more would only be a blur.
   function sendPhotons(current, source, many) {
@@ -1498,20 +1601,97 @@
       counts.sent[source.id] = (counts.sent[source.id] || 0) + 1;
       var target = pickDetector(source.id);
       var path = i === 0 && !reducedMotion() ? photonPath(source.id, target) : null;
-      if (path) flyPhoton(current, source.id, target, path);
+      if (path) flyPhoton(current, target, path, photonArrives.bind(null, source.id, target, 0));
       else if (photonArrives(source.id, target, PHOTON_TICK / 1000)) hitCameras[target] = true;
     }
     Object.keys(hitCameras).forEach(function (id) { showNewDots(current, id); });
     countsDue = true;
   }
 
-  function flyPhoton(current, sourceId, target, path) {
+  // So many entangled pairs at once: pairs.js draws where the two photons of
+  // each end. The first pair is seen, both dots leaving together.
+  function sendPairs(current, source, many) {
+    var hitCameras = {};
+    for (var i = 0; i < many; i++) {
+      counts.sent[source.id] = (counts.sent[source.id] || 0) + 1;
+      var random = [];
+      while (random.length < 8) random.push(Math.random());
+      var pair = { source: source.id, ends: engine().pairs.draw({ counters: seen.counters, source: source.id, random: random }), flying: 2 };
+      for (var photon = 0; photon < 2; photon++) {
+        var end = pair.ends[photon];
+        var path = i === 0 && !reducedMotion() ? photonPath(source.id, end.target, { photon: photon, stokes: end.stokes }) : null;
+        if (path) flyPhoton(current, end.target, path, pairArrives.bind(null, pair, photon, 0));
+        else if (pairArrives(pair, photon, PHOTON_TICK / 1000)) hitCameras[end.target] = true;
+      }
+    }
+    Object.keys(hitCameras).forEach(function (id) { showNewDots(current, id); });
+    countsDue = true;
+  }
+
+  // One photon of a pair is at its end; when both are, the two detectors have
+  // clicked together. true: a camera's picture is to be drawn again. spread: see
+  // soundOf.
+  function pairArrives(pair, photon, spread) {
+    var end = pair.ends[photon];
+    var partner = pair.ends[1 - photon];
+    pair.flying -= 1;
+    if (pair.flying === 0 && end.target && partner.target) {
+      var key = togetherKey(pair.source, end.target, partner.target);
+      counts.together[key] = (counts.together[key] || 0) + 1;
+    }
+    if (!end.target) return false;
+    if (partById(end.target).kind === "photonCamera") {
+      var dot = addDotAt(end.target, end, partner.target !== null);
+      if (dot) soundOf(end.target, spread);
+      return dot;
+    }
+    clickOf(end.target, spread);
+    return false;
+  }
+
+  function togetherKey(sourceId, id1, id2) {
+    return JSON.stringify([sourceId].concat([id1, id2].sort()));
+  }
+
+  // Every two detectors that can click for one pair of this source, with
+  // the chance that they do: [{ ids: [id, id], chance }], the likeliest first.
+  function togetherOf(sourceId) {
+    var ends = [[], []];
+    table.forEach(function (part) {
+      (seen.counters[part.id] ? seen.counters[part.id].pairs : []).forEach(function (one) {
+        if (one.source === sourceId && one.answer[0] > 1e-6) ends[one.photon].push({ id: part.id, answer: one.answer });
+      });
+    });
+    var chances = {};
+    ends[0].forEach(function (a) {
+      ends[1].forEach(function (b) {
+        if (a.id === b.id) return;
+        var key = togetherKey(sourceId, a.id, b.id);
+        if (!chances[key]) chances[key] = { ids: [a.id, b.id], chance: 0 };
+        chances[key].chance += engine().pairs.together({ one: a.answer, other: b.answer });
+      });
+    });
+    return Object.keys(chances).map(function (key) { return chances[key]; })
+      .sort(function (a, b) { return b.chance - a.chance; });
+  }
+
+  // A, B, C … for the detectors that catch photons of pairs, in the order they
+  // were put on the table: the cards call them so where there are more than two.
+  function letterOf(id) {
+    var ids = table.filter(function (part) {
+      return seen.counters[part.id] && seen.counters[part.id].pairs.length > 0;
+    }).map(function (part) { return part.id; });
+    return ids.length > 2 && ids.indexOf(id) !== -1 ? String.fromCharCode(65 + ids.indexOf(id)) : "";
+  }
+
+  // arrive: called at its end; true if it left a dot on the camera there.
+  function flyPhoton(current, target, path, arrive) {
     var generation = countsAt;
     current.scene.sendPhoton({
       points: path.points, lam: path.lam,
       onArrive: function () {
         if (generation !== countsAt || !build) return;      // the light has changed since
-        if (photonArrives(sourceId, target)) showNewDots(build, target);
+        if (arrive()) showNewDots(build, target);
         countsDue = true;
       }
     });
@@ -1527,9 +1707,7 @@
       if (dot) soundOf(target, spread);
       return dot;
     }
-    counts.clicks[target] = (counts.clicks[target] || 0) + 1;
-    soundOf(target, spread);
-    if (build && build.scene) build.scene.flash(target);
+    clickOf(target, spread);
     return false;
   }
 
@@ -1551,15 +1729,28 @@
     markSwitches(current.container);
   }
 
+  function clickOf(id, spread) {
+    counts.clicks[id] = (counts.clicks[id] || 0) + 1;
+    soundOf(id, spread);
+    if (build && build.scene) build.scene.flash(id);
+  }
+
   function addDotOn(id, sourceId) {
     var counter = seen && seen.counters[id];
     var from = counter && counter.chances.filter(function (one) { return one.source === sourceId; })[0];
-    if (!from || counter.lit || !photographs[id] || !build || !build.module) return false;
-    var places = from.places;
+    if (!from) return false;
+    return addDotAt(id, engine().detect.landing({ places: from.places, random: [Math.random(), Math.random(), Math.random()] }), false);
+  }
+
+  // withPartner: its partner was caught too.
+  function addDotAt(id, spot, withPartner) {
+    if (!seen || !seen.counters[id] || seen.counters[id].lit || !photographs[id] || !build || !build.module) return false;
     var size = engine().detect.PHOTON_CAMERA.size;
-    var spot = engine().detect.landing({ places: places, random: [Math.random(), Math.random(), Math.random()] });
     // Its picture is seen from the front, as the camera's: X runs to the left.
-    build.module.addDot(photographs[id].dots, 0.5 - spot.x / size, spot.z / size + 0.5);
+    var x = 0.5 - spot.x / size;
+    var z = spot.z / size + 0.5;
+    build.module.addDot(photographs[id].dots, x, z);
+    if (withPartner) build.module.addDot(photographs[id].together, x, z);
     return true;
   }
 
@@ -1569,7 +1760,7 @@
     countsDue = false;
     countsShown = now();
     var part = chosen && chosen.id ? partById(chosen.id) : null;
-    if (build && part && (part.kind === "photonSource" || catchesPhotons(part.kind))) showReadouts(build);
+    if (build && part && (sendsPhotons(part.kind) || catchesPhotons(part.kind))) showReadouts(build);
   }
 
   // Every single-photon source that is on and shoots by itself sends its
@@ -1582,7 +1773,7 @@
     if (!shown || !current || !current.scene || !seen) return;
     if (global.document && global.document.hidden) return;
     table.forEach(function (part) {
-      if (part.kind !== "photonSource") return;
+      if (!sendsPhotons(part.kind)) return;
       if (part.settings.on === false || !part.page.auto) {
         photonsDue[part.id] = 0;
         return;
@@ -1590,7 +1781,7 @@
       var due = (photonsDue[part.id] || 0) + passed * part.page.rate;
       var many = Math.floor(due);
       photonsDue[part.id] = due - many;
-      if (many > 0) sendPhotons(current, part, many);
+      if (many > 0) sendFrom(current, part, many);
     });
     showCounts();
   }
@@ -1676,16 +1867,15 @@
     list.hidden = !part || !seen || isNote(part.kind);    // no light comes to a note
     if (list.hidden) return;
     // Counts that run all the time are not read out to a screen reader.
-    list.setAttribute("aria-live", part.kind === "photonSource" || catchesPhotons(part.kind) ? "off" : "polite");
+    list.setAttribute("aria-live", sendsPhotons(part.kind) || catchesPhotons(part.kind) ? "off" : "polite");
     var says = function (key) { return word(current, "readouts." + key); };
 
     var pieces = lightAt(part);
     var total = 0;
     var photonShare = 0;
     var strongest = null;
-    var photonPower = engine().sources.SOURCES.photonSource.power;
     pieces.forEach(function (segment) {
-      if (isPhotonSource(segment.source)) photonShare += segment.power / photonPower;
+      if (isPhotonSource(segment.source)) photonShare += segment.power / photonPower();
       else total += segment.power;
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
@@ -1700,21 +1890,19 @@
     }
     if (part.kind === "photonSource") {
       addRow(list, says("sent"), String(counts.sent[part.id] || 0));
+    } else if (part.kind === "pairSource") {
+      showPairs(current, part, list);
     } else if (part.kind === "photonDetector") {
-      var sent = 0;
-      Object.keys(counts.sent).forEach(function (id) { sent += counts.sent[id]; });
-      var chance = 0;
-      (seen.counters[part.id] ? seen.counters[part.id].chances : []).forEach(function (one) { chance += one.chance; });
+      if (letterOf(part.id)) addRow(list, says("itsLetter"), letterOf(part.id));
       addRow(list, says("clicks"), String(counts.clicks[part.id] || 0));
-      addRow(list, says("sent"), String(sent));
-      addRow(list, says("clickChance"), percent(chance));
+      if (hasPairs()) addRow(list, says("pairsSent"), String(sentBy("pairSource")));
+      if (!hasPairs() || sentBy("photonSource") > 0) addRow(list, says("sent"), String(sentBy("photonSource")));
+      addRow(list, says(chanceWord("clickChance")), percent(chanceOn(part.id)));
       if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
     } else if (part.kind === "photonCamera") {
-      var counter = seen.counters[part.id];
-      var dots = 0;
-      (counter ? counter.chances : []).forEach(function (one) { dots += one.chance; });
-      addRow(list, says("caught"), String(photographs[part.id] ? photographs[part.id].dots.caught : 0));
-      addRow(list, says("dotChance"), percent(dots));
+      if (letterOf(part.id)) addRow(list, says("itsLetter"), letterOf(part.id));
+      addRow(list, says("caught"), String(photographs[part.id] ? dotsOf(part).caught : 0));
+      addRow(list, says(chanceWord("dotChance")), percent(chanceOn(part.id)));
       if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
     } else if (photonShare > 0 && total === 0) {
       addRow(list, says("photonsArriving"), says("ofSent").replace("{share}", percent(photonShare)));
@@ -1805,6 +1993,44 @@
     addRow(list, says("turns"), says(most > 0 ? "turnsCounterclockwise" : "turnsClockwise").replace("{angle}", by));
   }
 
+  // How many photons or pairs the sources of this kind have sent.
+  function sentBy(kind) {
+    return table.reduce(function (sum, part) { return sum + (part.kind === kind ? counts.sent[part.id] || 0 : 0); }, 0);
+  }
+
+  // How likely one photon is to end on this detector; of a pair, one of its two.
+  function chanceOn(id) {
+    var counter = seen.counters[id];
+    if (!counter) return 0;
+    var chance = 0;
+    counter.chances.forEach(function (one) { chance += one.chance; });
+    counter.pairs.forEach(function (one) { chance += one.answer[0]; });
+    return chance;
+  }
+
+  // "… per photon", or "… per pair" where pairs are the only photons.
+  function chanceWord(name) {
+    return hasPairs() && !table.some(function (part) { return part.kind === "photonSource"; }) ? name + "Pair" : name;
+  }
+
+  // The pair source's card: how many pairs, and how often both photons of a
+  // pair were caught, for each two detectors.
+  function showPairs(current, part, list) {
+    var says = function (key) { return word(current, "readouts." + key); };
+    addRow(list, says("pairsSent"), String(counts.sent[part.id] || 0));
+    var both = togetherOf(part.id);
+    both.slice(0, MOST_TOGETHER).forEach(function (one) {
+      var count = String(counts.together[togetherKey(part.id, one.ids[0], one.ids[1])] || 0);
+      if (both.length === 1) {
+        addRow(list, says("together"), count);
+        addRow(list, says("togetherChance"), percent(one.chance));
+      } else {
+        var names = says("togetherTwo").replace("{one}", letterOf(one.ids[0])).replace("{other}", letterOf(one.ids[1]));
+        addRow(list, names, count + " (" + percent(one.chance) + ")");
+      }
+    });
+  }
+
   // ----- A beam clicked on the table -----
 
   // The small label at the place clicked: its light's colour, power, width
@@ -1817,7 +2043,7 @@
     var list = make("dl", "playground-beam__list");
     addRow(list, says("colour"), colourText(current, light));
     if (isPhotonSource(light.source)) {
-      addRow(list, says("photonsHere"), says("ofSent").replace("{share}", percent(light.power / engine().sources.SOURCES.photonSource.power)));
+      addRow(list, says("photonsHere"), says("ofSent").replace("{share}", percent(light.power / photonPower())));
     } else {
       addRow(list, says("power"), si(light.power, "W"));
     }
@@ -1853,6 +2079,7 @@
   function showMeeting(current, part, list) {
     var hits = seen.hits[part.id] || [];
     if (["screen", "meter", "camera", "photonDetector", "photonCamera"].indexOf(part.kind) === -1 || hits.length < 2) return;
+    if (part.page.together && hasPairs()) return;      // its words are about all the photons, not about those shown
     var meet = engine().detect.meeting({ hits: hits });
     if (!meet) return;
     addRow(list, word(current, "meeting.path"), meet.path < 1e-10 ? "0 m" : si(meet.path, "m"));
@@ -1896,6 +2123,7 @@
 
   function controlsFor(part) {
     return (CONTROLS[part.kind] || []).filter(function (control) {
+      if (control.withPairs && !hasPairs()) return false;
       if (!control.only) return true;
       var holder = control.only.key in part.page ? part.page : part.settings;
       return [].concat(control.only.is).indexOf(holder[control.only.key]) !== -1;

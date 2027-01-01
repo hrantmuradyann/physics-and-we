@@ -276,6 +276,47 @@
       pages: { source: { rate: 300 } }
     },
     {
+      // Entangled photons: one pair at a time, a polarizer and a photon
+      // detector on each side. Both polarizers stand the same way, so equal
+      // angles on their cards are parallel axes (doc §16): both click with
+      // the chance ½cos² of the angle between them, times 0.79² for what the
+      // polarizers themselves take.
+      id: "entangled",
+      chosen: "source",
+      parts: [
+        part("source", "pairSource", hole(4), AXIS),
+        part("polarizer1", "polarizer", hole(10), AXIS, 0, { theta: 0 }),
+        part("detector1", "photonDetector", hole(16), AXIS),
+        part("polarizer2", "polarizer", hole(-2), AXIS, 0, { theta: 0 }),
+        part("detector2", "photonDetector", hole(-8), AXIS, 180 * DEG)
+      ],
+      pages: { source: { rate: 20 } }
+    },
+    {
+      // The quantum eraser. To the right, one photon of each pair goes
+      // through a Michelson interferometer with equal arms onto the photon
+      // camera; one mirror is turned by 0.055° and a lens spreads the light,
+      // which makes stripes about 3.2 mm apart. The λ/4 plate, passed twice, turns the polarization of that
+      // arm's light over (h to v), so the way taken could be read from it: no
+      // stripes, whatever is done to the partner. A polarizer at 45° before
+      // the partner's detector makes that impossible to read for the pairs it
+      // lets through: their dots alone draw stripes.
+      id: "eraser",
+      chosen: "camera",
+      parts: [
+        part("source", "pairSource", hole(2), AXIS),
+        part("cube", "bsCube", hole(9), AXIS),
+        part("plate", "quarterWave", hole(12), AXIS, 0, { theta: 45 * DEG }),
+        part("mirror1", "mirror", hole(15), AXIS, 180 * DEG),
+        part("mirror2", "mirror", hole(9), hole(6), -89.945 * DEG),
+        part("lens", "lens", hole(9), hole(-2), -90 * DEG, { focal: -0.03 }),
+        part("camera", "photonCamera", hole(9), hole(-12), -90 * DEG),
+        part("polarizer", "polarizer", hole(-4), AXIS, 0, { theta: 45 * DEG }),
+        part("detector", "photonDetector", hole(-9), AXIS, 180 * DEG)
+      ],
+      pages: { source: { rate: 300 } }
+    },
+    {
       // Four lasers built from their parts, side by side, from the back of
       // the table to its front. All are dark until their pumps are turned on.
       id: "lasers",

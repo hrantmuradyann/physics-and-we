@@ -56,6 +56,31 @@ export const BUILDERS = {
     return group;
   },
 
+  pairSource: function (kit) {
+    // A tube with a window at each end and a glass middle, where the crystal
+    // is seen: it shines violet while the source is on (handles.glows). Its
+    // ultraviolet light comes in a fibre from the box (models.js SATELLITES).
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    for (const side of [-1, 1]) {
+      group.add(cylinderX(0.0135, 0.024, kit.anodized, side * 0.0225, y, 0));
+      group.add(cylinderX(0.014, 0.004, kit.silver, side * 0.0325, y, 0));
+      group.add(cylinderX(0.014, 0.003, kit.anodizedEdge, side * 0.012, y, 0));
+      group.add(cylinderX(0.006, 0.001, kit.glass, side * 0.0347, y, 0, 24));          // a window
+    }
+    group.add(cylinderX(0.0128, 0.022, kit.glass, 0, y, 0));
+    group.add(box(0.012, 0.009, 0.009, kit.quartz, 0, y, 0));                          // the crystal
+    const glow = new THREE.Group();
+    glow.add(cylinderX(0.0018, 0.02, kit.pairGlow, 0, y, 0, 16));
+    glow.add(cylinderX(0.0055, 0.016, kit.pairHalo, 0, y, 0, 24));
+    group.add(glow);
+    group.add(cylinderY(0.004, 0.012, kit.singleMode, 0.022, y - 0.025, 0, 16));       // the fibre's end
+    const post = postAssembly(kit, y - 0.0138);
+    group.add(post);
+    group.userData.handles = { glows: [glow] };
+    return group;
+  },
+
   photonCamera: function (kit) {
     // A camera for single photons, as big as real ones are: its sensor is
     // cooled far below freezing, so a pale housing of 10 × 10 × 15 cm holds
@@ -111,7 +136,12 @@ export const GROWS = ["slide"];
 // make: { standard(colour, metalness, roughness), glass(colour, opacity),
 //         lit(colour), glowing(colour, opacity) }
 export function materials(make) {
+  const glow = function (opacity) {
+    return new THREE.MeshBasicMaterial({ color: FINISHES.pairGlow, transparent: true, opacity: opacity, depthWrite: false });
+  };
   return {
-    coolBody: make.standard(FINISHES.coolBody, 0.1, 0.55)
+    coolBody: make.standard(FINISHES.coolBody, 0.1, 0.55),
+    pairGlow: glow(0.95),
+    pairHalo: glow(0.35)
   };
 }

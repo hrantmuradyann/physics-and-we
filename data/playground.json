@@ -184,6 +184,17 @@
               "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված, որ կարողանաս հետևել ամեն մեկին։ Կարող է արձակել ինքնուրույն կամ ամեն սեղմելիս՝ մեկական։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
               "en": "Sends light one photon at a time, slowed down so you can follow each one. It can shoot by itself, or once for each click. Every photon leaves polarized horizontally."
             }
+          },
+          {
+            "id": "pairSource",
+            "name": {
+              "hy": "Խճճված ֆոտոնների աղբյուր",
+              "en": "Entangled photon source"
+            },
+            "text": {
+              "hy": "Ներսի բյուրեղը մեկ ֆոտոնը բաժանում է երկուսի, և դրանք միաժամանակ դուրս են գալիս երկու ծայրերից։ Առանձին վերցրած՝ նրանցից ոչ մեկը որոշակի բևեռացում չունի, բայց եթե երկուսն էլ չափես նույն ձևով, արդյունքները միշտ համընկնում են։",
+              "en": "A crystal inside splits one photon into two, and they leave at the same moment, one out of each end. Neither has a polarization of its own, yet if you measure both the same way, the results always agree."
+            }
           }
         ]
       },
@@ -893,6 +904,28 @@
               "hy": "Թո՛ղ աշխատի մեկ րոպե։ Ամեն ֆոտոնն ընկնում է մեկ տեղում՝ պատահական, բայց բոլորը միասին նկարում են շերտեր։",
               "en": "Let it run for a minute. Each photon lands at one spot, at random, yet together they draw stripes."
             }
+          },
+          {
+            "id": "entangled",
+            "name": {
+              "hy": "Խճճված ֆոտոններ",
+              "en": "Entangled photons"
+            },
+            "try": {
+              "hy": "Պտտի՛ր բևեռացուցիչներից մեկը և նորից բացի՛ր աղբյուրի քարտը։ Առանձին՝ ամեն դետեկտոր բռնկվում է նույնքան հաճախ։ Բայց միասին դրանք ամենից հաճախ բռնկվում են, երբ երկու անկյունները հավասար են, և երբեք՝ երբ տարբերությունը 90° է։ Դա երևում է միայն երկու կողմերը համեմատելիս, ուստի այսպես հաղորդագրություն չես ուղարկի։",
+              "en": "Turn one polarizer, then open the source's card again. Alone, each detector flashes just as often as before. But both flash together most often when the two angles are equal, and never when they are 90° apart. You see this only by comparing the two sides, so it cannot send a message."
+            }
+          },
+          {
+            "id": "eraser",
+            "name": {
+              "hy": "Քվանտային ռետին",
+              "en": "Quantum eraser"
+            },
+            "try": {
+              "hy": "Ամեն զույգի մեկ ֆոտոնը երկու հայելիների ճանապարհով գնում է դեպի տեսախցիկ, և թիթեղը նշում է, թե որ ճանապարհով է այն անցել։ Ուստի շերտեր չկան։ Հիմա տեսախցիկի քարտում թո՛ղ միայն այն կետերը, որոնց զույգը որսվել է․ շերտերը հայտնվում են։ 45°-ի բևեռացուցիչը ջնջում է նշանը։ Պտտի՛ր այն 0°, և շերտերը կանհետանան, 135°՝ և լուսավոր ու մութ շերտերը կփոխվեն տեղերով։",
+              "en": "One photon of each pair goes by way of two mirrors to the camera, and a plate marks which way it took. So there are no stripes. Now, on the camera's card, keep only the dots whose partner was caught: stripes appear. The polarizer at 45° on the partner's side erases the mark. Turn it to 0° and the stripes are gone; at 135° bright and dark ones change places."
+            }
           }
         ]
       },
@@ -1404,6 +1437,18 @@
     "grams": {
       "hy": "գ",
       "en": "g"
+    },
+    "pairRate": {
+      "hy": "Զույգեր վայրկյանում",
+      "en": "Pairs a second"
+    },
+    "shootPair": {
+      "hy": "Արձակել մեկ զույգ",
+      "en": "Shoot one pair"
+    },
+    "together": {
+      "hy": "Միայն որսված զույգով կետերը",
+      "en": "Only dots with a caught partner"
     }
   },
   "help": {
@@ -1643,6 +1688,18 @@
     "turned-faraday": {
       "hy": "Թե ուր է նայում մագնիսի սլաքը։ Շրջի՛ր 180°-ով, և լույսը կպտտվի հակառակ ուղղությամբ։",
       "en": "Which way the magnet's arrow points. Turn it round by 180° and the light turns the other way."
+    },
+    "auto-pairSource": {
+      "hy": "Միացված՝ զույգերն արձակվում են ինքնուրույն, մեկը մյուսի հետևից։ Անջատված՝ ամեն սեղմելիս արձակվում է մեկ զույգ։",
+      "en": "On: pairs go out by themselves, one after another. Off: one pair goes out for each click."
+    },
+    "pairRate": {
+      "hy": "Քանի զույգ է արձակվում ամեն վայրկյան։ Երբ դրանք շատ են, թռչելիս երևում են միայն մի քանիսը, բայց հաշվվում են բոլորը։",
+      "en": "How many pairs go out each second. When there are many, you see only some of them fly, but all of them count."
+    },
+    "together": {
+      "hy": "Խճճված զույգերի համար։ Միացված՝ նկարում մնում են միայն այն ֆոտոնները, որոնց զույգընկերը նույնպես որսվել է։ Անջատված՝ երևում են բոլորը։",
+      "en": "For entangled pairs. On: the picture keeps only the photons whose partner was caught too. Off: it shows them all."
     }
   },
   "readouts": {
@@ -1870,6 +1927,34 @@
     "turnsCounterclockwise": {
       "hy": "{angle} ժամսլաքի հակառակ ուղղությամբ, երբ նայում ես ճառագայթին",
       "en": "{angle} counterclockwise, as you look into the beam"
+    },
+    "pairsSent": {
+      "hy": "Ուղարկված զույգեր",
+      "en": "Pairs sent"
+    },
+    "together": {
+      "hy": "Երկուսը միասին գրանցված",
+      "en": "Clicked together"
+    },
+    "togetherChance": {
+      "hy": "Մեկ զույգի երկուսն էլ գրանցելու հավանականությունը",
+      "en": "Chance that both click, per pair"
+    },
+    "togetherTwo": {
+      "hy": "{one} և {other} միասին",
+      "en": "{one} and {other} together"
+    },
+    "itsLetter": {
+      "hy": "Նրա տառը զույգերի ցանկում",
+      "en": "Its letter in the list of pairs"
+    },
+    "clickChancePair": {
+      "hy": "Մեկ զույգից ֆոտոն գրանցելու հավանականությունը",
+      "en": "Chance of a click, per pair"
+    },
+    "dotChancePair": {
+      "hy": "Մեկ զույգից կետ ստանալու հավանականությունը",
+      "en": "Chance of a dot, per pair"
     }
   },
   "meeting": {

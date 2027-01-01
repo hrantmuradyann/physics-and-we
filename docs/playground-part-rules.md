@@ -164,6 +164,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | HeNe (315 long with its cable's end) | 22.2 | none | — |
 | green, violet, single-photon source (81, 48, 48 long) | 16.5, their holder | none | — |
 | laser of any colour (68 long with its fibre's end) | 16.5, its holder | none | — |
+| entangled photon source (70 long, its middle at the post) | 14 | none | — |
 | lamp (106 long) | 15.3 | none | — |
 | gas lamp (100 long with its cable's end; the tube above and below its block is not in the beam's plane) | 16 | none | — |
 | mirror | 19 | 12.7 | 10–75 |

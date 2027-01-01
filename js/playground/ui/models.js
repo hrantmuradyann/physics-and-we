@@ -848,7 +848,7 @@ function lampHousing(kit) {
   return group;
 }
 
-// The single-photon source's box (stage P10): the button, the lamp, the
+// The box of the single-photon source and of the pair source (stage P10): the button, the lamp, the
 // fibre's port, and a small trigger: a click on it sends one photon
 // (userData.control = "shoot"; handles.trigger, where its label points).
 function photonBox(kit) {
@@ -950,6 +950,12 @@ export const SATELLITES = Object.freeze(Object.assign({
     part: { at: [-0.048, BEAM_HEIGHT, 0], dir: [-1, 0, 0] },
     box: { at: [0.036, 0.04 + SOCKET_HEIGHT, -0.02], dir: UP }, top: 0.04,
     length: 0.8, radius: 0.0015, jacket: "singleMode", build: photonBox
+  }),
+  pairSource: Object.freeze({
+    offset: { x: 0, y: -0.15, angle: 0 },
+    part: { at: [0.022, BEAM_HEIGHT - 0.025, 0], dir: [0, -1, 0] },
+    box: { at: [0.036, 0.04 + SOCKET_HEIGHT, -0.02], dir: UP }, top: 0.04,
+    length: 0.6, radius: 0.0015, jacket: "singleMode", build: photonBox
   }),
   // The flashlamp's supply stands behind it, away from the rod in front.
   flashlamp: Object.freeze({

@@ -230,6 +230,14 @@
     ];
   }
 
+  // And back: the coherency matrix of light with these Stokes numbers.
+  function fromStokes(s) {
+    return C.matrix(
+      C.of((s[0] + s[1]) / 2), C.of(s[2] / 2, -s[3] / 2),
+      C.of(s[2] / 2, s[3] / 2), C.of((s[0] - s[1]) / 2)
+    );
+  }
+
   // The polarization ellipse, for the readouts: its long axis' angle from h
   // (−π/2 to π/2), its ellipticity angle χ (0 straight, ±π/4 circular; its
   // sign is S₃'s) and the degree of polarization (0 to 1).
@@ -281,6 +289,7 @@
     transform: transform,
     power: power,
     stokes: stokes,
+    fromStokes: fromStokes,
     ellipse: ellipse,
     named: named,
     sum: sum

@@ -35,7 +35,7 @@
 
    Each SEGMENT is one straight piece of light, from start to end:
      { source (the part's id), sample (the lamp's wavelength number, 0 for
-       a laser), lam, start, end, dir, length, medium ("air" or a glass), n,
+       a laser; 0 or 1 for the two photons of a pair), lam, start, end, dir, length, medium ("air" or a glass), n,
        power (W), qStart and qEnd { h, v } (the reduced beam parameters,
        gauss.js), m2 { h, v }, factor { h, v } (the amplitude factors so far,
        with the Gouy phase), jones (the path's Jones matrix so far), opl and
@@ -317,7 +317,8 @@
       var total = 0;
       beams.forEach(function (b) { total += b.power; });
       beams.forEach(function (b, sample) {
-        light.push(startingBeam(place, b, sample, total, toWorld(place, emitter), { x: place.c, y: place.s }));
+        var side = b.end === "back" ? -1 : 1;
+        light.push(startingBeam(place, b, sample, total, toWorld(place, side < 0 ? emitter.back : emitter), { x: side * place.c, y: side * place.s }));
       });
     });
     return light;

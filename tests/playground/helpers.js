@@ -36,6 +36,7 @@ const ENGINE_FILES = [
   "rods.js",
   "slide.js",
   "detect.js",
+  "pairs.js",
   "setups.js",
   "challenges.js",
   "aim.js"

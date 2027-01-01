@@ -100,7 +100,7 @@
   var INCH = 25.4 * mm;
 
   var KINDS = Object.freeze([
-    "hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource",
+    "hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource", "pairSource",
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
@@ -118,6 +118,7 @@
     lamp: Object.freeze({ on: true }),
     gasLamp: Object.freeze({ on: true, gas: "hydrogen" }),
     photonSource: Object.freeze({ on: true }),
+    pairSource: Object.freeze({ on: true }),
     stageMirror: Object.freeze({ travel: 0 }),
     mirror: Object.freeze({ size: INCH }),
     curvedMirror: Object.freeze({ focal: 0.1, size: INCH }),
@@ -268,6 +269,8 @@
   // crystal is as long as it must be to turn the design wavelength by 45°.
   var FARADAY = { field: 1.0, turn: Math.PI / 4, open: 5 * mm, half: 20 * mm, outer: 22 * mm };
 
+  var PAIR_HALF = 35 * mm;      // the pair source, from its crystal to each end
+
   // The sources' housings, piece by piece as their 3D models are, each a
   // round piece { from, to, radius } behind the output at u = 0. The first
   // piece has the output in its front.
@@ -289,7 +292,8 @@
     gasLamp: [{ from: -60 * mm, to: 0, radius: 15.3 * mm }, { from: -92 * mm, to: -60 * mm, radius: 16 * mm },
       { from: -100 * mm, to: -92 * mm, radius: 4.5 * mm }],
     photonSource: [{ from: -30 * mm, to: 0, radius: 6 * mm }].concat(HOLDER,
-      { from: -40 * mm, to: -30 * mm, radius: 3.5 * mm }, { from: -48 * mm, to: -40 * mm, radius: 2.5 * mm })
+      { from: -40 * mm, to: -30 * mm, radius: 3.5 * mm }, { from: -48 * mm, to: -40 * mm, radius: 2.5 * mm }),
+    pairSource: [{ from: -PAIR_HALF, to: PAIR_HALF, radius: 14 * mm }]
   };
   // The photon detector's window: light whose middle lands outside it
   // stops on its housing (detect.js counts the share inside it).
@@ -412,7 +416,7 @@
 
   // A laser's or a lamp's housing behind its output at u = 0.
   function housing(kind) {
-    var isLaser = ["lamp", "gasLamp", "photonSource"].indexOf(kind) === -1;
+    var isLaser = ["lamp", "gasLamp", "photonSource", "pairSource"].indexOf(kind) === -1;
     var faces = [];
     HOUSINGS[kind].forEach(function (piece, i) {
       faces = faces.concat(solid(piece.from, piece.to, piece.radius, i === 0 ? { laserFront: isLaser } : {}));
@@ -783,6 +787,7 @@
       case "lamp":
       case "gasLamp":
       case "photonSource":
+      case "pairSource":
         return housing(kind);
       case "mirror":
       case "stageMirror": {
@@ -1001,7 +1006,8 @@
       settings: settings,
       faces: faces,
       // A source's light starts just in front of its output face.
-      emitter: isSource && settings.on ? { u: 1e-6, w: 0 } : null,
+      // The pair source has its middle at u = 0, and light from both ends.
+      emitter: isSource && settings.on ? emitterOf(params.kind) : null,
       // How long a laser medium is (media.js), else null.
       rodLength: O.media.KINDS.indexOf(params.kind) === -1 ? null : settings.length || O.media.get(params.kind).length.usual,
       filling: fillingOf(params.kind, settings),
@@ -1017,6 +1023,11 @@
       // as far as it reaches across.
       halfHeight: halfHeightOf(params.kind, settings)
     };
+  }
+
+  function emitterOf(kind) {
+    if (kind !== "pairSource") return { u: 1e-6, w: 0 };
+    return { u: PAIR_HALF + 1e-6, w: 0, back: { u: -PAIR_HALF - 1e-6, w: 0 } };
   }
 
   // The polarizer's pass transmittance and extinction ratio (doc §5), read
