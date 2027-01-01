@@ -12,6 +12,7 @@
 //                                       // gives back the pieces drawn (piecesOf), for beam-pick.js
 //                                       // and arrows.js
 //   light.setViewHeight(px);            // the canvas's height in CSS pixels
+//   light.setDark(amount);              // 0 with the room's lights on, 1 off: the beams glow
 //   light.dispose();
 //   paintScreen(canvas, image, dark);   // OpticsEngine.detect.image(...): as an eye sees it
 //   paintCamera(canvas, shot);          // OpticsEngine.detect.camera(...): grey counts
@@ -41,7 +42,13 @@
 // - Light that lands on something it cannot pass makes a spot there, no
 //   bigger than the part (the light outside it goes on past).
 // - Light leaving the table fades out over its last FADE metres.
-// - Everything is one geometry (two meshes: halo and core), rebuilt on
+// - With the room's lights off (setDark) a third mesh is drawn under those
+//   two: a soft glow round each beam and where it lands, added to the dark
+//   behind it. Its strength is the beam's own, so a weak beam still glows
+//   less than a strong one, and it has the beam's colour. Only the look
+//   changes: the traced light, a screen's picture and every reading are the
+//   same as with the lights on. With the lights on it is not drawn at all.
+// - Everything is one geometry (the meshes: glow, halo and core), rebuilt on
 //   each show(): a few hundred segments at most.
 
 import * as THREE from "three";
@@ -50,6 +57,7 @@ import { FINISHES } from "./finishes.js";
 
 const CORE = Object.freeze({ minPixels: 1.1, strength: 1 });
 const HALO = Object.freeze({ minPixels: 3.2, strength: 0.22 });   // a glow round a thin beam only
+const GLOW_ROUND = Object.freeze({ minPixels: 9, wider: 1.5, strength: 0.5 });   // in the dark: the glow's least radius, and it over the beam's own
 const HOLE_FIT = 0.892;        // trace.js: the Gaussian that fits a round hole, over its radius
 const SEEN = 1.7;              // 1/e² radii: a Gaussian looks dark past this (paintScreen's cube root)
 const SIDES = Object.freeze({ thin: 12, wide: 48 });   // a tube's sides: a wide beam seen end on must look round
@@ -331,6 +339,8 @@ function buildGeometry(pieces) {
   const radius = [];
   const tint = [];
   const fade = [];
+  const spots = [];            // what glows in the dark: 0 a beam's tube, 1 a spot's disc, 2 a detector's (nothing:
+                               // a screen's picture is its light, and the glow would cover it)
   const index = [];
   const up = new THREE.Vector3(0, 1, 0);
 
@@ -368,6 +378,7 @@ function buildGeometry(pieces) {
       for (let s = 0; s < sides; s += 1) {
         const angle = 2 * Math.PI * s / sides;
         vertex(centre, side, Math.cos(angle), Math.sin(angle), r, seen, colour, alpha, z, from, to);
+        spots.push(0);
       }
     }
     for (let k = 0; k < SAMPLES; k += 1) {
@@ -388,10 +399,13 @@ function buildGeometry(pieces) {
         y: segment.end.y + spot.centre * segment.dir.x
       });
       const middle = position.length / 3;
-      vertex(spotAt, side, 0, 0, 0, 1, colour, alpha, 0, 1e9, 2e9);
+      const glows = segment.finish.kind === "detected" ? 2 : 1;
+      vertex(spotAt, side, 0, 0, r, 1, colour, alpha, 0, 1e9, 2e9);
+      spots.push(glows);
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         const angle = 2 * Math.PI * s / SPOT_SIDES;
         vertex(spotAt, side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, r, 1, colour, alpha, 0, 1e9, 2e9);
+        spots.push(glows);
       }
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         index.push(middle, middle + 1 + s, middle + 1 + (s + 1) % SPOT_SIDES);
@@ -406,6 +420,7 @@ function buildGeometry(pieces) {
   geometry.setAttribute("radius", new THREE.Float32BufferAttribute(radius, 1));
   geometry.setAttribute("tint", new THREE.Float32BufferAttribute(tint, 4));
   geometry.setAttribute("fade", new THREE.Float32BufferAttribute(fade, 3));
+  geometry.setAttribute("spot", new THREE.Float32BufferAttribute(spots, 1));
   geometry.setIndex(index);
   return geometry;
 }
@@ -446,6 +461,77 @@ const FRAGMENT = [
   "}"
 ].join("\n");
 
+// The glow in the dark: round a beam, strongest along its middle and gone at
+// its edge (1 − x², squared, x from the middle to the edge); a soft round
+// light where the beam lands, turned to the viewer. Each of a tube's two
+// sides, the near and the far one, gives half.
+const GLOW_VERTEX = [
+  "attribute vec3 across;",
+  "attribute vec2 around;",
+  "attribute float radius;",
+  "attribute vec4 tint;",
+  "attribute vec3 fade;",
+  "attribute float spot;",
+  "uniform float viewHeight;",
+  "uniform float minPixels;",
+  "uniform float wider;",
+  "uniform float strength;",
+  "varying vec4 vTint;",
+  "varying float vFacing;",
+  "varying float vOut;",
+  "varying float vSpot;",
+  "void main() {",
+  "  vec4 centre = modelViewMatrix * vec4(position, 1.0);",
+  "  bool perspective = projectionMatrix[2][3] == -1.0;",
+  "  float perPixel = 2.0 / (projectionMatrix[1][1] * viewHeight);",
+  "  if (perspective) perPixel *= -centre.z;",
+  "  float r = max(radius * (spot > 0.5 ? 1.0 : wider), minPixels * perPixel);",
+  "  vec3 up = vec3(0.0, 1.0, 0.0);",
+  "  vec3 out3 = normalize(mat3(modelViewMatrix) * (across * around.x + up * around.y + vec3(1e-9)));",
+  "  vec3 axis = normalize(mat3(modelViewMatrix) * cross(across, up));",
+  "  vec3 toEye = perspective ? normalize(-centre.xyz) : vec3(0.0, 0.0, 1.0);",
+  // How squarely the tube's wall faces the eye: 1 in its middle, 0 at its edge.
+  "  float most = length(toEye - dot(toEye, axis) * axis);",
+  "  vFacing = dot(out3, toEye) / max(most, 0.05);",
+  "  vOut = length(around) / " + SPOT_PIXELS.toFixed(2) + ";",
+  "  vSpot = spot;",
+  "  if (spot > 0.5) centre.xyz += vec3(around / " + SPOT_PIXELS.toFixed(2) + ", 0.0) * 1.6 * r + toEye * r;",
+  "  else centre.xyz += out3 * r;",
+  "  gl_Position = projectionMatrix * centre;",
+  "  float fading = 1.0 - smoothstep(fade.y, fade.z, fade.x);",
+  "  vTint = vec4(tint.rgb, spot > 1.5 ? 0.0 : tint.a * strength * fading);",
+  "}"
+].join("\n");
+
+const GLOW_FRAGMENT = [
+  "varying vec4 vTint;",
+  "varying float vFacing;",
+  "varying float vOut;",
+  "varying float vSpot;",
+  "void main() {",
+  "  float middle = vSpot > 0.5 ? max(0.0, 1.0 - vOut * vOut) : clamp(vFacing * vFacing, 0.0, 1.0);",
+  "  float side = vSpot > 0.5 ? 1.0 : 0.5;",
+  "  gl_FragColor = vec4(vTint.rgb, vTint.a * side * middle * middle);",
+  "}"
+].join("\n");
+
+function glowMaterial(viewHeight) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      viewHeight: viewHeight,
+      minPixels: { value: GLOW_ROUND.minPixels },
+      wider: { value: GLOW_ROUND.wider },
+      strength: { value: 0 }
+    },
+    vertexShader: GLOW_VERTEX,
+    fragmentShader: GLOW_FRAGMENT,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+
 function material(look, viewHeight) {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -466,6 +552,8 @@ export function createLight() {
   const viewHeight = { value: 600 };            // shared by both materials
   const halo = material(HALO, viewHeight);
   const core = material(CORE, viewHeight);
+  const glow = glowMaterial(viewHeight);
+  let darkness = 0;
   // The beams are drawn before the parts' glass, so a plate, a lens or a
   // cube lies over the light and a mount's metal hides it: the light is
   // seen going through them (drawn after the glass, it looked as if it
@@ -486,10 +574,11 @@ export function createLight() {
     const pieces = piecesOf(segments || [], pumps || {});
     if (!pieces.length) return pieces;
     const geometry = buildGeometry(pieces);
-    [halo, core].forEach(function (look, i) {
+    [glow, halo, core].forEach(function (look, i) {
       const mesh = new THREE.Mesh(geometry, look);
       mesh.frustumCulled = false;        // the shader moves the vertices
-      mesh.renderOrder = -2 + i;         // before the parts' glass
+      mesh.renderOrder = -3 + i;         // before the parts' glass
+      if (look === glow) mesh.visible = darkness > 0;
       group.add(mesh);
       meshes.push(mesh);
     });
@@ -500,13 +589,20 @@ export function createLight() {
     if (pixels > 0) viewHeight.value = pixels;
   }
 
+  function setDark(amount) {
+    darkness = amount;
+    glow.uniforms.strength.value = GLOW_ROUND.strength * amount;
+    if (meshes.length) meshes[0].visible = amount > 0;       // the glow's (show)
+  }
+
   function dispose() {
     clear();
+    glow.dispose();
     halo.dispose();
     core.dispose();
   }
 
-  return { group: group, show: show, setViewHeight: setViewHeight, dispose: dispose };
+  return { group: group, show: show, setViewHeight: setViewHeight, setDark: setDark, dispose: dispose };
 }
 
 // ----- A single photon (stage P10) -----

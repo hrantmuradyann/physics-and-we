@@ -15,6 +15,12 @@ export const FINISHES = Object.freeze({
   tableSide: "#1c1e21",      // the table's black painted sides
   floor: "#3a3d42",
   room: "#2a2d32",           // the dim lab around the table
+  ceiling: "#ffffff",        // its soft light from above,
+  bounced: "#8a8f96",        // and what the floor sends back up
+  night: "#04060b",          // the same room with the lights off,
+  nightLight: "#7f9fe6",     // the little bluish light left in it,
+  cardNight: "#5d606b",      // a white card beside its bright picture, to an eye used to the dark,
+  fieldNight: "#a9b6cf",     // and the polarization marks in it, paler than white
 
   // The parts (js/playground/ui/models.js)
   anodized: "#1e1f22",       // black anodized aluminium

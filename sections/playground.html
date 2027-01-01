@@ -123,17 +123,6 @@
             <span class="playground-eye__name" data-playground-eye-name="top" data-text="view.toTop"></span>
             <span class="playground-eye__name" data-playground-eye-name="angled" data-text="view.toAngled" hidden></span>
           </button>
-          <!-- Under the eye: Undo (the last placing: a part added, moved,
-               turned or removed, the table cleared, a setup loaded; also
-               Ctrl or Cmd + Z) and Clear the table. page.js disables them
-               when there is nothing to do. -->
-          <div class="playground-tools">
-            <button class="playground-tool" type="button" data-playground-undo data-text="view.undo" disabled></button>
-            <button class="playground-tool" type="button" data-playground-clear data-text="view.clear"></button>
-            <!-- Marks along the beams that show how their light swings
-                 (js/playground/ui/arrows.js), on or off. -->
-            <button class="playground-tool playground-new" type="button" data-playground-polarization data-text="view.polarization" aria-pressed="false"></button>
-          </div>
           <!-- The part chosen, in the drawer or on the table: its name and
                what it does, on a small card in the board's corner (page.js
                copies them from the chosen tile; the × lets it go), a screen's
@@ -187,6 +176,32 @@
             </svg>
             <span data-text="view.holes"></span>
           </p>
+        </div>
+        <!-- The tools: under the eye on a wide screen; on a phone a row under
+             the board, each an icon with its words, so the small board stays
+             clear (css/playground.css). Undo: the last placing (a part added,
+             moved, turned or removed, the table cleared, a setup loaded; also
+             Ctrl or Cmd + Z). page.js disables Undo and Clear when there is
+             nothing to do. The last two are switches (aria-pressed): marks
+             along the beams that show how their light swings
+             (js/playground/ui/arrows.js), and the room's lights. -->
+        <div class="playground-tools">
+          <button class="playground-tool" type="button" data-playground-undo disabled>
+            <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9 h10 a5.5 5.5 0 0 1 0 11 H8 M8 4.5 L3.5 9 L8 13.5"/></svg>
+            <span data-text="view.undo"></span>
+          </button>
+          <button class="playground-tool" type="button" data-playground-clear>
+            <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7 h16 M9.5 7 V4 h5 V7 M6.5 7 l1 13 h9 l1 -13 M10.3 11 v5.5 M13.7 11 v5.5"/></svg>
+            <span data-text="view.clear"></span>
+          </button>
+          <button class="playground-tool playground-new" type="button" data-playground-polarization aria-pressed="false">
+            <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 v19 M8.5 6 L12 2.5 L15.5 6 M8.5 18 L12 21.5 L15.5 18 M2 12 h5 M17 12 h5"/></svg>
+            <span data-text="view.polarization"></span>
+          </button>
+          <button class="playground-tool playground-new" type="button" data-playground-dark aria-pressed="false">
+            <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 14.5 A8.3 8.3 0 1 1 9.5 4.5 A6.6 6.6 0 0 0 19.5 14.5 Z"/></svg>
+            <span data-text="view.dark"></span>
+          </button>
         </div>
       </div>
 

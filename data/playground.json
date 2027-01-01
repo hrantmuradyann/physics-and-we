@@ -39,6 +39,10 @@
       "hy": "Տեսնել բևեռացումը",
       "en": "See the polarization"
     },
+    "dark": {
+      "hy": "Մարել սենյակի լույսը",
+      "en": "Lights off"
+    },
     "hintTop": {
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ նրա երկայնքով շարժվելու համար։",
       "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to move along it."

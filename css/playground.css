@@ -334,7 +334,48 @@ html.playground-open #site-footer {
   cursor: default;
 }
 
-/* A switch that is on: See the polarization. */
+/* The tools' icons show on a phone only, where the words are small. */
+.playground-tool__icon {
+  display: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* On a phone: a row under the board, four across, icon over words. */
+@media (max-width: 639px) {
+  .playground-tools {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0.3rem;
+    padding: 0.35rem 0 0.3rem;
+    background-color: var(--bg);
+  }
+
+  .playground-tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0.15rem;
+    font-size: 0.7rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .playground-tool__icon {
+    display: block;
+  }
+}
+
+/* A switch that is on: See the polarization, Lights off. */
 .playground-tool[aria-pressed="true"] {
   border-color: var(--red);
   box-shadow: inset 0 0 0 1px var(--red);

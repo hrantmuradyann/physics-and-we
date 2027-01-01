@@ -4,10 +4,10 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, onPick, onMove, onLetGo, onRemove, onBeam })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, dark, onPick, onMove, onLetGo, onRemove, onBeam })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
-//         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), pin(element, point), destroy(), canvas }
+//         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), pin(element, point), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), paintSpectrum (spectrum.js): for
 //   page.js's pictures
@@ -78,6 +78,11 @@
 //   noteText(page) (an option) gives the words to write.
 // - The beams' polarization: setPolarization(on) draws the marks along them
 //   (arrows.js); the option `polarization` is how it starts.
+// - The room's lights: setDark(on) turns them off or on, in a short fade (at
+//   once for reduced motion); the option `dark` is how it starts. Only the
+//   room's light changes (LIT, UNLIT): what gives light of its own, the beams,
+//   the screens' pictures, the displays and the lit buttons, stays as bright,
+//   and the beams glow (light.js). Nothing of the traced light changes.
 // - Reading a beam: a click (no drag) where no part is, on a beam or a few
 //   pixels beside it, calls onBeam(what, point) (beam-pick.js readBeam; the
 //   point on the table) after onLetGo(). pin(element, point) keeps the page's
@@ -145,6 +150,12 @@ const ANGLED = Object.freeze({
 });
 
 // Moving things (stage P8).
+// The room's light with its lamps on and off: how strong the ceiling's soft
+// light, its weak lamp and the parts' reflections are, and the colours.
+const LIT = Object.freeze({ soft: 2.2, lamp: 0.6, reflections: 0.5, light: FINISHES.ceiling, below: FINISHES.bounced, room: FINISHES.room, card: FINISHES.card });
+const UNLIT = Object.freeze({ soft: 0.2, lamp: 0.12, reflections: 0.09, light: FINISHES.nightLight, below: FINISHES.nightLight, room: FINISHES.night, card: FINISHES.cardNight });
+const FADE_SECONDS = 0.6;
+
 const AREA_MARGIN = 0.03;    // m: pieces stay this far inside the traced area
 const BOX_STEP = 0.005;      // m: a box's grid (a part's posts snap to the holes)
 const TURN_STEP = THREE.MathUtils.degToRad(5);
@@ -197,8 +208,9 @@ export function createScene(options) {
   // Even, matte light (the owner's choice: no shine on the table): a soft
   // light from the whole ceiling and a weak one from above, a little to the
   // side, so the holes' rims read. The steel is matte, so nothing mirrors.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2));
-  const ceiling = new THREE.DirectionalLight(0xffffff, 0.6);
+  const soft = new THREE.HemisphereLight(LIT.light, LIT.below, LIT.soft);
+  scene.add(soft);
+  const ceiling = new THREE.DirectionalLight(LIT.light, LIT.lamp);
   ceiling.position.set(0.6, 3, 0.9);
   scene.add(ceiling);
 
@@ -209,7 +221,7 @@ export function createScene(options) {
   const environment = pmrem.fromScene(room, 0.04).texture;
   room.dispose();
   scene.environment = environment;
-  scene.environmentIntensity = 0.5;
+  scene.environmentIntensity = LIT.reflections;
 
   const brush = makeBrushTexture();
   scene.add(makeTable(brush));
@@ -230,6 +242,8 @@ export function createScene(options) {
   scene.add(arrows.group);
   let polarization = !!options.polarization;
   let pieces = [];             // the beams drawn (light.js piecesOf)
+  let darkness = 0;            // 0 with the room's lights on, 1 off, between in the fade
+  let dimming = null;          // the fade: { from, to, start }
   let pinned = null;           // { element, dot, point }: the label on a beam
   let selected = null;
   let selectedPiece = "part";
@@ -278,13 +292,14 @@ export function createScene(options) {
     if (destroyed) return;
     const time = performance.now();
     if (glide) moveGlide(time);
+    if (dimming) moveDimming(time);
     const flying = movePhotons(time);
     const flashing = showBulbs(time);
     renderer.render(scene, camera);
     placeTags();
     placePinned();
-    if (glide || flying || flashing) requestRender();
-    canvas.setAttribute("data-running", glide || flying ? "true" : "false");
+    if (glide || dimming || flying || flashing) requestRender();
+    canvas.setAttribute("data-running", glide || dimming || flying ? "true" : "false");
   }
 
   // ----- Single photons (stage P10) -----
@@ -464,7 +479,16 @@ export function createScene(options) {
   // The fog belongs to the angled view: from straight above every part of
   // the table is as far from the camera, so fog would only grey it all.
   function useFog(on) {
-    scene.fog = on ? new THREE.Fog(FINISHES.room, FOG_NEAR, FOG_FAR) : null;
+    scene.fog = on ? new THREE.Fog(scene.background) : null;
+    placeFog(1);
+  }
+
+  // back: how far the camera stands back, 1 in the angled view. In the dark
+  // the room begins farther off, or it would swallow the parts.
+  function placeFog(back) {
+    if (!scene.fog) return;
+    scene.fog.near = FOG_NEAR * back * (1 + darkness);
+    scene.fog.far = FOG_FAR * back * (1 + darkness);
   }
 
   function useAngled(place, fov) {
@@ -540,8 +564,7 @@ export function createScene(options) {
     perspective.lookAt(target);
     // The fog stays as far behind the middle of the view as the camera is far from it.
     const back = radius / angledRadius();
-    scene.fog.near = FOG_NEAR * back;
-    scene.fog.far = FOG_FAR * back;
+    placeFog(back);
     if (k >= 1) {
       const done = glide.view;
       glide = null;
@@ -1420,8 +1443,45 @@ export function createScene(options) {
     requestRender();
   }
 
+  // ----- The room's lights -----
+
+  // 0: on, as the table always looked; 1: off. Only a little bluish light is
+  // left then, enough to work by.
+  function dimRoom(amount) {
+    darkness = amount;
+    const mix = function (key) { return LIT[key] + (UNLIT[key] - LIT[key]) * amount; };
+    const blend = function (colour, key) { colour.set(LIT[key]).lerp(new THREE.Color(UNLIT[key]), amount); };
+    soft.intensity = mix("soft");
+    ceiling.intensity = mix("lamp");
+    scene.environmentIntensity = mix("reflections");
+    blend(soft.color, "light");
+    blend(soft.groundColor, "below");
+    blend(ceiling.color, "light");
+    blend(scene.background, "room");
+    blend(kit.card.color, "card");
+    if (scene.fog) scene.fog.color.copy(scene.background);
+    if (!glide) placeFog(1);               // a glide sets its own, each frame
+    light.setDark(amount);
+    arrows.setDark(amount);
+  }
+
+  function moveDimming(time) {
+    const k = Math.min(1, (time - dimming.start) / (FADE_SECONDS * 1000));
+    dimRoom(dimming.from + (dimming.to - dimming.from) * k * k * (3 - 2 * k));
+    if (k >= 1) dimming = null;
+  }
+
+  function setDark(on) {
+    if (destroyed) return;
+    const to = on ? 1 : 0;
+    if (reducedMotion) dimRoom(to);
+    else dimming = { from: darkness, to: to, start: performance.now() };
+    requestRender();
+  }
+
   // ----- Start -----
 
+  dimRoom(options.dark ? 1 : 0);
   resize();
   if (view === "top") useTop();
   else useAngled(angledPose(), ANGLED.fov);
@@ -1470,7 +1530,7 @@ export function createScene(options) {
   return {
     setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
     movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash,
-    select: select, setPolarization: setPolarization, pin: pin, destroy: destroy, canvas: canvas
+    select: select, setPolarization: setPolarization, setDark: setDark, pin: pin, destroy: destroy, canvas: canvas
   };
 }
 

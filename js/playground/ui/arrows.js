@@ -5,6 +5,7 @@
 //   const arrows = createArrows();      // add arrows.group to the scene
 //   arrows.show(pieces);                // light.js piecesOf(...); [] for none
 //   arrows.setViewHeight(px);           // the canvas's height in CSS pixels
+//   arrows.setDark(amount);             // 0 with the lights on, 1 off: the white marks dimmer
 //   arrows.dispose();
 //   figureOf(J, dir)                    // one mark in the table's frame, pure numbers (tested)
 //   placesOf(pieces)                    // where the marks go (tested)
@@ -286,16 +287,19 @@ const FRAGMENT = [
   "}"
 ].join("\n");
 
+// The shader writes what the screen shows, so a colour is taken as it is.
+function asShown(colour) {
+  return new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace);
+}
+
 function material(colour, outline, side, viewHeight) {
-  // The shader writes what the screen shows, so the colour is taken as it is.
-  const shown = new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace);
   return new THREE.ShaderMaterial({
     uniforms: {
       viewHeight: viewHeight,
       size: { value: SIZE },
       minPixels: { value: MIN_PIXELS },
       outline: { value: outline },
-      colour: { value: shown }
+      colour: { value: asShown(colour) }
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -339,10 +343,14 @@ export function createArrows() {
     if (pixels > 0) viewHeight.value = pixels;
   }
 
+  function setDark(amount) {
+    looks[1].uniforms.colour.value.copy(asShown(FINISHES.field)).lerp(asShown(FINISHES.fieldNight), amount);
+  }
+
   function dispose() {
     clear();
     looks.forEach(function (look) { look.dispose(); });
   }
 
-  return { group: group, show: show, setViewHeight: setViewHeight, dispose: dispose };
+  return { group: group, show: show, setViewHeight: setViewHeight, setDark: setDark, dispose: dispose };
 }

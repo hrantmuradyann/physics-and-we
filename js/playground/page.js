@@ -61,6 +61,9 @@
      screen stays dark under it, as for the eye.
    - See the polarization (data-playground-polarization) draws marks along
      the beams that show how their light swings (ui/arrows.js).
+   - Lights off (data-playground-dark) makes the room dark, so the beams and
+     everything that gives light glow. It changes only how the table is
+     drawn: the traced light, the screens' pictures and the readings stay.
    - A click on a beam, where no part is, opens a small label there with its
      colour, power, width and polarization (showBeam); a click elsewhere, a
      change of the table or Esc closes it.
@@ -334,6 +337,7 @@
   var chanceKey = "";             // the chances they were counted with
   var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
   var showPolarization = false;   // the marks on the beams (See the polarization); survives rebuilds
+  var lightsOff = false;          // the room's lights (Lights off); survives rebuilds
   // What a wavelength's colour is called (the borders are soft to the eye).
   var COLOUR_NAMES = [
     { below: 450e-9, name: "violet" }, { below: 495e-9, name: "blue" }, { below: 570e-9, name: "green" },
@@ -404,7 +408,10 @@
     });
   }
 
-  function markPolarization(container) {
+  function markSwitches(container) {
+    each(container, "[data-playground-dark]", function (button) {
+      button.setAttribute("aria-pressed", lightsOff ? "true" : "false");
+    });
     each(container, "[data-playground-polarization]", function (button) {
       button.setAttribute("aria-pressed", showPolarization ? "true" : "false");
     });
@@ -1982,6 +1989,7 @@
           if (build === current) removePart(current, id);
         },
         polarization: showPolarization,
+        dark: lightsOff,
         onBeam: function (light, point) {
           if (build === current) showBeam(current, light, point);
         }
@@ -2107,8 +2115,14 @@
       }
       if (closest(click.target, "[data-playground-polarization]")) {
         showPolarization = !showPolarization;
-        markPolarization(current.container);
+        markSwitches(current.container);
         if (current.scene) current.scene.setPolarization(showPolarization);
+        return;
+      }
+      if (closest(click.target, "[data-playground-dark]")) {
+        lightsOff = !lightsOff;
+        markSwitches(current.container);
+        if (current.scene) current.scene.setDark(lightsOff);
         return;
       }
       if (!closest(click.target, "[data-playground-eye]")) return;
@@ -2149,7 +2163,7 @@
     current.container.addEventListener("dragstart", current.onDragStart);
     build = current;
     markButtons(current.container);
-    markPolarization(current.container);
+    markSwitches(current.container);
     markNew(current.container);
     showPictures(current.container);
     showSetups(current);

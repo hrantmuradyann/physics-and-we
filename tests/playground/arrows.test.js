@@ -314,3 +314,39 @@ test("the page: the switch and the label, green, and a word for every colour", (
   assert.ok(words.othersHere.hy.includes("{count}") && words.othersHere.en.includes("{count}"));
   for (const lang of ["hy", "en"]) assert.ok(words.mixture[lang].includes("{from}") && words.mixture[lang].includes("{to}"));
 });
+
+test("lights off: the beams glow as strongly as they show, and nothing but the look changes", () => {
+  const pieces = (od) => piecesOn([part("laser", "hene", 0, 0), part("nd", "nd", 0.2, 0, 0, { od }), part("card", "screen", 0.6, 0)]);
+  const segments = pieces(2).map((one) => one.segment);
+  const drawn = light.createLight();
+  const before = JSON.stringify(segments);
+  drawn.show(segments, {});
+  const [glow, halo, core] = drawn.group.children;
+  assert.equal(drawn.group.children.length, 3);
+  assert.equal(glow.visible, false, "no glow with the lights on");
+  assert.ok(halo.visible && core.visible);
+  drawn.setDark(1);
+  assert.equal(glow.visible, true);
+  assert.ok(glow.renderOrder < halo.renderOrder && halo.renderOrder < core.renderOrder, "the glow lies under the beam");
+  // Past the filter the light is 100 times weaker: the glow takes the same strength as the beam there.
+  const tint = glow.geometry.getAttribute("tint");
+  const place = glow.geometry.getAttribute("position");
+  const strongest = (from, to) => {
+    let most = 0;
+    for (let i = 0; i < tint.count; i += 1) if (place.getX(i) > from && place.getX(i) < to) most = Math.max(most, tint.getW(i));
+    return most;
+  };
+  assert.ok(strongest(0.3, 0.5) < 0.8 * strongest(0, 0.15), "a weak beam glows less");
+  drawn.show(segments, {});
+  assert.equal(drawn.group.children[0].visible, true, "and after the next trace");
+  drawn.setDark(0);
+  assert.equal(drawn.group.children[0].visible, false);
+  assert.equal(JSON.stringify(segments), before, "the light itself is not touched");
+  drawn.dispose();
+  assert.equal(drawn.group.children.length, 0);
+
+  const page = fs.readFileSync(path.join(ROOT, "js/playground/page.js"), "utf8");
+  assert.match(page, /var lightsOff = false;/, "off at first");
+  const press = page.slice(page.indexOf('closest(click.target, "[data-playground-dark]")'));
+  assert.doesNotMatch(press.slice(0, press.indexOf("return;")), /schedule|recompute/, "the table is not traced again");
+});
