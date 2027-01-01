@@ -29,10 +29,18 @@
      card, or Delete on the board, takes the chosen part off; Clear the
      table takes them all. Undo (or Ctrl/Cmd + Z) goes back one placing
      (added, moved, turned, removed, cleared, a setup loaded), up to
-     UNDO_STEPS; settings changes are not undone. At most MAX_PARTS parts.
+     UNDO_STEPS; settings changes are not undone. Redo (Ctrl/Cmd + Shift + Z,
+     Ctrl + Y) goes forward again until something is changed. Duplicate on the
+     card puts another part like the chosen one beside it. At most MAX_PARTS parts.
+   - The ruler (data-playground-ruler) measures along the table: only a tool
+     of the board (scene.js setRuler), no part, and never kept.
+   - Save a picture (data-playground-save) downloads the board as a PNG.
+   - Copy link (data-playground-link) puts the whole table in an address
+     (table.js); opening one shows that table, and Undo brings back the
+     visitor's own (openLink).
    - The table is kept in localStorage (STORE_KEY) after each change and
-     comes back on the next visit; one that no longer loads (an unknown
-     part, settings the engine refuses) is dropped for the first setup.
+     comes back on the next visit; one that no longer loads (table.js check)
+     is dropped for the first setup.
      Once the visitor places a part, no setup button stays pressed.
    - Each change of a setting traces the table again (OpticsEngine.trace),
      at most once a frame (schedule): the beams, each screen's picture
@@ -111,7 +119,9 @@
   // Every part's last row: which way it points on the table (part.angle,
   // stage P8), not one of its settings.
   var TURNED = { key: "angle", type: "angle", word: "turned", table: true, marks: 45 };
-  var DESIGN = { key: "design", type: "choice", word: "design", values: [405e-9, 532e-9, 632.8e-9], unit: "nm" };
+  // Written as the engine writes them: 405e-9 is not 405 * 1e-9 to the last
+  // digit, and the engine refused it.
+  var DESIGN = { key: "design", type: "choice", word: "design", values: [405 * 1e-9, 532 * 1e-9, 632.8 * 1e-9], unit: "nm" };
   // A round optic's size, its diameter in cm, in 0.1 mm steps; its range
   // is the engine's (parts.js SIZES, filled in by controlsFor). The
   // owner's wish, 2026-12-31: every round part as big as the beam needs.
@@ -328,7 +338,12 @@
   var photographs = {};           // by photon camera id: { dots (ui/photon-picture.js), chances: those it was made with }
   var canvases = {};              // each screen's and camera's picture, by part id (the scene's textures)
   var kept = null;                // the table after the last placing: { setupId, table (JSON) }
-  var undoStack = [];             // the ones before it, oldest first
+  var steps = global.PlaygroundTable ? global.PlaygroundTable.createHistory(UNDO_STEPS) : null;   // the ones before it (Undo) and after it (Redo)
+  var tableReader = null;         // tables()
+  var LINK_KEY = "#table=";
+  var linkText = linkInAddress(); // the table of the link this page was opened with, until it is on the table
+  var fromLink = null;            // `kept` as the last link put it there
+  var ownTable = null;            // `kept` before that link: the visitor's own
   var keepTimer = 0;
   var messageTimer = 0;
   var carry = null;               // a tile being dragged towards the board
@@ -346,6 +361,7 @@
   var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
   var showPolarization = false;   // the marks on the beams (See the polarization); survives rebuilds
   var lightsOff = false;          // the room's lights (Lights off); survives rebuilds
+  var rulerOn = false;            // the ruler is out; survives rebuilds
   // What a wavelength's colour is called (the borders are soft to the eye).
   var COLOUR_NAMES = [
     { below: 450e-9, name: "violet" }, { below: 495e-9, name: "blue" }, { below: 570e-9, name: "green" },
@@ -424,6 +440,10 @@
       button.setAttribute("aria-pressed", showPolarization ? "true" : "false");
     });
     each(container, "[data-playground-polarization-note]", function (note) { note.hidden = !showPolarization; });
+    each(container, "[data-playground-ruler]", function (button) {
+      button.setAttribute("aria-pressed", rulerOn ? "true" : "false");
+    });
+    each(container, "[data-playground-ruler-note]", function (note) { note.hidden = !rulerOn; });
   }
 
   // ----- The table -----
@@ -493,14 +513,6 @@
     return page.words ? word(current, "setups.notes." + page.words) : page.text;
   }
 
-  // A note kept from the last visit: looks there are, a text not too long.
-  function mendNote(kind, page) {
-    CONTROLS[kind].forEach(function (control) {
-      if (control.values && control.values.indexOf(page[control.key]) === -1) page[control.key] = control.values[0];
-    });
-    page.text = page.text.slice(0, NOTE_LENGTH);
-  }
-
   // A part with a box on the table (a source's supply, the meter's
   // console) gets its place beside the part (box: { x, y, angle }), once
   // the scene's module is here to say where.
@@ -522,7 +534,7 @@
     current.scene.updatePart(part.id, part.settings, part.page);
     if (part.settings.on) tellLaser(current, part);
     if (chosen && chosen.id === id) showControls(current);
-    settingChanged();
+    settingChanged(current);
     schedule();
   }
 
@@ -542,10 +554,7 @@
     var now = JSON.stringify(table);
     if (kept && now === kept.table && kept.setupId === setupId) return;   // nothing moved (a drop put back)
     if (!fromSetup) setupId = null;
-    if (kept) {
-      undoStack.push(kept);
-      if (undoStack.length > UNDO_STEPS) undoStack.shift();
-    }
+    if (kept) steps.add(kept);
     kept = { setupId: setupId, table: now };
     keepTable();
     showSetups(current);
@@ -553,14 +562,23 @@
   }
 
   // A setting changed: kept as it is now (not a step of its own on the Undo list).
-  function settingChanged() {
+  // After Undo, it leaves nothing to redo: Redo would take it away again.
+  function settingChanged(current) {
+    steps.changed();
+    showTableButtons(current);
+    keepNow();
+  }
+
+  function keepNow() {
     if (kept) kept = { setupId: kept.setupId, table: JSON.stringify(table) };
     keepTable();
   }
 
-  function undo(current) {
-    if (!undoStack.length) return;
-    kept = undoStack.pop();
+  // One step back, or (forward) the one just undone again.
+  function undo(current, forward) {
+    var state = forward ? steps.redo(kept) : steps.undo(kept);
+    if (!state) return;
+    kept = state;
     setupId = kept.setupId;
     table = JSON.parse(kept.table);
     if (chosen && !partById(chosen.id)) chosen = null;
@@ -588,62 +606,141 @@
     keepTimer = global.setTimeout(function () {
       keepTimer = 0;
       try {
-        global.localStorage.setItem(STORE_KEY, JSON.stringify({ setupId: setupId, table: table }));
+        global.localStorage.setItem(STORE_KEY, JSON.stringify({
+          setupId: setupId, table: table, before: ownTable && kept !== ownTable ? { setupId: ownTable.setupId, table: JSON.parse(ownTable.table) } : undefined
+        }));
       } catch (error) { /* private browsing or full: the table is just not kept */ }
     }, KEEP_DELAY);
   }
 
-  function isNumber(value) {
-    return typeof value === "number" && isFinite(value);
+  // Reads and writes tables (js/playground/table.js), made once.
+  function tables() {
+    if (!tableReader) {
+      tableReader = global.PlaygroundTable.create({
+        engine: engine(), controls: CONTROLS, isNote: isNote, pageFor: pageFor, maxParts: MAX_PARTS, noteLength: NOTE_LENGTH
+      });
+    }
+    return tableReader;
   }
 
-  // The table from the last visit, if it still loads: every part a kind the
-  // engine knows, its place numbers, its ids unique, and the engine able to
-  // trace it. Anything else: false (the first setup opens instead).
+  // The table from the last visit, if it still loads (table.js check).
+  // Anything else: false (the first setup opens instead). If that visit
+  // opened a link, the visitor's own table from before it is there too,
+  // and Undo brings it back.
   function restoreTable() {
-    var E = engine();
     var saved = null;
     try {
       saved = JSON.parse(global.localStorage.getItem(STORE_KEY));
     } catch (error) {
       return false;
     }
-    if (!saved || !Array.isArray(saved.table) || saved.table.length > MAX_PARTS) return false;
-    var ids = {};
-    var parts = [];
-    for (var i = 0; i < saved.table.length; i++) {
-      var one = saved.table[i];
-      if (!one || typeof one.id !== "string" || ids[one.id]) return false;
-      if (!isNote(one.kind) && E.parts.KINDS.indexOf(one.kind) === -1) return false;
-      if (!isNumber(one.x) || !isNumber(one.y) || !isNumber(one.angle)) return false;
-      ids[one.id] = true;
-      // A setting the part no longer has (an older visit's) is left out.
-      var settings = Object.assign({}, E.parts.DEFAULTS[one.kind] || {});
-      Object.keys(settings).forEach(function (key) {
-        if (one.settings && one.settings[key] !== undefined) settings[key] = one.settings[key];
-      });
-      var page = pageFor(one.kind);
-      Object.keys(page).forEach(function (key) {
-        var was = one.page ? one.page[key] : undefined;
-        if (typeof was === typeof page[key] && (typeof was !== "number" || isNumber(was))) page[key] = was;
-      });
-      if (isNote(one.kind)) mendNote(one.kind, page);
-      var box = one.box && isNumber(one.box.x) && isNumber(one.box.y) && isNumber(one.box.angle)
-        ? { x: one.box.x, y: one.box.y, angle: one.box.angle } : undefined;
-      parts.push({ id: one.id, kind: one.kind, x: one.x, y: one.y, angle: one.angle, settings: settings, page: page, box: box });
-      if (one.kind === "ruby" && one.settings && isNumber(one.settings.power)) {
-        parts[parts.length - 1].box = null;
-        parts.push(lampOfOldRuby(one));
-      }
-    }
-    try {
-      E.trace.run({ parts: optics(parts).map(forEngine), bounds: E.setups.LIGHT_BOUNDS });
-    } catch (error) {
-      return false;
-    }
-    table = parts;
-    setupId = E.setups.byId(saved.setupId) ? saved.setupId : null;
+    if (!saved || !Array.isArray(saved.table)) return false;
+    saved.table.slice().forEach(function (one) {
+      if (one && one.kind === "ruby" && one.settings && typeof one.settings.power === "number") saved.table.push(lampOfOldRuby(one));
+    });
+    var found = tables().check(saved);
+    if (!found) return false;
+    table = found.table;
+    setupId = found.setupId;
+    var own = saved.before ? tables().check(saved.before) : null;
+    if (own) steps.add({ setupId: own.setupId, table: JSON.stringify(own.table) });
     return true;
+  }
+
+  // ----- A table in a link -----
+
+  // The address ends in #table=… (table.js): the part after the # never
+  // leaves the browser, and the router does not read it. It is taken once,
+  // here as this file loads (the router then tidies the address), or when
+  // a link is pasted into a tab that has the playground open.
+  function linkInAddress() {
+    var hash = global.location ? String(global.location.hash || "") : "";
+    return hash.indexOf(LINK_KEY) === 0 ? hash.slice(LINK_KEY.length) : null;
+  }
+
+  // The table of the link opened, over the visitor's own: one step for
+  // Undo. Their own also stays in localStorage beside it (keepTable), so
+  // Undo finds it on the next visit too.
+  function openLink(current) {
+    var text = linkText;
+    linkText = null;
+    if (text === null) return;
+    var opened = tables().read(text);
+    if (!opened) {
+      say(current, "badLink");
+      return;
+    }
+    if (!fromLink || kept !== fromLink) ownTable = kept;     // not a link's table nobody touched
+    table = opened.table;
+    setupId = opened.setupId;
+    chosen = null;
+    canvases = {};
+    photographs = {};
+    giveBoxes(current.module);
+    placed(current, true);
+    fromLink = kept;
+    tableReplaced(current);
+    say(current, "fromLink");
+  }
+
+  function copyLink(current) {
+    if (!current.module) return;
+    var link = global.location.origin + global.location.pathname + "?view=" + ROUTE + LINK_KEY +
+      tables().write(table, setupId, current.module.defaultBox);
+    var byHand = function () {
+      if (build === current) showLink(current, link);
+    };
+    showLink(current, null);
+    if (!global.navigator.clipboard) {          // a page not on https
+      byHand();
+      return;
+    }
+    global.navigator.clipboard.writeText(link).then(function () {
+      if (build === current) say(current, "linkCopied");
+    }, byHand);
+  }
+
+  // The link in a field, to copy by hand (null: put away).
+  function showLink(current, link) {
+    each(current.container, "[data-playground-link-box]", function (box) { box.hidden = link === null; });
+    each(current.container, "[data-playground-link-field]", function (field) {
+      field.value = link || "";
+      if (link === null) return;
+      field.focus({ preventScroll: true });
+      field.select();
+    });
+  }
+
+  // ----- A picture of the table -----
+
+  function savePicture(current) {
+    if (!current.scene) return;
+    var name = "optics-table" + (setupId ? "-" + setupId : "") + ".png";
+    current.scene.picture().then(function (blob) {
+      if (!blob) {
+        say(current, "noPicture");
+        return;
+      }
+      var address = global.URL.createObjectURL(blob);
+      var link = make("a", "");
+      link.href = address;
+      link.download = name;
+      link.click();
+      global.setTimeout(function () { global.URL.revokeObjectURL(address); }, 10000);
+    });
+  }
+
+  // ----- The ruler -----
+
+  function setRuler(current, on) {
+    rulerOn = on;
+    markSwitches(current.container);
+    if (current.scene) current.scene.setRuler(on);
+  }
+
+  // "27.5 cm · 45°"
+  function rulerText(distance, angle) {
+    return centimetres(distance) + " · " + String(Number((angle / DEG).toFixed(1))) + "°";
   }
 
   // Until 2026-12-31 a ruby rod had its lamp in it: a table kept from then
@@ -658,7 +755,8 @@
   }
 
   function showTableButtons(current) {
-    each(current.container, "[data-playground-undo]", function (button) { button.disabled = !undoStack.length; });
+    each(current.container, "[data-playground-undo]", function (button) { button.disabled = !steps.canUndo(); });
+    each(current.container, "[data-playground-redo]", function (button) { button.disabled = !steps.canRedo(); });
     each(current.container, "[data-playground-clear]", function (button) { button.disabled = !table.length; });
     each(current.container, "[data-playground-empty]", function (note) { note.hidden = table.length > 0; });
   }
@@ -703,13 +801,38 @@
       id: current.module.nextId(kind, ids), kind: kind, x: place.x, y: place.y, angle: place.angle,
       settings: settings, page: pageFor(kind), box: place.box
     };
+    putDown(current, part);
+    if (isNote(kind) && !smallBoard()) startWriting(current);
+  }
+
+  function putDown(current, part) {
     table.push(part);
     current.scene.addPart(part);
-    chosen = { kind: kind, id: part.id, piece: "part" };
+    chosen = { kind: part.kind, id: part.id, piece: "part" };
     placed(current);
     showChosen(current);
-    if (isNote(kind) && !smallBoard()) startWriting(current);
     schedule();
+  }
+
+  // Another one like it, settings and all (a source that is on, on; a note
+  // with its writing), at the nearest place with room for it. Chosen at once.
+  function duplicatePart(current, id) {
+    var part = partById(id);
+    if (!part || !current.scene) return;
+    if (table.length >= MAX_PARTS) {
+      say(current, "full");
+      return;
+    }
+    var place = current.scene.freeSpotBeside(id);
+    if (!place) {
+      say(current, "noRoom");
+      return;
+    }
+    var ids = table.map(function (one) { return one.id; });
+    putDown(current, {
+      id: current.module.nextId(part.kind, ids), kind: part.kind, x: place.x, y: place.y, angle: place.angle,
+      settings: Object.assign({}, part.settings), page: Object.assign({}, part.page), box: place.box
+    });
   }
 
   // A new note: the pen is ready in its card (not on a phone, where
@@ -1947,7 +2070,7 @@
       if (again) again.focus({ preventScroll: true });
     }
     if (current.scene && !control.table) current.scene.updatePart(part.id, part.settings, part.page);
-    if (!control.table) settingChanged();
+    if (!control.table) settingChanged(current);
     else if (done) placed(current);
     if (!isNote(part.kind)) schedule(!done);
   }
@@ -2121,6 +2244,8 @@
         },
         polarization: showPolarization,
         dark: lightsOff,
+        ruler: rulerOn,
+        rulerText: rulerText,
         onBeam: function (light, point) {
           if (build === current) showBeam(current, light, point);
         }
@@ -2141,7 +2266,8 @@
       giveBoxes(module);
       current.scene.setTable(table);
       if (!kept) kept = { setupId: setupId, table: JSON.stringify(table) };   // the first table, boxes and all
-      else settingChanged();
+      else keepNow();
+      openLink(current);
       showChosen(current);
       showTableButtons(current);
       schedule();
@@ -2186,7 +2312,7 @@
     build.container.removeEventListener("click", build.onClick);
     build.container.removeEventListener("input", build.onInput);
     build.container.removeEventListener("change", build.onInput);
-    build.container.removeEventListener("keydown", build.onKey);
+    document.removeEventListener("keydown", build.onKey);
     build.container.removeEventListener("pointerdown", build.onPress);
     build.container.removeEventListener("dragstart", build.onDragStart);
     if (carry) endCarry(false);
@@ -2244,6 +2370,30 @@
         undo(current);
         return;
       }
+      if (closest(click.target, "[data-playground-redo]")) {
+        undo(current, true);
+        return;
+      }
+      if (closest(click.target, "[data-playground-duplicate]")) {
+        if (chosen) duplicatePart(current, chosen.id);
+        return;
+      }
+      if (closest(click.target, "[data-playground-ruler]")) {
+        setRuler(current, !rulerOn);
+        return;
+      }
+      if (closest(click.target, "[data-playground-save]")) {
+        savePicture(current);
+        return;
+      }
+      if (closest(click.target, "[data-playground-link]")) {
+        copyLink(current);
+        return;
+      }
+      if (closest(click.target, "[data-playground-link-close]")) {
+        showLink(current, null);
+        return;
+      }
       if (closest(click.target, "[data-playground-clear]")) {
         clearAll(current);
         return;
@@ -2276,11 +2426,21 @@
       }
     };
     current.onKey = function (key) {
-      if (key.key === "Escape") hideBeam(current);
+      if (!shown) return;
+      if (key.key === "Escape") {
+        hideBeam(current);
+        showLink(current, null);
+        if (rulerOn) setRuler(current, false);
+      }
       if (key.target && (key.target.type === "search" || key.target.type === "text" || key.target.type === "textarea")) return;   // its own undo
-      if ((key.ctrlKey || key.metaKey) && !key.shiftKey && !key.altKey && (key.key === "z" || key.key === "Z")) {
+      if (!(key.ctrlKey || key.metaKey) || key.altKey) return;
+      var letter = String(key.key).toLowerCase();
+      if (letter === "z") {
         key.preventDefault();
-        undo(current);
+        undo(current, key.shiftKey);
+      } else if (letter === "y" && key.ctrlKey && !key.shiftKey) {
+        key.preventDefault();
+        undo(current, true);
       }
     };
     current.onPress = function (press) {
@@ -2293,7 +2453,9 @@
     current.container.addEventListener("click", current.onClick);
     current.container.addEventListener("input", current.onInput);
     current.container.addEventListener("change", current.onInput);
-    current.container.addEventListener("keydown", current.onKey);
+    // On the document: a button that has just gone grey (Undo) has no focus
+    // any more, and the keys would not reach the page.
+    document.addEventListener("keydown", current.onKey);
     current.container.addEventListener("pointerdown", current.onPress);
     current.container.addEventListener("dragstart", current.onDragStart);
     build = current;
@@ -2309,6 +2471,16 @@
       pinBelowHeader(current.container);
       startScene(current);
     }   // a language switch while the page is on screen
+  });
+
+  // A link to a table pasted where the playground is already open: only the
+  // part after the # changes, so the browser does not load the page again.
+  global.addEventListener("hashchange", function () {
+    var text = linkInAddress();
+    if (text === null) return;
+    linkText = text;
+    global.history.replaceState(global.history.state, "", global.location.pathname + global.location.search);
+    if (build && build.scene) openLink(build);
   });
 
   global.addEventListener("view:shown", function (event) {

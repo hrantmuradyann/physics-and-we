@@ -320,7 +320,8 @@ test("the light runs to the table top's edge: LIGHT_BOUNDS, used by the page, th
   const path = require("node:path");
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   const page = read("js/playground/page.js");
-  assert.equal((page.match(/bounds: E\.setups\.LIGHT_BOUNDS/g) || []).length, 2, "page.js traces on the whole table");
+  assert.equal((page.match(/bounds: E\.setups\.LIGHT_BOUNDS/g) || []).length, 1, "page.js traces on the whole table");
+  assert.match(read("js/playground/table.js"), /bounds: E\.setups\.LIGHT_BOUNDS/, "and a kept table or a link is checked on it");
   assert.ok(!/bounds: E\.setups\.BOUNDS/.test(page), "never on the parts' area alone");
   const table = read("js/playground/ui/scene.js").match(/export const TABLE = Object\.freeze\(\{\s*length: ([\d.]+),\s*width: ([\d.]+)/);
   assert.equal(Number(table[1]), L.xMax - L.xMin, "as long as the table top");

@@ -306,7 +306,7 @@ test("the page: the switch and the label, green, and a word for every colour", (
   const page = read("js/playground/page.js");
   assert.match(page, /var showPolarization = false;/, "off at first");
   assert.match(page, /function schedule\(quick\) \{\s*if \(build\) hideBeam\(build\);/, "a change of the table takes the label away");
-  assert.match(page, /key\.key === "Escape"\) hideBeam\(current\)/);
+  assert.match(page, /key\.key === "Escape"\) \{\s*hideBeam\(current\)/);
   const words = JSON.parse(read("data/playground.json")).readouts;
   const names = Array.from(page.slice(page.indexOf("var COLOUR_NAMES")).split("];")[0].matchAll(/name: "(\w+)"/g), (m) => m[1]);
   assert.equal(names.length, 6);

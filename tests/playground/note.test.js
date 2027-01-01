@@ -140,7 +140,8 @@ test("page.js keeps the notes out of every trace, and out of the engine", async 
   const kinds = new Function("return " + page.match(/\n\s+note: (\[[^\]]*\])/)[1])();
   assert.deepEqual(kinds, Object.keys(NOTES), "isNote knows every kind");
   for (const kind of kinds) assert.ok(!O.parts.KINDS.includes(kind), kind);
-  assert.ok(page.match(/optics\([a-z]+\)\.map\(/g).length >= 4);
+  assert.ok(page.match(/optics\([a-z]+\)\.map\(/g).length >= 3);
+  assert.match(read("js/playground/table.js"), /parts: table\.filter\(function \(part\) \{ return !page\.isNote\(part\.kind\); \}\)/, "nor when a kept table or a link is checked");
   assert.doesNotMatch(page, /\b(table|parts)\.map\((forEngine|withoutPower)\)/, "always through optics()");
 });
 

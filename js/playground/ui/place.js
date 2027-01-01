@@ -266,3 +266,33 @@ export function freeHoleNear(centre, pitch, area, fits) {
     if (whole) return null;
   }
 }
+
+// ----- The ruler -----
+
+const MIDDLE_CATCH = 0.012;   // m: a part's middle this near the pointer is caught
+const HOLE_CATCH = 0.008;     // and a hole
+const RULER_STEP = 0.001;     // elsewhere the ruler goes in whole millimetres
+
+// Where the ruler's end goes for the pointer at `point`: to the middle of a
+// part near it (middles: [{ x, y }]), else to a hole near it, else there.
+export function rulerCatch(point, middles, pitch) {
+  const near = function (place, reach) { return Math.hypot(place.x - point.x, place.y - point.y) <= reach; };
+  const caught = middles.filter(function (middle) { return near(middle, MIDDLE_CATCH); });
+  if (caught.length) {
+    caught.sort(function (a, b) {
+      return Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y);
+    });
+    return { x: caught[0].x, y: caught[0].y };
+  }
+  const hole = { x: onHole(point.x, pitch), y: onHole(point.y, pitch) };
+  if (near(hole, HOLE_CATCH)) return hole;
+  return { x: onStep(point.x, RULER_STEP), y: onStep(point.y, RULER_STEP) };
+}
+
+// How far b is from a (m), and the angle of the line between them to the
+// table's rows (rad, 0 along a row to π/2 across them).
+export function measured(a, b) {
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  return { distance: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
+}

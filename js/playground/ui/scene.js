@@ -4,10 +4,10 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, dark, onPick, onMove, onLetGo, onRemove, onBeam })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, dark, ruler, rulerText, onPick, onMove, onLetGo, onRemove, onBeam })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
-//         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
-//         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), pin(element, point), destroy(), canvas }
+//         movePart(id, place), freeSpot(kind), freeSpotBeside(id), ghost(kind, pointer), showLight(light),
+//         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), setRuler(on), picture(), pin(element, point), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), paintSpectrum (spectrum.js): for
 //   page.js's pictures; newPicture, addDot, paintPicture (photon-picture.js)
@@ -103,8 +103,7 @@ import {
   SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
-  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
-} from "./place.js";
+  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear, rulerCatch, measured } from "./place.js";
 import { createArrows } from "./arrows.js";
 import { beamAt, readBeam } from "./beam-pick.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
@@ -156,6 +155,7 @@ const ANGLED = Object.freeze({
 const LIT = Object.freeze({ soft: 2.2, lamp: 0.6, reflections: 0.5, light: FINISHES.ceiling, below: FINISHES.bounced, room: FINISHES.room, card: FINISHES.card });
 const UNLIT = Object.freeze({ soft: 0.2, lamp: 0.12, reflections: 0.09, light: FINISHES.nightLight, below: FINISHES.nightLight, room: FINISHES.night, card: FINISHES.cardNight });
 const FADE_SECONDS = 0.6;
+const PICTURE_RATIO = 2;      // a saved picture has at least this many pixels to one of the page's
 
 const AREA_MARGIN = 0.03;    // m: pieces stay this far inside the traced area
 const BOX_STEP = 0.005;      // m: a box's grid (a part's posts snap to the holes)
@@ -245,6 +245,7 @@ export function createScene(options) {
   let pieces = [];             // the beams drawn (light.js piecesOf)
   let darkness = 0;            // 0 with the room's lights on, 1 off, between in the fade
   let dimming = null;          // the fade: { from, to, start }
+  const ruler = makeRuler();   // { on, from, to, element, line, text }
   let pinned = null;           // { element, dot, point }: the label on a beam
   let selected = null;
   let selectedPiece = "part";
@@ -299,6 +300,7 @@ export function createScene(options) {
     renderer.render(scene, camera);
     placeTags();
     placePinned();
+    placeRuler();
     if (glide || dimming || flying || flashing) requestRender();
     canvas.setAttribute("data-running", glide || dimming || flying ? "true" : "false");
   }
@@ -442,6 +444,7 @@ export function createScene(options) {
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     fitOrthographic();
+    if (!glide) placeFog(1);
     // Drawn at once, not on the next frame: a resized canvas is blank, and
     // the observer runs after layout but before the page is painted, so the
     // board never shows empty (it flickered as the footer came up and
@@ -484,12 +487,15 @@ export function createScene(options) {
     placeFog(1);
   }
 
-  // back: how far the camera stands back, 1 in the angled view. In the dark
-  // the room begins farther off, or it would swallow the parts.
+  // back: how far the camera stands back, 1 in the angled view. On a narrow
+  // board that view is from farther away (angledRadius), and the fog begins
+  // as much farther off, or it would grey the parts. In the dark the room
+  // begins farther off too, or it would swallow them.
   function placeFog(back) {
     if (!scene.fog) return;
-    scene.fog.near = FOG_NEAR * back * (1 + darkness);
-    scene.fog.far = FOG_FAR * back * (1 + darkness);
+    const farther = Math.max(angledRadius() / ANGLED.radius, 1 + darkness);
+    scene.fog.near = FOG_NEAR * back * farther;
+    scene.fog.far = FOG_FAR * back * farther;
   }
 
   function useAngled(place, fov) {
@@ -724,6 +730,16 @@ export function createScene(options) {
 
   function onPointerDown(event) {
     if (event.target !== canvas || pressed) return;
+    if (ruler.on && event.button === 0 && !glide) {
+      pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, target: null, measuring: true };
+      ruler.from = rulerPointAt(event);
+      ruler.to = null;
+      angledControls.enabled = false;
+      topControls.enabled = false;
+      try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* as below */ }
+      requestRender();
+      return;
+    }
     const target = glide || event.button !== 0 ? null : touchedBy(event);
     pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, target: target };
     if (!target || !pieceGroup(target.id, target.piece)) return;
@@ -791,15 +807,20 @@ export function createScene(options) {
 
   function onPointerMove(event) {
     if (pressed && event.pointerId === pressed.pointerId) {
+      if (pressed.measuring) {
+        ruler.to = rulerPointAt(event) || ruler.to;
+        requestRender();
+        return;
+      }
       if (!drag && pressed.target && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 5) startDrag(event);
       if (drag) moveDrag(event);
       return;
     }
-    if (pressed || event.pointerType === "touch") return;
+    if (pressed || ruler.on || event.pointerType === "touch") return;
     // The cursor shows what a press would do, one raycast a frame.
     if (!hover) {
       requestAnimationFrame(function () {
-        if (destroyed || !hover || pressed) {
+        if (destroyed || !hover || pressed || ruler.on) {
           hover = null;
           return;
         }
@@ -815,6 +836,11 @@ export function createScene(options) {
 
   function onPointerUp(event) {
     if (!pressed || event.pointerId !== pressed.pointerId) return;
+    if (pressed.measuring) {
+      pressed = null;
+      controlsOn();
+      return;
+    }
     const target = pressed.target;
     const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
     pressed = null;
@@ -847,6 +873,7 @@ export function createScene(options) {
   // takes it off the table.
   function onKeyDown(event) {
     if (event.key === "Escape") {
+      if (ruler.on) return;                   // page.js puts the ruler away
       if (selected && options.onLetGo) options.onLetGo();
       return;
     }
@@ -1129,6 +1156,8 @@ export function createScene(options) {
     if (destroyed) return;
     clearTable();
     dropPhotons();
+    ruler.from = null;                        // it measured the table before
+    ruler.to = null;
     Object.keys(bulbs).forEach(function (id) { delete bulbs[id]; });
     parts.forEach(addPiece);
     light.show([]);
@@ -1208,8 +1237,9 @@ export function createScene(options) {
   }
 
   // Would a new part of this kind (and its box) stand clear of everything?
-  function fits(kind, place) {
-    const prints = footprintsOf(kind);
+  // prints: its footprints, when they are not a new one's (a wider lens).
+  function fits(kind, place, prints) {
+    prints = prints || footprintsOf(kind);
     const spot = withBox(kind, place);
     const mine = [Object.assign({ footprint: prints.part, outline: prints.outline, flat: prints.flat }, place)];
     if (spot.box) mine.push(Object.assign({ footprint: prints.box }, spot.box));
@@ -1230,6 +1260,25 @@ export function createScene(options) {
     const middle = (camera === orthographic ? topControls : angledControls).target;
     const place = freeHoleNear({ x: middle.x, y: -middle.z }, TABLE.pitch, area, function (one) { return fits(kind, turnedFor(kind, one)); });
     return place ? withBox(kind, turnedFor(kind, place)) : null;
+  }
+
+  // The nearest place to a part on the table where another just like it has
+  // room, turned the same way: { x, y, angle, box }, or null.
+  function freeSpotBeside(id) {
+    const group = table.byId[id];
+    if (destroyed || !group) return null;
+    const kind = group.userData.kind;
+    const boxGroup = table.boxById[id];
+    // flat: clear of the other parts' base plates too (clash), so the copy
+    // stands apart and is not taken for the same part.
+    const prints = {
+      part: group.userData.footprint, outline: group.userData.outline, flat: true,
+      box: boxGroup ? boxGroup.userData.footprint : null
+    };
+    const from = placeOf(group);
+    const turned = function (place) { return { x: place.x, y: place.y, angle: from.angle }; };
+    const place = freeHoleNear(from, TABLE.pitch, area, function (one) { return fits(kind, turned(one), prints); });
+    return place ? withBox(kind, turned(place)) : null;
   }
 
   function hideGhost() {
@@ -1445,6 +1494,88 @@ export function createScene(options) {
     requestRender();
   }
 
+  // ----- The ruler (page.js's button) -----
+  //
+  // While it is out, a press on the board and a drag measures along the
+  // table, from place to place: an end goes to the middle of a part it is on
+  // or near (where its light meets it or starts), or to a hole near it
+  // (place.js rulerCatch); with Shift, exactly where the pointer is. Parts
+  // are then not chosen or dragged. The line and its number are HTML over
+  // the canvas, placed after every frame; the line stays until the next
+  // press, a new table, or the ruler is put away.
+  function setRuler(on) {
+    ruler.on = !!on;
+    ruler.from = null;
+    ruler.to = null;
+    canvas.style.cursor = on ? "crosshair" : "";
+    requestRender();
+  }
+
+  function rulerPointAt(event) {
+    const point = tablePointAt(event);
+    if (!point) return null;
+    const inside = clampToArea(point, area);
+    if (event.shiftKey) return { x: onStep(inside.x, 1e-4), y: onStep(inside.y, 1e-4) };
+    const touched = touchedBy(event);
+    if (touched && touched.piece !== "box" && !table.byId[touched.id].userData.flat) return placeOf(table.byId[touched.id]);
+    const middles = Object.keys(table.byId).filter(function (id) {
+      return !table.byId[id].userData.flat;
+    }).map(function (id) { return placeOf(table.byId[id]); });
+    return rulerCatch(inside, middles, TABLE.pitch);
+  }
+
+  function makeRuler() {
+    const element = document.createElement("div");
+    element.className = "playground-ruler";
+    element.hidden = true;
+    const line = document.createElement("div");
+    line.className = "playground-ruler__line";
+    const text = document.createElement("span");
+    text.className = "playground-ruler__text playground-new";
+    element.appendChild(line);
+    element.appendChild(text);
+    host.appendChild(element);
+    return { on: false, from: null, to: null, element: element, line: line, text: text };
+  }
+
+  function placeRuler() {
+    const found = ruler.from && ruler.to ? measured(ruler.from, ruler.to) : null;
+    const ends = found && found.distance > 1e-6 && !glide ? [ruler.from, ruler.to].map(function (end) {
+      return new THREE.Vector3(end.x, 0, -end.y).project(camera);
+    }) : [];
+    ruler.element.hidden = ends.length === 0 || ends.some(function (end) { return end.z >= 1; });   // behind the viewer
+    if (ruler.element.hidden) return;
+    const x = ends.map(function (end) { return (end.x + 1) / 2 * width; });
+    const y = ends.map(function (end) { return (1 - end.y) / 2 * height; });
+    ruler.line.style.left = x[0] + "px";
+    ruler.line.style.top = y[0] + "px";
+    ruler.line.style.width = Math.hypot(x[1] - x[0], y[1] - y[0]) + "px";
+    ruler.line.style.transform = "rotate(" + Math.atan2(y[1] - y[0], x[1] - x[0]) + "rad)";
+    ruler.text.textContent = options.rulerText(found.distance, found.angle);
+    ruler.text.style.left = (x[0] + x[1]) / 2 + "px";
+    ruler.text.style.top = (y[0] + y[1]) / 2 + "px";
+  }
+
+  // ----- A picture to keep -----
+
+  // The table as it is seen now, as a PNG (a promise of a Blob, null if the
+  // browser cannot): without the page's buttons and labels, which are HTML,
+  // and without the chosen part's ring. Twice as fine as the screen's own
+  // pixels where those are coarse. The canvas does not keep its picture
+  // after a frame, so it is drawn and read in one go, then drawn again as
+  // it was before the screen shows it.
+  function picture() {
+    const ratio = renderer.getPixelRatio();
+    marker.group.visible = false;
+    if (ratio < PICTURE_RATIO) renderer.setPixelRatio(PICTURE_RATIO);
+    renderer.render(scene, camera);
+    const made = new Promise(function (resolve) { canvas.toBlob(resolve, "image/png"); });
+    if (ratio < PICTURE_RATIO) renderer.setPixelRatio(ratio);
+    showMarker();
+    renderer.render(scene, camera);
+    return made;
+  }
+
   function setPolarization(on) {
     if (destroyed) return;
     polarization = !!on;
@@ -1491,6 +1622,7 @@ export function createScene(options) {
   // ----- Start -----
 
   dimRoom(options.dark ? 1 : 0);
+  setRuler(options.ruler);
   resize();
   if (view === "top") useTop();
   else useAngled(angledPose(), ANGLED.fov);
@@ -1517,6 +1649,7 @@ export function createScene(options) {
     arrows.dispose();
     scene.remove(arrows.group);
     pin(null);
+    if (ruler.element.parentNode) ruler.element.parentNode.removeChild(ruler.element);
     disposeKit(kit);
     ghostLook.dispose();
     scene.traverse(function (object) {
@@ -1538,8 +1671,8 @@ export function createScene(options) {
 
   return {
     setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
-    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, showPicture: showPicture, sendPhoton: sendPhoton, flash: flash,
-    select: select, setPolarization: setPolarization, setDark: setDark, pin: pin, destroy: destroy, canvas: canvas
+    movePart: movePart, freeSpot: freeSpot, freeSpotBeside: freeSpotBeside, ghost: ghost, showLight: showLight, showPicture: showPicture, sendPhoton: sendPhoton, flash: flash,
+    select: select, setPolarization: setPolarization, setDark: setDark, setRuler: setRuler, picture: picture, pin: pin, destroy: destroy, canvas: canvas
   };
 }
 

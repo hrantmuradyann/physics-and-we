@@ -51,6 +51,22 @@
       "hy": "Չեղարկել",
       "en": "Undo"
     },
+    "redo": {
+      "hy": "Կրկնել",
+      "en": "Redo"
+    },
+    "ruler": {
+      "hy": "Քանոն",
+      "en": "Ruler"
+    },
+    "save": {
+      "hy": "Պահել նկարը",
+      "en": "Save a picture"
+    },
+    "link": {
+      "hy": "Պատճենել հղումը",
+      "en": "Copy link"
+    },
     "clear": {
       "hy": "Մաքրել սեղանը",
       "en": "Clear the table"
@@ -609,6 +625,10 @@
     "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
   },
   "inspector": {
+    "duplicate": {
+      "hy": "Եվս մեկը",
+      "en": "Duplicate"
+    },
     "close": {
       "hy": "Փակել",
       "en": "Close"
@@ -1566,6 +1586,34 @@
   },
   "notes": {
     "_readme": "Short notes on the board.",
+    "ruler": {
+      "hy": "Քաշի՛ր մի տեղից մյուսը՝ հեռավորությունը և անցքերի շարքերի հետ կազմած անկյունը տեսնելու համար։ Քանոնը կպչում է անցքերին և մասերի կենտրոններին (լազերի դեպքում՝ լույսի ելքին)։",
+      "en": "Drag from one place to another to read the distance and the angle to the rows of holes. The ruler catches holes and the middles of parts (for a laser, where its light comes out)."
+    },
+    "rulerKeys": {
+      "hy": "Shift՝ ազատ չափել, Esc՝ հանել քանոնը։",
+      "en": "Shift: measure freely. Esc: put the ruler away."
+    },
+    "linkCopied": {
+      "hy": "Հղումը պատճենված է. ով այն բացի, կտեսնի այս սեղանը։",
+      "en": "Link copied. Whoever opens it sees this table."
+    },
+    "linkByHand": {
+      "hy": "Պատճենի՛ր այս հղումը.",
+      "en": "Copy this link:"
+    },
+    "fromLink": {
+      "hy": "Այս սեղանը բացվել է հղումով։ «Չեղարկել» կոճակը կվերադարձնի նախորդը։",
+      "en": "This table came with the link. Undo brings back the one before."
+    },
+    "badLink": {
+      "hy": "Այս հղումը վնասված է կամ կիսատ, ուստի բացվեց սովորական սեղանը։",
+      "en": "This link is damaged or cut short, so here is the usual table."
+    },
+    "noPicture": {
+      "hy": "Այս բրաուզերը չկարողացավ պահել նկարը։",
+      "en": "This browser could not save the picture."
+    },
     "intoLaser": {
       "hy": "Լույսի մի մասը վերադառնում է լազերի մեջ։",
       "en": "Some light goes back into the laser."

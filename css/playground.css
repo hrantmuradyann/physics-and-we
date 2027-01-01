@@ -305,6 +305,18 @@ html.playground-open #site-footer {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  gap: 0.8rem;
+}
+
+.playground-tools__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.playground-tools__pair {
+  display: flex;
   gap: 0.35rem;
 }
 
@@ -346,16 +358,21 @@ html.playground-open #site-footer {
   stroke-linejoin: round;
 }
 
-/* On a phone: a row under the board, four across, icon over words. */
+/* On a phone: two rows under the board, four across, icon over words. They
+   scroll away with the page: only the board stays (.playground-view). */
 @media (max-width: 639px) {
+  .playground-tools__group,
+  .playground-tools__pair {
+    display: contents;
+  }
+
   .playground-tools {
     position: static;
+    grid-area: tools;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
     gap: 0.3rem;
-    padding: 0.35rem 0 0.3rem;
-    background-color: var(--bg);
   }
 
   .playground-tool {
@@ -379,6 +396,88 @@ html.playground-open #site-footer {
 .playground-tool[aria-pressed="true"] {
   border-color: var(--red);
   box-shadow: inset 0 0 0 1px var(--red);
+}
+
+/* The ruler (scene.js places both): its line, with a dot at each end, in
+   navy edged in white, so it shows on steel and in the dark; its number in
+   the middle. Clicks go through to the table. */
+.playground-ruler {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.playground-ruler[hidden] {
+  display: none;
+}
+
+.playground-ruler__line {
+  position: absolute;
+  height: 3px;
+  margin-top: -1.5px;
+  transform-origin: 0 50%;
+  background-color: var(--heading);
+  box-shadow: 0 0 0 1px var(--card-bg);
+}
+
+.playground-ruler__line::before,
+.playground-ruler__line::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--heading);
+  box-shadow: 0 0 0 1px var(--card-bg);
+}
+
+.playground-ruler__line::before { left: -4.5px; }
+.playground-ruler__line::after { right: -4.5px; }
+
+.playground-ruler__text {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* The link in a field, to copy by hand. */
+.playground-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  width: 30rem;
+  max-width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.84rem;
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.playground-link[hidden] {
+  display: none;
+}
+
+.playground-link__field {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--text);
+  font: inherit;
 }
 
 /* What the light of a clicked beam is there, and a ring on the beam at the
@@ -514,7 +613,7 @@ html.playground-open #site-footer {
 .playground-view__foot {
   position: absolute;
   left: 0.8rem;
-  right: 9.5rem;
+  right: 12.5rem;
   bottom: 0.6rem;
   z-index: 1;
   display: flex;
@@ -548,6 +647,11 @@ html.playground-open #site-footer {
 }
 
 .playground-view__hint[hidden] {
+  display: none;
+}
+
+/* With the ruler out a drag measures: its own words instead. */
+[data-playground-ruler-note]:not([hidden]) ~ .playground-view__hint {
   display: none;
 }
 
@@ -596,6 +700,11 @@ html.playground-open #site-footer {
 
   .playground-view__foot {
     right: 4rem;
+  }
+
+  /* No keys on a phone. */
+  .playground-view__keys {
+    display: none;
   }
 
   /* No room for both: what the polarization marks mean, while they are on. */
@@ -711,9 +820,15 @@ html.playground-open #site-footer {
   margin: 0.5rem 0 0;
 }
 
-/* The card's last line: the part off the table (stage P9). */
-.playground-note__remove {
+/* The card's last line: the part off the table (stage P9), and one more like it. */
+.playground-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin-top: 0.7rem;
+}
+
+.playground-note__remove {
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -1037,7 +1152,24 @@ html.playground-open #site-footer {
    bottom that scrolls in itself, so the table stays in sight above it.
    (After the board's own rules, so these win.) */
 @media (max-width: 639px) {
+  .playground-stage {
+    grid-template-areas:
+      "view"
+      "tools"
+      "parts";
+    gap: 0.5rem;
+  }
+
+  /* The board alone is pinned, the tools under it scroll with the page. */
+  .playground-view {
+    display: contents;
+  }
+
   .playground-view__canvas {
+    grid-area: view;
+    position: sticky;
+    top: calc(var(--playground-top, 0px) + 0.6rem);
+    z-index: 2;
     height: 60vh;
     min-height: 300px;
   }
