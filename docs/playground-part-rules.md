@@ -177,6 +177,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | cylindrical lens | 16.5 | 12.7 | 10–100 |
 | iris | 21.85 | none (its own sums) | — |
 | slit, two slits, pinhole | 16.5 | none (its own sums) | 10–75 |
+| slide (the letter F) | 16.5 | none (its own sums) | 10–75, the letter stays 4 × 6 mm |
 | ND filter | 16.5 | 11.5 | 10–75 |
 | colour filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |

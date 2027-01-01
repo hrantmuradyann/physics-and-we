@@ -285,15 +285,18 @@
     return Math.min(1, total);
   }
 
-  // The share in a slit: half its width, half its length (up), its middle.
-  function shareInBox(half, halfUp, offset, wh, wv, shadows) {
-    if (!shadows || !shadows.length) return shareInSlit(half, offset, wh) * shareInSlit(halfUp, 0, wv);
+  // The share in a slit: half its width, half its length (up), its middle;
+  // offsetUp: how high its middle is above the beam's (0 without one).
+  function shareInBox(half, halfUp, offset, wh, wv, shadows, offsetUp) {
+    var height = offsetUp || 0;
+    if (!shadows || !shadows.length) return shareInSlit(half, offset, wh) * shareInSlit(halfUp, height, wv);
     var steps = 64;
-    var tall = Math.min(halfUp, 6 * wv);
+    var low = Math.max(height - halfUp, -6 * wv);
+    var tall = (Math.min(height + halfUp, 6 * wv) - low) / 2;
+    if (!(tall > 0)) return 0;
     var total = 0;
     for (var i = 0; i < steps; i++) {
-      var from = -tall + 2 * tall * i / steps;
-      var middle = from + tall / steps;
+      var middle = low + tall * (2 * i + 1) / steps;
       total += shareInSlit(tall / steps, middle, wv) * litBetween(offset - half, offset + half, middle, wh, wv, shadows);
     }
     return Math.min(1, total);

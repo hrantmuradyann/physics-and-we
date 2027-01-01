@@ -228,6 +228,21 @@
       ]
     },
     {
+      // A lens makes an image: lamp light through the letter F, and a 100 mm
+      // lens 150 mm behind it. On the screen, 300 mm behind the lens, the F
+      // is twice as large, upside down and left to right, and sharp only
+      // there: 1/f = 1/a + 1/b. The plate is wide, to stop the lamp's light
+      // round it.
+      id: "lensImage",
+      chosen: "card",
+      parts: [
+        part("lamp", "lamp", hole(-9), AXIS),
+        part("slide", "slide", hole(-6), AXIS, 0, { size: 0.05 }),
+        part("lens", "lens", hole(0), AXIS, 0, { focal: 0.1 }),
+        part("card", "screen", hole(12), AXIS)
+      ]
+    },
+    {
       // Young's double slit with one photon at a time: each leaves one dot
       // on the camera, and the dots draw the stripes. The lens right behind
       // the slits spreads the light up and down over the 13.3 mm sensor;

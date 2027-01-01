@@ -76,11 +76,13 @@
    offset, centre (the hole's centre across the beam, along h), share,
    radius, length, open (a slit's, or each of two slits', [from, to] across
    the beam), aside (where the arriving light's middle is across it: not 0
-   when only the light beside that middle falls on the hole), qh, qv, wh, wv,
-   m2h, fh, fv (the beam as it arrived, q as of a beam with M² = 1), fitted
-   { qh, qv, m2h, m2v } (the beam that goes on), edges (later openings that
-   cut less of the light than this hole: { h, v (the matrices to there),
-   centre, half, up, share }) }.
+   when only the light beside that middle falls on the hole), letter (a
+   slide's boxes across the beam, [{ across, up }], else null), qh, qv, wh, wv,
+   m2h, m2v, fh, fv (the beam as it arrived, q as of a beam with M² = 1),
+   fitted { qh, qv, m2h, m2v } (the beam that goes on), edges (later openings
+   that cut less of the light than this hole, after a slide all of them:
+   { h, v (the matrices to there), centre, half, up, share, boxes (of a slit
+   or a slide) }) }.
 
    Limits (doc §7): at most 64 interactions on one path (flags.limited),
    2000 segments in all (flags.truncated); light below 10⁻⁶ of its
@@ -104,10 +106,12 @@
    - A beam that is cut, by a hole or by the edge of an optic's opening,
      goes on as the fitted Gaussian of doc §9, 1/w² + 1/w_fit². Behind two
      slits it is one Gaussian round both: as wide as they are apart, and
-     spreading as the light of one slit does (doc §16). Behind several holes
+     spreading as the light of one slit does (doc §16); behind a slide one
+     round its letter, the same way. Behind several holes
      the detectors show the pattern of one: of the last slit or pinhole,
      or of the hole that cut the light most when only the edge of an iris, a
-     lens or a mirror came after it (cutTo). The light
+     lens or a mirror came after it (cutTo); a slide's picture stays
+     whatever comes after it (slide.js). The light
      outside the whole part goes on past it unchanged (the owner,
      2026-12-31: "should work for everything"; a beam that skips the part's
      faces, `skip`); what falls on the metal between stops. A part's outline
@@ -954,7 +958,10 @@
         return;
       }
       var up = one.face.hole === "slit" ? one.face.length / 2 : one.face.high || one.face.clear || one.face.radius;
-      var inside = one.face.open ? inSlits(openAcross(arrived, one.face), 0, w.h) : G.part(one.from, one.to, w.h);
+      if (one.face.letter) up = one.face.letter.reduce(function (most, box) { return Math.max(most, -box.up[0], box.up[1]); }, 0);
+      var inside = one.face.open ? inSlits(openAcross(arrived, one.face), 0, w.h)
+        : one.face.letter ? inLetter(letterAcross(arrived, one.face), 0, w.h, w.v)
+          : G.part(one.from, one.to, w.h);
       var light = beforePart(piece(arrived, inside, share, up, w.h), place);
       light.aimed = place.id;
       light.before = { qh: arrived.qh, qv: arrived.qv, m2h: arrived.m2h, m2v: arrived.m2v };
@@ -1114,6 +1121,7 @@
     if (face.high) {
       return G.shareInBox((one.to - one.from) / 2, face.high, (one.from + one.to) / 2, w.h, w.v, arrived.shadows) / arrived.lit;
     }
+    if (face.letter) return shareInLetter(arrived, letterAcross(arrived, face), w.h, w.v);
     var size = face.clear || face.radius;
     var whole = G.shareInHole(size, centre / cos, w.h / cos, w.v, arrived.shadows) / arrived.lit;
     var from = Math.max(one.from, centre - size * cos);
@@ -1145,6 +1153,59 @@
     return open.reduce(function (sum, slit) {
       return sum + G.shareInBox((slit[1] - slit[0]) / 2, length / 2, (slit[0] + slit[1]) / 2, wh, wv, arrived.shadows);
     }, 0) / arrived.lit;
+  }
+
+  // A slide's letter across a beam, its boxes as openAcross gives slits: from
+  // behind the plate its left and right have changed sides.
+  function letterAcross(arrived, face) {
+    var side = dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x });      // cos, with its sign
+    var centre = across(arrived, face.mid);
+    return face.letter.map(function (box) {
+      var ends = [centre + side * box.across[0], centre + side * box.across[1]];
+      return { across: side < 0 ? ends.reverse() : ends, up: box.up };
+    });
+  }
+
+  function shareInLetter(arrived, letter, wh, wv) {
+    return letter.reduce(function (sum, box) {
+      return sum + G.shareInBox((box.across[1] - box.across[0]) / 2, (box.up[1] - box.up[0]) / 2,
+        (box.across[0] + box.across[1]) / 2, wh, wv, arrived.shadows, (box.up[0] + box.up[1]) / 2);
+    }, 0) / arrived.lit;
+  }
+
+  // The light in the letter, of a beam with its middle at `aside`: middle,
+  // across; h and v, its radius (twice its standard deviation) round its own
+  // middle across and round the beam's height; round, across but round
+  // x = 0; finer { h, v }, the mean of 1/r² over its boxes, r the Gaussian
+  // that fits one (doc §9): what the strokes' edges add to its spread.
+  function inLetter(letter, aside, wh, wv) {
+    var sum = { share: 0, x: 0, xx: 0, zz: 0, h: 0, v: 0 };
+    letter.forEach(function (box) {
+      var x = G.part(box.across[0] - aside, box.across[1] - aside, wh);
+      var z = G.part(box.up[0], box.up[1], wv);
+      var share = x.share * z.share;
+      var middle = x.middle + aside;
+      sum.share += share;
+      sum.x += share * middle;
+      sum.xx += share * (x.w * x.w / 4 + middle * middle);
+      sum.zz += share * (z.w * z.w / 4 + z.middle * z.middle);
+      sum.h += share / Math.pow(0.505 * (box.across[1] - box.across[0]), 2);
+      sum.v += share / Math.pow(0.505 * (box.up[1] - box.up[0]), 2);
+    });
+    var middle = sum.x / sum.share;
+    return {
+      middle: middle, w: 2 * Math.sqrt(Math.max(1e-16, sum.xx / sum.share - middle * middle)),
+      round: 2 * Math.sqrt(sum.xx / sum.share), v: 2 * Math.sqrt(sum.zz / sum.share),
+      finer: { h: sum.h / sum.share, v: sum.v / sum.share }
+    };
+  }
+
+  // Is the letter open in the plate's middle row, where the rays run?
+  function openInRow(face, along) {
+    if (!face.letter) return Math.abs(along) < face.outer;
+    return face.letter.some(function (box) {
+      return box.up[0] < 0 && box.up[1] > 0 && along >= box.across[0] && along <= box.across[1];
+    });
   }
 
   // The light in all of these slits together, of a beam of radius w with its
@@ -1238,13 +1299,29 @@
       half = (ends.to - ends.from) / 2;
       up = face.high;
     }
-    return Object.assign({}, arrived, {
-      cuts: arrived.cuts.concat({
-        h: arrived.whole.h, v: arrived.whole.v,
-        from: centre - half, to: centre + half,
-        up: face.hole === "slit" ? face.length / 2 : up, bar: bar
-      })
+    var cut = {
+      h: arrived.whole.h, v: arrived.whole.v,
+      from: centre - half, to: centre + half,
+      up: face.hole === "slit" ? face.length / 2 : up, bar: bar
+    };
+    if (face.letter) Object.assign(cut, roundRay(arrived, face, dot(minus(hit.point, face.mid), face.along)));
+    return Object.assign({}, arrived, { cuts: arrived.cuts.concat(cut) });
+  }
+
+  // The opening of a slide's letter round a thin beam at `along`: how far it
+  // is open to both sides in the middle row, and up and down at that place.
+  function roundRay(arrived, face, along) {
+    var from = Infinity;
+    var to = -Infinity;
+    var up = 0;
+    letterAcross(arrived, face).forEach(function (box, i) {
+      if (!(box.up[0] < 0 && box.up[1] > 0)) return;
+      from = Math.min(from, box.across[0] * arrived.swaps, box.across[1] * arrived.swaps);
+      to = Math.max(to, box.across[0] * arrived.swaps, box.across[1] * arrived.swaps);
+      var own = face.letter[i];
+      if (along >= own.across[0] && along <= own.across[1]) up = Math.max(up, Math.min(-own.up[0], own.up[1]));
     });
+    return { from: from, to: to, up: up };
   }
 
   // A pencil's note of what stands beside it on the piece of its way that
@@ -1413,7 +1490,7 @@
 
       case "aperture":
         // A pencil goes through whole: its cut is noted already.
-        if (arrived.cuts) return Math.abs(along()) < face.outer ? [onward(arrived, {})] : finish("stopped");
+        if (arrived.cuts) return openInRow(face, along()) ? [onward(arrived, {})] : finish("stopped");
         return aperture(arrived, face, along(), finish);
 
       case "grating":
@@ -1432,7 +1509,7 @@
     return C.diag(C.of(Math.sqrt(trans) * ghost.transH / headOn.transH), C.of(Math.sqrt(trans) * ghost.transV / headOn.transV));
   }
 
-  // An iris, one slit or two, or a pinhole: the share of the beam through it,
+  // An iris, one slit or two, a pinhole or a slide: the share of the beam through it,
   // and the beam that goes on (doc §9). Light falling between two slits goes
   // on too: what is beside its middle goes through them.
   function aperture(arrived, face, offset, finish) {
@@ -1444,6 +1521,7 @@
     var cos = Math.abs(dot(arrived.dir, face.normal));
     var centre = -offset * cos * (dot(face.along, { x: -arrived.dir.y, y: arrived.dir.x }) >= 0 ? 1 : -1);
     var open = face.open ? openAcross(arrived, face) : null;
+    var letter = face.letter ? letterAcross(arrived, face) : null;
     var aside = 0;
     var share;                    // of the light here that gets through
     var cutShare;                 // and of the whole beam's
@@ -1459,9 +1537,17 @@
       wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
     } else {
       if (Math.abs(offset) > face.outer) return finish("stopped");
-      share = open
-        ? shareInSlits(arrived, open, face.length, wh, wv)
+      share = open ? shareInSlits(arrived, open, face.length, wh, wv)
+        : letter ? shareInLetter(arrived, letter, wh, wv)
         : G.shareInHole(face.radius, centre / cos, wh / cos, wv, arrived.shadows) / arrived.lit;
+      // A slide's light is no Gaussian: what of its picture falls in the hole.
+      if (arrived.aperture && arrived.aperture.letter && !arrived.shadows.length) {
+        var here = Object.assign({ m2: { h: arrived.m2h, v: arrived.m2v } }, arrived);
+        share = O.slide.share({ hit: here, opening: openingOf(arrived, {
+          radius: face.radius, length: face.length, open: open, letter: letter, centre: centre
+        }, face.radius * cos, face.radius) });
+      }
+      if (!(share > 0)) return finish("stopped");
       // All of it goes through: the pattern of an earlier hole stays.
       if (share > 1 - CLIP && arrived.aperture) return [onward(arrived, {})];
       cutShare = share;
@@ -1472,7 +1558,7 @@
         partId: face.part.id, hole: face.hole, offset: offset, share: cutShare,
         radius: open ? null : face.radius,
         length: open ? face.length : null,
-        open: open, aside: aside, centre: centre
+        open: open, letter: letter, aside: aside, centre: centre
       })];
   }
 
@@ -1500,31 +1586,59 @@
       child.m2h *= both / newH;
       newH = both;
     }
+    if (hole.letter) {
+      // One beam round the letter, as wide as its light is; it spreads as it
+      // did before, and as the light of the letter's strokes does.
+      var inside = inLetter(hole.letter, hole.aside, wh, wv);
+      newH = inside.round;
+      newV = inside.v;
+      child.m2h = Math.max(1, newH * Math.sqrt(Math.pow(arrived.m2h / wh, 2) + inside.finer.h));
+      child.m2v = Math.max(1, newV * Math.sqrt(Math.pow(arrived.m2v / wv, 2) + inside.finer.v));
+    }
     child.qh = narrowed(arrived.qh, lam, child.m2h, newH);
     child.qv = narrowed(arrived.qv, lam, child.m2v, newV);
     // The hole's own edge decides what goes on: earlier shadows are only
     // counted in its share.
     child.shadows = [];
     child.lit = 1;
-    if (older && older.share < share && hole.radius > WIDE_HOLE) {
+    if (older && (older.letter || older.share < share && hole.radius > WIDE_HOLE)) {
       // An earlier hole made the light what it is; this one only cuts off
-      // its edge, as a sharp shadow.
+      // its edge, as a sharp shadow. (A slide's light: slide.js, whatever
+      // this one is.)
       child.aperture = Object.assign({}, older, {
-        edges: older.edges.concat({
-          h: arrived.abcd.h, v: arrived.abcd.v, centre: hole.centre * arrived.mirrored,
-          half: fitH / 0.892, up: fitV / 0.892, share: share
-        })
+        edges: older.edges.concat(Object.assign(openingOf(arrived, hole, fitH / 0.892, fitV / 0.892), { share: share }))
       });
       return child;
     }
     child.aperture = Object.assign({
       qh: narrowed(arrived.qh, lam, 1, wh), qv: narrowed(arrived.qv, lam, 1, wv), wh: wh, wv: wv,
-      m2h: arrived.m2h, fh: arrived.fh, fv: arrived.fv,
-      fitted: { qh: child.qh, qv: child.qv, m2h: child.m2h, m2v: child.m2v }, edges: [], open: null, aside: 0
+      m2h: arrived.m2h, m2v: arrived.m2v, fh: arrived.fh, fv: arrived.fv,
+      fitted: { qh: child.qh, qv: child.qv, m2h: child.m2h, m2v: child.m2v }, edges: [], open: null, letter: null, aside: 0
     }, hole);
     child.abcd = { h: IDENTITY, v: IDENTITY };
     child.mirrored = 1;
     return child;
+  }
+
+  // A hole as one of aperture.edges, half wide and up high from its middle.
+  function openingOf(arrived, hole, half, up) {
+    return {
+      h: arrived.abcd.h, v: arrived.abcd.v, centre: hole.centre * arrived.mirrored,
+      half: half, up: up, boxes: boxesOf(hole, arrived.mirrored)
+    };
+  }
+
+  // The boxes of a slit, two, a slide or a rectangle of glass, in the left and right of the hole
+  // before it; null for a round hole.
+  function boxesOf(hole, mirrored) {
+    var open = hole.open || hole.width && [[hole.centre - hole.width / 2, hole.centre + hole.width / 2]];
+    var boxes = hole.letter || open && open.map(function (slit) {
+      return { across: slit, up: [-hole.length / 2, hole.length / 2] };
+    });
+    return boxes ? boxes.map(function (box) {
+      var ends = [box.across[0] * mirrored, box.across[1] * mirrored];
+      return { across: mirrored < 0 ? ends.reverse() : ends, up: box.up };
+    }) : null;
   }
 
   function normalAt(face, point) {

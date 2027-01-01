@@ -181,6 +181,28 @@ test("Young's double slit: stripes λL/d = 3.2 mm apart, the fifth missing; clos
   assertClose(brightestNear(row({ slits: { separation: 100e-6 } }), wider, 0.3 * wider).x, wider, 0.04);
 });
 
+test("a lens makes an image: twice as large, turned over, and sharp only where 1/f = 1/a + 1/b", () => {
+  // f = 100, a = 150, b = 300 mm: size −2, so the upright's middle (1.4 mm to
+  // the left) is 2.8 mm to the right, and the top arm is at the bottom.
+  const light = (change) => {
+    const grid = { xMin: -8e-3, xMax: 8e-3, nx: 80, zMin: -8e-3, zMax: 8e-3, nz: 80 };
+    const total = new Array(6400).fill(0);
+    O.detect.image({ hits: on(traced(S.byId("lensImage"), change), "card"), grid: grid }).layers
+      .forEach((layer) => layer.irradiance.forEach((value, i) => { total[i] += value; }));
+    return (x, z) => total[Math.floor((z + 8) / 0.2) * 80 + Math.floor((x + 8) / 0.2)];       // mm
+  };
+  const sharp = light();
+  for (const [x, z] of [[-2.8, 0], [-2.8, 5], [-2.8, -5], [3, -4.8], [1.5, 0]]) {
+    assert.ok(sharp(x, z) > 0.7 * sharp(-2.8, 0), "bright at " + x + ", " + z);
+  }
+  for (const [x, z] of [[2.8, 0.1], [3, 4.8], [1, 2.4], [1, -2.4]]) {
+    assert.ok(sharp(x, z) < 0.02 * sharp(-2.8, 0), "dark at " + x + ", " + z);
+  }
+  // The lens a few holes nearer to the screen: the gap between the arms fills.
+  const blurred = light({ lens: { focal: 0.15 } });
+  assert.ok(blurred(0.5, -1.5) > 0.3 * blurred(-1, 0), "a wrong focal length blurs it");
+});
+
 test("the prism spectrum: all 31 colours on the screen, violet farthest from red", () => {
   const hits = on(traced(S.byId("prismSpectrum")), "card");
   const main = {};

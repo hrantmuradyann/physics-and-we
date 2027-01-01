@@ -195,6 +195,7 @@
       { key: "diameter", type: "choice", word: "pinholeSize", values: [25e-6, 50e-6, 75e-6, 100e-6], unit: "m", only: { key: "shape", is: "pinhole" } },
       SIZE
     ],
+    slide: [SIZE],
     nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }, SIZE],
     colourFilter: [
       {
@@ -223,11 +224,11 @@
   var NEW = {
     parts: [
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
-      "glassBlock", "rightPrism", "curvedMirror", "cylinderLens"
+      "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide"
     ],
     setups: [
       "gases", "brewster",
-      "doubleSlit", "photonSlit"
+      "doubleSlit", "photonSlit", "lensImage"
     ],
     settings: [
       "slit.shape", "slit.separation", "photonSource.rate"
@@ -1095,6 +1096,17 @@
     return seen.closeUps[part.id];
   }
 
+  // Does most of a screen's light fall on its front? The close-up shows the
+  // side the light falls on.
+  function litFromFront(part) {
+    var front = 0;
+    visibleHits(part.id, seen.hits).forEach(function (hit) {
+      var side = hit.dir.x * hit.along.y - hit.dir.y * hit.along.x;
+      front += side > 0 ? hit.power : -hit.power;
+    });
+    return front > 0;
+  }
+
   // The light on a screen that the eye can see.
   function visibleHits(id, hitsOn) {
     return (hitsOn[id] || []).filter(function (hit) { return isVisible(hit.lam); });
@@ -1505,7 +1517,8 @@
     var places = from.places;
     var size = engine().detect.PHOTON_CAMERA.size;
     var spot = engine().detect.landing({ places: places, random: [Math.random(), Math.random(), Math.random()] });
-    build.module.addDot(photographs[id].dots, spot.x / size + 0.5, spot.z / size + 0.5);
+    // Its picture is seen from the front, as the camera's: X runs to the left.
+    build.module.addDot(photographs[id].dots, 0.5 - spot.x / size, spot.z / size + 0.5);
     return true;
   }
 
@@ -1710,7 +1723,7 @@
     }
     if ((shot || image) && figure && picture && current.module) {
       if (shot) current.module.paintCamera(picture, shot);
-      else current.module.paintScreen(picture, closeUpOf(part).image, true);
+      else current.module.paintScreen(picture, closeUpOf(part).image, true, litFromFront(part));
       picture.setAttribute("data-kind", shot ? "camera" : "screen");
       if (caption) {
         caption.textContent = shot

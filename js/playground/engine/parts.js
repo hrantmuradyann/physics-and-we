@@ -38,7 +38,8 @@
        "aperture"  a hole (round: radius; slit: width × length) in an
                    opaque plate as wide as the face; outer: half of it from
                    its one outer edge to the other. open, for slits: each
-                   one's [from, to] across the plate, one or two of them
+                   one's [from, to] across the plate, one or two of them.
+                   letter, for the slide: its boxes (LETTER)
        "filter"    thin absorbing glass: trans = 10^(−OD), or a colour
                    filter's, by its colour (filterAt), and its front
                    face's ghost
@@ -73,7 +74,7 @@
    { glass } ("nbk7" or "nsf11"), iris { diameter }, slit { shape, width,
    separation, diameter, size } (shape "slit", "double" or "pinhole";
    separation: of the double slit's two, middle to middle, their width at
-   most slitMaxWidth(separation)), nd { od, size }, gasLamp { on, gas }
+   most slitMaxWidth(separation)), slide { size }, nd { od, size }, gasLamp { on, gas }
    (sources.js GASES), colourFilter { colour, size } (FILTERS), mirror and
    bsPlate { size }, screen
    { width, height } (its card, SCREEN_SIZES), ruby and ndYag { length }
@@ -102,7 +103,7 @@
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
     "polarizer", "halfWave", "quarterWave",
-    "lens", "cylinderLens", "iris", "slit", "nd",
+    "lens", "cylinderLens", "iris", "slit", "slide", "nd",
     "prism", "rightPrism", "glassBlock", "grating", "colourFilter",
     "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
   ]);
@@ -128,6 +129,7 @@
     glassBlock: Object.freeze({ glass: "nbk7" }),
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, separation: 250e-6, diameter: 50e-6, size: INCH }),
+    slide: Object.freeze({ size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
     colourFilter: Object.freeze({ colour: "red", size: INCH }),
     ruby: Object.freeze({ length: O.media.get("ruby").length.usual }),
@@ -160,6 +162,7 @@
     nd: sizes(75 * mm),
     colourFilter: sizes(75 * mm),
     slit: sizes(75 * mm),
+    slide: sizes(75 * mm),
     polarizer: sizes(50 * mm),
     halfWave: sizes(50 * mm),
     quarterWave: sizes(50 * mm)
@@ -172,6 +175,18 @@
     width: Object.freeze({ min: 5e-6, max: 500e-6 }),
     separation: Object.freeze({ min: 100e-6, max: 1 * mm })
   });
+  // The slide's letter (m): an F, 4 mm wide and 6 mm high, open in a black
+  // plate. An F because it shows both flips: upside down and left to right.
+  // Three boxes that touch: the upright, the upper arm and the middle one,
+  // which goes through the plate's middle. across: along the plate's face,
+  // so its light meets a readable F (+ is to the left along the light); up.
+  function letterBox(from, to, low, high) {
+    return Object.freeze({ across: Object.freeze([from * mm, to * mm]), up: Object.freeze([low * mm, high * mm]) });
+  }
+  var LETTER = Object.freeze([
+    letterBox(0.8, 2, -3, 3), letterBox(-2, 0.8, 1.8, 3), letterBox(-1.2, 0.8, -0.6, 0.6)
+  ]);
+
   // Rounded to 0.1 µm, so that the page's slider can say it exactly.
   function slitMaxWidth(separation) {
     return Math.min(SLITS.width.max, Math.round(0.8 * separation * 1e7) / 1e7);
@@ -723,6 +738,9 @@
         }));
       case "slit":
         return thin("aperture", k * 11.5 * mm, k * 16.5 * mm, slitHole(s)).concat(ringMount(k * 11.5 * mm, k));
+      case "slide":
+        return thin("aperture", k * 11.5 * mm, k * 16.5 * mm, { hole: "letter", letter: LETTER, outer: 2 * mm })
+          .concat(ringMount(k * 11.5 * mm, k));
       case "nd":
         return thin("filter", k * 11.5 * mm, k * 16.5 * mm, { trans: Math.pow(10, -s.od), glass: "nbk7" }, true)
           .concat(ringMount(k * 11.5 * mm, k));
@@ -979,6 +997,7 @@
     SIZES: SIZES,
     SCREEN_SIZES: SCREEN_SIZES,
     SLITS: SLITS,
+    LETTER: LETTER,
     slitMaxWidth: slitMaxWidth,
     PART_REFL: Object.freeze(PART_REFL),
     DICHROIC_LINES: Object.freeze(DICHROIC.map(function (one) { return one.line; })),

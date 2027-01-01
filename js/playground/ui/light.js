@@ -640,7 +640,10 @@ export function photonTexture(lam) {
 // picture is see-through, for the white card on the table; dark: true
 // paints it as in a dark room, its brightest places turning white, for the
 // close-up on the board's card. A laser's small bright spot on the white
-// card glares, so it is seen from across the table: glare.
+// card glares, so it is seen from across the table: glare. An image's X runs
+// to the left for an eye on the side the light comes from (detect.js);
+// turned: true paints it as that eye sees it. (The card on the table turns
+// its picture itself.)
 const EYE_FLOOR = 0.05;        // W/m²
 const EYE_FULL = 2;            // the brightest shown, in units of the light without interference
 
@@ -650,7 +653,7 @@ function lightness(share) {
   return share > 0.008856 ? 1.16 * Math.cbrt(share) - 0.16 : 9.033 * share;
 }
 
-export function paintScreen(canvas, image, dark) {
+export function paintScreen(canvas, image, dark, turned) {
   const nx = image.xs.length;
   const nz = image.zs.length;
   if (canvas.width !== nx) canvas.width = nx;
@@ -679,7 +682,7 @@ export function paintScreen(canvas, image, dark) {
     const row = nz - 1 - j;               // the picture's top is the highest z
     for (let i = 0; i < nx; i += 1) {
       const k = j * nx + i;
-      const out = 4 * (row * nx + i);
+      const out = 4 * (row * nx + (turned ? nx - 1 - i : i));
       const seen = Math.min(1, lightness(total[k] / full));
       looks[k] = seen;
       if (seen <= 0 && !dark) continue;
@@ -740,7 +743,8 @@ function glare(context, looks, sums, nx, nz, point) {
   }
 }
 
-// A monochrome camera's picture: its 10-bit counts as greys.
+// A monochrome camera's picture: its 10-bit counts as greys, as an eye in
+// front of the sensor would see them.
 export function paintCamera(canvas, shot) {
   const nx = shot.xs.length;
   const nz = shot.zs.length;
@@ -754,7 +758,7 @@ export function paintCamera(canvas, shot) {
     const row = nz - 1 - j;
     for (let i = 0; i < nx; i += 1) {
       const grey = 255 * shot.counts[j * nx + i] / 1023;
-      const out = 4 * (row * nx + i);
+      const out = 4 * (row * nx + nx - 1 - i);
       picture.data[out] = grey;
       picture.data[out + 1] = grey;
       picture.data[out + 2] = grey;

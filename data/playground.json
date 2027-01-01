@@ -453,6 +453,17 @@
             }
           },
           {
+            "id": "slide",
+            "name": {
+              "hy": "Սլայդ F տառով",
+              "en": "Slide with the letter F"
+            },
+            "text": {
+              "hy": "Սև թիթեղ՝ F տառի տեսքով բացվածքով։ Ոսպնյակը նրա լույսից պատկեր է ստանում էկրանին, և տառից երևում է՝ պատկերը շրջվա՞ծ է։",
+              "en": "A black plate with an opening shaped like an F. A lens turns its light into an image on a screen, and the letter shows if the image is turned over."
+            }
+          },
+          {
             "id": "nd",
             "name": {
               "hy": "Չեզոք զտիչ",
@@ -754,6 +765,17 @@
             "try": {
               "hy": "Պտտի՛ր թիթեղը մինչև 45°. լույսի բևեռացումը հորիզոնական է դառնում, և ապակին այն գրեթե չի անդրադարձնում։ Ջրի և ապակու փայլը նույն պատճառով է բևեռացված, և բևեռացնող ակնոցը կարող է այն մարել։",
               "en": "Turn the plate to 45°: the light is now polarized level, and the glass hardly reflects it. The glare of water and glass is polarized for the same reason, so polarizing sunglasses can take it away."
+            }
+          },
+          {
+            "id": "lensImage",
+            "name": {
+              "hy": "Ոսպնյակը պատկեր է ստանում",
+              "en": "A lens makes an image"
+            },
+            "try": {
+              "hy": "F տառը էկրանին գլխիվայր է, աջն ու ձախն էլ տեղերով փոխված են։ Շարժի՛ր էկրանը կամ ոսպնյակը․ պատկերը կաղոտանա, այն հստակ է միայն մեկ հեռավորության վրա։",
+              "en": "The F on the screen is upside down, and its left and right are swapped. Move the screen or the lens: the image blurs, because it is sharp at one distance only."
             }
           }
         ]
@@ -1369,6 +1391,10 @@
     "diameter-iris": {
       "hy": "Որքան լայն է անցքը։ Փոքր անցքը ճառագայթի ավելի քիչ մասն է բաց թողնում։",
       "en": "How wide the hole is. A smaller hole lets less of the beam through."
+    },
+    "diameter-slide": {
+      "hy": "Որքան լայն է կլոր թիթեղը։ Տառի չափը չի փոխվում։ Լայն թիթեղը կանգնեցնում է տառի կողքով անցնող լույսը։",
+      "en": "How wide the round plate is. The letter keeps its size. A wide plate stops the light that would go past it."
     },
     "diameter-slit": {
       "hy": "Որքան լայն է կլոր թիթեղը, ոչ թե նրա բացվածքը։ Թող այն լայն լինի ճառագայթից, որ լույսը կողքով չանցնի։",

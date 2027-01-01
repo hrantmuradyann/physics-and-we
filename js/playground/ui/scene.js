@@ -1817,7 +1817,8 @@ export function makePictures(ids, size) {
       const part = buildPart(id, kit);
       const flat = !!part.userData.flat;           // a note: seen from above, with a word on it
       const writing = flat ? sampleNote(part, id) : null;
-      part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN;
+      // fromFront: seen as the light meets it, so that its letter can be read.
+      part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN + (part.userData.fromFront ? Math.PI : 0);
       scene.add(part);
       // Framed on the optic and its mount: the post and base below are
       // the same on every part, so only their top shows.

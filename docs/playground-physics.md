@@ -242,6 +242,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Lens | LA1xxx / LC1xxx, N-BK7, AR | R_s = f(n − 1) at 587.6 nm; f = 25.3 … 996.7 mm (plano-convex), −50, −75, −100 mm (plano-concave); real thickness |
 | Iris | ID25 | Ø1.4–25 mm |
 | Slits | mounted slits | 5–500 µm wide, 3 mm long; two of them 0.1–1 mm apart, middle to middle (§16) |
+| Slide | a black plate with an open letter F | 4 × 6 mm, strokes 1.2 mm (§16) |
 | Pinholes | P25D, P50D, P100D | 25, 50, 100 µm |
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
 | Curved mirror | protected silver, as the mirror | R = 99 %; f = R/2 = 50, 100, 200, 500, 1000 mm concave, −50, −100, −250 mm convex; §17 |
@@ -272,6 +273,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Grating 300 /mm, normal incidence, first order | 10.94° (632.8 nm), 9.18° (532), 6.98° (405) |
 | Slit 100 µm, 1 m, 632.8 nm | first zero at 6.33 mm |
 | Two slits 250 µm apart, 40 µm wide, 1 m, 632.8 nm | stripes 2.53 mm apart, one slit's first zero at 15.8 mm (§16) |
+| The F through f = 100 mm, 150 mm before and 300 mm behind it | an image 2 times as large, upside down and swapped (§16) |
 | Pinhole 50 µm | first dark ring at 1.22λ/D = 15.4 mrad |
 | Michelson | one fringe per λ/2 = 316.4 nm; lossless outputs add up to the input; plain mirrors at equal arms 4.37 mW on the screen, one λ/4 further 0 |
 | Two partly reflecting mirrors, R = 0.8, 5 cm apart | between 1.2 % and 93 % through (the HeNe's beam spreads, so not quite 100 %), all of it out one way or the other |
@@ -507,6 +509,25 @@ So every stripe, ring and polarization effect is in the chances, and no photon e
 **Simplified.** Every photon on the sensor leaves a dot (a real one: about 9 in 10), with no false dots, and the room's light is left out. The dots stay until the light on the sensor changes or the visitor clears them. Above 20 photons a second only 20 of them are drawn flying; all are drawn in the lottery.
 
 **Ready setup `photonSlit`:** 632.8 nm, b = 50 µm, d = 250 µm, a −50 mm lens behind the slits to spread the light over the sensor. With the lens the far-field formula of the double slit no longer holds: each slit's light spreads from its own middle, 1.4 mm to its side. From the slits to the camera A = 10.97, B = 764 mm, so the stripes are λB/d = 1.93 mm apart. 11.8 % of the photons leave a dot, about 35 a second of 300 sent. Checked in `tests/playground/photon-camera.test.js` by χ² against Huygens' waves and, without the lens, against the textbook's pattern.
+
+### The slide
+
+A black plate with an open letter F (`slide`; `parts.js` `LETTER`, three boxes, 4 × 6 mm, strokes 1.2 mm). An F because it shows both flips.
+
+**Textbook.** A lens makes a sharp image where 1/f = 1/a + 1/b; it is b/a times as large, upside down, left and right swapped. Elsewhere each point of the letter is a disc as wide as the cone of light from the lens's opening there. A mirror swaps left and right once more, an image of an image is upright, and close behind the plate there is the letter's shadow.
+
+**In the engine** (`slide.js`) nothing knows of this; it follows from the matrix [A B; C D] from the slide to the face, whatever stands between:
+
+- **Lamp light** is out of step from point to point (over more than a few µm), so every point x shines by itself and a ray at angle θ comes to X = Ax + Bθ. The light at X is the sum over the angles. The letter's boxes and the later openings are limits of that sum, the lamp's brightness and spread are Gaussian, so it is a sum of error functions, per axis. B = 0 is the imaging condition: all of a point's rays meet, at A times its place. Every later opening (iris, lens rim, slit, a second slide) limits the angles, hence depth of focus and the pinhole camera. Diffraction at the strokes, and at the opening that cuts most, is added as a Gaussian blur.
+- **Laser light** is one wave: each box is a product of two Collins integrals (§9) and the three are added as waves. Behind a later opening the wave is carried to it and on from there, so a pinhole in the focal plane takes the fine detail away. Where that would take more than 16384 points a box (a face within about 15 mm, or an image), the sharp image or shadow is used.
+
+**The beam that goes on** (drawn, and what a part's own sums get) is one Gaussian with the second moments of the letter's light; its M² grows by what the strokes' diffraction adds. An iris, slit, pinhole or second slide after it takes its share from the slide's real light, added up over the opening, so the screen gets as much as the picture shows (to 0.3 %); a lens's rim takes the Gaussian's.
+
+**Simplified.** Lenses are ideal apart from colour: their blur at the edges is left out, so an image is a little sharper than a real one lens gives. Of several openings after the slide the one that cuts most is exact; the other round ones are squares of the same area for lamp light, and only weaken laser light. Laser light is followed to the 10th zero of a stroke's pattern; under 0.5 % of it lies farther out. A part that catches only the side of the light, clear of its middle, loses the picture in what it sends on, as behind the two slits.
+
+**Between a laser's mirrors** (§15) a thin beam passes where the letter is open in its middle row, and the opening round that place cuts the wave: with the helium–neon tube the loss of a round trip is too high and the laser stops.
+
+**Ready setup `lensImage`:** f = 100 mm, a = 150, b = 300 mm, size −2.0. Checked in `tests/playground/slide.test.js` against the lens formula, single rays followed by hand (the blur) and Huygens' waves (laser light, to 1 % of the brightest place).
 
 ## 17. Glass, colours and polarization (2027-01-02)
 

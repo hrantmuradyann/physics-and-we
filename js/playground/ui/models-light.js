@@ -14,9 +14,48 @@
 
 import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
-import { BEAM_HEIGHT, cylinderX, cylinderY, box, ringX, SOCKET_HEIGHT, socket } from "./shapes.js";
+import { BEAM_HEIGHT, INCH, cylinderX, cylinderY, box, ringX, ringMount, postAssembly, SOCKET_HEIGHT, socket } from "./shapes.js";
+
+// The slide's letter (m), the engine's LETTER (parts.js): each box's middle
+// across (the engine's left, +, is −z here) and up, its width and height.
+const LETTER = [
+  { z: -0.0014, y: 0, wide: 0.0012, high: 0.006 },
+  { z: 0.0006, y: 0.0024, wide: 0.0028, high: 0.0012 },
+  { z: 0.0002, y: 0, wide: 0.002, high: 0.0012 }
+];
 
 export const BUILDERS = {
+  slide: function (kit) {
+    // A black plate in a plain ring, a letter F cut out of it. The letter is
+    // drawn in white right through the plate, as the slits are, so it can
+    // be read from both sides (from behind it is turned round).
+    const group = ringMount(kit, BEAM_HEIGHT);
+    const plate = cylinderX(INCH / 2 - 0.001, 0.0005, kit.aperture, 0.0005, BEAM_HEIGHT, 0);
+    plate.userData.hasOpening = true;
+    plate.userData.opening = false;
+    group.add(plate);
+    const letter = new THREE.Group();
+    letter.position.set(0.0005, BEAM_HEIGHT, 0);
+    LETTER.forEach(function (one) {
+      const piece = box(0.0014, one.high, one.wide, kit.card, 0, one.y, one.z);
+      piece.userData.hasOpening = true;
+      piece.userData.opening = true;
+      letter.add(piece);
+    });
+    group.add(letter);
+    group.add(postAssembly(kit, BEAM_HEIGHT - 0.023));
+    group.userData.fromFront = true;        // on its tile
+    group.userData.handles = {
+      // A bigger plate has the same letter: it does not grow with the head.
+      show: function (settings) {
+        const k = (settings.size || INCH) / INCH;
+        letter.scale.set(1, 1 / k, 1 / k);
+        return false;
+      }
+    };
+    return group;
+  },
+
   photonCamera: function (kit) {
     // A camera for single photons, as big as real ones are: its sensor is
     // cooled far below freezing, so a pale housing of 10 × 10 × 15 cm holds
@@ -67,7 +106,7 @@ export const BOXES = {
   })
 };
 
-export const GROWS = [];
+export const GROWS = ["slide"];
 
 // make: { standard(colour, metalness, roughness), glass(colour, opacity),
 //         lit(colour), glowing(colour, opacity) }
