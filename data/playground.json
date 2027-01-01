@@ -530,6 +530,17 @@
             }
           },
           {
+            "id": "photonCamera",
+            "name": {
+              "hy": "Ֆոտոնային տեսախցիկ",
+              "en": "Photon camera"
+            },
+            "text": {
+              "hy": "Այնքան զգայուն տեսախցիկ է, որ ամեն ֆոտոն մի կետ է թողնում, և կետերը մնում են։ Նկարը կառուցվում է կամաց-կամաց։",
+              "en": "A camera so sensitive that every photon leaves a dot, and the dots stay. The picture builds up little by little."
+            }
+          },
+          {
             "id": "block",
             "name": {
               "hy": "Ճառագայթի արգելակ",
@@ -717,6 +728,17 @@
             "try": {
               "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
               "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
+            }
+          },
+          {
+            "id": "photonSlit",
+            "name": {
+              "hy": "Մեկական ֆոտոններով",
+              "en": "One photon at a time"
+            },
+            "try": {
+              "hy": "Թո՛ղ աշխատի մեկ րոպե։ Ամեն ֆոտոնն ընկնում է մեկ տեղում՝ պատահական, բայց բոլորը միասին նկարում են շերտեր։",
+              "en": "Let it run for a minute. Each photon lands at one spot, at random, yet together they draw stripes."
             }
           }
         ]
@@ -937,6 +959,10 @@
       "hy": "Արձակում է ինքնուրույն",
       "en": "Shoots by itself"
     },
+    "clearPicture": {
+      "hy": "Մաքրել նկարը",
+      "en": "Clear the picture"
+    },
     "rate": {
       "hy": "Ֆոտոններ վայրկյանում",
       "en": "Photons a second"
@@ -1061,8 +1087,8 @@
       "en": "On: photons go out by themselves, one after another. Off: one photon goes out for each click."
     },
     "rate": {
-      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։",
-      "en": "How many photons go out each second."
+      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։ Երբ դրանք շատ են, թռչելիս երևում են միայն մի քանիսը, բայց հաշվվում են բոլորը։",
+      "en": "How many photons go out each second. When there are many, you see only some of them fly, but all of them count."
     },
     "polarAngle-polarizer": {
       "hy": "Թե որ լույսն է անցնում՝ 0°՝ հորիզոնական բևեռացվածը, 90°՝ ուղղաձիգը։ Որքան լույսի բևեռացումը տարբերվում է սրանից, այնքան քիչ լույս է անցնում։ 90° տարբերության դեպքում գրեթե ոչինչ չի անցնում։",
@@ -1331,6 +1357,18 @@
       "hy": "Գրանցված ֆոտոններ",
       "en": "Clicks"
     },
+    "caught": {
+      "hy": "Որսված ֆոտոններ",
+      "en": "Photons caught"
+    },
+    "dotChance": {
+      "hy": "Մեկ ֆոտոնի կետ թողնելու հավանականությունը",
+      "en": "Chance of a dot, per photon"
+    },
+    "photonPicture": {
+      "hy": "Ամեն կետը մեկ ֆոտոն է",
+      "en": "Each dot is one photon"
+    },
     "clickChance": {
       "hy": "Մեկ ֆոտոնը գրանցելու հավանականությունը",
       "en": "Chance of a click, per photon"
@@ -1539,6 +1577,10 @@
     "leaves": {
       "hy": "Լույսը դուրս է գալիս սեղանից. իսկական լաբորատորիայում այն կանգնեցրո՛ւ ճառագայթի արգելակով։",
       "en": "Light leaves the table: in a real lab, stop it with a beam block."
+    },
+    "blinded": {
+      "hy": "Չափազանց շատ լույս է։ Այս տեսախցիկը որսում է առանձին ֆոտոններ, և սովորական լույսից ամբողջ նկարը սպիտակում է։",
+      "en": "Far too much light. This camera catches single photons, and ordinary light turns its whole picture white."
     },
     "overexposed": {
       "hy": "Չափազանց պայծառ է. կրճատի՛ր լուսակայումը կամ ճառագայթի մեջ դի՛ր ND զտիչ։",

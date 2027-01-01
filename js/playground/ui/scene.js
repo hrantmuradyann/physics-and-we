@@ -10,7 +10,7 @@
 //         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), pin(element, point), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js), paintSpectrum (spectrum.js): for
-//   page.js's pictures
+//   page.js's pictures; newPicture, addDot, paintPicture (photon-picture.js)
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
@@ -109,9 +109,10 @@ import { createArrows } from "./arrows.js";
 import { beamAt, readBeam } from "./beam-pick.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
 import { paintSpectrum } from "./spectrum.js";
+import { newPicture, addDot, paintPicture } from "./photon-picture.js";
 import { paintNote, lettersFor } from "./note.js";
 
-export { paintScreen, paintCamera, paintSpectrum, nextId };
+export { paintScreen, paintCamera, paintSpectrum, newPicture, addDot, paintPicture, nextId };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
 // beside it, as models.js's SATELLITES says; null for a part with no box.
@@ -1409,6 +1410,14 @@ export function createScene(options) {
     display.texture.needsUpdate = true;
   }
 
+  // New dots on a photon camera's monitor, between two traces.
+  function showPicture(id, canvas) {
+    const monitor = destroyed ? null : table.boxById[id];
+    if (!monitor) return;
+    monitorPicture(monitor, canvas);
+    requestRender();
+  }
+
   function showLight(seen) {
     if (destroyed) return;
     pieces = light.show(seen.segments || [], seen.pumps);
@@ -1529,7 +1538,7 @@ export function createScene(options) {
 
   return {
     setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
-    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash,
+    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, showPicture: showPicture, sendPhoton: sendPhoton, flash: flash,
     select: select, setPolarization: setPolarization, setDark: setDark, pin: pin, destroy: destroy, canvas: canvas
   };
 }

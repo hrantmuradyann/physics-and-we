@@ -357,7 +357,7 @@ test("no light through a part's metal: mounts edge on, a detector from behind, t
     assert.ok(edgeOn.kind === "stopped" || edgeOn.kind === "mirror-back", kind + " edge on: on its metal, got " + edgeOn.kind);
     assert.ok(edgeOn.endX < 0.2, kind + " edge on: before its middle");
   }
-  for (const kind of ["meter", "camera", "photonDetector", "block"]) {
+  for (const kind of ["meter", "camera", "photonCamera", "photonDetector", "block"]) {
     const behind = ending({ kind: kind, angle: 180 * DEG });
     assert.equal(behind.kind, "stopped", kind + " from behind: its housing");
     assert.equal(behind.hits, 0, kind + " from behind records nothing");
@@ -580,19 +580,21 @@ test("the part rules hold for every part: a reach, an opening on every optic fac
 // The owner's case (2026-12-31): a wide beam met a laser's front, and all
 // of it stopped there. A source was the one part no light went past.
 test("a wide beam goes on past every part, from every side: one beam straight on, unchanged, with the light outside the part", () => {
+  // A longer table, for a beam wider than the photon camera's 100 mm.
+  const long = Object.assign({}, BOUNDS, { xMax: 3 });
   for (const kind of O.parts.KINDS) {
     for (const turn of [0, 30, 45, 90, 180, 250]) {
       const name = kind + " turned " + turn + "°";
-      const part = { id: "part", kind: kind, x: 0.6, y: 0, angle: turn * DEG };
+      const part = { id: "part", kind: kind, x: 2.2, y: 0, angle: turn * DEG };
       if (O.sources.KINDS.includes(kind)) part.settings = { on: false };
-      const result = run([
+      const result = O.trace.run({ bounds: long, parts: [
         hene({ x: -0.9 }),
         { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.02, size: 12e-3 } },
         part
-      ]);
+      ] });
       const into = result.segments.findIndex((s) => s.finish.partId === "part" && s.parent >= 0);
       const arriving = result.segments[into];
-      assert.ok(width(arriving.qEnd.h, arriving.lam) > 20e-3, name + ": a wide beam");
+      assert.ok(width(arriving.qEnd.h, arriving.lam) > 50e-3, name + ": a beam wider than any part");
       const past = result.segments.filter((s) => s.parent === into && s.medium === "air" &&
         Math.abs(s.dir.x - arriving.dir.x) < 1e-12 && Math.abs(s.qStart.h.im - arriving.qEnd.h.im) < 1e-9);
       assert.equal(past.length, 1, name + ": one beam past it");

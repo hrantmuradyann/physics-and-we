@@ -209,6 +209,24 @@
       ]
     },
     {
+      // Young's double slit with one photon at a time: each leaves one dot
+      // on the camera, and the dots draw the stripes. The lens right behind
+      // the slits spreads the light up and down over the 13.3 mm sensor;
+      // the stripes are λB/d = 1.93 mm apart (B = 764 mm, §16 of
+      // docs/playground-physics.md). Of 300 photons a second about 35 leave
+      // a dot.
+      id: "photonSlit",
+      chosen: "camera",
+      parts: [
+        part("source", "photonSource", hole(-12), AXIS),
+        part("slits", "slit", hole(-8), AXIS, 0, { shape: "double", width: 50e-6, separation: 250e-6 }),
+        part("lens", "lens", hole(-7), AXIS, 0, { focal: -0.05 }),
+        part("camera", "photonCamera", hole(13), AXIS)
+      ],
+      // Settings that are the page's own, not the engine's, by part id.
+      pages: { source: { rate: 300 } }
+    },
+    {
       // Four lasers built from their parts, side by side, from the back of
       // the table to its front. All are dark until their pumps are turned on.
       id: "lasers",

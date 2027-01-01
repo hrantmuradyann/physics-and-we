@@ -223,6 +223,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - **Beam block:** absorbs and shows the spot.
 - **Spectrometer** (a fibre spectrometer: a Ø10 mm collecting lens, a fibre, a box with a display): how much light of each colour comes in, §17.
 - **Photon detector** (stage P10; an ideal single-photon counter): a Ø8 mm window. For a single-photon source, the chance that it clicks for one photon is the share of the source's light in the window, worked out like the meter's (interference included). A photon is not split: of all the detectors, at most one clicks for each photon, drawn at random by those chances (the page does that; the engine uses no random numbers); the rest are lost. Its lamp flashes at a click and stays lit while more than 1 pW of an ordinary source's light is in the window.
+- **Photon camera** (§16): a 13.3 mm sensor on which each single photon leaves one dot.
 
 ## 11. The parts (reference values)
 
@@ -477,6 +478,24 @@ Two equal slits of width b, their middles d apart (`slit`, shape `"double"`; d 0
 **Between a laser's mirrors** (§15) the metal between the slits stops the wave too (`block` in waves.js).
 
 **Ready setup:** 532 nm, b = 30 µm, d = 150 µm, L = 0.9 m: stripes 3.19 mm apart, the fifth missing. Checked in `tests/playground/double-slit.test.js`, also against Huygens' waves added up one by one.
+
+### The photon camera
+
+A camera that sees each photon (`photonCamera`): the sensor is a square of 13.3 mm, as in a real EMCCD (1024 × 1024 pixels of 13 µm).
+
+**One photon.** It lands at one place. The chance of a place is the light's irradiance there, worked out as for a wave (§8, §9), divided by what the source sends:
+
+  P(dot) = ∫ I dA / P_source, over the sensor;  p(x, z) ∝ I(x, z)
+
+So every stripe, ring and polarization effect is in the chances, and no photon ever lands in a dark stripe's middle. The camera joins the photon detectors' lottery (§10): of them all, at most one gets a photon.
+
+**In the engine.** `detect.photonCamera({ hits })` gives for each single-photon source the chance and `places`: `detect.image` on 256 × 256 cells over the part of the sensor the light reaches (cells of 52 µm at most), added up cell by cell. `detect.landing({ places, random })` turns three random numbers into a place: the first picks the cell, the others a point inside it, all alike. The page draws the random numbers; the engine has none.
+
+**Ordinary light.** More than 1 pW of it (3 million photons a second) fills a real one within a second: the picture is all white and no dots are counted. In a real lab such a camera must be switched off or covered first, or it can be damaged.
+
+**Simplified.** Every photon on the sensor leaves a dot (a real one: about 9 in 10), with no false dots, and the room's light is left out. The dots stay until the light on the sensor changes or the visitor clears them. Above 20 photons a second only 20 of them are drawn flying; all are drawn in the lottery.
+
+**Ready setup `photonSlit`:** 632.8 nm, b = 50 µm, d = 250 µm, a −50 mm lens behind the slits to spread the light over the sensor. With the lens the far-field formula of the double slit no longer holds: each slit's light spreads from its own middle, 1.4 mm to its side. From the slits to the camera A = 10.97, B = 764 mm, so the stripes are λB/d = 1.93 mm apart. 11.8 % of the photons leave a dot, about 35 a second of 300 sent. Checked in `tests/playground/photon-camera.test.js` by χ² against Huygens' waves and, without the lens, against the textbook's pattern.
 
 ## 17. Glass, colours and polarization (2027-01-02)
 

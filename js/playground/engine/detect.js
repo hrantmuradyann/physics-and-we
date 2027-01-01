@@ -13,6 +13,8 @@
        → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
      OpticsEngine.detect.meter({ hits: hits }) → { power, underRange }
      OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], light, lit }
+     OpticsEngine.detect.photonCamera({ hits: hits }) → the same, each chance with its places
+     OpticsEngine.detect.landing({ places: one of them, random: [r1, r2, r3] }) → { x, z }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
      OpticsEngine.detect.meeting({ hits: hits })
@@ -107,6 +109,12 @@
     from: 380 * nm, visibleTo: 720 * nm, to: 1100 * nm,
     min: 1e-9, shows: 0.001
   });
+  // The photon camera: the square sensor of a real one (1024 × 1024 pixels of
+  // 13 µm, 13.3 mm), the cells its light is worked out on, across and up,
+  // and the light of an ordinary source that is too much for it. (1 pW is
+  // three million photons a second: a real one, which makes hundreds of
+  // electrons of each, is full within a second.)
+  var PHOTON_CAMERA = Object.freeze({ size: 13.3e-3, cells: 256, lightFloor: COUNTER.lightFloor });
   var CAMERA = Object.freeze({
     pixel: 3.45e-6, columns: 1440, rows: 1080,
     fullWell: 11000, levels: 1024,
@@ -464,7 +472,8 @@
       var shape = shapeOf(hit.qv, lam, hit.m2.v);
       return gaussian(ups, shape.w, shape.curvature, 2 * Math.PI / lam, 0);
     }
-    if (half >= EDGE * ap.wv) return carried(ap.qv, hit.abcd.v, lam, ups);
+    // Ends that cut off less than 0.01 % (at 2w) do not show, as for a hole.
+    if (half >= 2 * ap.wv) return carried(ap.qv, hit.abcd.v, lam, ups);
     var light = slitAxis(ap.qv, lam, -half, half, hit.abcd.v, ups, MAX_POINTS_SLIT, 0) ||
       shadowAxis(ap.qv, lam, -half, half, hit.abcd.v, ups, 0);
     return light.values.map(function (value) { return C.scale(value, 1 / Math.sqrt(light.norm)); });
@@ -1342,6 +1351,105 @@
     return { chances: chances, light: light, lit: light > COUNTER.lightFloor };
   }
 
+  // ----- The photon camera -----
+  //
+  // For each single-photon source whose light reaches the sensor: the chance
+  // that one photon it sends lands there (an ideal camera: each one that does
+  // leaves a dot), and `places`, how likely each place is: the irradiance
+  // (image), so with every stripe and ring. places.sums[n] is the irradiance
+  // of the cells 0 to n of its grid added up, row by row from the bottom.
+  // light, lit: other sources' light, as the photon detector's; lit: far
+  // too much for it, the whole picture is white.
+  function photonCamera(params) {
+    var where = "OpticsEngine.detect.photonCamera";
+    check.params(where, params, ["hits"]);
+    var bySource = {};
+    var ordinary = [];
+    readHits(where, params.hits).forEach(function (hit) {
+      var source = O.sources.SOURCES[hit.sourceKind];
+      if (!source || !source.photons) ordinary.push(hit);
+      else (bySource[hit.source] = bySource[hit.source] || []).push(hit);
+    });
+    var chances = [];
+    Object.keys(bySource).forEach(function (id) {
+      var places = placesOf(bySource[id]);
+      if (!places) return;
+      var cell = (places.xMax - places.xMin) / places.nx * (places.zMax - places.zMin) / places.nz;
+      var power = places.sums[places.sums.length - 1] * cell;
+      var sent = O.sources.SOURCES[bySource[id][0].sourceKind].power;
+      if (power > 0) chances.push({ source: id, chance: Math.min(1, power / sent), places: places });
+    });
+    var light = 0;
+    groupsOf(ordinary).forEach(function (group) {
+      // In a disc as big as the square sensor.
+      light += Math.max(0, powerInDisc(group, PHOTON_CAMERA.size / Math.sqrt(Math.PI)));
+    });
+    return { chances: chances, light: light, lit: light > PHOTON_CAMERA.lightFloor };
+  }
+
+  // The light of one source on the sensor: a grid over the part of it the
+  // light reaches, so that a small spot has fine cells too. null: none.
+  function placesOf(hits) {
+    var from = Infinity;
+    var to = -Infinity;
+    var up = 0;
+    hits.forEach(function (hit) {
+      var shape = axisOf(hit);
+      // A round hole's rings reach farther than the Gaussian that fits it.
+      var wider = clipped(hit) && !throughSlits(hit) ? 4 : 1;
+      extentsOf(hit, shape).forEach(function (one) {
+        var middle = (one[0] + one[1]) / 2;
+        var half = (one[1] - one[0]) / 2 * wider;
+        from = Math.min(from, middle - half);
+        to = Math.max(to, middle + half);
+      });
+      up = Math.max(up, wider * EDGE * shape.wv);
+    });
+    var half = PHOTON_CAMERA.size / 2;
+    var grid = {
+      xMin: Math.max(-half, from), xMax: Math.min(half, to), nx: PHOTON_CAMERA.cells,
+      zMin: -Math.min(half, up), zMax: Math.min(half, up), nz: PHOTON_CAMERA.cells
+    };
+    if (!(grid.xMin < grid.xMax)) return null;
+    var layers = image({ hits: hits, grid: grid }).layers;
+    var sums = [];
+    var sum = 0;
+    for (var n = 0; n < grid.nx * grid.nz; n++) {
+      for (var i = 0; i < layers.length; i++) sum += layers[i].irradiance[n];
+      sums.push(sum);
+    }
+    return Object.assign(grid, { sums: sums });
+  }
+
+  // Where one photon lands, X and Z on the sensor (m). The engine uses no
+  // random numbers of its own: random is three of them, from 0 up to 1. The
+  // first picks a cell, each as likely as its light; the other two a place
+  // in it, all alike, as a cell is small beside the stripes.
+  function landing(params) {
+    var where = "OpticsEngine.detect.landing";
+    check.params(where, params, ["places", "random"]);
+    var random = params.random;
+    check.finiteArray(where, "random", random);
+    for (var i = 0; i < 3; i++) check.between(where, "random[" + i + "]", random[i], 0, 1);
+    var places = params.places;
+    var sums = places.sums;
+    var wanted = random[0] * sums[sums.length - 1];
+    // The first cell whose sum is over `wanted`.
+    var low = 0;
+    var high = sums.length - 1;
+    while (low < high) {
+      var middle = Math.floor((low + high) / 2);
+      if (sums[middle] > wanted) high = middle;
+      else low = middle + 1;
+    }
+    var column = low % places.nx;
+    var row = Math.floor(low / places.nx);
+    return {
+      x: places.xMin + (column + random[1]) * (places.xMax - places.xMin) / places.nx,
+      z: places.zMin + (row + random[2]) * (places.zMax - places.zMin) / places.nz
+    };
+  }
+
   // ----- The camera -----
 
   function quantumEfficiency(lam) {
@@ -1383,6 +1491,9 @@
     METER: METER,
     COUNTER: COUNTER,
     counter: counter,
+    PHOTON_CAMERA: PHOTON_CAMERA,
+    photonCamera: photonCamera,
+    landing: landing,
     SPECTROMETER: SPECTROMETER,
     spectrum: spectrum,
     CAMERA: CAMERA,

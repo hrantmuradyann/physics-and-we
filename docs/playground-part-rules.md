@@ -188,6 +188,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | spectrometer (41 long with its fibre's end) | 11 | none (detector, 5) | — |
 | camera | 20.9 | none (detector) | — |
 | photon detector | 17 | none (detector) | — |
+| photon camera (180 long with its cable's end) | 50 | none (detector, 14) | — |
 | beam block | 20 | none (absorbs) | — |
 
 The numbers that decide it all:

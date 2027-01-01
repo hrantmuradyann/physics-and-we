@@ -62,6 +62,8 @@ export const FINISHES = Object.freeze({
   display: "#0e2a1e",        // the meter's dark display
   displayText: "#9df2c0",    // its glowing digits
   cameraDark: "#000000",     // an unlit camera pixel
+  cameraFull: "#ffffff",     // one with far too much light
+  coolBody: "#a3a9ae",       // the photon camera's big housing, pale grey paint
   sensor: "#3a3550",         // a sensor's face
   aperture: "#050506",       // a dark opening
   engraving: "#e8e8e8",      // white engraved scales

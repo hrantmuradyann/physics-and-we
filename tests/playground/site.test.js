@@ -185,7 +185,7 @@ test("the photon source shoots by itself, so many a second, or once for a click 
   const page = read("js/playground/page.js");
   const rows = page.slice(page.indexOf("photonSource: SWITCH_ON.concat(["));
   assert.match(rows, /key: "auto", type: "switch", word: "auto", page: true/);
-  assert.match(rows, /key: "rate", type: "range", word: "rate", min: 0\.5, max: 20, steps: 39,[^}]*only: \{ key: "auto", is: true \}/);
+  assert.match(rows, /key: "rate", type: "range", word: "rate", min: 0\.5, max: 1000, log: true,[^}]*only: \{ key: "auto", is: true \}/);
   assert.match(rows, /key: "shoot", type: "button", word: "shoot", action: "shoot", only: \{ key: "auto", is: false \}/);
   assert.match(page, /touched\.control === "shoot"\) shootOne\(current, id\)/, "the trigger on the table");
   assert.match(page, /\[data-playground-action=shoot\]/, "the button on the card");

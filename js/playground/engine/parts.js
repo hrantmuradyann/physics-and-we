@@ -44,7 +44,7 @@
                    face's ghost
        "grating"   the grooved face: orders m with efficiencies
        "detector"  the beam ends here and is recorded (screen, meter, camera,
-                   spectrometer, counter: the photon detector)
+                   spectrometer, counter: the photon detector, photonCamera)
        "absorb"    the beam block: ends and is recorded
        "stop"      metal: the mount, a laser's housing (laserFront: its
                    output face, so light going back in is flagged), every
@@ -95,7 +95,7 @@
     "polarizer", "halfWave", "quarterWave",
     "lens", "iris", "slit", "nd",
     "prism", "grating", "colourFilter",
-    "screen", "meter", "camera", "spectrometer", "photonDetector", "block"
+    "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
   ]);
 
   var DEFAULTS = Object.freeze({
@@ -677,6 +677,13 @@
         // A narrow snout with the window in it, the housing behind it.
         return thin("detector", COUNTER_WINDOW, 9 * mm, { detector: "counter" })
           .concat(housingBehind(10 * mm, 9 * mm, COUNTER_WINDOW), solid(10 * mm, 40 * mm, 17 * mm));
+      case "photonCamera":
+        // A big cooled housing, the round window at the end of its short
+        // tube. The square sensor is smaller than the window: detect.js
+        // counts only the light that falls on it.
+        return thin("detector", 14 * mm, 50 * mm, { detector: "photonCamera" }).concat(housingBehind(150 * mm, 50 * mm, 14 * mm), body({
+          from: -12 * mm, to: 0, half: 20 * mm, holeFrom: 14 * mm, holeTo: 14 * mm, holeSides: 0
+        }), solid(150 * mm, 168 * mm, 6 * mm));
       case "block":
         return [segment("absorb", point(0, -20 * mm), point(0, 20 * mm), point(-1, 0), { detector: "block" })]
           .concat(housingBehind(12 * mm, 20 * mm, Infinity));
