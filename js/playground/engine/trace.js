@@ -929,13 +929,18 @@
     var beside = [];
     var gaps = 0;
     var taken = 0;
-    windowsOf(arrived, place, w, index).forEach(function (one) {
+    var windows = windowsOf(arrived, place, w, index);
+    windows.forEach(function (one) { one.share = one.face ? shareIn(arrived, place, one, w) : 0; });
+    // In the last sliver of a beam, most of it in other parts' shadows, the
+    // shares are only roughly right: together never more than what arrived.
+    var all = Math.max(1, windows.reduce(function (sum, one) { return sum + one.share; }, 0));
+    windows.forEach(function (one) {
       if (!one.face) {
         var tall = place.built.halfHeight || place.built.reach;
         gaps += G.part(one.from, one.to, w.h).share * G.part(-tall, tall, w.v).share;
         return;
       }
-      var share = shareIn(arrived, place, one, w);
+      var share = one.share / all;
       if (share < CLIP) return;
       taken += share;
       var round = one.from < 0 && one.to > 0 && Math.abs(one.from + one.to) < 0.5 * (one.to - one.from);
