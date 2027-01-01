@@ -257,10 +257,10 @@ test("every round optic has a size slider on its card, its range the engine's; a
     assert.match(block, /\bSIZE\b/, kind + " has the size row");
     assert.equal(parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
   }
-  // Their models grow with them: the lens makes its own ring, the others scale (models.js GROWS).
+  // Their models grow with them: the lenses make their own ring, the others scale (models.js GROWS).
   const grows = ["models.js", "models-light.js", "models-glass.js"].flatMap((file) =>
     (read("js/playground/ui/" + file).match(/const GROWS = \[([^\]]*)\]/)[1].match(/"([^"]+)"/g) || []).map((q) => q.slice(1, -1)));
-  assert.deepEqual(grows.concat(["lens"]).sort(), Object.keys(parts.SIZES).sort());
+  assert.deepEqual(grows.concat(["lens", "cylinderLens"]).sort(), Object.keys(parts.SIZES).sort());
   assert.match(page, /part\.settings = fitLens\(part\.settings\)/, "every lens change goes through fitLens");
   assert.match(page, /lensMaxDiameter\(settings\.focal\)/);
 });

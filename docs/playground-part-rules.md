@@ -56,6 +56,7 @@ How it works (`throughWindows` in trace.js):
 
 For a new part:
 - Give `clear` to every face where light can enter the optic from the air. That includes faces the light usually meets from inside, if it can also reach them from outside: the plate splitter's back face, or the flat face of a lens that is turned round.
+- Glass that stands free, with no mount round it (the glass block, the right-angle prism), has rectangular sides: give each face `high`, half its height, and `clear`, half its width; `build()` gives the part a `halfHeight`. The light is then cut to a rectangle.
 - Apertures (iris, slit, pinhole) and detectors get **no** `clear`. They work out the light they take themselves (`aperture()` in trace.js, and `detect.js`). Only rule 1 applies to them.
 
 ## 3. Only light that comes from somewhere else is cut
@@ -84,8 +85,8 @@ Every round optic has a **Diameter** slider on its card, in cm, and starts at 1 
 
 | Part | Size range | Why it stops there |
 |---|---|---|
-| lens | 10–100 mm | also no wider than `lensMaxDiameter(focal)` = 0.99·2R_s, since its curved face is part of a sphere of radius R_s = \|f\|(n − 1) |
-| mirror, ND filter, colour filter, slit/pinhole mount | 10–75 mm | a bigger mount would no longer stand on a post above the table |
+| lens, cylindrical lens | 10–100 mm | also no wider than `lensMaxDiameter(focal)` = 0.99·2R_s, since its curved face is part of a sphere of radius R_s = \|f\|(n − 1) |
+| mirror, curved mirror, ND filter, colour filter, slit/pinhole mount | 10–75 mm | a bigger mount would no longer stand on a post above the table |
 | plate splitter, partly reflecting mirror, one-way mirror | 15–75 mm | the same; under 15 mm a plate's ring would cut light that crosses its 5 mm of glass at 45° |
 | polarizer, half-wave plate, quarter-wave plate | 10–50 mm | a rotation mount is the widest mount for its optic |
 
@@ -166,17 +167,21 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | gas lamp (100 long with its cable's end; the tube above and below its block is not in the beam's plane) | 16 | none | — |
 | mirror | 19 | 12.7 | 10–75 |
 | mirror on a stage | 19 | 12.7 | — |
+| curved mirror | 19 | 12.7 | 10–75 |
 | partly reflecting mirror | 16.5 | 12.7 (both faces) | 15–75 |
 | one-way mirror | 16.5 | 12.7 | 15–75 |
 | plate splitter | 16.5 | 12.7 (both faces) | 15–75 |
 | cube splitter, polarizing cube | 20.5 | 15.5, cage window | — |
 | polarizer, λ/2, λ/4 | 27 | 11 | 10–50 |
 | lens | 16.5 | 12.7 | 10–100 |
+| cylindrical lens | 16.5 | 12.7 | 10–100 |
 | iris | 21.85 | none (its own sums) | — |
 | slit, two slits, pinhole | 16.5 | none (its own sums) | 10–75 |
 | ND filter | 16.5 | 11.5 | 10–75 |
 | colour filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |
+| right-angle prism | 20.5, its clamp's bar (and 12.5 up and down) | its whole sides, 25 or 35.4 wide, 25 high | — |
+| glass block | 40 (and 25 up and down) | its whole sides, 80 or 40 wide, 50 high | — |
 | grating | 17.5 | 12.5 | — |
 | dichroic mirror | 16.5 | 12.7 (both faces) | 15–75 |
 | ruby rod, Nd:YAG rod (1 mm longer than the crystal, 5–75) | 11, the rings that hold it | 3 (both ends) | — |
@@ -230,6 +235,8 @@ Two more need no model. They put the part on tables thrown together at random, t
 |---|---|---|
 | `beside` | the part anywhere in a wide beam, turned any way: as much light through it, on its metal and past it as for 81 thin beams side by side | a cube that did with all of a wide beam what it does with its middle |
 | `laser` | the part anywhere in a ruby rod's light, turned any way, and a mirror wherever light comes out: a laser from the lamp on that thin beams say it needs, and none where no light comes back | an engine that lost the polarization on the way round, or gave up where a splitter takes half the light |
+
+Two things the `laser` check allows for (2027-01-02): a part that bends light only up and down (a cylindrical lens) is left to `lasers.test.js`, like a lens; and light that comes back by a second, faint way (round inside a glass block) may add its amplitude to the main one, so the lamp may be that much weaker.
 
 For more tables than the tests use: `node tests/playground/laser-checks.js bsCube 50`.
 

@@ -391,3 +391,51 @@ test("a table is worked out fast enough to turn a mirror by hand", () => {
   for (let i = 0; i < 5; i++) lightOf(plain(0.01 * i));
   assert.ok((performance.now() - start) / 5 < 600, "under 0.6 s each in this sandbox (about 5 times slower than a browser)");
 });
+
+// ----- Curved mirrors and cylindrical lenses (2027-01-02) -----
+
+const between = (half, focal) => [
+  part("end", "curvedMirror", -half, 0, 0, { focal }), rod(), part("out", "curvedMirror", half, 0, 180, { focal })
+];
+const N_RUBY = 1.7634;            // handbook, at 694.3 nm
+
+test("two concave mirrors, R = 40 cm: closer than 2R they hold a narrow beam, w0² = λ/2π·√(L(2R − L)); farther apart they lose the light", () => {
+  const radius = 0.4;
+  const inside = 2 * HALF_ROD / N_RUBY;
+  for (const half of [0.15, 0.25, 0.35]) {
+    const long = 2 * half - 2 * HALF_ROD + inside;
+    const w0 = Math.sqrt(LAM / (2 * Math.PI) * Math.sqrt(long * (2 * radius - long)));
+    const atEnd = w0 * Math.sqrt(1 + (inside / 2 * LAM / (Math.PI * w0 * w0)) ** 2);
+    const found = rubyOf(between(half, 0.2));
+    assert.equal(found.says, "lases");
+    // The widest beam that the light settles to may be a little wider than
+    // the narrowest one the mirrors hold (rings of it fit in the rod too).
+    assert.ok(found.front.wh > 0.9 * atEnd, half + ": " + found.front.wh + " against " + atEnd);
+    const gain = gainFound(O, between(half, 0.2)).gain;
+    assert.ok(gain > 1 / 0.99 - 1e-4 && gain < 1.02, half + ": only the mirrors' 1 % is lost, " + gain);
+  }
+  // 90 cm apart: each pass the light is |g| + √(g² − 1) = 1.77 times wider,
+  // both ways, and keeps 1/3.1 of itself by rays; its waves lose less.
+  const gain = gainFound(O, between(0.45, 0.2)).gain;
+  assert.ok(gain > 1.5 && gain < 3.3, "unstable: " + gain);
+  // Two that bulge never hold it.
+  assert.ok(gainFound(O, between(0.25, -0.1)).gain > 3);
+});
+
+test("a cylindrical lens between the mirrors: curved sideways or up and down, the same loss, the beam's two widths exchanged", () => {
+  const cavity = (curved) => plain(0, [part("lens", "cylinderLens", 0.1, 0, 0, { focal: 0.5, curved })]);
+  const across = rubyOf(cavity("across"));
+  const up = rubyOf(cavity("up"));
+  assert.equal(across.says, "lases");
+  assertClose(up.threshold, across.threshold, 0.02);
+  assertClose(up.front.wv, across.front.wh, 0.05);
+  assertClose(up.front.wh, across.front.wv, 0.05);
+  assert.ok(across.front.wh < 0.5 * across.front.wv, "held together one way only: " + across.front.wh + " " + across.front.wv);
+});
+
+test("a block of bare glass in the laser's light: the faint ways round inside it do not hide the straight one", () => {
+  // 101° from straight on, one of the tables where they once did.
+  const parts = [part("end", "mirror", -0.2, 0), rod(), part("glass", "glassBlock", 0.18, 0.001, 259.5), part("out", "mirror", 0.42, -0.004, 180)];
+  const found = gainFound(O, parts);
+  assert.ok(found.gain < 1.3, found.says + " " + found.gain);
+});

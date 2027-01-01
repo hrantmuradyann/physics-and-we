@@ -571,7 +571,8 @@ test("the part rules hold for every part: a reach, an opening on every optic fac
     built.faces.forEach((face, i) => {
       const fromAir = OPTIC.includes(face.type) || (GLASS.includes(face.type) && (face.inside === "air" || face.outside === "air"));
       if (fromAir) assert.ok(face.clear > 0, kind + " face " + i + " (" + face.type + "): an opening, clear");
-      if (face.clear) assert.ok(face.clear < built.reach, kind + ": the opening inside the part");
+      // (Glass standing free, its height in `high`, has no rim round it.)
+      if (face.clear) assert.ok(face.high ? face.clear <= built.reach : face.clear < built.reach, kind + ": the opening inside the part");
     });
     if (O.parts.SIZES[kind]) assert.equal(O.parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
   }
@@ -772,4 +773,168 @@ test("the colour filters: each passes its own laser and blocks the others; red p
   }
   assert.ok(through("red", "hene", 75 * DEG).on < through("red", "hene").on, "turned, its faces reflect more of the upright light");
   assert.throws(() => O.parts.build({ kind: "colourFilter", settings: { colour: "pink" } }), /colour must be one of red, green, blue/);
+});
+
+// ----- Free-standing glass, curved and cylindrical optics (2027-01-02) -----
+// Handbook: N-BK7 n = 1.51509 and N-SF11 n = 1.77862 at 632.8 nm. The
+// numbers beside each test are worked out from these by hand.
+
+// The block with the middle of its front face, 20 mm before its own, in the beam.
+const glassBlock = (angle, glass) => run([hene(), { id: "block", kind: "glassBlock", x: 0.3, y: 0.02 * Math.sin(angle * DEG), angle: angle * DEG, settings: { glass: glass || "nbk7" } }]);
+const abs2 = (c) => c.re * c.re + c.im * c.im;
+
+test("the glass block: the light comes out parallel, shifted by t·sin(θ − θ′)/cos θ′", () => {
+  // t = 40 mm. N-BK7: 30° → 7.89 mm, 45° → 13.36 mm, 60° → 20.71 mm; N-SF11, 45° → 16.03 mm.
+  for (const [glass, n, angle, millimetres] of [["nbk7", 1.51509, 30, 7.89], ["nbk7", 1.51509, 45, 13.36], ["nbk7", 1.51509, 60, 20.71], ["nsf11", 1.77862, 45, 16.03]]) {
+    const inside = Math.asin(Math.sin(angle * DEG) / n);
+    const shift = 0.04 * Math.sin(angle * DEG - inside) / Math.cos(inside);
+    assertClose(shift * 1e3, millimetres, 2e-3, "the number in the comment");
+    const out = glassBlock(angle, glass).segments.find((s) => s.depth === 2 && s.medium === "air");
+    assertClose(angleOf(out.dir), 0, 0, "parallel to itself", 1e-12);
+    assertClose(Math.abs(out.start.y), shift, 1e-4, glass + " at " + angle + "°");
+  }
+});
+
+test("the glass block's reflections: 4.19 % head on, 9.56 % and 0.91 % at 45°, and none at Brewster's angle for light in the plane", () => {
+  // jones of the first face's reflection: [0][0] level light (p here), [1][1] upright (s).
+  const reflected = (angle, glass) => {
+    const ghost = glassBlock(angle, glass).segments.find((s) => s.depth === 1 && s.medium === "air");
+    return { p: abs2(ghost.jones[0][0]), s: abs2(ghost.jones[1][1]) };
+  };
+  assertClose(reflected(0).s, 0.04194, 1e-3);
+  assertClose(reflected(0).p, 0.04194, 1e-3);
+  assertClose(reflected(45).s, 0.09559, 1e-3);
+  assertClose(reflected(45).p, 0.009137, 2e-3);
+  // tan θ = n: 56.57° and 60.65°; upright light there ((n² − 1)/(n² + 1))²: 15.45 % and 27.00 %.
+  for (const [glass, n, brewster, upright] of [["nbk7", 1.51509, 56.574, 0.1545], ["nsf11", 1.77862, 60.654, 0.27]]) {
+    assertClose(Math.atan(n) / DEG, brewster, 1e-4);
+    assert.ok(reflected(brewster, glass).p < 1e-9, glass + ": " + reflected(brewster, glass).p);
+    assertClose(reflected(brewster, glass).s, upright, 1e-3, glass);
+  }
+});
+
+test("the right-angle prism: into a leg the light turns by 90°, into the long face it comes back parallel", () => {
+  const through = (1 - 0.04194) ** 2;             // two faces of glass; the long face reflects everything
+  for (const from of [0, 90]) {                   // into either leg
+    const result = run([hene(), { id: "prism", kind: "rightPrism", x: 0.3, y: 0, angle: from === 0 ? 0 : 90 * DEG }]);
+    const out = result.segments.filter((s) => s.medium === "air" && s.depth === 3)[0];
+    assertClose(Math.abs(angleOf(out.dir)), 90 * DEG, 1e-9);
+    assertClose(out.power / HENE_MW, through, 1e-3);
+    assert.ok(!result.segments.some((s) => s.medium === "air" && s.depth === 2), "nothing goes out through the long face");
+  }
+  // The long face towards the light, and turned 5° from it: always back the
+  // way it came, as far on the other side of the middle.
+  for (const aside of [0, 5]) {
+    const result = run([hene({ y: 4e-3 }), { id: "prism", kind: "rightPrism", x: 0.3, y: 0, angle: (-135 + aside) * DEG }]);
+    const out = result.segments.filter((s) => s.medium === "air" && s.depth === 4 && s.dir.x < 0)[0];
+    assertClose(Math.abs(angleOf(out.dir)), 180 * DEG, 1e-9, aside + "°");
+    assertClose(out.power / HENE_MW, through, 2e-3);
+    if (!aside) assertClose(out.start.y, -4e-3, 1e-6);
+  }
+});
+
+test("the right-angle prism's long face stops reflecting everything at the critical angle, 41.30°", () => {
+  // Turned by α the light meets it at 45° − α′, sin α = n sin α′: 41.30° at
+  // α = 5.60° one way; the other way the angle only grows.
+  const critical = Math.asin(1 / 1.51509) / DEG;
+  assertClose(critical, 41.30, 1e-4);
+  const edge = Math.asin(1.51509 * Math.sin((45 - critical) * DEG)) / DEG;
+  assertClose(edge, 5.60, 2e-3);
+  const leaks = (turn) => run([hene(), { id: "prism", kind: "rightPrism", x: 0.3, y: 0, angle: turn * DEG }]).segments
+    .some((s) => s.medium === "air" && s.depth === 2);
+  const sides = [edge + 0.05, -edge - 0.05].filter(leaks);
+  assert.equal(sides.length, 1, "one way only");
+  assert.ok(!leaks(Math.sign(sides[0]) * (edge - 0.05)));
+});
+
+test("the curved mirror: f = R/2 on its axis, f·cos θ across and f/cos θ up when it is turned, and a convex one spreads", () => {
+  // A mirror changes the wavefront's curvature by 1/f: read off before and after it.
+  const power = (focal, theta) => {
+    const result = run([hene(), { id: "bowl", kind: "curvedMirror", x: 0.3, y: 0, angle: (180 - theta) * DEG, settings: { focal: focal } }]);
+    const [before, after] = result.segments;
+    assertClose(after.power, 0.99 * HENE_MW, 1e-9);
+    assertClose(Math.abs(Math.abs(angleOf(after.dir)) - Math.PI), 2 * theta * DEG, 1e-6, "and it turns the light as a flat one", 1e-12);
+    const bend = (q) => O.complex.div({ re: 1, im: 0 }, q).re;
+    return { h: bend(before.qEnd.h) - bend(after.qStart.h), v: bend(before.qEnd.v) - bend(after.qStart.v) };
+  };
+  for (const focal of [0.1, 0.5, -0.1]) {
+    assertClose(power(focal, 0).h, 1 / focal, 1e-9);
+    assertClose(power(focal, 0).v, 1 / focal, 1e-9);
+    assertClose(power(focal, 30).h, 1 / (focal * Math.cos(30 * DEG)), 1e-9);
+    assertClose(power(focal, 30).v, Math.cos(30 * DEG) / focal, 1e-9);
+  }
+});
+
+test("the curved mirror's rays: one 5 mm beside its axis crosses it where a sphere sends it, R − R/(2 cos φ)", () => {
+  const offset = 5e-3;
+  for (const focal of [0.1, -0.1]) {
+    const result = run([hene({ y: offset }), { id: "bowl", kind: "curvedMirror", x: 0.3, y: 0, angle: 180 * DEG, settings: { focal: focal } }]);
+    const back = result.segments[1];
+    const crossing = back.start.x - back.start.y * back.dir.x / back.dir.y;
+    const radius = 0.2;                                          // R = 2f
+    const fromMirror = radius - radius / (2 * Math.cos(Math.asin(offset / radius)));
+    assertClose(0.3 - crossing, Math.sign(focal) * fromMirror, 1e-6, focal + " m");
+  }
+});
+
+test("the cylindrical lens: a line at its focus, λf/(πw) thin and as long as the beam; turned, the other way round", () => {
+  const at = (settings, x) => {
+    const result = run([
+      hene(),
+      { id: "lens", kind: "cylinderLens", x: 0.05, y: 0, angle: 0, settings: settings },
+      { id: "card", kind: "screen", x: x, y: 0, angle: 0 }
+    ]);
+    const [hit] = hitOn(result, "card");
+    return { h: width(hit.qh, hit.lam), v: width(hit.qv, hit.lam) };
+  };
+  // f = 50 mm is 50.17 mm at 632.8 nm (× 0.5168/0.51509). The glass: a curve
+  // of R = 25.84 mm over ±12.7 mm is 3.34 mm deep, so it is 5.14 mm thick,
+  // and the focus lies f − 5.14/n = 46.77 mm behind the flat face. The
+  // beam's radius on the lens is 0.405 mm: the line is 0.0250 mm by 0.405 mm.
+  const focus = 0.05 + 5.14e-3 / 2 + 46.77e-3;
+  const line = at({ focal: 0.05 }, focus);
+  assertClose(line.h, 632.8e-9 * 0.0502 / (Math.PI * 0.405e-3), 0.01);
+  assertClose(line.h, 25.0e-6, 0.01);
+  assertClose(line.v, 0.405e-3, 0.01);
+  const level = at({ focal: 0.05, curved: "up" }, focus);
+  assertClose(level.v, line.h, 0.01);
+  assertClose(level.h, line.v, 0.01);
+  // A ray beside the axis is bent by the upright cylinder only.
+  const ray = (curved) => run([hene({ y: 3e-3 }), { id: "lens", kind: "cylinderLens", x: 0.05, y: 0, angle: 0, settings: { curved: curved } }])
+    .segments.find((s) => s.depth === 2 && s.medium === "air").dir.y;
+  assertClose(ray("across"), -3e-3 / 0.1, 0.02);
+  assertClose(ray("up"), 0, 0, "straight on", 1e-12);
+});
+
+test("two cylindrical lenses, −50 and +100 mm, round off the violet laser's oval beam", () => {
+  const card = (parts) => {
+    const [hit] = hitOn(run([{ id: "violet", kind: "violet", x: 0, y: 0, angle: 0 }].concat(parts, { id: "card", kind: "screen", x: 0.3, y: 0, angle: 0 })), "card");
+    return width(hit.qv, hit.lam) / width(hit.qh, hit.lam);
+  };
+  const oval = card([]);
+  assert.ok(oval > 1.8, "about twice as high as wide: " + oval);
+  const round = card([
+    { id: "spread", kind: "cylinderLens", x: 0.1, y: 0, angle: 0, settings: { focal: -0.05 } },
+    { id: "gather", kind: "cylinderLens", x: 0.15, y: 0, angle: 0, settings: { focal: 0.1 } }
+  ]);
+  assertClose(round, oval / 2, 0.06, "twice as wide as before");
+});
+
+test("a wide beam on free-standing glass: what misses the prism goes past it, as much as its square front leaves", () => {
+  // The prism seen from its leg is 25 × 25 mm: of a Gaussian beam of radius w
+  // it takes erf(√2·12.5 mm/w)² of the light; its clamp's bar, 15.5 to
+  // 20.5 mm beside the middle, takes a little more.
+  const wide = { id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 };
+  const result = run([wide, { id: "prism", kind: "rightPrism", x: 0.3, y: 0, angle: 0 }]);
+  const first = result.segments.filter((s) => s.parent === -1);
+  const erf = (x) => { let sum = 0; for (let i = 0; i < 20000; i++) sum += Math.exp(-(((i + 0.5) * x / 20000) ** 2)) * x / 20000; return 2 / Math.sqrt(Math.PI) * sum; };
+  first.forEach((s) => {
+    const w = (q, m2) => width(q, s.lam, m2);
+    const inside = (half) => erf(Math.SQRT2 * half / w(s.qEnd.h, s.m2.h));
+    const expected = (inside(12.5e-3) + (inside(20.5e-3) - inside(15.5e-3)) / 2) * erf(Math.SQRT2 * 12.5e-3 / w(s.qEnd.v, s.m2.v));
+    const index = result.segments.indexOf(s);
+    const past = result.segments.filter((one) => one.parent === index && one.medium === "air" && one.dir.x > 0.999).reduce((sum, one) => sum + one.power, 0);
+    // Where the light finds its way past is looked for in steps across the beam: to half a percent of it.
+    assertClose(past / s.power, 1 - expected, 0, "past it", 5e-3);
+  });
 });

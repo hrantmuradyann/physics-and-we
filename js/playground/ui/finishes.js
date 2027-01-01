@@ -38,6 +38,7 @@ export const FINISHES = Object.freeze({
   mirrorCoat: "#e6e8ea",     // protected silver
   halfMirrorCoat: "#c9b7a0", // a 50:50 coating, faintly gold
   glass: "#e8f2f4",          // clear glass, faintly green at its edges
+  thickGlass: "#a9d3c8",     // a thick block of it, seen through its length: greener
   polarizerGlass: "#4d4660", // a sheet polarizer, grey-violet
   ndGlass: "#3d3f42",        // absorptive grey glass
   quartz: "#eef4f8",

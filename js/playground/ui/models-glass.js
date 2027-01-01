@@ -15,7 +15,7 @@
 import * as THREE from "three";
 import { FINISHES } from "./finishes.js";
 import {
-  BEAM_HEIGHT, INCH, cylinderX, cylinderY, box, postAssembly, ringMount, powerButton, emissionLamp, SOCKET_HEIGHT, socket
+  BEAM_HEIGHT, INCH, cylinderX, cylinderY, box, postAssembly, ringMount, mesh, kinematicMount, MOUNT_POST, powerButton, emissionLamp, SOCKET_HEIGHT, socket
 } from "./shapes.js";
 
 const LAMP_TUBE = -0.076;      // m: where the gas lamp's discharge tube stands
@@ -81,6 +81,55 @@ export const BUILDERS = {
     return group;
   },
 
+  curvedMirror: function (kit) {
+    // The mirror's mount round a mirror with a curved face. The whole head
+    // grows with `size` (GROWS), so the curve is made k times tighter in it.
+    const group = kinematicMount(kit, null, 0, BEAM_HEIGHT);
+    const mirror = mesh(curvedFace(0.2), kit.mirror);
+    mirror.position.y = BEAM_HEIGHT;
+    group.add(mirror);
+    const post = postAssembly(kit, BEAM_HEIGHT - 0.023);
+    post.position.x = MOUNT_POST;
+    group.add(post);
+    group.userData.handles = {
+      show: function (s) {
+        mirror.geometry.dispose();
+        mirror.geometry = curvedFace(2 * s.focal * INCH / (s.size || INCH));
+        return false;
+      }
+    };
+    return group;
+  },
+
+  glassBlock: function (kit) {
+    // A polished block, 40 × 80 mm and 50 mm high, on a round table.
+    const group = glassTable(kit, 0.047, BEAM_HEIGHT - 0.025);
+    group.add(box(0.04, 0.05, 0.08, kit.thickGlass, 0, BEAM_HEIGHT, 0));
+    return group;
+  },
+
+  rightPrism: function (kit) {
+    // 25 mm legs, 25 mm high, on a round table; a clamp on a square bar
+    // outside its right angle holds it down from above.
+    const half = 0.0125;
+    const group = glassTable(kit, 0.032, BEAM_HEIGHT - half);
+    const corners = new THREE.Shape([new THREE.Vector2(-half, -half), new THREE.Vector2(half, half), new THREE.Vector2(-half, half)]);
+    const geometry = new THREE.ExtrudeGeometry(corners, { depth: 2 * half, bevelEnabled: false });
+    geometry.rotateX(-Math.PI / 2);             // the triangle lies flat, the prism stands up
+    const prism = mesh(geometry, kit.thickGlass);
+    prism.position.y = BEAM_HEIGHT - half;
+    group.add(prism);
+    const top = BEAM_HEIGHT + half;
+    group.add(box(0.005, 0.05, 0.005, kit.steel, -0.018, BEAM_HEIGHT + 0.0125, -0.018));
+    const arm = box(0.024, 0.005, 0.007, kit.anodized, -0.0115, top + 0.016, -0.0115);
+    arm.rotation.y = -Math.PI / 4;              // from the bar to the prism's middle
+    group.add(arm);
+    group.add(cylinderY(0.0018, 0.019, kit.steel, -0.005, top + 0.002, -0.005, 16));
+    group.add(cylinderY(0.0035, 0.002, kit.rubber, -0.005, top, -0.005, 20));          // its soft foot
+    group.add(cylinderY(0.0045, 0.005, kit.anodizedEdge, -0.005, top + 0.021, -0.005, 20));
+    return group;
+  },
+
   spectrometer: function (kit) {
     // Only its small input stands in the beam: a lens that puts the light in
     // a fibre, which takes it to the spectrometer's box on the table (BOXES).
@@ -98,6 +147,30 @@ export const BUILDERS = {
     return group;
   }
 };
+
+// A curved mirror's glass, 1 inch wide, for a radius of its curve in m
+// (below 0 it bulges): its face in the middle at x = 0, its flat back 6 mm
+// behind.
+function curvedFace(radius) {
+  const points = [];
+  for (let i = 0; i <= 24; i += 1) {
+    const r = INCH / 2 * i / 24;
+    points.push(new THREE.Vector2(r, Math.sign(radius) * (Math.abs(radius) - Math.sqrt(radius * radius - r * r))));
+  }
+  points.push(new THREE.Vector2(INCH / 2, -0.006), new THREE.Vector2(0, -0.006));
+  const geometry = new THREE.LatheGeometry(points, 64);
+  geometry.rotateZ(-Math.PI / 2);               // the lathe's axis (y) along x
+  return geometry;
+}
+
+// A small round table on a post for glass that stands free, its top at `top`.
+function glassTable(kit, radius, top) {
+  const group = new THREE.Group();
+  group.add(cylinderY(radius, 0.006, kit.anodized, 0, top - 0.006, 0, 64));
+  group.add(cylinderY(0.012, 0.005, kit.anodizedEdge, 0, top - 0.011, 0, 32));
+  group.add(postAssembly(kit, top - 0.011, Math.min(0.05, top - 0.0245)));
+  return group;
+}
 
 // The gas lamp's high-voltage supply: vents, the on button, a warning label.
 function gasSupply(kit) {
@@ -143,7 +216,7 @@ export const BOXES = {
   })
 };
 
-export const GROWS = ["colourFilter"];
+export const GROWS = ["colourFilter", "curvedMirror"];
 
 // make: { standard(colour, metalness, roughness), glass(colour, opacity),
 //         lit(colour), glowing(colour, opacity) }
@@ -153,7 +226,7 @@ export function materials(make) {
   const glow = function (colour, opacity) {
     return new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: opacity, depthWrite: false });
   };
-  const made = {};
+  const made = { thickGlass: make.glass(FINISHES.thickGlass, 0.5) };     // the block's and the right-angle prism's
   Object.keys(FINISHES.gases).forEach(function (gas) {
     made[gas + "Glow"] = glow(FINISHES.gases[gas], 0.85);             // hydrogenGlow, heliumGlow, …
     made[gas + "Halo"] = glow(FINISHES.gases[gas], 0.3);

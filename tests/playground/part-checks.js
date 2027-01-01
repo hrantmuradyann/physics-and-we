@@ -113,10 +113,13 @@ function settingsOf(O, kind) {
   if (O.sources.KINDS.includes(kind)) return [{ on: false }];
   const range = O.parts.SIZES[kind];
   if (range) {
-    const widest = kind === "lens" ? O.parts.lensMaxDiameter(0.1) : range.max;
+    const widest = kind === "lens" || kind === "cylinderLens" ? O.parts.lensMaxDiameter(0.1) : range.max;
     list.push({ size: range.min }, { size: widest });
   }
   if (kind === "lens") list.push({ focal: -0.05 }, { focal: 0.05, flip: true });
+  if (kind === "cylinderLens") list.push({ curved: "up" }, { focal: -0.05 }, { focal: 0.05, curved: "up", size: 0.05 }, { focal: -0.05, curved: "up" });
+  if (kind === "curvedMirror") list.push({ focal: -0.05 }, { focal: 0.05, size: O.parts.SIZES.curvedMirror.max }, { focal: 1 });
+  if (kind === "glassBlock") list.push({ glass: "nsf11" });
   if (kind === "stageMirror") list.push({ travel: 12e-3 });
   if (kind === "iris") list.push({ diameter: 5e-3 });
   if (kind === "slit") {

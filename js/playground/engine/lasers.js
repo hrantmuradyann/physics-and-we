@@ -138,6 +138,7 @@
         var found = table.search(rod.id, endName(node));
         if (!found.mirror) bare[rod.id] = true;
         found.launches.forEach(function (launch) {
+          if (known[node + launch.path]) return;          // found already, by a ray before this one
           waysFrom(table, node, launch).forEach(function (way) {
             var name = node + way.path;
             if (known[name]) return;
@@ -147,6 +148,10 @@
         });
       });
     });
+    // The ways that keep most of the light first: findLoops stops after so
+    // many, and a block of bare glass alone has dozens of faint ones, round
+    // and round inside it.
+    ways.sort(function (a, b) { return strongest(b.jones) - strongest(a.jones); });
     return { ways: ways, bare: bare };
   }
 

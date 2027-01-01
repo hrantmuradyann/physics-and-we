@@ -50,10 +50,16 @@
                    output face, so light going back in is flagged), every
                    part's outline (body(): light passes a part only
                    through its holes; mirrorBack: a mirror's back plate)
+     cylinder   an arc that is a cylinder's, not a sphere's: flat up and down
+     bulge      a flat segment that is curved up and down (1/m, above 0 when
+                it bulges out of the glass): a cylinder lying on its side
      inside, outside  the glass names on each side ("air" for none)
      clear      an optic's face: the radius of its clear opening (the
                 glass, the mirror, the cage's window; cage: true for that
-                window, on whichever side the light comes through). A beam
+                window, on whichever side the light comes through; high: for
+                the flat face of a block or a prism with no mount round it,
+                half its height: that opening is a rectangle, clear half
+                its width). A beam
                 wider than it is cut to it (trace.js); light outside the
                 whole part (build()'s reach) goes on past it
 
@@ -61,7 +67,10 @@
    { travel } (m), polarizer { theta }, halfWave/quarterWave { theta,
    design, size }, partMirror { refl, size } (refl: the share it reflects),
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
-   lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
+   lensMaxDiameter(focal)), cylinderLens { focal, curved, size } (curved:
+   "across" bends the light in the table's plane, "up" up and down),
+   curvedMirror { focal, size } (f = R/2; below 0 it bulges), glassBlock
+   { glass } ("nbk7" or "nsf11"), iris { diameter }, slit { shape, width,
    separation, diameter, size } (shape "slit", "double" or "pinhole";
    separation: of the double slit's two, middle to middle, their width at
    most slitMaxWidth(separation)), nd { od, size }, gasLamp { on, gas }
@@ -91,10 +100,10 @@
     "hene", "green", "violet", "lamp", "gasLamp", "photonSource",
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
-    "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "bsCube", "pbs",
+    "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
     "polarizer", "halfWave", "quarterWave",
-    "lens", "iris", "slit", "nd",
-    "prism", "grating", "colourFilter",
+    "lens", "cylinderLens", "iris", "slit", "nd",
+    "prism", "rightPrism", "glassBlock", "grating", "colourFilter",
     "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
   ]);
 
@@ -107,6 +116,7 @@
     photonSource: Object.freeze({ on: true }),
     stageMirror: Object.freeze({ travel: 0 }),
     mirror: Object.freeze({ size: INCH }),
+    curvedMirror: Object.freeze({ focal: 0.1, size: INCH }),
     partMirror: Object.freeze({ refl: 0.8, size: INCH }),
     oneWayMirror: Object.freeze({ theta: Math.PI / 2, size: INCH }),
     bsPlate: Object.freeze({ size: INCH }),
@@ -114,6 +124,8 @@
     halfWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
     quarterWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
     lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
+    cylinderLens: Object.freeze({ focal: 0.1, curved: "across", size: INCH }),
+    glassBlock: Object.freeze({ glass: "nbk7" }),
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, separation: 250e-6, diameter: 50e-6, size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
@@ -138,7 +150,9 @@
   }
   var SIZES = Object.freeze({
     lens: sizes(100 * mm),
+    cylinderLens: sizes(100 * mm),
     mirror: sizes(75 * mm),
+    curvedMirror: sizes(75 * mm),
     partMirror: sizes(75 * mm, 15 * mm),
     dichroic: sizes(75 * mm, 15 * mm),
     oneWayMirror: sizes(75 * mm, 15 * mm),
@@ -198,6 +212,13 @@
   // hold: half the ring's depth along the beam, more for a thick rim.
   var LENS = { glass: "nbk7", edge: 1.8 * mm, concaveCentre: 2 * mm, ring: 3.8 * mm, hold: 4 * mm };
   var PRISM = { glass: "nsf11", side: 25 * mm };
+  // Polished glass standing free on a small round table, every side of it
+  // clear: a block 40 mm deep (along u), 80 mm wide and 50 mm high, and a
+  // right-angle prism with 25 mm legs, 25 mm high, held from above by a
+  // clamp on a square bar (bar: its middle, outside the right angle, and
+  // half its side).
+  var BLOCK = { deep: 40 * mm, wide: 80 * mm, high: 50 * mm };
+  var RIGHT_PRISM = { glass: "nbk7", leg: 25 * mm, high: 25 * mm, bar: { u: -18 * mm, w: 18 * mm, half: 2.5 * mm } };
   var GRATING = { glass: "b270", thickness: 3 * mm, half: 12.5 * mm, period: 1e-3 / 300, blaze: 550 * nm };
   var SLIT_LENGTH = 3 * mm;
   // The two metal rings that hold a laser rod by its ends: narrower on a
@@ -381,13 +402,51 @@
     return Math.min(SIZES.lens.max, 2 * 0.99 * lensRadius(focal));
   }
 
+  // A spherical mirror of focal length f = R/2 in the plain mirror's mount, k
+  // times its 1-inch size: concave (f > 0) or convex. The middle of its face
+  // is at u = 0. A concave one's rim stands out of the mount, a convex one's
+  // lies deeper in it; the rim is ground glass, where light stops.
+  function curvedMirror(settings) {
+    var k = settings.size / INCH;
+    var r = settings.size / 2;
+    var radius = 2 * Math.abs(settings.focal);
+    var concave = settings.focal > 0;
+    var rimU = (concave ? 1 : -1) * (radius - Math.sqrt(radius * radius - r * r));
+    return [{
+      type: "mirror", shape: "arc", refl: MIRROR_R, clear: r,
+      centre: point(concave ? radius : -radius, 0), radius: radius,
+      vertex: point(0, 0), half: r,
+      outward: concave ? -1 : 1
+    },
+      segment("stop", point(0, r), point(rimU, r), point(0, 1)),
+      segment("stop", point(0, -r), point(rimU, -r), point(0, -1))
+    ].concat(mirrorMount(0, k));
+  }
+
+  // The kinematic mount round a mirror whose face is at u, k times its
+  // 1-inch size.
+  function mirrorMount(u, k) {
+    var r = k * INCH / 2;
+    return mountAt(u, r, k * KINEMATIC.half).concat(body({
+      from: u + k * KINEMATIC.gapTo, to: u + LIP, half: k * KINEMATIC.half, holeFrom: 0, holeTo: r, holeSides: 0
+    }), body({
+      from: u + k * KINEMATIC.back, to: u + k * KINEMATIC.gapFrom, half: k * KINEMATIC.half,
+      holeFrom: 0, holeTo: 0, holeSides: 0, backOf: { mirrorBack: true }
+    }));
+  }
+
   // A plano-convex (f > 0) or plano-concave (f < 0) N-BK7 lens of the
   // set size, its curved face towards −u (flip: towards +u). The
   // centre is as thick as the edge plus the sag (convex), or 2 mm
   // (concave), centred on u = 0. Its metal: the ring, LENS.ring round the
   // glass's rim and deep enough to hide it (as in the 3D model, models.js);
   // a strong convex lens bulges out of it.
-  function lens(settings) {
+  // curved (the cylindrical lens, round like the other and in the same ring):
+  // "across", its curve is a cylinder standing upright: the same seen from
+  // above, flat up and down. "up", the cylinder lies on its side: seen from
+  // above both faces are flat, as far apart as in its middle, where the
+  // light is. Left out: a sphere.
+  function lens(settings, curved) {
     var f = settings.focal;
     var radius = lensRadius(f);
     var a = settings.size / 2;
@@ -402,7 +461,7 @@
     var hold = Math.max(LENS.hold, rim / 2 + LIP);
     // clear: the glass's radius; a beam wider than the glass is cut to it (trace.js).
     var glassy = { inside: LENS.glass, outside: "air", clear: a };
-    var curved = {
+    var round = {
       type: "refract", shape: "arc",
       centre: point(convex ? vertexU + radius : vertexU - radius, 0),
       radius: radius,
@@ -412,10 +471,19 @@
       inside: LENS.glass, outside: "air",
       clear: a
     };
+    var rims = [];
+    if (curved === "across") round.cylinder = true;
+    if (curved === "up") {
+      round = segment("refract", point(vertexU, -a), point(vertexU, a), point(-1, 0),
+        Object.assign({ bulge: (convex ? 1 : -1) / radius }, glassy));
+      rims = [-a, a].map(function (w) {                 // its ground rim, where it stands out of the ring
+        return segment("stop", point(vertexU, w), point(flatU, w), point(0, Math.sign(w)));
+      });
+    }
     var faces = [
-      curved,
+      round,
       segment("refract", point(flatU, -a), point(flatU, a), point(1, 0), glassy)
-    ].concat(body({
+    ].concat(rims, body({
       from: rimU - hold, to: rimU + hold, half: outer, holeFrom: a, holeTo: a, holeSides: 0
     }));
     if (settings.flip) faces = faces.map(mirrorFace);
@@ -450,6 +518,33 @@
       segment("bare", left, apex, point(-Math.sqrt(3) / 2, 0.5), glassy),
       segment("bare", right, apex, point(Math.sqrt(3) / 2, 0.5), glassy)
     ];
+  }
+
+  // A piece of polished glass standing free, its corners seen from above in
+  // order (counterclockwise) and its height: light goes in and out of every
+  // side, uncoated.
+  function standingGlass(glass, corners, high) {
+    return corners.map(function (a, i) {
+      var b = corners[(i + 1) % corners.length];
+      var length = Math.hypot(b.u - a.u, b.w - a.w);
+      return segment("bare", a, b, point((b.w - a.w) / length, (a.u - b.u) / length), {
+        inside: glass, outside: "air", clear: length / 2, high: high / 2
+      });
+    });
+  }
+
+  // Light along +u goes in through one leg, turns to +w on the long face at
+  // the part's middle, and comes out through the other leg.
+  function rightPrism() {
+    var h = RIGHT_PRISM.leg / 2;
+    var bar = RIGHT_PRISM.bar;
+    function corner(alongU, alongW) { return point(bar.u + alongU * bar.half, bar.w + alongW * bar.half); }
+    return standingGlass(RIGHT_PRISM.glass, [point(-h, -h), point(h, h), point(-h, h)], RIGHT_PRISM.high).concat([
+      segment("stop", corner(-1, -1), corner(1, -1), point(0, -1)),
+      segment("stop", corner(1, -1), corner(1, 1), point(1, 0)),
+      segment("stop", corner(1, 1), corner(-1, 1), point(0, 1)),
+      segment("stop", corner(-1, 1), corner(-1, -1), point(-1, 0))
+    ]);
   }
 
   // A laser rod (media.js) between the two rings that hold its ends. Its
@@ -515,12 +610,15 @@
     if ("design" in defaults && DESIGNS.indexOf(settings.design) === -1) {
       check.fail(where, "design must be one of 405e-9, 532e-9, 632.8e-9 m, got " + check.describe(settings.design) + ".");
     }
+    if (kind === "lens" || kind === "cylinderLens") check.between(where, "focal", Math.abs(settings.focal), 0.02, 1.0);
+    if (kind === "curvedMirror") check.between(where, "focal", Math.abs(settings.focal), 0.05, 1.0);
+    if (kind === "cylinderLens") oneOf(where, "curved", settings.curved, ["across", "up"]);
+    if (kind === "glassBlock") oneOf(where, "glass", settings.glass, ["nbk7", "nsf11"]);
     if (kind === "lens") {
-      check.between(where, "focal", Math.abs(settings.focal), 0.02, 1.0);
       if (typeof settings.flip !== "boolean") check.fail(where, "flip must be true or false.");
     }
     if (SIZES[kind]) {
-      var widest = kind === "lens" ? lensMaxDiameter(settings.focal) : SIZES[kind].max;
+      var widest = kind === "lens" || kind === "cylinderLens" ? lensMaxDiameter(settings.focal) : SIZES[kind].max;
       check.between(where, "size", settings.size, SIZES[kind].min, widest);
     }
     if (kind === "partMirror") check.between(where, "refl", settings.refl, PART_REFL.min, PART_REFL.max);
@@ -582,13 +680,10 @@
       case "mirror":
       case "stageMirror": {
         var u = kind === "stageMirror" ? -s.travel : 0;
-        return [segment("mirror", point(u, -r), point(u, r), point(1, 0), { refl: MIRROR_R, clear: r })].concat(mountAt(u, r, k * KINEMATIC.half), body({
-          from: u + k * KINEMATIC.gapTo, to: u + LIP, half: k * KINEMATIC.half, holeFrom: 0, holeTo: r, holeSides: 0
-        }), body({
-          from: u + k * KINEMATIC.back, to: u + k * KINEMATIC.gapFrom, half: k * KINEMATIC.half,
-          holeFrom: 0, holeTo: 0, holeSides: 0, backOf: { mirrorBack: true }
-        }));
+        return [segment("mirror", point(u, -r), point(u, r), point(1, 0), { refl: MIRROR_R, clear: r })].concat(mirrorMount(u, k));
       }
+      case "curvedMirror":
+        return curvedMirror(s);
       case "bsPlate":
         return coatedPlate(k, PLATE.reflH, PLATE.reflV);
       case "partMirror":
@@ -620,6 +715,8 @@
         }, true).concat(rotationMount(k));
       case "lens":
         return lens(s);
+      case "cylinderLens":
+        return lens(s, s.curved);
       case "iris":
         return thin("aperture", 12.5 * mm, 21.85 * mm, { hole: "round", radius: s.diameter / 2, outer: s.diameter / 2 }).concat(body({
           from: -3.3 * mm, to: 3.3 * mm, half: 21.85 * mm, holeFrom: 12.5 * mm, holeTo: 12.5 * mm, holeSides: 0
@@ -634,6 +731,13 @@
           .concat(ringMount(k * 11.5 * mm, k));
       case "prism":
         return prism().concat(cage());
+      case "rightPrism":
+        return rightPrism();
+      case "glassBlock": {
+        var deep = BLOCK.deep / 2;
+        var wide = BLOCK.wide / 2;
+        return standingGlass(s.glass, [point(-deep, -wide), point(deep, -wide), point(deep, wide), point(-deep, wide)], BLOCK.high);
+      }
       case "grating": {
         var g = GRATING;
         var t = g.thickness / 2;
@@ -761,6 +865,13 @@
     return extent;
   }
 
+  function halfHeightOf(kind, settings) {
+    if (kind === "screen") return settings.height / 2;
+    if (kind === "glassBlock") return BLOCK.high / 2;
+    if (kind === "rightPrism") return RIGHT_PRISM.high / 2;
+    return null;
+  }
+
   function build(params) {
     var where = "OpticsEngine.parts.build";
     check.params(where, params, ["kind", "settings"]);
@@ -786,9 +897,10 @@
       // meets it at an angle sees its depth too, and a laser is long.
       from: extent.from,
       to: extent.to,
-      // How far up and down it goes, for a rectangle (the screen's card);
-      // null for a round part, which goes up as far as it reaches across.
-      halfHeight: params.kind === "screen" ? settings.height / 2 : null
+      // How far up and down it goes, for a rectangle (the screen's card, a
+      // block or a prism on its own); null for a round part, which goes up
+      // as far as it reaches across.
+      halfHeight: halfHeightOf(params.kind, settings)
     };
   }
 

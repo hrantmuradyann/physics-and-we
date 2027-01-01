@@ -220,6 +220,18 @@ test("the gases' fingerprints: each gas its own sharp, separate lines on the scr
   assertClose(hydrogen[3].offset - hydrogen[0].offset, spread, 0.02);
 });
 
+test("Brewster's angle: both reflections on the side card go out when the plate turns the light level", () => {
+  const power = (theta, id) => on(traced(S.byId("brewster"), { plate: { theta: theta } }), id).reduce((sum, hit) => sum + hit.power, 0);
+  const sent = 5e-3 * O.parts.polarizerAt(632.8e-9).tPass;
+  // At Brewster's angle a face reflects ((n² − 1)/(n² + 1))² = 15.45 % of
+  // upright light (n = 1.51509): R from the front, R(1 − R)² from the back.
+  const R = 0.1545;
+  assertClose(power(0, "side") / sent, R + R * (1 - R) ** 2, 0.02);
+  assertClose(power(0, "card") / sent, (1 - R) ** 2, 0.02);
+  assert.ok(power(45 * DEG, "side") < 1e-4 * power(0, "side"), "left: " + power(45 * DEG, "side") / power(0, "side"));
+  assertClose(power(45 * DEG, "card") / sent, 1, 3e-3, "all of it goes through");
+});
+
 test("the grating: orders −1, 0 and +1 on the screen, ±24 mm apart, +1 the strongest", () => {
   const hits = on(traced(TABLES.gratingOrders), "card").sort((a, b) => a.offset - b.offset);
   assert.equal(hits.length, 3);

@@ -254,7 +254,7 @@
     return { face: best, distance: least, point: { x: origin.x + least * dir.x, y: origin.y + least * dir.y } };
   }
 
-  // How far the ray goes to a lens's curved face, Infinity if it misses.
+  // How far the ray goes to a lens's or a mirror's curved face, Infinity if it misses.
   function toArc(face, origin, dir) {
     var hits = S.hitCircle(origin, dir, face.centre, face.radius);
     for (var i = 0; i < hits.length; i++) {
@@ -405,7 +405,7 @@
   //   search(id, end)     every way out of that end that comes to the end of
   //                       a rod of the same medium, found by the rod's own
   //                       glow: how the ray
-  //                       must leave, [{ x, angle }], and `mirror`, does
+  //                       must leave, [{ x, angle, path }], and `mirror`, does
   //                       anything there reflect at all
   //   pencil(id, end, launch)
   //                       that ray followed, and where it comes to a rod:
@@ -436,7 +436,9 @@
         var angle = step * FAN_STEP;
         var light = start(fromEnd(rod, end, 0, angle, glowBeam(rod, rod.medium.radius, FAN_STEP, C.identity()), 0, rod.kind + "Glow"), { x: 0, angle: angle });
         var found = follow(placed, bounds, [light], { ends: rod.kind });
-        found.arrivals.forEach(function (one) { launches.push(one.beam.launch); });
+        found.arrivals.forEach(function (one) {
+          launches.push({ x: one.beam.launch.x, angle: one.beam.launch.angle, path: one.beam.path });
+        });
         mirror = mirror || found.segments.some(meetsMirror);
       }
       return { launches: launches, mirror: mirror };
@@ -622,7 +624,7 @@
       child.qv = v.q;
       child.fh = C.mul(arrived.fh, h.factor);
       child.fv = C.mul(arrived.fv, v.factor);
-      child.shadows = carried(arrived.shadows, arrived.qh, change.matrices.h);
+      child.shadows = carried(child.shadows, arrived.qh, change.matrices.h);
       if (arrived.abcd) {
         child.abcd = { h: G.multiply(change.matrices.h, arrived.abcd.h), v: G.multiply(change.matrices.v, arrived.abcd.v) };
       }
@@ -916,7 +918,8 @@
     var taken = 0;
     windowsOf(arrived, place, w, index).forEach(function (one) {
       if (!one.face) {
-        gaps += G.part(one.from, one.to, w.h).share * G.part(-place.built.reach, place.built.reach, w.v).share;
+        var tall = place.built.halfHeight || place.built.reach;
+        gaps += G.part(one.from, one.to, w.h).share * G.part(-tall, tall, w.v).share;
         return;
       }
       var share = shareIn(arrived, place, one, w);
@@ -927,6 +930,13 @@
         middle = arrived;              // aperture() cuts it
         return;
       }
+      if (round && one.face.high) {
+        middle = share > 1 - CLIP ? arrived : cutTo(arrived, share, w.h, w.v, 0.505 * (one.to - one.from), 0.505 * 2 * one.face.high, {
+          partId: place.id, hole: "slit", offset: (one.from + one.to) / 2, share: share,
+          radius: null, width: one.to - one.from, length: 2 * one.face.high, centre: (one.from + one.to) / 2
+        });
+        return;
+      }
       if (round && one.face.type !== "aperture") {
         middle = share > 1 - CLIP ? arrived : cutTo(arrived, share, w.h, w.v, 0.892 * (one.to - one.from) / 2, 0.892 * one.face.clear, {
           partId: place.id, hole: "round", offset: (one.from + one.to) / 2, share: share,
@@ -934,7 +944,7 @@
         });
         return;
       }
-      var up = one.face.hole === "slit" ? one.face.length / 2 : one.face.clear || one.face.radius;
+      var up = one.face.hole === "slit" ? one.face.length / 2 : one.face.high || one.face.clear || one.face.radius;
       var inside = one.face.open ? inSlits(openAcross(arrived, one.face), 0, w.h) : G.part(one.from, one.to, w.h);
       var light = beforePart(piece(arrived, inside, share, up, w.h), place);
       light.aimed = place.id;
@@ -987,6 +997,12 @@
     // One window, cut to its opening's edges where it comes to them.
     function windowOf(from, to, face, near) {
       if (!face) return { from: from, to: to, face: null, whole: false };
+      if (face.high) {
+        var ends = endsAcross(arrived, face);
+        if (Math.abs(from - ends.from) < near) from = ends.from;
+        if (Math.abs(to - ends.to) < near) to = ends.to;
+        return { from: from, to: to, face: face, whole: false };
+      }
       var size = (face.clear || face.outer) * Math.max(0.05, cosOn(arrived, face));
       var centre = across(arrived, face.type === "aperture" ? face.mid : place);
       if (Math.abs(from - (centre - size)) < near) from = centre - size;
@@ -1046,7 +1062,10 @@
       return { name: own.indexOf(face) + ">" + rest.name, out: rest.out || face.type === "bare" };
     }
     if (face.type === "stop" || face.type === "detector" || face.type === "absorb") return metal;
-    if (face.type === "mirror") return dot(dir, face.normal) < 0 ? on(S.reflect(dir, face.normal), medium) : metal;
+    if (face.type === "mirror") {
+      var facing = normalAt(face, hit.point);
+      return dot(dir, facing) < 0 ? on(S.reflect(dir, facing), medium) : metal;
+    }
     if (face.type === "oneway") return on(dot(dir, face.axis) >= 0 ? dir : S.reflect(dir, face.normal), medium);
     if (face.type === "aperture") {
       return Math.abs(dot(minus(hit.point, face.mid), face.along)) < face.outer ? on(dir, medium) : metal;
@@ -1060,6 +1079,13 @@
     if (!splits(face, lam)) return through;
     var back = on(S.reflect(dir, normal), medium);
     return { name: "(" + through.name + "|" + back.name + ")", out: through.out || back.out };
+  }
+
+  // Where the two edges of a flat face are across the beam, along h.
+  function endsAcross(arrived, face) {
+    var a = across(arrived, face.a);
+    var b = across(arrived, face.b);
+    return { from: Math.min(a, b), to: Math.max(a, b) };
   }
 
   // How squarely light falls on the opening of a part with this face (a
@@ -1076,6 +1102,9 @@
     var cos = Math.max(0.05, cosOn(arrived, face));
     var centre = across(arrived, place);
     if (face.hole === "slit") return shareInSlits(arrived, openAcross(arrived, face), face.length, w.h, w.v);
+    if (face.high) {
+      return G.shareInBox((one.to - one.from) / 2, face.high, (one.from + one.to) / 2, w.h, w.v, arrived.shadows) / arrived.lit;
+    }
     var size = face.clear || face.radius;
     var whole = G.shareInHole(size, centre / cos, w.h / cos, w.v, arrived.shadows) / arrived.lit;
     var from = Math.max(one.from, centre - size * cos);
@@ -1193,10 +1222,17 @@
     var centre = across(arrived, face.part) * arrived.swaps;
     // The metal between two slits.
     var bar = face.open && face.open.length > 1 ? [centre + face.open[0][1] * cos, centre + face.open[1][0] * cos] : null;
+    var half = up * cos;
+    if (face.high) {
+      var ends = endsAcross(arrived, face);
+      centre = (ends.from + ends.to) / 2 * arrived.swaps;
+      half = (ends.to - ends.from) / 2;
+      up = face.high;
+    }
     return Object.assign({}, arrived, {
       cuts: arrived.cuts.concat({
         h: arrived.whole.h, v: arrived.whole.v,
-        from: centre - up * cos, to: centre + up * cos,
+        from: centre - half, to: centre + half,
         up: face.hole === "slit" ? face.length / 2 : up, bar: bar
       })
     });
@@ -1254,9 +1290,15 @@
         return finish(face.type === "absorb" ? "absorbed" : "detected");
       }
 
-      case "mirror":
-        if (dot(dir, face.normal) >= 0) return finish("mirror-back");     // its back: the mount
-        return [reflected(arrived, face.normal, { through: P.mirror(face.refl) })];
+      case "mirror": {
+        var facing = normalAt(face, hit.point);
+        if (dot(dir, facing) >= 0) return finish("mirror-back");     // its back: the mount
+        var sent = { through: P.mirror(face.refl) };
+        if (face.shape === "arc") {
+          sent.matrices = G.mirror({ curvature: -face.outward / face.radius, theta: clamp(Math.acos(Math.min(1, -dot(dir, facing)))) });
+        }
+        return [reflected(arrived, facing, sent)];
+      }
 
       case "oneway": {
         var fromBack = dot(dir, face.axis) >= 0;
@@ -1434,14 +1476,24 @@
       split = P.splitter({ reflH: face.reflH, reflV: face.reflV, transH: face.transH, transV: face.transV, n1: n1, n2: n2 });
     }
 
+    // Up and down: a sphere's curve is the same, an upright cylinder has
+    // none, a cylinder on its side has only that one.
+    var upright = curvature;
+    if (face.cylinder) upright = 0;
+    if (face.bulge) upright = (entering ? 1 : -1) * face.bulge;
+
     if (!bent.tir) {
+      var out = clamp(bent.thetaOut);
       var through = null;
       if (face.type === "bare") through = C.diag(fresnel.th, fresnel.tv);
       if (split) through = split.transmit;
       children.push(onward(arrived, {
         dir: bent.dir,
         medium: to,
-        matrices: G.surface({ n1: n1, n2: n2, curvature: curvature, theta: theta, thetaOut: clamp(bent.thetaOut) }),
+        matrices: {
+          h: G.surface({ n1: n1, n2: n2, curvature: curvature, theta: theta, thetaOut: out }).h,
+          v: G.surface({ n1: n1, n2: n2, curvature: upright, theta: theta, thetaOut: out }).v
+        },
         through: through
       }));
     }

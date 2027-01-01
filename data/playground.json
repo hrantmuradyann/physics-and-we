@@ -283,6 +283,17 @@
             }
           },
           {
+            "id": "curvedMirror",
+            "name": {
+              "hy": "Կոր հայելի",
+              "en": "Curved mirror"
+            },
+            "text": {
+              "hy": "Գնդի ներսի պես կորացած հայելի․ լույսը հավաքում է մի կետում, ինչպես ոսպնյակը։ Կա նաև դուրս ցցված տեսակը, որ լույսը ցրում է։",
+              "en": "A mirror curved like the inside of a ball: it brings the light together in a point, as a lens does. There is also one that bulges out and spreads the light."
+            }
+          },
+          {
             "id": "partMirror",
             "name": {
               "hy": "Կիսաթափանցիկ հայելի",
@@ -409,6 +420,17 @@
             }
           },
           {
+            "id": "cylinderLens",
+            "name": {
+              "hy": "Գլանաձև ոսպնյակ",
+              "en": "Cylindrical lens"
+            },
+            "text": {
+              "hy": "Լույսը հավաքում է միայն մեկ ուղղությամբ, և կլոր ճառագայթը էկրանին գիծ է դառնում։",
+              "en": "Brings the light together in one direction only, so a round beam becomes a line on a screen."
+            }
+          },
+          {
             "id": "iris",
             "name": {
               "hy": "Դիաֆրագմա",
@@ -445,10 +467,32 @@
       },
       {
         "title": {
-          "hy": "Գույներ",
-          "en": "Colour"
+          "hy": "Ապակի և գույներ",
+          "en": "Glass and colour"
         },
         "items": [
+          {
+            "id": "glassBlock",
+            "name": {
+              "hy": "Ապակե չորսու",
+              "en": "Glass block"
+            },
+            "text": {
+              "hy": "Հղկված ապակու կտոր։ Շրջի՛ր այն, և ճառագայթը դուրս կգա կողք տեղաշարժված։ Ամեն երեսից լույսի մի փոքր մասն անդրադառնում է։",
+              "en": "A polished block of glass. Turn it, and the beam comes out shifted to the side. Each face also reflects a little of the light."
+            }
+          },
+          {
+            "id": "rightPrism",
+            "name": {
+              "hy": "Ուղղանկյուն պրիզմա",
+              "en": "Right-angle prism"
+            },
+            "text": {
+              "hy": "Լույսը թեքում է 90°-ով առանց հայելու․ ապակու ներսում ամբողջ լույսն անդրադառնում է երկար կողմից։ Եթե երկար կողմը շրջես դեպի լույսը, այն հետ կգա։",
+              "en": "Turns the light by 90° without a mirror: inside the glass, all of it reflects from the long side. Turn the long side to the light, and the light comes back."
+            }
+          },
           {
             "id": "prism",
             "name": {
@@ -526,7 +570,7 @@
           {
             "id": "spectrometer",
             "name": {
-              "hy": "Սպեկտրաչափ",
+              "hy": "Սպեկտրա­չափ",
               "en": "Spectrometer"
             },
             "text": {
@@ -699,6 +743,17 @@
             "try": {
               "hy": "Մոտեցրո՛ւ ճեղքերն իրար՝ շերտերը կհեռանան իրարից։ Սեղմի՛ր էկրանին՝ շերտերը մոտիկից տեսնելու համար։",
               "en": "Bring the two slits closer together and the stripes spread apart. Click the screen to see them close up."
+            }
+          },
+          {
+            "id": "brewster",
+            "name": {
+              "hy": "Բրյուստերի անկյունը",
+              "en": "Brewster's angle"
+            },
+            "try": {
+              "hy": "Պտտի՛ր թիթեղը մինչև 45°. լույսի բևեռացումը հորիզոնական է դառնում, և ապակին այն գրեթե չի անդրադարձնում։ Ջրի և ապակու փայլը նույն պատճառով է բևեռացված, և բևեռացնող ակնոցը կարող է այն մարել։",
+              "en": "Turn the plate to 45°: the light is now polarized level, and the glass hardly reflects it. The glare of water and glass is polarized for the same reason, so polarizing sunglasses can take it away."
             }
           }
         ]
@@ -1086,6 +1141,30 @@
     "filterBlue": {
       "hy": "Կապույտ",
       "en": "Blue"
+    },
+    "curved": {
+      "hy": "Ինչպես է հավաքում լույսը",
+      "en": "Brings the light together"
+    },
+    "curvedAcross": {
+      "hy": "Կողքերից",
+      "en": "From the sides"
+    },
+    "curvedUp": {
+      "hy": "Վերևից և ներքևից",
+      "en": "From above and below"
+    },
+    "glass": {
+      "hy": "Ապակի",
+      "en": "Glass"
+    },
+    "glassOrdinary": {
+      "hy": "Սովորական (N-BK7)",
+      "en": "Ordinary (N-BK7)"
+    },
+    "glassDense": {
+      "hy": "Խիտ (N-SF11)",
+      "en": "Dense (N-SF11)"
     }
   },
   "help": {
@@ -1277,6 +1356,30 @@
     "filterColour": {
       "hy": "Թե որ գույնի լույսն է անցնում ապակու միջով։ Մյուս գույները կլանվում են։",
       "en": "Which colour of light gets through the glass. The other colours are absorbed."
+    },
+    "focal-curvedMirror": {
+      "hy": "Հայելուց ինչ հեռավորության վրա է լույսը հավաքվում մի կետում։ Դա հայելու կորության շառավղի կեսն է։ Մինուս նշանով հայելին դուրս է ցցված և լույսը ցրում է։",
+      "en": "How far in front of the mirror the light comes together in a point. It is half the radius of the mirror's curve. With a minus sign the mirror bulges out and spreads the light."
+    },
+    "focal-cylinderLens": {
+      "hy": "Ոսպնյակից ինչ հեռավորության վրա է լույսը հավաքվում մի գծում։ Մինուս նշանով ոսպնյակը լույսը ցրում է, բայց նույնպես միայն մեկ ուղղությամբ։",
+      "en": "How far behind the lens the light comes together in a line. With a minus sign the lens spreads the light out instead, again in one direction only."
+    },
+    "diameter-cylinderLens": {
+      "hy": "Որքան լայն է ոսպնյակը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։ Փոքր կիզակետային հեռավորությամբ ոսպնյակը շատ լայն լինել չի կարող։",
+      "en": "How wide the lens is. Make it wider than the beam: light that misses it goes past its side. A lens with a short focal length cannot be very wide."
+    },
+    "curved": {
+      "hy": "Թե որ կողմով է ոսպնյակը կորացած։ Եթե լույսը հավաքվում է կողքերից, էկրանի գիծն ուղղաձիգ է, եթե վերևից և ներքևից՝ հորիզոնական։",
+      "en": "Which way the lens is curved. Light brought together from the sides draws an upright line on a screen; from above and below, a level one."
+    },
+    "glass": {
+      "hy": "Խիտ ապակին լույսն ավելի ուժեղ է թեքում և ավելի շատ է անդրադարձնում։",
+      "en": "Dense glass bends the light more and reflects more of it."
+    },
+    "turned-glassBlock": {
+      "hy": "Ինչպես է չորսուն կանգնած լույսի ճանապարհին։ Որքան շատ շրջես, այնքան ճառագայթը կտեղաշարժվի։ Սովորական ապակու համար 56,5°-ում հորիզոնական բևեռացված լույսը գրեթե չի անդրադառնում։",
+      "en": "How the block stands in the light. The more you turn it, the further the beam is shifted. With ordinary glass at 56.5°, light polarized level is hardly reflected at all."
     }
   },
   "readouts": {

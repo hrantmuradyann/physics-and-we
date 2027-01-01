@@ -146,6 +146,7 @@
       { key: "shoot", type: "button", word: "shoot", action: "shoot", only: { key: "auto", is: false } }
     ]),
     mirror: [SIZE],
+    curvedMirror: [{ key: "focal", type: "choice", word: "focal", values: [0.05, 0.1, 0.2, 0.5, 1, -0.05, -0.1, -0.25], unit: "cm" }, SIZE],
     partMirror: [{ key: "refl", type: "range", word: "reflects", min: 0.1, max: 0.99, steps: 89, unit: "%", digits: 2 }, SIZE],
     dichroic: [
       { key: "passes", type: "choice", word: "passes", values: ["pump", "laser"], unit: "passes" },
@@ -162,6 +163,12 @@
       SIZE,                       // never wider than its focal length allows (fitLens)
       { key: "flip", type: "switch", word: "flip" }
     ],
+    cylinderLens: [
+      { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
+      { key: "curved", type: "choice", word: "curved", values: ["across", "up"], names: { across: "curvedAcross", up: "curvedUp" } },
+      SIZE
+    ],
+    glassBlock: [{ key: "glass", type: "choice", word: "glass", values: ["nbk7", "nsf11"], names: { nbk7: "glassOrdinary", nsf11: "glassDense" } }],
     // The laser media and their pumps; the ranges are the engine's (media.js,
     // pumping.js LAMP, sources.js).
     ruby: [LENGTH],
@@ -215,10 +222,11 @@
   // normal: css/playground.css, "New since".
   var NEW = {
     parts: [
-      "gasLamp", "colourFilter", "spectrometer", "photonCamera"
+      "gasLamp", "colourFilter", "spectrometer", "photonCamera",
+      "glassBlock", "rightPrism", "curvedMirror", "cylinderLens"
     ],
     setups: [
-      "gases",
+      "gases", "brewster",
       "doubleSlit", "photonSlit"
     ],
     settings: [
@@ -230,7 +238,7 @@
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
   var HELP_GROUPS = {
     source: ["hene", "green", "violet", "lamp", "gasLamp", "photonSource", "pumpDiode", "pumpGreen"],
-    mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate"],
+    mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate"],
     medium: ["ruby", "ndYag", "heneTube"],
     note: ["note", "notePage", "noteTape", "noteArrow"]
   };
@@ -336,6 +344,10 @@
   var fullTime = 0;               // ms the last full trace and detectors took
   var QUICK_LIMIT = 30;
   var photographs = {};           // by photon camera id: { dots (ui/photon-picture.js), chances: those it was made with }
+  // Finding the lasers on a table took longer than this (ms; bare glass in a
+  // rod's light: many faint ways round it): a drag then moves only the part,
+  // and the light follows when it is let go.
+  var SLOW_LASERS = 200;
   var canvases = {};              // each screen's and camera's picture, by part id (the scene's textures)
   var kept = null;                // the table after the last placing: { setupId, table (JSON) }
   var steps = global.PlaygroundTable ? global.PlaygroundTable.createHistory(UNDO_STEPS) : null;   // the ones before it (Undo) and after it (Redo)
@@ -358,7 +370,7 @@
   var counts = { sent: {}, clicks: {} };   // photons sent by each source, clicks of each detector
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
-  var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
+  var rods = { key: "", ways: "", loops: null, time: 0, found: null };   // what the laser media on the table do (rodsNow)
   var showPolarization = false;   // the marks on the beams (See the polarization); survives rebuilds
   var lightsOff = false;          // the room's lights (Lights off); survives rebuilds
   var rulerOn = false;            // the ruler is out; survives rebuilds
@@ -1031,6 +1043,7 @@
     var E = engine();
     var started = now();
     try {
+      if (quick && rods.time > SLOW_LASERS && rods.ways !== laserWays()) return;
       var lit = rodsNow();
       var result = E.trace.run(forTracer({ rods: lit.forTrace }));
       var light = lightOf(result);
@@ -1112,15 +1125,21 @@
     return { id: part.id, kind: part.kind, x: part.x, y: part.y, angle: part.angle, settings: settings };
   }
 
+  function laserWays() { return JSON.stringify(optics(table).map(withoutPower)); }
+
   // What the laser media on the table do: OpticsEngine.rods.light's answer,
   // worked out again only when something on the table has changed.
   function rodsNow() {
     var E = engine();
     var key = JSON.stringify(optics(table).map(forEngine));
     if (rods.key === key && rods.found) return rods.found;
-    var ways = JSON.stringify(optics(table).map(withoutPower));
-    if (rods.ways !== ways) rods = { ways: ways, loops: null };
-    if (!rods.loops && table.some(function (part) { return isMedium(part.kind); })) rods.loops = E.lasers.loops(forTracer());
+    var ways = laserWays();
+    if (rods.ways !== ways) rods = { ways: ways, loops: null, time: 0 };
+    if (!rods.loops && table.some(function (part) { return isMedium(part.kind); })) {
+      var started = now();
+      rods.loops = E.lasers.loops(forTracer());
+      rods.time = now() - started;
+    }
     rods.found = E.rods.light(forTracer({ loops: rods.loops }));
     rods.key = key;
     return rods.found;
@@ -1931,7 +1950,8 @@
       var title = group.querySelector(".playground-parts__group-title");
       var inGroup = 0;
       each(group, "[data-playground-part]", function (tile) {
-        var text = ((title ? title.textContent : "") + " " + tile.textContent + " " + (tile.getAttribute("data-id") || "")).toLowerCase();
+        var text = ((title ? title.textContent : "") + " " + tile.textContent + " " + (tile.getAttribute("data-id") || "")).toLowerCase()
+          .replace(/\u00ad/g, "");            // a soft hyphen: where a long word may break
         var match = words.every(function (one) { return text.indexOf(one) !== -1; });
         var item = closest(tile, ".playground-parts__item") || tile;
         item.hidden = !match;
@@ -2038,7 +2058,7 @@
       var change = {};
       change[key] = value;
       part.settings = Object.assign({}, part.settings, change);
-      if (part.kind === "lens") {
+      if (part.kind === "lens" || part.kind === "cylinderLens") {
         part.settings = fitLens(part.settings);
         if (key === "size" && part.settings.size !== value) {
           value = part.settings.size;
@@ -2064,7 +2084,7 @@
     }
     // A setting that shows, hides or limits others: the rows made again,
     // the one just used kept in focus for the keyboard.
-    if (key === "shape" || key === "auto" || key === "on" || (part.kind === "lens" && key === "focal")) {
+    if (key === "shape" || key === "auto" || key === "on" || ((part.kind === "lens" || part.kind === "cylinderLens") && key === "focal")) {
       showControls(current);
       var again = current.container.querySelector("#" + input.id);
       if (again) again.focus({ preventScroll: true });

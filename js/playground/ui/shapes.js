@@ -117,7 +117,8 @@ export function postAssembly(kit, top, holder) {
 // with the optic's face flush with its front at x = 0, where the light
 // meets it; a 2 mm gap; the fixed back plate (x from −19 to −11 mm), solid,
 // as a mirror lets no light through; the two adjusting screws through it,
-// their knobs behind it, and the pivot ball in the gap. The post holds both
+// their knobs behind it, and the pivot ball in the gap. opticMaterial null:
+// the mount alone, for an optic of another shape. The post holds both
 // plates (MOUNT_POST: under their middle).
 export const MOUNT_POST = -0.0095;
 
@@ -126,7 +127,7 @@ export function kinematicMount(kit, opticMaterial, opticThickness, y) {
   const half = 0.019;
   group.add(ringX(half, INCH / 2 + 0.0006, 0.009, kit.anodized, -0.0045, y, true));
   group.add(box(0.008, 2 * half, 2 * half, kit.anodizedEdge, -0.015, y, 0));
-  group.add(cylinderX(INCH / 2, opticThickness, opticMaterial, 0.0002 - opticThickness / 2, y, 0));
+  if (opticMaterial) group.add(cylinderX(INCH / 2, opticThickness, opticMaterial, 0.0002 - opticThickness / 2, y, 0));
   for (const [dy, dz] of [[0.013, -0.013], [-0.013, 0.013]]) {
     group.add(cylinderX(0.0016, 0.014, kit.brass, -0.016, y + dy, dz, 12));
     group.add(knobX(0.0055, 0.008, kit.anodized, -0.027, y + dy, dz));

@@ -182,17 +182,35 @@ const ACROSS = [-2.4e-3, -1.2e-3, 0, 1.2e-3, 2.4e-3];
 function comingBack(O, table) {
   return ACROSS.map(function (x) {
     const back = shine(O, table.parts, Object.assign({}, table.thin, { x: x })).filter(function (segment) {
-      return segment.finish.kind === "into-rod" && segment.power > LEAST_BACK;
-    });
+      return segment.finish.kind === "into-rod";
+    }).sort(function (a, b) { return b.power - a.power; });
     // Two ways back at once meet as waves: no simple answer.
-    return { ways: back.length, light: back[0] || null };
+    return { ways: back.filter(function (segment) { return segment.power > LEAST_BACK; }).length, light: back[0] || null, faint: faintBeside(back) };
   });
 }
 
+// Light that comes back more weakly still, by other ways (round inside a
+// glass block), adds to the strongest as waves do: at most by the sum of its
+// amplitudes beside that one's.
+function faintBeside(back) {
+  return back.slice(1).reduce(function (sum, segment) { return sum + Math.sqrt(segment.power / back[0].power); }, 0);
+}
+
+// How much the light's wavefronts bend, along h and v, 1/m.
+function bendOf(O, segment) {
+  return { h: O.complex.div({ re: 1, im: 0 }, segment.qEnd.h).re, v: O.complex.div({ re: 1, im: 0 }, segment.qEnd.v).re };
+}
+
 // Is the way back the same for all of the rod's light: none cut off, none
-// bent? Only then one thin beam says what happens to all of it.
-function sameForAll(rays) {
+// bent? Only then one thin beam says what happens to all of it. The beams
+// lie side by side, so light bent up and down (a cylindrical lens) shows in
+// the beam itself: it is round at first and stays so where nothing bends it.
+function sameForAll(O, rays) {
   const first = rays[0].light;
+  if (first && rays[0].ways === 1) {
+    const bend = bendOf(O, first);
+    if (Math.abs(bend.h - bend.v) > 0.05) return false;
+  }
   return rays.every(function (ray) {
     if (ray.ways !== 1) return false;
     const turned = ray.light.dir.x * first.dir.y - ray.light.dir.y * first.dir.x;
@@ -214,10 +232,10 @@ function laserProblems(O, kind, settings, tries) {
       const found = gainFound(O, table.parts);
       const part = table.parts[2];
       const where = "turned " + (part.angle / DEG).toFixed(1) + "°, " + (part.y * 1e3).toFixed(1) + " mm aside: ";
-      if (sameForAll(rays)) {
+      if (sameForAll(O, rays)) {
         compared += 1;
         const needed = gainNeeded(O, rays[2].light.jones, mirror);
-        const wrong = found.gain < needed * (1 - CLOSE) ||
+        const wrong = found.gain < needed * (1 - CLOSE) / (1 + rays[2].faint) ||
           (found.gain > needed * (1 + CLOSE) && needed * (1 + CLOSE) < most);
         if (wrong) {
           problems.push(where + "one pass must make the light " + needed.toFixed(2) + " times stronger, the engine says " + found.gain.toFixed(2));

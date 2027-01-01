@@ -43,7 +43,7 @@ export const PART_IDS = Object.freeze([
   "flashlamp", "pumpDiode", "pumpGreen",
   "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "bsCube", "pbs",
   "polarizer", "halfWave", "quarterWave",
-  "lens", "iris", "slit", "nd",
+  "lens", "cylinderLens", "iris", "slit", "nd",
   "prism", "grating",
   "screen", "meter", "camera", "photonDetector", "block",
   "note", "notePage", "noteTape", "noteArrow"
@@ -449,6 +449,14 @@ const BUILDERS = {
     const group = new THREE.Group();
     const settings = { focal: 0.1, size: INCH, flip: false };
     const assembly = lensAssembly(kit, settings);
+    group.add(assembly);
+    group.userData.handles = { lens: assembly, kit: kit };
+    return group;
+  },
+
+  cylinderLens: function (kit) {
+    const group = new THREE.Group();
+    const assembly = lensAssembly(kit, { focal: 0.1, size: INCH, flip: false, curved: "across" });
     group.add(assembly);
     group.userData.handles = { lens: assembly, kit: kit };
     return group;
@@ -1075,6 +1083,25 @@ function lensShape(focal, size) {
   };
 }
 
+// A cylindrical lens's glass: the disc of lensShape, its curved face bent
+// along one direction only (z, or y for one that is curved up and down).
+function cylinderShape(shape, focal, curved) {
+  const places = shape.geometry.attributes.position;
+  const radius = Math.abs(focal) * (LENS_INDEX - 1);
+  const towards = focal > 0 ? -1 : 1;
+  let middle = 0;                         // the curved face's middle; the flat one is at −middle
+  for (let i = 0; i < places.count; i += 1) {
+    if (Math.hypot(places.getY(i), places.getZ(i)) < 1e-9) middle = Math.max(middle, places.getX(i));
+  }
+  for (let i = 0; i < places.count; i += 1) {
+    if (places.getX(i) <= -middle + 1e-9) continue;
+    const across = curved === "up" ? places.getY(i) : places.getZ(i);
+    places.setX(i, middle + towards * (radius - Math.sqrt(radius * radius - across * across)));
+  }
+  shape.geometry.computeVertexNormals();
+  return shape;
+}
+
 // A lens on its post (its size the owner's wish, 2026-12-31): the glass,
 // a ring LENS_RING wide round its rim (parts.js LENS.ring, so the engine's
 // metal is where it is drawn), a thin retaining ring on its flat side
@@ -1089,6 +1116,16 @@ function lensAssembly(kit, s) {
   const outer = a + LENS_RING;
   const side = s.flip ? -1 : 1;
   const shape = lensShape(s.focal, s.size);
+  if (s.curved) {
+    cylinderShape(shape, s.focal, s.curved);
+    // A white line at each end of the cylinder's axis, as such lenses have.
+    for (const end of [-1, 1]) {
+      const r = end * (a + 0.0019);
+      const long = [0.0022, 0.0008];
+      const isUp = s.curved === "up";
+      group.add(box(0.0006, isUp ? long[1] : long[0], isUp ? long[0] : long[1], kit.mark, shape.rim * side - shape.hold - 0.0002, y + (isUp ? 0 : r), isUp ? r : 0));
+    }
+  }
   const lens = mesh(shape.geometry, kit.glass);
   lens.position.set(0, y, 0);
   lens.rotation.y = s.flip ? 0 : Math.PI;     // the curved face towards the light (−x), or turned round
@@ -1101,7 +1138,7 @@ function lensAssembly(kit, s) {
   group.add(box(right - left, 0.008, 0.012, kit.anodized, (left + right) / 2, y - outer - 0.0025, 0));
   const top = y - outer - 0.0065;
   group.add(postAssembly(kit, top, Math.min(0.05, top - 0.0135)));
-  group.userData.key = [s.focal, s.size, s.flip].join(" ");
+  group.userData.key = [s.focal, s.size, s.flip, s.curved].join(" ");
   return group;
 }
 
@@ -1193,9 +1230,10 @@ export function updatePart(group, kind, settings) {
     const wanted = {
       focal: s.focal,
       size: typeof s.size === "number" ? s.size : INCH,
-      flip: !!s.flip
+      flip: !!s.flip,
+      curved: kind === "cylinderLens" ? s.curved || "across" : undefined
     };
-    if (handles.lens.userData.key !== [wanted.focal, wanted.size, wanted.flip].join(" ")) {
+    if (handles.lens.userData.key !== [wanted.focal, wanted.size, wanted.flip, wanted.curved].join(" ")) {
       const fresh = lensAssembly(handles.kit, wanted);
       swapPiece(group, handles.lens, fresh);
       handles.lens = fresh;

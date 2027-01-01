@@ -189,6 +189,25 @@
       ]
     },
     {
+      // Brewster's angle: a red beam on a glass block turned to 56.5°, where
+      // N-BK7 reflects no light polarized level (56.6° at this colour). The
+      // laser's light is upright: about 15 % of it comes back from each face,
+      // to the side card. The plate at 45° makes it level, and both
+      // reflections go out. The polarizer first takes out the 1/500 of the
+      // laser's light that is polarized the other way: a card shows even that.
+      id: "brewster",
+      chosen: "plate",
+      parts: [
+        part("laser", "hene", hole(-16), AXIS),
+        part("polarizer", "polarizer", hole(-9), AXIS, 0, { theta: 90 * DEG }),
+        part("plate", "halfWave", hole(-6), AXIS),
+        part("block", "glassBlock", hole(0), AXIS, 56.5 * DEG),
+        part("side", "screen", hole(0) + 0.07, AXIS - 0.19, -67 * DEG, { width: 0.1 }),
+        part("card", "screen", hole(10), AXIS),
+        part("stop", "block", -0.0177, 0.1703, 113 * DEG)      // what goes round inside the glass and out at its end
+      ]
+    },
+    {
       // BB84 in its simplest form, a sender and a receiver (stage P10). The
       // photons leave the source horizontal; the first λ/2 plate turns each
       // to 2θ: 0° and 45° make it horizontal or vertical, 22.5° and 67.5°

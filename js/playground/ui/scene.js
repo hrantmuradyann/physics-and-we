@@ -1223,7 +1223,7 @@ export function createScene(options) {
   // (the way every new source points): at 0° that light met its back.
   const START_ANGLE = {
     mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, dichroic: 3 * Math.PI / 4,
-    oneWayMirror: 3 * Math.PI / 4
+    oneWayMirror: 3 * Math.PI / 4, curvedMirror: 3 * Math.PI / 4
   };
 
   function turnedFor(kind, place) {

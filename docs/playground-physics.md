@@ -244,6 +244,10 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Slits | mounted slits | 5–500 µm wide, 3 mm long; two of them 0.1–1 mm apart, middle to middle (§16) |
 | Pinholes | P25D, P50D, P100D | 25, 50, 100 µm |
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
+| Curved mirror | protected silver, as the mirror | R = 99 %; f = R/2 = 50, 100, 200, 500, 1000 mm concave, −50, −100, −250 mm convex; §17 |
+| Cylindrical lens | N-BK7, plano-cylindrical, round, AR | the lens's numbers, curved one way only; §17 |
+| Glass block | N-BK7 or N-SF11, polished, no coating | 40 × 80 mm, 50 mm high; §17 |
+| Right-angle prism | N-BK7, no coating | legs 25 mm, 25 mm high; §17 |
 | Colour filters | the red, green and blue glass or coated filters of a colour set | Ø1", 3.5 mm thick, §17 |
 | Gas lamp | a spectrum tube in a block behind a Ø1" collimator | tube 21 cm high, 92 mm from the block's back to the lens, §17 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
@@ -281,6 +285,11 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Gas lamp behind the 300 /mm grating, hydrogen's four lines | 11.36°, 8.39°, 7.48°, 7.07° |
 | Sodium's two lines in an interferometer | contrast down to ⅓ at 0.29 mm of path, back at 0.59 mm, gone at 6 cm |
 | Colour filters at 405, 532, 632.8 nm | red 10⁻⁴, 10⁻⁴, 0.90; green 10⁻⁴, 0.75, 10⁻⁴; blue 0.75, 10⁻⁴, 10⁻⁴ |
+| Glass block, 40 mm, turned 30°, 45°, 60° (N-BK7); 45° (N-SF11) | the beam comes out 7.89, 13.36, 20.71 mm aside; 16.03 mm |
+| Bare N-BK7 at 632.8 nm (n = 1.51509) | 4.194 % head on; at 45° 9.56 % upright, 0.914 % level; Brewster 56.57°, there 15.45 % and 0 |
+| Right-angle prism | (1 − 0.0419)² = 91.8 % turned by 90°, or sent back parallel; the long face leaks from 5.60° of turning on, one way |
+| Curved mirror, turned by θ | 1/(f cos θ) across, cos θ/f up and down |
+| Cylindrical lens, f = 50 mm, the HeNe | a line 25.0 µm by 0.405 mm (1/e² radii), 46.8 mm behind its flat face |
 | `gases` setup, hydrogen on the screen | 656 and 410 nm 64 mm apart, each line 1.7–2.1 mm wide |
 
 ## 13. Stated approximations
@@ -546,3 +555,34 @@ T counts the two faces' reflections head on. The front face also sends its 4 % b
 Slit, lens, prism, a second lens, screen: a spectroscope. The slit (500 µm) stands at the first lens's focus (100 mm), the prism gets parallel light, and the second lens (500 mm) makes an image of the slit in each colour on the card. One lens alone left some colours out of focus.
 
 The prism and not the grating: N-SF11 at 70° spreads 410–656 nm over 7.4°, the 300 /mm grating over 4.3°, and the prism sends nearly all the light into one spectrum while the grating shares it between orders.
+
+### The glass block and the right-angle prism (`glassBlock`, `rightPrism`)
+
+Polished glass with no coating, standing free: light goes in and out of every upright side (`bare` faces: Snell, Fresnel, the reflections followed, total reflection with its phase). Nothing in the code knows what a side is for.
+
+- **Block:** 40 mm along u, 80 mm wide, 50 mm high, N-BK7 or N-SF11. Turned by θ it shifts the beam by t·sin(θ − θ′)/cos θ′. Brewster's angle is atan n: 56.57° for N-BK7 at 632.8 nm, 60.65° for N-SF11. Light polarized level lies in the plane of incidence there and is not reflected.
+- **Prism:** legs of 25 mm, 25 mm high, N-BK7. Inside, the light meets the long face at 45°, past the critical angle of 41.30°, so all of it reflects. In through the long face it reflects twice and goes back parallel to itself, however the prism is turned (as long as both angles stay past 41.30°).
+- **A wide beam** is cut to the side's rectangle (`high`, `clear`) as by a slit of that width and length, and what misses the glass goes past. Simplified: the tables under them and the arm of the prism's clamp, all out of the beam's plane, stop no light; the clamp's upright bar does.
+- The glass absorbs nothing, and its edges are perfectly sharp.
+
+### The curved mirror (`curvedMirror`)
+
+An arc of radius R = 2|f| with the middle of its face at the part's origin. A ray reflects off the arc where it really meets it, so spherical aberration is there for the central ray: 5 mm beside the axis of an f = 100 mm mirror it crosses the axis at R − R/(2 cos φ) = 99.97 mm. The beam about that ray gets `gauss.mirror`'s matrices for the angle there: 1/(f cos θ) across, cos θ/f up and down (astigmatism). Its back is the mount.
+
+Between a laser's mirrors nothing special is done. Two of R = 40 cm hold a narrow beam, w₀² = (λ/2π)·√(L(2R − L)), as long as L < 2R (L counted with the rod as l/n); farther apart the light walks out and the rod needs a far stronger lamp (`lasers.test.js`).
+
+### The cylindrical lens (`cylinderLens`)
+
+The lens of §11 with one curved face a cylinder's. `curved: "across"`: the cylinder stands upright, so its face is the same arc seen from above and flat up and down. `"up"`: it lies on its side, so both faces are flat seen from above and the curve acts on v only. **Only these two positions.** In between, the lens would mix h and v, and the beam's two widths, which the engine carries separately, would no longer describe it.
+
+A beam of radius w becomes a line λf/(πw) thin and as long as the beam is high. Two of them, −50 and +100 mm with 50 mm between, double the violet laser's width and leave its height, so its oval beam comes out nearly round.
+
+With `"up"` the glass is taken to be as thick everywhere as in its middle, where the light is.
+
+### The laser search with bare glass in it
+
+A block of bare glass sends faint light round and round inside it, and each such way may come back to a rod. `lasers.js` stops after 400 loops, and once the faint ones came first, so the strong straight one was missed: a block between the mirrors could end a laser that should run. The ways are now tried strongest first. The search is slow with such glass on a laser's table, 0.1 to 2 s, so while a part is dragged there the light may wait until it is let go (`SLOW_LASERS` in `page.js`).
+
+### The setup `brewster`
+
+HeNe, a polarizer at 90°, a λ/2 plate, the block at 56.5°. With the plate at 0° the light is upright and each face sends 15.45 % of what reaches it to the side card; at 45° it is level and both spots go out. The polarizer is there because the HeNe's light is polarized 500:1 only: without it the last 1/500 still made two spots on the card. A beam block takes the 1.7 % that leaves through the block's end.
