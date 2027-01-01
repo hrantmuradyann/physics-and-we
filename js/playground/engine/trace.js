@@ -1226,8 +1226,11 @@
       case "filter": {
         var front = Math.acos(Math.min(1, Math.abs(dot(dir, face.normal))));
         var ghost = S.fresnel({ n1: 1, n2: index(face.glass, lam).n, theta: front });
+        var through = face.colour
+          ? throughColour(O.parts.filterAt(face.colour, lam), index(face.glass, lam).n, ghost)
+          : scalar(Math.sqrt(face.trans));
         return [
-          onward(arrived, { through: scalar(Math.sqrt(face.trans)) }),
+          onward(arrived, { through: through }),
           reflected(arrived, face.normal, { through: C.diag(ghost.rh, ghost.rv) })
         ];
       }
@@ -1243,6 +1246,14 @@
       default:
         return refractive(arrived, hit, face, index);
     }
+  }
+
+  // Through a colour filter: `trans` of the light head on, its two faces'
+  // reflections counted in it. At an angle the faces reflect more (ghost:
+  // their fresnel there), so less goes through.
+  function throughColour(trans, n, ghost) {
+    var headOn = S.fresnel({ n1: 1, n2: n, theta: 0 });
+    return C.diag(C.of(Math.sqrt(trans) * ghost.transH / headOn.transH), C.of(Math.sqrt(trans) * ghost.transV / headOn.transV));
   }
 
   // An iris, slit or pinhole: the share of the beam through it, and the

@@ -108,7 +108,7 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     });
     assert.ok(leaving < 0.06 * source, setup.id + ": " + (100 * leaving / source).toFixed(1) + " % leaves the table");
   }
-  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "bb84", "lasers"], "the owner's four and the four lasers");
+  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "gases", "bb84", "lasers"], "the owner's four, the four lasers and the newer ones");
   assert.throws(() => S.LIST.push({}), /not extensible/, "frozen");
   assert.equal(S.byId("nope"), null);
 });
@@ -167,6 +167,33 @@ test("the prism spectrum: all 31 colours on the screen, violet farthest from red
   assert.ok(Math.abs(at(0) - at(30)) > 0.02, "spread over more than 2 cm");
   assert.ok(at(0) < at(15) && at(15) < at(30), "in order");
   assert.ok(width(main[15]) < 1e-3, "each colour a sharp image of the slit");
+});
+
+test("the gases' fingerprints: each gas its own sharp, separate lines on the screen, violet to red in order", () => {
+  const linesOn = (gas) => {
+    const hits = on(traced(S.byId("gases"), { lamp: { gas: gas } }), "card");
+    const main = {};
+    hits.forEach((hit) => { if (!main[hit.sample] || main[hit.sample].power < hit.power) main[hit.sample] = hit; });
+    return Object.values(main).sort((a, b) => a.lam - b.lam);
+  };
+  for (const gas of Object.keys(O.sources.GASES)) {
+    const lines = linesOn(gas);
+    assert.equal(lines.length, O.sources.GASES[gas].length, gas + ": every line lands on the screen");
+    lines.forEach((hit, i) => {
+      assert.ok(Math.abs(hit.offset) < 0.045, gas + ": on the card, not at its edge");
+      assert.ok(width(hit) < 5 * 0.505 * 500e-6, gas + ": no wider than the slit's image, f₂/f₁ = 5 times the slit, " + width(hit));
+      if (i > 0) assert.ok(hit.offset > lines[i - 1].offset, gas + ": in order");
+    });
+  }
+  // Hydrogen's four are far apart: each gap is many times a line's width.
+  const hydrogen = linesOn("hydrogen");
+  assert.deepEqual(hydrogen.map((hit) => Math.round(hit.lam * 1e9)), [410, 434, 486, 656]);
+  for (let i = 1; i < 4; i++) assert.ok(hydrogen[i].offset - hydrogen[i - 1].offset > 12e-3);
+  // As far apart as the prism's angles say: f₂·tan of N-SF11's deviations
+  // at 70° (n from its Sellmeier formula: 1.8389 and 1.7760).
+  const deviation = (n) => Math.asin(n * Math.sin(60 * DEG - Math.asin(Math.sin(70 * DEG) / n)));
+  const spread = 0.5 * Math.tan(deviation(1.8389) - deviation(1.7760));
+  assertClose(hydrogen[3].offset - hydrogen[0].offset, spread, 0.02);
 });
 
 test("the grating: orders −1, 0 and +1 on the screen, ±24 mm apart, +1 the strongest", () => {

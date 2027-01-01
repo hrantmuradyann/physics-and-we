@@ -478,3 +478,137 @@ test("bad inputs are refused", () => {
   assert.throws(() => D.camera({ hits, grid, exposure: 30 }), /exposure/);
   assert.throws(() => D.coherence({ kind: "sun", delay: 0 }), /kind must be one of/);
 });
+
+// ----- Number 4: the gas lamp's coherence and the spectrometer (doc §17) -----
+
+test("a gas's line stays in step for millimetres, not for ever; two lines or more beat", () => {
+  const contrast = (kind, path) => {
+    const gamma = D.coherence({ kind: kind, delay: path / C });
+    return Math.hypot(gamma.re, gamma.im);
+  };
+  assertClose(contrast("gasLamp", 0), 1, 1e-12);
+  const fringes = (difference) => {
+    const values = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875].map((part) => {
+      const result = run([
+        laser("gasLamp", { settings: { gas: "sodium" } }),
+        { id: "iris", kind: "iris", x: 0.02, y: 0, angle: 0, settings: { diameter: 2e-3 } },
+        { id: "cube", kind: "bsCube", x: 0.1, y: 0, angle: 0 },
+        { id: "arm1", kind: "stageMirror", x: 0.2, y: 0, angle: 180 * DEG, settings: { travel: 0 } },
+        { id: "arm2", kind: "mirror", x: 0.1, y: 0.1 + difference / 2 + part * 589.2e-9 / 2, angle: -90 * DEG },
+        { id: "meter", kind: "meter", x: 0.1, y: -0.05, angle: -90 * DEG }
+      ]);
+      return D.meter({ hits: on(result, "meter") }).power;
+    });
+    return (Math.max(...values) - Math.min(...values)) / (Math.max(...values) + Math.min(...values));
+  };
+  // Sodium's two yellow lines, 2 : 1, 0.59 nm apart: in step at equal arms,
+  // and where one is half a wave behind, λ²/2Δλ = 0.294 mm of path, only
+  // (2 − 1)/(2 + 1) of the contrast is left; at twice that it is back.
+  const equal = fringes(0);
+  assert.ok(equal > 0.9, "equal arms: " + equal);
+  const beat = 589.0e-9 * 589.59e-9 / 0.59e-9;
+  assertClose(beat, 0.589e-3, 0.002);
+  assertClose(fringes(beat / 2) / equal, 1 / 3, 0.1, "half a beat");
+  assert.ok(fringes(beat) > 0.9 * equal, "a whole beat");
+  assert.ok(fringes(60e-3) < 0.1 * equal, "6 cm apart: no fringes");
+});
+
+function spectrumOf(parts) {
+  const result = run(parts.concat({ id: "spec", kind: "spectrometer", x: 0.4, y: 0, angle: 0 }));
+  return { result: result, seen: D.spectrum({ hits: on(result, "spec") }) };
+}
+
+// The curve's value at a wavelength, and its width at half its height there.
+function curveAt(seen, lam) {
+  return seen.curve[Math.round((lam - seen.from) / seen.step)];
+}
+
+test("the spectrometer: a laser is a thin peak at its wavelength, 1.5 nm wide; nothing without light", () => {
+  const { seen } = spectrumOf([laser()]);
+  assert.deepEqual(plain(seen.lines.map((line) => Math.round(line.lam * 1e10) / 10)), [632.8]);
+  assertClose(seen.power, 5e-3, 1e-3);
+  assertClose(Math.max(...seen.curve), 1, 1e-12, "the strongest fills the picture");
+  const wide = seen.curve.filter((value) => value >= 0.5).length * seen.step;
+  assert.ok(wide > 1.2e-9 && wide < 1.9e-9, "1.5 nm at half height: " + wide);
+  assert.ok(curveAt(seen, 626e-9) < 1e-6, "nothing beside it");
+  assert.equal(seen.infrared, false);
+  assertClose(seen.from + (seen.curve.length - 1) * seen.step, 720e-9, 1e-9);
+
+  const none = spectrumOf([laser("hene", { settings: { on: false } })]).seen;
+  assert.equal(none.dark, true);
+  assert.deepEqual(plain(none.lines), []);
+  assert.ok(none.curve.every((value) => value === 0));
+  assert.equal(spectrumOf([laser("photonSource")]).seen.dark, true, "two photons a second are no light to it");
+});
+
+test("the spectrometer: two lasers together, their peaks in the ratio of their powers; the curve holds the power", () => {
+  // The red laser straight through a cube (47 %), the green one turned into the same way (47 %) behind OD 0.3.
+  const { result, seen } = spectrumOf([
+    laser(),
+    { id: "green", kind: "green", x: 0.1, y: -0.2, angle: 90 * DEG },
+    { id: "nd", kind: "nd", x: 0.1, y: -0.1, angle: 0.5 * Math.PI, settings: { od: 0.3 } },
+    { id: "cube", kind: "bsCube", x: 0.1, y: 0, angle: 0 }
+  ]);
+  const red = 5e-3 * 0.47;
+  const green = 4.5e-3 * 0.47 * 10 ** -0.3;
+  const arriving = on(result, "spec").reduce((sum, hit) => sum + hit.power, 0);
+  assertClose(arriving, red + green, 1e-3);
+  assert.equal(seen.lines.length, 2);
+  const [short, long] = seen.lines;
+  assertClose(short.lam, 532e-9, 1e-9);
+  assertClose(short.power / long.power, green / red, 2e-3);
+  assertClose(curveAt(seen, 532e-9) / curveAt(seen, 632.8e-9), green / red, 0.02, "the heights");
+  // The area under each peak is its share of the power.
+  const area = (from, to) => seen.curve.reduce((sum, value, i) => {
+    const lam = seen.from + i * seen.step;
+    return lam > from && lam < to ? sum + value : sum;
+  }, 0);
+  assertClose(area(520e-9, 545e-9) / area(620e-9, 645e-9), green / red, 2e-3, "the areas");
+});
+
+test("the spectrometer: white light is one smooth curve rising to the red, a gas separate lines, infrared a longer axis", () => {
+  const white = spectrumOf([laser("lamp")]).seen;
+  assert.deepEqual(plain(white.lines), [], "no lines in white light");
+  // Planck at 2796 K between two colours, from λ⁻⁵/(e^(hc/λkT) − 1).
+  const planck = (lam) => lam ** -5 / (Math.exp(1.438777e-2 / (lam * 2796)) - 1);
+  for (const nm of [450, 500, 555, 600, 650]) {
+    assertClose(curveAt(white, nm * 1e-9) / curveAt(white, 620e-9), planck(nm * 1e-9) / planck(620e-9), 0.02, nm + " nm");
+  }
+  for (let i = 1; i < white.curve.length; i++) {
+    assert.ok(Math.abs(white.curve[i] - white.curve[i - 1]) < 0.03, "smooth");
+  }
+
+  const names = (gas) => plain(spectrumOf([laser("gasLamp", { settings: { gas: gas } })]).seen.lines.map((line) => Math.round(line.lam * 1e9)));
+  assert.deepEqual(names("hydrogen"), [410, 434, 486, 656]);
+  assert.deepEqual(names("sodium"), [589], "closer than it can tell apart");
+  assert.deepEqual(names("mercury"), [405, 436, 546, 577, 579]);
+  const hydrogen = spectrumOf([laser("gasLamp")]).seen;
+  for (const nm of [420, 460, 520, 589, 632.8, 680]) assert.ok(curveAt(hydrogen, nm * 1e-9) < 1e-6, "dark between the lines, at " + nm);
+
+  const pump = spectrumOf([laser("pumpDiode", { settings: { power: 1 } })]).seen;
+  assert.equal(pump.infrared, true);
+  assert.equal(Math.round(pump.lines[0].lam * 1e9), 808);
+  assertClose(pump.from + (pump.curve.length - 1) * pump.step, 1100e-9, 1e-9);
+});
+
+test("the spectrometer: its own 10 mm lens decides how much comes in", () => {
+  // The white lamp's beam, w ≈ 12 mm wide where the head stands right in front.
+  const near = run([laser("lamp"), { id: "spec", kind: "spectrometer", x: 0.01, y: 0, angle: 0 }]);
+  const seen = D.spectrum({ hits: on(near, "spec") });
+  assertClose(seen.power, 4.3e-3 * (1 - Math.exp(-2 * (5 / 12) ** 2)), 0.02);
+  // Sharp lines on a screen are not smeared over the gaps, as white light's samples are.
+  const spread = (kind) => {
+    const result = run([
+      laser(kind),
+      { id: "slit", kind: "slit", x: 0.05, y: 0, angle: 0, settings: { width: 300e-6, size: 50e-3 } },
+      { id: "lens", kind: "lens", x: 0.25, y: 0, angle: 0, settings: { focal: 0.1 } },
+      { id: "grating", kind: "grating", x: 0.27, y: 0, angle: 0 },
+      { id: "card", kind: "screen", x: 0.45, y: 0, angle: 0, settings: { width: 0.2 } }
+    ]);
+    const image = D.image({ hits: on(result, "card"), grid: { xMin: 0.018, xMax: 0.045, nx: 540, zMin: -1e-4, zMax: 1e-4, nz: 1 } });
+    const total = image.xs.map((x, i) => image.layers.reduce((sum, layer) => sum + layer.irradiance[i], 0));
+    const most = Math.max(...total);
+    return total.filter((value) => value < 1e-3 * most).length / total.length;
+  };
+  assert.ok(spread("gasLamp") > 0.5, "mostly dark between hydrogen's lines: " + spread("gasLamp"));
+});

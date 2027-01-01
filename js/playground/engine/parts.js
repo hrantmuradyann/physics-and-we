@@ -37,11 +37,12 @@
        "waveplate" thin, its fast axis at theta, made for design, kind
        "aperture"  a hole (round: radius; slit: width × length) in an
                    opaque plate as wide as the face
-       "filter"    thin absorbing glass: trans = 10^(−OD), and its front
+       "filter"    thin absorbing glass: trans = 10^(−OD), or a colour
+                   filter's, by its colour (filterAt), and its front
                    face's ghost
        "grating"   the grooved face: orders m with efficiencies
        "detector"  the beam ends here and is recorded (screen, meter, camera,
-                   counter: the photon detector)
+                   spectrometer, counter: the photon detector)
        "absorb"    the beam block: ends and is recorded
        "stop"      metal: the mount, a laser's housing (laserFront: its
                    output face, so light going back in is flagged), every
@@ -59,7 +60,8 @@
    design, size }, partMirror { refl, size } (refl: the share it reflects),
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), iris { diameter }, slit { shape, width,
-   diameter, size }, nd { od, size }, mirror and bsPlate { size }, screen
+   diameter, size }, nd { od, size }, gasLamp { on, gas } (sources.js
+   GASES), colourFilter { colour, size } (FILTERS), mirror and bsPlate { size }, screen
    { width, height } (its card, SCREEN_SIZES), ruby and ndYag { length }
    (media.js), heneTube { on, current } (A), flashlamp, pumpDiode and
    pumpGreen { on, power } (W: pumping.js LAMP, sources.js), dichroic
@@ -81,14 +83,14 @@
   var INCH = 25.4 * mm;
 
   var KINDS = Object.freeze([
-    "hene", "green", "violet", "lamp", "photonSource",
+    "hene", "green", "violet", "lamp", "gasLamp", "photonSource",
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "bsCube", "pbs",
     "polarizer", "halfWave", "quarterWave",
     "lens", "iris", "slit", "nd",
-    "prism", "grating",
-    "screen", "meter", "camera", "photonDetector", "block"
+    "prism", "grating", "colourFilter",
+    "screen", "meter", "camera", "spectrometer", "photonDetector", "block"
   ]);
 
   var DEFAULTS = Object.freeze({
@@ -96,6 +98,7 @@
     green: Object.freeze({ on: true }),
     violet: Object.freeze({ on: true }),
     lamp: Object.freeze({ on: true }),
+    gasLamp: Object.freeze({ on: true, gas: "hydrogen" }),
     photonSource: Object.freeze({ on: true }),
     stageMirror: Object.freeze({ travel: 0 }),
     mirror: Object.freeze({ size: INCH }),
@@ -109,6 +112,7 @@
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, diameter: 50e-6, size: INCH }),
     nd: Object.freeze({ od: 1, size: INCH }),
+    colourFilter: Object.freeze({ colour: "red", size: INCH }),
     ruby: Object.freeze({ length: O.media.get("ruby").length.usual }),
     ndYag: Object.freeze({ length: O.media.get("ndYag").length.usual }),
     heneTube: Object.freeze({ on: false, current: O.media.get("heneTube").discharge.peak }),
@@ -135,6 +139,7 @@
     oneWayMirror: sizes(75 * mm, 15 * mm),
     bsPlate: sizes(75 * mm, 15 * mm),
     nd: sizes(75 * mm),
+    colourFilter: sizes(75 * mm),
     slit: sizes(75 * mm),
     polarizer: sizes(50 * mm),
     halfWave: sizes(50 * mm),
@@ -205,12 +210,18 @@
     pumpDiode: [{ from: -100 * mm, to: 0, radius: 16 * mm }, { from: -115 * mm, to: -100 * mm, radius: 5 * mm }],
     pumpGreen: [{ from: -160 * mm, to: 0, radius: 18 * mm }, { from: -175 * mm, to: -160 * mm, radius: 5 * mm }],
     lamp: [{ from: -97.6 * mm, to: 0, radius: 15.3 * mm }, { from: -105.6 * mm, to: -97.6 * mm, radius: 4.5 * mm }],
+    // The gas lamp: the lens's tube, the square block the discharge tube
+    // stands in, its cable's strain relief.
+    gasLamp: [{ from: -60 * mm, to: 0, radius: 15.3 * mm }, { from: -92 * mm, to: -60 * mm, radius: 16 * mm },
+      { from: -100 * mm, to: -92 * mm, radius: 4.5 * mm }],
     photonSource: [{ from: -30 * mm, to: 0, radius: 6 * mm }].concat(HOLDER,
       { from: -40 * mm, to: -30 * mm, radius: 3.5 * mm }, { from: -48 * mm, to: -40 * mm, radius: 2.5 * mm })
   };
   // The photon detector's window: light whose middle lands outside it
   // stops on its housing (detect.js counts the share inside it).
   var COUNTER_WINDOW = 4 * mm;
+  // The spectrometer's lens (detect.js SPECTROMETER counts the light in it).
+  var SPECTROMETER_LENS = 5 * mm;
 
   // ----- Faces -----
 
@@ -325,9 +336,9 @@
     ];
   }
 
-  // A laser's or the lamp's housing behind its output at u = 0.
+  // A laser's or a lamp's housing behind its output at u = 0.
   function housing(kind) {
-    var isLaser = kind !== "lamp" && kind !== "photonSource";
+    var isLaser = ["lamp", "gasLamp", "photonSource"].indexOf(kind) === -1;
     var faces = [];
     HOUSINGS[kind].forEach(function (piece, i) {
       faces = faces.concat(solid(piece.from, piece.to, piece.radius, i === 0 ? { laserFront: isLaser } : {}));
@@ -520,11 +531,19 @@
       check.fail(where, "passes must be \"pump\" or \"laser\", got " + check.describe(settings.passes) + ".");
     }
     if (kind === "nd") check.between(where, "od", settings.od, 0.1, 4);
+    if (kind === "gasLamp") oneOf(where, "gas", settings.gas, Object.keys(O.sources.GASES));
+    if (kind === "colourFilter") oneOf(where, "colour", settings.colour, Object.keys(FILTERS));
     if (kind === "screen") {
       check.between(where, "width", settings.width, SCREEN_SIZES.width.min, SCREEN_SIZES.width.max);
       check.between(where, "height", settings.height, SCREEN_SIZES.height.min, SCREEN_SIZES.height.max);
     }
     return settings;
+  }
+
+  function oneOf(where, name, value, allowed) {
+    if (allowed.indexOf(value) === -1) {
+      check.fail(where, name + " must be one of " + allowed.join(", ") + ", got " + check.describe(value) + ".");
+    }
   }
 
   function facesOf(kind, s) {
@@ -538,6 +557,7 @@
       case "pumpDiode":
       case "pumpGreen":
       case "lamp":
+      case "gasLamp":
       case "photonSource":
         return housing(kind);
       case "mirror":
@@ -592,6 +612,9 @@
       case "nd":
         return thin("filter", k * 11.5 * mm, k * 16.5 * mm, { trans: Math.pow(10, -s.od), glass: "nbk7" }, true)
           .concat(ringMount(k * 11.5 * mm, k));
+      case "colourFilter":
+        return thin("filter", k * 11.5 * mm, k * 16.5 * mm, { colour: s.colour, glass: "nbk7" }, true)
+          .concat(ringMount(k * 11.5 * mm, k));
       case "prism":
         return prism().concat(cage());
       case "grating": {
@@ -624,6 +647,10 @@
         // Its cable's strain relief behind it.
         return thin("detector", 4.75 * mm, 16.5 * mm, { detector: "meter" })
           .concat(housingBehind(12 * mm, 16.5 * mm, 4.75 * mm), solid(12 * mm, 18 * mm, 3 * mm));
+      case "spectrometer":
+        // A fibre's collimator: its lens in front, the fibre behind it.
+        return thin("detector", SPECTROMETER_LENS, 11 * mm, { detector: "spectrometer" })
+          .concat(housingBehind(25 * mm, 11 * mm, SPECTROMETER_LENS), solid(25 * mm, 34 * mm, 3.5 * mm), solid(34 * mm, 41 * mm, 2.5 * mm));
       case "camera":
         // The lens thread, an open tube, in front of the sensor.
         return thin("detector", 2.485 * mm, 20.9 * mm, { detector: "camera" }).concat(housingBehind(24 * mm, 20.9 * mm, 2.485 * mm), body({
@@ -751,6 +778,37 @@
     return { tPass: tPass, tBlock: tPass / between(POLARIZER.lam, POLARIZER.ratio, x) };
   }
 
+  // The colour filters: absorbing glass, each with its best transmittance
+  // (its two faces' reflections counted in it) and the wavelengths where it
+  // falls to half of that, `from` and `to` (none: no edge on that side). As
+  // the classic red, green and blue set: red from about 600 nm, green about
+  // 500 to 570, blue up to about 490. The edges are smooth: 90 % to 10 %
+  // over about 18 nm. Outside, BLOCKED still comes through (OD 4).
+  // Infrared: the red glass lets it through, as real red glass does; the
+  // green and the blue block it (real ones often need a second glass or a
+  // coating for that: here it is part of the filter).
+  var FILTERS = Object.freeze({
+    red: Object.freeze({ most: 0.90, from: 600 * nm, to: null }),
+    green: Object.freeze({ most: 0.75, from: 500 * nm, to: 570 * nm }),
+    blue: Object.freeze({ most: 0.75, from: 380 * nm, to: 490 * nm })
+  });
+  var EDGE_STEEP = 4 * nm;
+  var BLOCKED = 1e-4;
+
+  // From 0 to 1 as x passes 0: the filter's smooth edge.
+  function smoothStep(x) {
+    return 1 / (1 + Math.exp(-x));
+  }
+
+  // The share of the light a colour filter lets through at this wavelength.
+  function filterAt(colour, lam) {
+    oneOf("OpticsEngine.parts.filterAt", "colour", colour, Object.keys(FILTERS));
+    var filter = FILTERS[colour];
+    var open = smoothStep((lam - filter.from) / EDGE_STEEP);
+    if (filter.to !== null) open *= smoothStep((filter.to - lam) / EDGE_STEEP);
+    return BLOCKED + (filter.most - BLOCKED) * open;
+  }
+
   // The grating's first-order efficiency as the maker measured it; K(λ)
   // scales the scalar blaze curve sinc²(m − λ_B/λ) to it (doc §4).
   var GRATING_FIRST = { lam: [405, 532, 633], eta: [0.42, 0.74, 0.66] };
@@ -776,6 +834,8 @@
     DICHROIC_LINES: Object.freeze(DICHROIC.map(function (one) { return one.line; })),
     lensMaxDiameter: lensMaxDiameter,
     polarizerAt: polarizerAt,
+    FILTERS: FILTERS,
+    filterAt: filterAt,
     gratingEfficiency: gratingEfficiency
   });
 })(this);

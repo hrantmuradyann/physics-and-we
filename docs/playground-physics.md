@@ -166,6 +166,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | Pump laser, 808 nm | an ideal beam; real modules are fibre-coupled diodes | 808 nm | 1–30 W, 20 to begin with | w₀ = 0.5 mm, M² = 1 | vertical, 100:1 | one perfect colour |
 | Pump laser, 532 nm | a strong DPSS laser | 532 nm | 1–18 W, 15 to begin with | w₀ = 0.2 mm, M² = 1 | vertical, 100:1 | one perfect colour |
 | White lamp | SLS201L + collimator | 400–700 nm, 31 samples | 60 mW in all; 7.2 % (4.3 mW) in 400–700 nm | Ø24 mm, 2.0° half divergence, so M²(λ) = θπW/λ (≈ 2400 at 550 nm) | unpolarized | blackbody 2796 K; each sample a slice 10 nm wide: \|γ\| = ½ at 1 µm |
+| Gas lamp | a discharge tube (a spectrum tube) behind the white lamp's collimator | its gas's lines in 400–700 nm, §17 | 2 mW in the visible (assumed) | as the white lamp: Ø24 mm, 2.0° half divergence | unpolarized | each line 0.01 nm wide, \|γ\| = ½ at about 1.3 cm (546 nm) |
 | Single-photon source (stage P10) | an ideal one, behind a fibre collimator | 632.8 nm (so the kit's red wave plates fit) | 2 photons a second to begin with (slowed down so each can be seen; the visitor sets 0.5–20, or shoots them one by one, and the chances stay the same): 2hc/λ = 6.3×10⁻¹⁹ W | w₀ = 0.5 mm | horizontal, 1000:1 | one perfect colour |
 
 Divergence and polarization of the two diode modules are not on the maker's current page; those numbers are assumptions.
@@ -220,6 +221,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - **Power meter** (S120C-like Si head): the irradiance integrated over its Ø9.5 mm aperture, from 50 nW up, ±3 %; a real head stops at 50 mW, this one has no upper limit (the owner's wish, 2026-12-31), so a ruby laser's light is read too. The lamp is traced only in 400–700 nm, so the meter misses its near infrared. In the engine each beam counts its share inside the disc, and two beams' interference term is their Gaussians' overlap integral when both are whole inside the disc (closed form), else a sum over the disc, point by point; behind an aperture the meter counts the fitted Gaussian.
 - Light below 10⁻⁶ of its source is not traced (§7), so no detector sees it: the meter's range starts at 10⁻⁵ of a laser's power anyway.
 - **Beam block:** absorbs and shows the spot.
+- **Spectrometer** (a fibre spectrometer: a Ø10 mm collecting lens, a fibre, a box with a display): how much light of each colour comes in, §17.
 - **Photon detector** (stage P10; an ideal single-photon counter): a Ø8 mm window. For a single-photon source, the chance that it clicks for one photon is the share of the source's light in the window, worked out like the meter's (interference included). A photon is not split: of all the detectors, at most one clicks for each photon, drawn at random by those chances (the page does that; the engine uses no random numbers); the rest are lost. Its lamp flashes at a click and stays lit while more than 1 pW of an ordinary source's light is in the window.
 
 ## 11. The parts (reference values)
@@ -241,12 +243,14 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Slits | mounted slits | 5–500 µm wide, 3 mm long |
 | Pinholes | P25D, P50D, P100D | 25, 50, 100 µm |
 | ND filters | NE-A series, uncoated | OD 0.1–4.0 |
+| Colour filters | the red, green and blue glass or coated filters of a colour set | Ø1", 3.5 mm thick, §17 |
+| Gas lamp | a spectrum tube in a block behind a Ø1" collimator | tube 21 cm high, 92 mm from the block's back to the lens, §17 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
 | Ruby rod, Nd:YAG rod | small laser rods, each in two rings on posts | Ø6 mm, 5–75 mm long, ends AR-coated, §14 |
 | Helium-neon tube | a tube with a window at each end, no mirrors | 30 cm long, a Ø2.4 mm bore, §14 |
 | Flashlamp | a xenon tube in an open holder | 75 mm long, 1–200 kW, always on (a real one flashes), §14 |
-| Detectors | screen, CS165MU, S120C, beam block | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
+| Detectors | screen, CS165MU, S120C, beam block, a fibre spectrometer (head Ø22 mm, 25 mm deep) | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
 
 ## 12. Test values
 
@@ -272,6 +276,10 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | λ/4 at 45° + mirror + back | vertical comes back horizontal |
 | Lamp | 7.2 % of its power in 400–700 nm; focus radius θf = 3.5 mm at f = 100 mm |
 | Plate splitter offset (5 mm, 45°, 632.8 nm) | 1.57 mm |
+| Gas lamp behind the 300 /mm grating, hydrogen's four lines | 11.36°, 8.39°, 7.48°, 7.07° |
+| Sodium's two lines in an interferometer | contrast down to ⅓ at 0.29 mm of path, back at 0.59 mm, gone at 6 cm |
+| Colour filters at 405, 532, 632.8 nm | red 10⁻⁴, 10⁻⁴, 0.90; green 10⁻⁴, 0.75, 10⁻⁴; blue 0.75, 10⁻⁴, 10⁻⁴ |
+| `gases` setup, hydrogen on the screen | 656 and 410 nm 64 mm apart, each line 1.7–2.1 mm wide |
 
 ## 13. Stated approximations
 
@@ -282,6 +290,8 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - The one-way mirror is thin, lossless along its axis, and works for every colour and angle.
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
+- The gas lamp gives only its gas's strong lines in 400–700 nm, all equally wide, their strengths rough (§17).
+- The spectrometer is equally sensitive to every colour; the green and blue filters stop infrared (§17).
 - A rod's laser light has one shape at each of its ends, the one that loses least on its way round; the rod's round edge counts as a square of the same area (§15).
 - Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15). Nd:YAG and the gas treat both alike.
 - No noise, heating, nonlinear effects or feedback into a laser (but a laser medium between the table's mirrors is one, §14).
@@ -438,3 +448,51 @@ Sources: A. G. Fox, T. Li, *Bell System Technical Journal* 40, 453 (1961), for t
 ## 16. Slits, slides and photons (2027-01-02)
 
 ## 17. Glass, colours and polarization (2027-01-02)
+
+### The gas lamp (`gasLamp`)
+
+Atoms of a thin gas give light only at their own wavelengths, the steps between their levels. `sources.js` `GASES` has the strong lines of each gas in 400–700 nm, in air:
+
+| Gas | Lines, nm (strength) |
+|---|---|
+| hydrogen | 656.28 (300), 486.13 (100), 434.05 (30), 410.17 (15) |
+| helium | 402.62 (55), 447.15 (225), 471.31 (34), 492.19 (20), 501.57 (100), 587.56 (870), 667.82 (200) |
+| neon | 18 lines, 540.06 to 692.95, the strongest 585.25 and 640.22 |
+| sodium | 589.00 (1000), 589.59 (500) |
+| mercury | 404.66 (400), 435.83 (1000), 546.07 (500), 576.96 (50), 579.07 (60) |
+
+Source: NIST, *Handbook of Basic Atomic Spectroscopic Data* (Sansonetti and Martin), the strong-lines tables. Lines less than 0.05 nm apart (a level's fine structure) are added into one. NIST says itself that its strengths are rough: they depend on the lamp. Two of neon's were lowered by hand, 540.06 (200 to 20) and 692.95 (1000 to 100), because both are weak in a real glowing tube. Left out: everything under 400 and over 700 nm (the white lamp is traced in the same band), and sodium's weak lines.
+
+- **Power:** 2 mW of visible light in the beam, whatever the gas; each line gets its strength's share. The 2 mW is an assumption.
+- **In space** it is the white lamp: a big glowing thing behind a lens, M² ≫ 1, so its light is not diffracted at a slit but drawn as its sharp shadow or image.
+- **In time** each line is a Gaussian 0.01 nm wide (FWHM), about what heat makes of hydrogen's (the Doppler width λ·√(8 ln 2·kT/mc²) is 0.008 nm at 656 nm and 300 K). Heavier atoms move more slowly and have thinner lines; the same width for all is a simplification. |γ| falls to ½ at 0.44λ²/Δλ, 1.3 cm of path difference at 546 nm. Two lines beat: sodium's pair, 0.59 nm apart, makes an interferometer's fringes come and go every λ²/Δλ = 0.59 mm.
+- The spectrum's `kind` is `"lines"`: a sample is a line, never a slice of a band, so nothing spreads it over the gap to the next one (`detect.js` `sliceWidth` is 0 for it). `light.js` draws lines that run together as one beam of their mixed colour, as it does for white light.
+
+### The colour filters (`colourFilter`)
+
+`parts.js` `FILTERS`, `filterAt(colour, λ)`: T = T_max × a smooth step at each edge, 1/(1 + e^(−(λ − λ_edge)/4 nm)), so an edge goes from 90 to 10 % in about 18 nm, and never under 10⁻⁴ (OD 4).
+
+| Glass | T_max | Passes | 405 nm | 532 nm | 632.8 nm | 808, 1064 nm |
+|---|---|---|---|---|---|---|
+| red | 0.90 | above 600 nm | 10⁻⁴ | 10⁻⁴ | 0.90 | 0.90 |
+| green | 0.75 | 500–570 nm | 10⁻⁴ | 0.75 | 10⁻⁴ | 10⁻⁴ |
+| blue | 0.75 | 380–490 nm | 0.75 | 10⁻⁴ | 10⁻⁴ | 10⁻⁴ |
+
+The numbers are typical of such sets, not one maker's curve. **Infrared:** red glass lets it through, as real red long-pass glass does. Plain green and blue glass often leak infrared too; these two are taken to have an infrared-blocking layer, as sets for cameras do.
+
+T counts the two faces' reflections head on. The front face also sends its 4 % back (N-BK7). Turned, the faces reflect more and T falls by the same factor as the front face's transmission; the edges do not move, as in coloured glass. What is not sent on is absorbed.
+
+### The spectrometer (`spectrometer`)
+
+`detect.spectrum({ hits })`. The light inside the Ø10 mm lens is counted beam by beam, interference included, as the power meter does. Each sample becomes a peak of the instrument's own width, 1.5 nm (FWHM), and a white lamp's slice is first spread over its own band, so white light is one smooth curve.
+
+- **Axis:** 380–720 nm, and 380–1100 nm as soon as more than 0.1 % of the light is infrared. Always 1100 would squeeze the colours into a third of the picture.
+- **Height:** linear, and the strongest colour always reaches the top, as with a real one's automatic scale. The heights compare the colours in the light; how much light there is, the card says in W.
+- It is equally sensitive to every colour (a real one is calibrated to read so). Under 1 nW it shows nothing.
+- White light ends at 700 nm here only because the lamp is traced no further.
+
+### The setup `gases`
+
+Slit, lens, prism, a second lens, screen: a spectroscope. The slit (500 µm) stands at the first lens's focus (100 mm), the prism gets parallel light, and the second lens (500 mm) makes an image of the slit in each colour on the card. One lens alone left some colours out of focus.
+
+The prism and not the grating: N-SF11 at 70° spreads 410–656 nm over 7.4°, the 300 /mm grating over 4.3°, and the prism sends nearly all the light into one spectrum while the grating shares it between orders.

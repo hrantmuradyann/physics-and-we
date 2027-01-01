@@ -118,6 +118,10 @@
     green: SWITCH_ON,
     violet: SWITCH_ON,
     lamp: SWITCH_ON,
+    gasLamp: SWITCH_ON.concat([{
+      key: "gas", type: "choice", word: "gas", values: ["hydrogen", "helium", "neon", "sodium", "mercury"],
+      names: { hydrogen: "gasHydrogen", helium: "gasHelium", neon: "gasNeon", sodium: "gasSodium", mercury: "gasMercury" }
+    }]),
     // By itself, so many photons a second, or one for each click (the
     // owner's wish, 2026-12-31).
     photonSource: SWITCH_ON.concat([
@@ -166,6 +170,13 @@
       SIZE
     ],
     nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }, SIZE],
+    colourFilter: [
+      {
+        key: "colour", type: "choice", word: "filterColour", values: ["red", "green", "blue"],
+        names: { red: "filterRed", green: "filterGreen", blue: "filterBlue" }
+      },
+      SIZE
+    ],
     stageMirror: [
       // Steps of 0.1 µm: dragged it goes far, and the arrow keys move it by
       // less than a wavelength, so the rings pass one by one.
@@ -184,8 +195,10 @@
   // normal: css/playground.css, "New since".
   var NEW = {
     parts: [
+      "gasLamp", "colourFilter", "spectrometer"
     ],
     setups: [
+      "gases"
     ],
     settings: [
     ]
@@ -194,7 +207,7 @@
   // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
   var HELP_GROUPS = {
-    source: ["hene", "green", "violet", "lamp", "photonSource", "pumpDiode", "pumpGreen"],
+    source: ["hene", "green", "violet", "lamp", "gasLamp", "photonSource", "pumpDiode", "pumpGreen"],
     mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate"],
     medium: ["ruby", "ndYag", "heneTube"],
     note: ["note", "notePage", "noteTape", "noteArrow"]
@@ -260,6 +273,11 @@
   var MOST_POINTS = 160000;
   var CLOSE_UP_POINTS = 240;
   var CAMERA_GRID = { xMin: -2.484e-3, xMax: 2.484e-3, nx: 192, zMin: -1.863e-3, zMax: 1.863e-3, nz: 144 };
+  // The spectrometer's picture on its box (its display is 19.6 × 12 cm) and
+  // on the card, and how many of its lines the card names.
+  var SPECTRUM_ON_BOX = { width: 1024, height: 627 };
+  var SPECTRUM_ON_CARD = { width: 720, height: 480 };
+  var MOST_LINES = 7;
   var DARK = 1e-12;               // W: less than this, where beams cancel, is no light
   var FAINT_FRINGES = 0.1;        // two beams less alike than this show no fringes
   var MOST_FRINGES = 60;          // and more fringes than this across them are too fine to see
@@ -836,6 +854,22 @@
     });
   }
 
+  // The spectrometer's picture (ui/spectrum.js) on a canvas of this size.
+  function paintSpectrum(current, canvas, spectrum, size) {
+    if (canvas.width !== size.width) canvas.width = size.width;
+    if (canvas.height !== size.height) canvas.height = size.height;
+    current.module.paintSpectrum(canvas, spectrum);
+  }
+
+  // The sharp colours of a light, [{ lam, power }], in nm from the longest:
+  // "656.3, 486.1, 434.0, 410.2 nm"; of many only the strongest, then "…".
+  function linesText(current, lines) {
+    var strongest = lines.slice().sort(function (a, b) { return b.power - a.power; });
+    var few = strongest.slice(0, MOST_LINES).sort(function (a, b) { return b.lam - a.lam; });
+    var numbers = few.map(function (line) { return (line.lam * 1e9).toFixed(1); }).join(", ");
+    return word(current, "readouts.nanometres").replace("{lines}", numbers + (lines.length > few.length ? ", …" : ""));
+  }
+
   function meterText(reading) {
     var M = engine().detect.METER;
     if (reading.underRange) return "< " + si(M.min, "W");
@@ -868,7 +902,7 @@
         if (!hitsOn[hit.partId]) hitsOn[hit.partId] = [];
         hitsOn[hit.partId].push(hit);
       });
-      var found = { result: result, light: light, hits: hitsOn, images: {}, closeUps: {}, readings: {}, shots: {}, counters: {} };
+      var found = { result: result, light: light, hits: hitsOn, images: {}, closeUps: {}, readings: {}, shots: {}, spectra: {}, counters: {} };
       var screens = [];
       var meters = [];
       var cameras = [];
@@ -886,6 +920,10 @@
         } else if (part.kind === "camera") {
           found.shots[part.id] = E.detect.camera({ hits: hits, grid: CAMERA_GRID, exposure: part.page.exposure });
           current.module.paintCamera(canvasOf(part), found.shots[part.id]);
+          cameras.push({ id: part.id, canvas: canvasOf(part) });
+        } else if (part.kind === "spectrometer") {
+          found.spectra[part.id] = E.detect.spectrum({ hits: hits });
+          paintSpectrum(current, canvasOf(part), found.spectra[part.id], SPECTRUM_ON_BOX);
           cameras.push({ id: part.id, canvas: canvasOf(part) });
         } else if (part.kind === "photonDetector") {
           found.counters[part.id] = E.detect.counter({ hits: hits });
@@ -1268,7 +1306,18 @@
       if (reading.underRange) text = says("under");
       addRow(list, says("reading"), text);
     }
+    if (part.kind === "gasLamp" && total > DARK) {
+      addRow(list, says("itsColours"), linesText(current, engine().sources.beamsOf("gasLamp", part.settings)));
+    }
     showMeeting(current, part, list);
+    var spectrum = seen.spectra[part.id];
+    if (spectrum && spectrum.lines.length) addRow(list, says("linesSeen"), linesText(current, spectrum.lines));
+    if (spectrum && figure && picture && current.module) {
+      paintSpectrum(current, picture, spectrum, SPECTRUM_ON_CARD);
+      picture.setAttribute("data-kind", "spectrum");
+      if (caption) caption.textContent = says("spectrumPicture");
+      figure.hidden = false;
+    }
     var shot = seen.shots[part.id];
     var image = seen.images[part.id];
     if (shot) {

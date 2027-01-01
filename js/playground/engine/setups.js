@@ -18,7 +18,7 @@
    middle. `chosen` is the part whose card opens with the setup: the one to
    play with (none: the whole table in sight, no card over it). Four of
    them are the owner's choice (2026-12-31): Malus's law, the Michelson,
-   the prism's spectrum and BB84; the four lasers side by side came the
+   the prism's spectrum and BB84; the gases' spectra (2027-01-02); the four lasers side by side came the
    same day, also the owner's wish (a ruby laser alone before).
 
    Tests: tests/playground/setups.test.js (every setup traced: the light
@@ -149,6 +149,28 @@
         part("lens", "lens", hole(-4), AXIS, 0, { focal: 0.1 }),
         part("prism", "prism", hole(-2), AXIS - 0.006, -36 * DEG),
         part("card", "screen", 0.0404, -0.1886, -67.34 * DEG)
+      ]
+    },
+    {
+      // A spectroscope (doc §17): the first lens, one focal length behind
+      // the lit slit, makes its light parallel, the prism sends each colour
+      // its own way, and the second lens makes an image of the slit in each
+      // colour: a gas's few colours are a few separate lines. The prism and
+      // not the grating: it spreads them about twice as far (8.5° against
+      // 4.3° from 410 to 656 nm) and puts nearly all the light in one
+      // spectrum. The light meets its face at 70°, so its faint inner
+      // reflections miss the screen. The second lens and the screen stand
+      // on the way of the spectrum's middle, half a metre apart, so the lines
+      // lie 64 mm wide on a card 10 cm wide.
+      id: "gases",
+      chosen: "lamp",
+      parts: [
+        part("lamp", "gasLamp", hole(-6), hole(5)),
+        part("slit", "slit", hole(-4), hole(5), 0, { width: 500e-6, size: 50.8e-3 }),
+        part("lens", "lens", hole(0), hole(5), 0, { focal: 0.1 }),
+        part("prism", "prism", hole(2), hole(5) - 0.007, -40 * DEG),
+        part("lens2", "lens", 0.09, 0.0737, -70.3 * DEG, { focal: 0.5, flip: true }),
+        part("card", "screen", 0.2585, -0.397, -70.3 * DEG, { width: 0.1 })
       ]
     },
     {

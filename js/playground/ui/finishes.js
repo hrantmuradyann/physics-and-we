@@ -39,6 +39,12 @@ export const FINISHES = Object.freeze({
   grating: "#b9b6d6",        // a grating's faint rainbow sheen
   ruby: "#d3123f",           // the ruby rod, its chromium's pink-red
   rubyGlow: "#ff2a1f",       // its own red light while it is pumped
+  // The gas lamp's tube, by its gas, and the colour filters' glass.
+  gases: Object.freeze({ hydrogen: "#ff5f9e", helium: "#ffb98a", neon: "#ff5420", sodium: "#ffb300", mercury: "#a9d0ff" }),
+  filters: Object.freeze({ red: "#c8101c", green: "#0e8f3c", blue: "#1536b8" }),
+  spectrumDark: "#08090c",   // the spectrometer's display
+  spectrumGrid: "#23272e",
+  spectrumText: "#eef1f4",
   ndYag: "#c9a9dc",          // the Nd:YAG rod, its neodymium's pale lilac
   neon: "#ff5a2e",           // the helium-neon tube's glow, orange-pink
   xenon: "#dfe9ff",          // the flashlamp's light, blue-white

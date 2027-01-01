@@ -126,6 +126,11 @@ export function colourOf(lam) {
   return colourCache.get(key);
 }
 
+// The same, as red, green and blue from 0 to 1 for a picture (spectrum.js).
+export function displayColour(lam) {
+  return colourOf(lam).map(toDisplay);
+}
+
 // A mix of linear colours weighted by power, brought to full brightness
 // and back to display values.
 function mixed(sum) {

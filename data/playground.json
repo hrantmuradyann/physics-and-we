@@ -129,6 +129,17 @@
             }
           },
           {
+            "id": "gasLamp",
+            "name": {
+              "hy": "Գազային լամպ",
+              "en": "Gas lamp"
+            },
+            "text": {
+              "hy": "Ապակե խողովակ՝ մեջը գազ, որ լուսարձակում է, երբ միջով հոսանք է անցնում։ Ամեն գազ տալիս է միայն իր մի քանի գույնը, և դրանցով այն կարելի է ճանաչել։",
+              "en": "A glass tube of gas that glows when a current runs through it. Each gas gives only a few colours of its own, and you can tell the gas by them."
+            }
+          },
+          {
             "id": "photonSource",
             "name": {
               "hy": "Միաֆոտոն աղբյուր",
@@ -439,6 +450,17 @@
               "hy": "Միլիմետրում 300 նուրբ ակոս․ լույսը դուրս է գալիս մի քանի ճառագայթով, ամեն գույն՝ իր անկյունով։",
               "en": "300 fine grooves per millimetre: the light leaves in several beams, each colour at its own angle."
             }
+          },
+          {
+            "id": "colourFilter",
+            "name": {
+              "hy": "Գունավոր զտիչ",
+              "en": "Colour filter"
+            },
+            "text": {
+              "hy": "Կարմիր, կանաչ կամ կապույտ ապակի․ բաց է թողնում իր գույնի լույսը, մյուսները կլանում է։ Կարմիրը բաց է թողնում նաև ինֆրակարմիր լույսը։",
+              "en": "Red, green or blue glass: it lets its own colour through and absorbs the others. The red one lets infrared light through too."
+            }
           }
         ]
       },
@@ -479,6 +501,17 @@
             "text": {
               "hy": "1,5 միլիոն պիքսելանոց սենսոր։ Նրա պատկերը երևում է սեղանին դրված մոնիտորին։ Լազերի ուղիղ ճառագայթը այն լցնում է․ նախ թուլացրո՛ւ լույսը։",
               "en": "A sensor of 1.5 million pixels. Its picture shows on the monitor lying on the table. A bare laser beam fills it: dim the light first."
+            }
+          },
+          {
+            "id": "spectrometer",
+            "name": {
+              "hy": "Սպեկտրաչափ",
+              "en": "Spectrometer"
+            },
+            "text": {
+              "hy": "Ցույց է տալիս, թե ինչ գույներ կան լույսի մեջ։ Լույսը մտնում է փոքր ոսպնյակով, և սեղանին դրված էկրանին ամեն գույն բարձրանում է իր տեղում՝ այնքան բարձր, որքան շատ է այդ գույնի լույսը։",
+              "en": "Shows which colours are in the light. The light goes in through a small lens, and on the display on the table each colour rises at its own place: the more light of that colour, the higher."
             }
           },
           {
@@ -639,6 +672,17 @@
             "try": {
               "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
               "en": "Make the slit narrower and the colours get sharper."
+            }
+          },
+          {
+            "id": "gases",
+            "name": {
+              "hy": "Գազերի մատնահետքերը",
+              "en": "Fingerprints of gases"
+            },
+            "try": {
+              "hy": "Փոխի՛ր լամպի գազը. էկրանի գունավոր գծերը փոխվում են։ Երկու գազ նույն գծերը չունեն, այդպես էլ աստղագետներն իմանում են, թե ինչից են աստղերը։",
+              "en": "Change the gas in the lamp: the coloured lines on the screen change. No two gases have the same lines, and that is how astronomers know what stars are made of."
             }
           }
         ]
@@ -933,6 +977,46 @@
     "lineNdYag": {
       "hy": "Nd:YAG",
       "en": "Nd:YAG"
+    },
+    "gas": {
+      "hy": "Գազ",
+      "en": "Gas"
+    },
+    "gasHydrogen": {
+      "hy": "Ջրածին",
+      "en": "Hydrogen"
+    },
+    "gasHelium": {
+      "hy": "Հելիում",
+      "en": "Helium"
+    },
+    "gasNeon": {
+      "hy": "Նեոն",
+      "en": "Neon"
+    },
+    "gasSodium": {
+      "hy": "Նատրիում",
+      "en": "Sodium"
+    },
+    "gasMercury": {
+      "hy": "Սնդիկ",
+      "en": "Mercury"
+    },
+    "filterColour": {
+      "hy": "Գույն",
+      "en": "Colour"
+    },
+    "filterRed": {
+      "hy": "Կարմիր",
+      "en": "Red"
+    },
+    "filterGreen": {
+      "hy": "Կանաչ",
+      "en": "Green"
+    },
+    "filterBlue": {
+      "hy": "Կապույտ",
+      "en": "Blue"
     }
   },
   "help": {
@@ -1112,6 +1196,14 @@
     "turned-box": {
       "hy": "Պտտում է միայն տուփը, ոչ թե բուն մասը։ Լույսը չի փոխվում։",
       "en": "Turns only the box, not the part itself. The light does not change."
+    },
+    "gas": {
+      "hy": "Թե ինչ գազ կա խողովակում։ Ամեն գազ լուսարձակում է իր գույներով։ Նատրիումն ու սնդիկը սովորաբար գազ չեն, բայց տաք լամպում գոլորշի են դառնում։",
+      "en": "Which gas is in the tube. Each one glows with its own colours. Sodium and mercury are not gases at room temperature, but in the warm lamp they turn to vapour."
+    },
+    "filterColour": {
+      "hy": "Թե որ գույնի լույսն է անցնում ապակու միջով։ Մյուս գույները կլանվում են։",
+      "en": "Which colour of light gets through the glass. The other colours are absorbed."
     }
   },
   "readouts": {
@@ -1295,6 +1387,22 @@
     "red": {
       "hy": "կարմիր",
       "en": "red"
+    },
+    "itsColours": {
+      "hy": "Նրա գույները",
+      "en": "Its colours"
+    },
+    "linesSeen": {
+      "hy": "Գույները լույսի մեջ",
+      "en": "Colours in the light"
+    },
+    "nanometres": {
+      "hy": "{lines} նմ",
+      "en": "{lines} nm"
+    },
+    "spectrumPicture": {
+      "hy": "Լույսն ըստ գույների․ ամենաուժեղ գույնը միշտ հասնում է վերև",
+      "en": "The light by colour: the strongest colour always reaches the top"
     }
   },
   "meeting": {

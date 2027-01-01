@@ -9,7 +9,8 @@
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
 //         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), pin(element, point), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
-//   paintScreen, paintCamera (light.js): for page.js's pictures
+//   paintScreen, paintCamera (light.js), paintSpectrum (spectrum.js): for
+//   page.js's pictures
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
@@ -61,7 +62,7 @@
 //   beams (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
 //   side), each meter's reading on its display ({ id, text }), each
-//   camera's picture on its monitor ({ id, canvas }), counters ({ id, lit })
+//   camera's or spectrometer's picture on its box ({ id, canvas }), counters ({ id, lit })
 //   keeps a photon detector's lamp lit while ordinary light is on it, rods
 //   ({ id, lit }) shows a pumped rod's own light, and pumps ({ a rod's id:
 //   "lamp", "laser" or "current" }) is how bright its laser may get
@@ -102,9 +103,10 @@ import {
 import { createArrows } from "./arrows.js";
 import { beamAt, readBeam } from "./beam-pick.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
+import { paintSpectrum } from "./spectrum.js";
 import { paintNote, lettersFor } from "./note.js";
 
-export { paintScreen, paintCamera, nextId };
+export { paintScreen, paintCamera, paintSpectrum, nextId };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
 // beside it, as models.js's SATELLITES says; null for a part with no box.
@@ -1377,7 +1379,8 @@ export function createScene(options) {
     display.texture.needsUpdate = true;
   }
 
-  // The camera's picture on its monitor: the page's canvas, always one size.
+  // The camera's picture on its monitor, the spectrometer's on its box: the
+  // page's canvas, always one size.
   function monitorPicture(group, canvas) {
     const display = group.userData.display || displayOn(group, canvas);
     display.texture.needsUpdate = true;

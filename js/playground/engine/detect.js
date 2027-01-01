@@ -93,6 +93,14 @@
   // The photon detector (stage P10): its Ø8 mm window, and the light of an
   // ordinary source that keeps its lamp lit.
   var COUNTER = Object.freeze({ radius: 4e-3, lightFloor: 1e-12 });
+  // The spectrometer: its Ø10 mm lens, what it shows (400 to 700 nm and a
+  // little more, or on to 1100 nm, where silicon stops, when more than the
+  // share `shows` of the light is infrared), and the weakest light it sees.
+  var SPECTROMETER = Object.freeze({
+    radius: 5e-3, resolution: 1.5 * nm, step: 0.25 * nm,
+    from: 380 * nm, visibleTo: 720 * nm, to: 1100 * nm,
+    min: 1e-9, shows: 0.001
+  });
   var CAMERA = Object.freeze({
     pixel: 3.45e-6, columns: 1440, rows: 1080,
     fullWell: 11000, levels: 1024,
@@ -120,7 +128,8 @@
   // γ(τ) of a source for a group delay τ (s), as a complex number: the
   // envelope only; the carrier is in the fields' phases (§8). An ideal
   // laser's never dies away: it is in step with itself at any delay. The
-  // lamp's is that of one of its samples, a slice of its band round lam.
+  // lamp's is that of one of its samples, a slice of its band round lam;
+  // the gas lamp's that of one line, as wide as its slice.
   function envelope(kind, delay, lam) {
     var spectrum = O.sources.spectrumOf(kind);
     if (spectrum.kind === "line") return C.of(1);
@@ -140,11 +149,11 @@
       check.fail(where, "kind must be one of " + O.sources.KINDS.join(", ") + ", got " + check.describe(params.kind) + ".");
     }
     var delay = check.finite(where, "delay", params.delay);
-    if (O.sources.spectrumOf(params.kind).kind !== "band") return envelope(params.kind, delay);
-    // All of the lamp's samples together, each turning at its own colour's
+    if (O.sources.spectrumOf(params.kind).kind === "line") return envelope(params.kind, delay);
+    // All of a lamp's samples together, each turning at its own colour's
     // rate (counted from the middle one's).
     var beams = O.sources.beamsOf(params.kind);
-    var middle = LIGHT / beams[(beams.length - 1) / 2].lam;
+    var middle = LIGHT / beams[Math.floor(beams.length / 2)].lam;
     var sum = C.of(0);
     var power = 0;
     beams.forEach(function (beam) {
@@ -783,6 +792,95 @@
     return { power: power, underRange: power < METER.min };
   }
 
+  // ----- The spectrometer -----
+  //
+  // How much of each colour comes into its lens, as the instrument shows
+  // it: { from, step, curve, lines, power, dark }. curve[i] is the light
+  // per nanometre at from + i·step (m), as a share of the highest place: the
+  // strongest colour always fills the picture's height (linear, so two
+  // lasers' peaks are as high as their powers). A laser or a gas's line is
+  // a peak of the instrument's resolution, 1.5 nm wide at half its height;
+  // the white lamp's 10 nm samples join into one smooth curve. lines: the
+  // sharp ones among them, [{ lam, power, height }], those closer than the
+  // resolution as one (sodium's two). The curve goes on into the infrared
+  // (`infrared` true) only when some arrives; dark: under `min` W, no light.
+  // Assumed: it is calibrated, so its sensor sees every colour alike.
+  function spectrum(params) {
+    var where = "OpticsEngine.detect.spectrum";
+    check.params(where, params, ["hits"]);
+    var groups = groupsOf(readHits(where, params.hits)).map(function (group) {
+      return { group: group, power: Math.max(0, powerInDisc(group, SPECTROMETER.radius)) };
+    });
+    var power = 0;
+    var beyond = 0;
+    groups.forEach(function (one) {
+      power += one.power;
+      if (one.group.lam > SPECTROMETER.visibleTo) beyond += one.power;
+    });
+    var dark = power < SPECTROMETER.min;
+    var infrared = !dark && beyond > SPECTROMETER.shows * power;
+    var to = infrared ? SPECTROMETER.to : SPECTROMETER.visibleTo;
+    var curve = [];
+    for (var i = 0; i <= Math.round((to - SPECTROMETER.from) / SPECTROMETER.step); i++) curve.push(0);
+    var lines = [];
+    if (!dark) {
+      groups.forEach(function (one) {
+        var width = sliceOf(one.group.kind);
+        var broad = width > 2 * SPECTROMETER.resolution;
+        addColour(curve, one.group.lam, one.power, broad ? width : Math.hypot(width, SPECTROMETER.resolution), broad);
+        if (!broad && one.power > 0) lines.push({ lam: one.group.lam, power: one.power });
+      });
+    }
+    var highest = curve.reduce(function (most, value) { return Math.max(most, value); }, 0);
+    if (highest > 0) curve = curve.map(function (value) { return value / highest; });
+    return {
+      from: SPECTROMETER.from, step: SPECTROMETER.step, curve: curve,
+      lines: joined(lines).map(function (line) {
+        var at = Math.round((line.lam - SPECTROMETER.from) / SPECTROMETER.step);
+        return { lam: line.lam, power: line.power, height: at >= 0 && at < curve.length ? curve[at] : 0 };
+      }),
+      power: power, dark: dark, infrared: infrared
+    };
+  }
+
+  // How wide one sample of this source's light is (m): 0 for an ideal laser.
+  function sliceOf(kind) {
+    var source = O.sources.spectrumOf(kind);
+    return source.kind === "line" ? 0 : source.slice;
+  }
+
+  // Adds one colour's power to the curve (W/m): a Gaussian `width` wide at
+  // half its height, or, for a slice of white light (broad), a triangle
+  // that reaches the slices on either side, so together they are smooth.
+  function addColour(curve, lam, power, width, broad) {
+    var middle = (lam - SPECTROMETER.from) / SPECTROMETER.step;
+    var half = width / SPECTROMETER.step;                // in steps of the curve
+    var reach = broad ? half : 3 * half;
+    var first = Math.max(0, Math.ceil(middle - reach));
+    var last = Math.min(curve.length - 1, Math.floor(middle + reach));
+    for (var i = first; i <= last; i++) {
+      var x = (i - middle) / half;
+      var shape = broad ? 1 - Math.abs(x) : Math.sqrt(4 * Math.LN2 / Math.PI) * Math.exp(-4 * Math.LN2 * x * x);
+      curve[i] += power / width * shape;
+    }
+  }
+
+  // Lines closer together than the instrument can tell apart, as one line
+  // at their middle, weighted by power.
+  function joined(lines) {
+    var together = [];
+    lines.slice().sort(function (a, b) { return a.lam - b.lam; }).forEach(function (line) {
+      var last = together[together.length - 1];
+      if (last && line.lam - last.lam < SPECTROMETER.resolution) {
+        last.lam = (last.lam * last.power + line.lam * line.power) / (last.power + line.power);
+        last.power += line.power;
+      } else {
+        together.push({ lam: line.lam, power: line.power });
+      }
+    });
+    return together;
+  }
+
   // ----- A close-up -----
 
   // The part of a face that shows its light large: { xMin, xMax, zMin,
@@ -1075,6 +1173,8 @@
     METER: METER,
     COUNTER: COUNTER,
     counter: counter,
+    SPECTROMETER: SPECTROMETER,
+    spectrum: spectrum,
     CAMERA: CAMERA,
     coherence: coherence,
     quantumEfficiency: quantumEfficiency,

@@ -85,7 +85,7 @@ Every round optic has a **Diameter** slider on its card, in cm, and starts at 1 
 | Part | Size range | Why it stops there |
 |---|---|---|
 | lens | 10–100 mm | also no wider than `lensMaxDiameter(focal)` = 0.99·2R_s, since its curved face is part of a sphere of radius R_s = \|f\|(n − 1) |
-| mirror, ND filter, slit/pinhole mount | 10–75 mm | a bigger mount would no longer stand on a post above the table |
+| mirror, ND filter, colour filter, slit/pinhole mount | 10–75 mm | a bigger mount would no longer stand on a post above the table |
 | plate splitter, partly reflecting mirror, one-way mirror | 15–75 mm | the same; under 15 mm a plate's ring would cut light that crosses its 5 mm of glass at 45° |
 | polarizer, half-wave plate, quarter-wave plate | 10–50 mm | a rotation mount is the widest mount for its optic |
 
@@ -163,6 +163,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | HeNe (315 long with its cable's end) | 22.2 | none | — |
 | green, violet, single-photon source (81, 48, 48 long) | 16.5, their holder | none | — |
 | lamp (106 long) | 15.3 | none | — |
+| gas lamp (100 long with its cable's end; the tube above and below its block is not in the beam's plane) | 16 | none | — |
 | mirror | 19 | 12.7 | 10–75 |
 | mirror on a stage | 19 | 12.7 | — |
 | partly reflecting mirror | 16.5 | 12.7 (both faces) | 15–75 |
@@ -174,6 +175,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | iris | 21.85 | none (its own sums) | — |
 | slit / pinhole | 16.5 | none (its own sums) | 10–75 |
 | ND filter | 16.5 | 11.5 | 10–75 |
+| colour filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |
 | grating | 17.5 | 12.5 | — |
 | dichroic mirror | 16.5 | 12.7 (both faces) | 15–75 |
@@ -183,6 +185,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | pump laser 808 nm, 532 nm (115, 175 long) | 16, 18 | none | — |
 | screen | 30, half its width (and 37.5 up and down) | none (detector) | width 40–500, height 40–160 |
 | power meter | 16.5 | none (detector) | — |
+| spectrometer (41 long with its fibre's end) | 11 | none (detector, 5) | — |
 | camera | 20.9 | none (detector) | — |
 | photon detector | 17 | none (detector) | — |
 | beam block | 20 | none (absorbs) | — |

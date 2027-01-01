@@ -687,3 +687,87 @@ test("light past a part leaves its shadow: a lens right behind another gets noth
     assert.ok(segment.finish.share < 0.02, "in the first one's shadow: " + segment.finish.share);
   });
 });
+
+// ----- Number 4: the gas lamp and the colour filters (doc §17) -----
+
+function gasLamp(gas, extra) {
+  return Object.assign({ id: "lamp", kind: "gasLamp", x: 0, y: 0, angle: 0, settings: { gas: gas } }, extra || {});
+}
+
+test("the gas lamp: each gas's own lines, unpolarized, one power for all; a dark lamp and a wrong gas", () => {
+  // Textbook wavelengths (nm): the Balmer lines from Rydberg's formula with
+  // hydrogen's constant 1.0967758e7 /m, turned into air (n = 1.00028).
+  const balmer = [3, 4, 5, 6].map((n) => 1e9 / (1.0967758e7 * (1 / 4 - 1 / (n * n))) / 1.00028);
+  const lines = {
+    hydrogen: balmer,
+    sodium: [589.0, 589.6],
+    mercury: [404.7, 435.8, 546.1, 577.0, 579.1]
+  };
+  Object.keys(lines).forEach((gas) => {
+    const sent = run([gasLamp(gas)]).segments;
+    assert.equal(sent.length, lines[gas].length, gas);
+    lines[gas].forEach((nm, i) => {
+      assert.ok(sent.some((s) => Math.abs(s.lam * 1e9 - nm) < 0.06), gas + " " + nm.toFixed(1) + " nm (" + i + ")");
+    });
+  });
+  for (const gas of Object.keys(O.sources.GASES)) {
+    const sent = run([gasLamp(gas)]).segments;
+    assertClose(sent.reduce((sum, s) => sum + s.power, 0), 2e-3, 1e-12, gas);
+    for (const s of sent) {
+      assert.ok(s.lam > 400e-9 && s.lam < 700e-9, "visible");
+      assertClose(P.power(s.J0), s.power, 1e-12);
+      assertClose(s.J0[0][0].re, s.J0[1][1].re, 1e-12, "unpolarized");
+    }
+  }
+  const colours = (gas) => run([gasLamp(gas)]).segments.map((s) => s.lam);
+  const yellow = colours("sodium");
+  assert.ok(Math.abs(yellow[0] - yellow[1]) < 1e-9, "sodium: two lines that look like one");
+  assert.equal(run([gasLamp("neon", { settings: { on: false } })]).segments.length, 0);
+  assert.throws(() => run([gasLamp("argon")]), /gas must be one of hydrogen/);
+  assert.throws(() => O.sources.beamsOf("gasLamp", { gas: "toString" }), /gas must be one of/);
+});
+
+test("the gas lamp behind the 300 /mm grating: sin θ = λ/d for each line of hydrogen", () => {
+  const result = run([gasLamp("hydrogen"), { id: "grating", kind: "grating", x: 0.1, y: 0, angle: 0 }]);
+  const expected = { 656.28: 11.36, 486.13: 8.39, 434.05: 7.48, 410.17: 7.07 };     // degrees
+  Object.keys(expected).forEach((nm) => {
+    const out = result.segments.filter((s) => Math.abs(s.lam * 1e9 - Number(nm)) < 0.01 && s.medium === "air" && s.dir.x > 0.5);
+    const first = out.find((s) => Math.abs(Math.abs(angleOf(s.dir)) / DEG - expected[nm]) < 0.02);
+    assert.ok(first, nm + " nm at " + expected[nm] + "°, got " + out.map((s) => (angleOf(s.dir) / DEG).toFixed(2)).join(", "));
+  });
+});
+
+test("the colour filters: each passes its own laser and blocks the others; red passes infrared; what is not sent on is absorbed", () => {
+  const through = (colour, kind, angle) => {
+    const result = run([
+      { id: "laser", kind: kind, x: 0, y: 0, angle: 0 },
+      { id: "glass", kind: "colourFilter", x: 0.1, y: 0, angle: angle || 0, settings: { colour: colour } },
+      { id: "meter", kind: "meter", x: 0.3, y: 0, angle: 0 }
+    ]);
+    const sent = result.segments[0].power;
+    const back = result.segments.filter((s) => s.depth === 1 && s.dir.x < 0).reduce((sum, s) => sum + s.power, 0);
+    return { on: hitOn(result, "meter").reduce((sum, hit) => sum + hit.power, 0) / sent, back: back / sent };
+  };
+  const passes = { red: ["hene", "pumpDiode"], green: ["green"], blue: ["violet"] };
+  for (const colour of Object.keys(passes)) {
+    for (const kind of ["hene", "green", "violet", "pumpDiode"]) {
+      const seen = through(colour, kind);
+      if (passes[colour].includes(kind)) assert.ok(seen.on > 0.7 && seen.on < 0.92, colour + " passes " + kind + ": " + seen.on);
+      else assert.ok(seen.on < 2e-4, colour + " blocks " + kind + ": " + seen.on);
+      assert.ok(Math.abs(seen.back - 0.042) < 0.002, "the glass's first face sends 4 % back");
+      assert.ok(seen.on + seen.back < 1);
+    }
+  }
+  // Nd:YAG's 1064 nm, which no source on the table gives by itself.
+  assert.ok(O.parts.filterAt("red", 1064e-9) > 0.85 && O.parts.filterAt("green", 1064e-9) < 1e-3 && O.parts.filterAt("blue", 1064e-9) < 1e-3);
+  // Smooth edges: half of the most at the edge, and no jump anywhere.
+  assertClose(O.parts.filterAt("red", 600e-9), 0.45, 1e-3);
+  for (const colour of ["red", "green", "blue"]) {
+    for (let nm = 380; nm < 1100; nm += 1) {
+      const step = Math.abs(O.parts.filterAt(colour, (nm + 1) * 1e-9) - O.parts.filterAt(colour, nm * 1e-9));
+      assert.ok(step < 0.07, colour + " at " + nm + " nm: " + step);
+    }
+  }
+  assert.ok(through("red", "hene", 75 * DEG).on < through("red", "hene").on, "turned, its faces reflect more of the upright light");
+  assert.throws(() => O.parts.build({ kind: "colourFilter", settings: { colour: "pink" } }), /colour must be one of red, green, blue/);
+});
