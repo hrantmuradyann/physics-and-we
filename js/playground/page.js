@@ -378,6 +378,8 @@
   var challengeSaid = false;      // it was done since then, and the board has said so
   var challengesDone = null;      // { id: true }, from localStorage (readChallenges)
   var CHALLENGES_KEY = "playground-challenges-done";
+  var soundOn = false;            // photon detectors click aloud; off on every visit (browsers want a press first)
+  var clicks = null;              // their sound (ui/click-sound.js), while it is on
   var aiming = null;              // the id of the mirror whose light the next click gives a target
   var rulerOn = false;            // the ruler is out; survives rebuilds
   // What a wavelength's colour is called (the borders are soft to the eye).
@@ -462,6 +464,9 @@
       button.setAttribute("aria-pressed", rulerOn ? "true" : "false");
     });
     each(container, "[data-playground-ruler-note]", function (note) { note.hidden = !rulerOn; });
+    each(container, "[data-playground-sound]", function (button) {
+      button.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    });
   }
 
   // ----- The table -----
@@ -868,6 +873,8 @@
     each(current.container, "[data-playground-undo]", function (button) { button.disabled = !steps.canUndo(); });
     each(current.container, "[data-playground-redo]", function (button) { button.disabled = !steps.canRedo(); });
     each(current.container, "[data-playground-clear]", function (button) { button.disabled = !table.length; });
+    var catches = table.some(function (part) { return catchesPhotons(part.kind); });
+    each(current.container, "[data-playground-sound]", function (button) { button.hidden = !catches; });
     each(current.container, "[data-playground-empty]", function (note) { note.hidden = table.length > 0; });
   }
 
@@ -1482,7 +1489,7 @@
       var target = pickDetector(source.id);
       var path = i === 0 && !reducedMotion() ? photonPath(source.id, target) : null;
       if (path) flyPhoton(current, source.id, target, path);
-      else if (photonArrives(source.id, target)) hitCameras[target] = true;
+      else if (photonArrives(source.id, target, PHOTON_TICK / 1000)) hitCameras[target] = true;
     }
     Object.keys(hitCameras).forEach(function (id) { showNewDots(current, id); });
     countsDue = true;
@@ -1501,14 +1508,37 @@
   }
 
   // A photon is at its end: the detector clicks, or the camera gets a dot.
-  // true: the camera's picture is to be drawn again.
-  function photonArrives(sourceId, target) {
+  // true: the camera's picture is to be drawn again. spread: see soundOf.
+  function photonArrives(sourceId, target, spread) {
     var part = target ? partById(target) : null;
     if (!part) return false;
-    if (part.kind === "photonCamera") return addDotOn(target, sourceId);
+    if (part.kind === "photonCamera") {
+      var dot = addDotOn(target, sourceId);
+      if (dot) soundOf(target, spread);
+      return dot;
+    }
     counts.clicks[target] = (counts.clicks[target] || 0) + 1;
+    soundOf(target, spread);
     if (build && build.scene) build.scene.flash(target);
     return false;
+  }
+
+  // Its click, each detector's at its own pitch. spread (s): photons counted
+  // together are heard one by one, at random within that time.
+  function soundOf(id, spread) {
+    if (!clicks || !shown || (global.document && global.document.hidden)) return;
+    var catchers = table.filter(function (part) { return catchesPhotons(part.kind); });
+    clicks.click(catchers.indexOf(partById(id)), spread);
+  }
+
+  // The button's press is what lets the browser make a sound.
+  function setSound(current, on) {
+    soundOn = on;
+    if (clicks) clicks.close();
+    clicks = null;
+    if (on && current.module) clicks = current.module.createClicks(global.AudioContext || global.webkitAudioContext);
+    if (on && !clicks) soundOn = false;
+    markSwitches(current.container);
   }
 
   function addDotOn(id, sourceId) {
@@ -1564,6 +1594,7 @@
   function stopPhotons() {
     if (photonTimer) global.clearInterval(photonTimer);
     photonTimer = 0;
+    if (clicks) clicks.quiet();
   }
 
   function percent(share) {
@@ -2498,6 +2529,9 @@
     build.container.removeEventListener("dragstart", build.onDragStart);
     if (carry) endCarry(false);
     stopPhotons();
+    if (clicks) clicks.close();
+    clicks = null;
+    soundOn = false;
     build = null;
   }
 
@@ -2571,6 +2605,10 @@
       }
       if (closest(click.target, "[data-playground-redo]")) {
         undo(current, true);
+        return;
+      }
+      if (closest(click.target, "[data-playground-sound]")) {
+        setSound(current, !soundOn);
         return;
       }
       if (closest(click.target, "[data-playground-aim]")) {

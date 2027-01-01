@@ -332,6 +332,10 @@ html.playground-open #site-footer {
   cursor: pointer;
 }
 
+.playground-tool[hidden] {
+  display: none;
+}
+
 .playground-tool:hover {
   background-color: var(--ghost-bg-hover);
 }

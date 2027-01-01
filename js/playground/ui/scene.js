@@ -111,6 +111,7 @@ import { paintSpectrum } from "./spectrum.js";
 import { newPicture, addDot, paintPicture } from "./photon-picture.js";
 import { paintNote, lettersFor } from "./note.js";
 
+export { createClicks } from "./click-sound.js";
 export { paintScreen, paintCamera, paintSpectrum, newPicture, addDot, paintPicture, nextId };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
