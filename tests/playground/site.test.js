@@ -72,7 +72,7 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   assert.ok(messages.length >= 3);
   for (const key of messages) for (const lang of ["hy", "en"]) assert.ok(data.notes[key] && data.notes[key][lang].trim(), "notes." + key + "." + lang);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-shoot-word", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-shoot-word", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale", "data-playground-polarization", "data-playground-polarization-note", "data-playground-beam"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -129,7 +129,7 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
-  for (const file of ["models.js", "models-light.js", "models-glass.js", "shapes.js", "scene.js", "place.js"]) {
+  for (const file of ["models.js", "models-light.js", "models-glass.js", "shapes.js", "scene.js", "place.js", "arrows.js", "beam-pick.js"]) {
     assert.doesNotMatch(read("js/playground/ui/" + file), /["']#[0-9a-fA-F]{3,8}["']/, file + " takes its colours from finishes.js");
   }
   assert.match(read("js/playground/ui/finishes.js"), /#[0-9a-fA-F]{6}/);

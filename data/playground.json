@@ -35,6 +35,10 @@
       "hy": "Նայել կողքից",
       "en": "View at an angle"
     },
+    "polarization": {
+      "hy": "Տեսնել բևեռացումը",
+      "en": "See the polarization"
+    },
     "hintTop": {
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ նրա երկայնքով շարժվելու համար։",
       "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to move along it."
@@ -1243,6 +1247,54 @@
     "infrared": {
       "hy": "ինֆրակարմիր, անտեսանելի",
       "en": "infrared, invisible"
+    },
+    "power": {
+      "hy": "Հզորությունը",
+      "en": "Power"
+    },
+    "widthHere": {
+      "hy": "Լայնությունն այստեղ",
+      "en": "Width here"
+    },
+    "photonsHere": {
+      "hy": "Այս ճանապարհով գնացող ֆոտոններ",
+      "en": "Photons going this way"
+    },
+    "othersHere": {
+      "hy": "Այստեղով անցնող այլ ճառագայթներ՝ {count}",
+      "en": "Other beams passing here: {count}"
+    },
+    "white": {
+      "hy": "սպիտակ լույս",
+      "en": "white light"
+    },
+    "mixture": {
+      "hy": "գույների խառնուրդ՝ {from}-ից մինչև {to}",
+      "en": "a mix of colours, {from} to {to}"
+    },
+    "violet": {
+      "hy": "մանուշակագույն",
+      "en": "violet"
+    },
+    "blue": {
+      "hy": "կապույտ",
+      "en": "blue"
+    },
+    "green": {
+      "hy": "կանաչ",
+      "en": "green"
+    },
+    "yellow": {
+      "hy": "դեղին",
+      "en": "yellow"
+    },
+    "orange": {
+      "hy": "նարնջագույն",
+      "en": "orange"
+    },
+    "red": {
+      "hy": "կարմիր",
+      "en": "red"
     }
   },
   "meeting": {
@@ -1376,6 +1428,10 @@
     "infrared": {
       "hy": "Վարդագույն ճառագայթներն ինֆրակարմիր լույս են, որն աչքը չի տեսնում․ այստեղ դրանք գունավորված են, որ կարողանաս հետևել։",
       "en": "The pink beams are infrared light, which the eye cannot see: they are coloured here so you can follow them."
+    },
+    "polarization": {
+      "hy": "Սլաք՝ լույսի էլեկտրական դաշտը տատանվում է մեկ գծի երկայնքով։ Շրջան՝ այն պտտվում է։ Աստղ՝ տատանվում է բոլոր ուղղություններով։",
+      "en": "Arrow: the light's electric field swings along one line. Circle: it turns round. Star: it swings every way."
     }
   }
 }

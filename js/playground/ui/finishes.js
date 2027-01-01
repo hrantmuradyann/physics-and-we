@@ -88,6 +88,8 @@ export const FINISHES = Object.freeze({
   ink: "#05070d",            // a black marker
   pen: "#0a2478",            // a blue ballpoint, on a notebook's page
   noteShadow: "#000000",
+  field: "#ffffff",          // the marks of a beam's polarization (arrows.js),
+  fieldEdge: "#14213a",      // with a dark navy edge, to show on the light and on the steel
   selection: "#d40000",      // the ring round the part chosen (the site's red)
   blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)
 });

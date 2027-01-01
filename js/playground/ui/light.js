@@ -8,7 +8,9 @@
 //   const light = createLight();        // add light.group to the scene
 //   light.show(segments, pumps);        // the trace's segments, those that run together added
 //                                       // up as waves (OpticsEngine.detect.beams; page.js);
-//                                       // pumps: { a rod's id: "lamp", "laser" or "current" }
+//                                       // pumps: { a rod's id: "lamp", "laser" or "current" };
+//                                       // gives back the pieces drawn (piecesOf), for beam-pick.js
+//                                       // and arrows.js
 //   light.setViewHeight(px);            // the canvas's height in CSS pixels
 //   light.dispose();
 //   paintScreen(canvas, image, dark);   // OpticsEngine.detect.image(...): as an eye sees it
@@ -85,6 +87,8 @@ const FULL = Object.freeze({
 });
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
 const PUMPS_UNDER = 900e-9;    // m: infrared light of a shorter wavelength is a pump's
+const SEEN_STRENGTH = 0.03;    // strengthOf: a beam fainter than this is not seen on the steel
+const PHOTONS_SEEN = 0.1;
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 
@@ -158,6 +162,14 @@ function strengthOf(piece, r) {
     rise(piece.ownShare / width, SPREAD.none, SPREAD.full);
 }
 
+// Is a piece worth a mark on it (arrows.js) or a click (beam-pick.js) where
+// its radius is r? As soon as it can be seen. The way single photons go is
+// not drawn as a beam, but it counts too where more than one in ten goes.
+export function isSeen(piece, r) {
+  if (piece.segment.sourceKind === "photonSource") return piece.share > PHOTONS_SEEN;
+  return strengthOf(piece, r) > SEEN_STRENGTH;
+}
+
 // From 0 at `none` to 1 at `full`, on a log scale.
 function rise(value, none, full) {
   const k = Math.log10(value / none) / Math.log10(full / none);
@@ -178,6 +190,7 @@ function place(point) {
 export function piecesOf(segments, pumps) {
   const pieces = [];
   const byPlace = new Map();
+  const samples = new Map();      // how many wavelengths each source sends out
   const round = function (v) { return Math.round(v / SAME_PLACE); };
   // Each source's power, the sum of its first segments (the lamp's 31), and
   // the power of each of its wavelengths.
@@ -188,6 +201,7 @@ export function piecesOf(segments, pumps) {
     if (segment.parent !== -1) return;
     sourcePower.set(segment.source, (sourcePower.get(segment.source) || 0) + segment.power);
     colourPower.set(colourKey(segment), segment.power);
+    samples.set(segment.source, Math.max(samples.get(segment.source) || 0, segment.sample + 1));
   });
   segments.forEach(function (segment) {
     if (!(segment.length > 0) || !(segment.power > 0)) return;
@@ -201,12 +215,14 @@ export function piecesOf(segments, pumps) {
     const colour = colourOf(segment.lam);
     let piece = byPlace.get(key);
     if (!piece) {
-      piece = { segment: segment, power: 0, colour: [0, 0, 0], sentOut: 0 };
+      piece = { segment: segment, power: 0, colour: [0, 0, 0], sentOut: 0, samples: samples.get(segment.source) || 1, members: [] };
       byPlace.set(key, piece);
       pieces.push(piece);
     }
     piece.power += segment.power;
-    piece.sentOut += colourPower.get(colourKey(segment)) || 0;
+    const sent = colourPower.get(colourKey(segment)) || 0;
+    piece.sentOut += sent;
+    piece.members.push({ segment: segment, sent: sent });
     for (let i = 0; i < 3; i += 1) piece.colour[i] += colour[i] * segment.power;
     if (segment.power > piece.segment.power) piece.segment = segment;
   });
@@ -284,7 +300,7 @@ export function spotOf(beam, outline) {
 }
 
 // The tube is round: the mean of the two axes.
-function radii(segment, z) {
+export function radii(segment, z) {
   const h = radiusAt(segment, segment.qStart.h, segment.m2.h, z);
   const v = radiusAt(segment, segment.qStart.v, segment.m2.v, z);
   return 0.5 * (h + v);
@@ -463,7 +479,7 @@ export function createLight() {
   function show(segments, pumps) {
     clear();
     const pieces = piecesOf(segments || [], pumps || {});
-    if (!pieces.length) return;
+    if (!pieces.length) return pieces;
     const geometry = buildGeometry(pieces);
     [halo, core].forEach(function (look, i) {
       const mesh = new THREE.Mesh(geometry, look);
@@ -472,6 +488,7 @@ export function createLight() {
       group.add(mesh);
       meshes.push(mesh);
     });
+    return pieces;
   }
 
   function setViewHeight(pixels) {

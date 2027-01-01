@@ -59,6 +59,11 @@
      setups.notes until the visitor writes on it (noteText).
    - Infrared light is drawn in a false colour, with a note on the board; a
      screen stays dark under it, as for the eye.
+   - See the polarization (data-playground-polarization) draws marks along
+     the beams that show how their light swings (ui/arrows.js).
+   - A click on a beam, where no part is, opens a small label there with its
+     colour, power, width and polarization (showBeam); a click elsewhere, a
+     change of the table or Esc closes it.
    - The eye button (data-playground-eye) switches between the top view
      and the angled one; the hint under the table fits the view shown.
    - Each build (a language switch makes a new one) first destroys the last
@@ -305,6 +310,12 @@
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
   var rods = { key: "", ways: "", loops: null, found: null };   // what the laser media on the table do (rodsNow)
+  var showPolarization = false;   // the marks on the beams (See the polarization); survives rebuilds
+  // What a wavelength's colour is called (the borders are soft to the eye).
+  var COLOUR_NAMES = [
+    { below: 450e-9, name: "violet" }, { below: 495e-9, name: "blue" }, { below: 570e-9, name: "green" },
+    { below: 590e-9, name: "yellow" }, { below: 620e-9, name: "orange" }, { below: Infinity, name: "red" }
+  ];
   var LEAST_OUT = 0.02;           // a laser that lets out less than this share of its light has no beam to use
   var ALL_LOST = 1 - 1e-9;        // a round that loses this share of the light keeps none
   var WRONG_COLOUR = 0.05;        // a rod that takes in less than this share of its pump's beam: the wrong colour
@@ -368,6 +379,13 @@
     each(container, "[data-playground-hint]", function (hint) {
       hint.hidden = hint.getAttribute("data-playground-hint") !== chosenView;
     });
+  }
+
+  function markPolarization(container) {
+    each(container, "[data-playground-polarization]", function (button) {
+      button.setAttribute("aria-pressed", showPolarization ? "true" : "false");
+    });
+    each(container, "[data-playground-polarization-note]", function (note) { note.hidden = !showPolarization; });
   }
 
   // ----- The table -----
@@ -750,6 +768,7 @@
   // trace took under QUICK_LIMIT ms (the prism's lamp and the pinhole take
   // longer: they are done at the drop).
   function schedule(quick) {
+    if (build) hideBeam(build);      // the light it read is changing
     if (pending) {
       if (!quick) pendingQuick = false;
       return;
@@ -1157,34 +1176,23 @@
   }
 
   function polarizationText(current, pieces) {
-    var P = engine().polar;
-    var J = null;
-    pieces.forEach(function (segment) {
-      var one = segment.J;
-      if (!J) {
-        J = one;
-        return;
-      }
-      J = [0, 1].map(function (r) {
-        return [0, 1].map(function (c) {
-          return { re: J[r][c].re + one[r][c].re, im: J[r][c].im + one[r][c].im };
-        });
-      });
-    });
-    if (!J) return "";
-    var e = P.ellipse(J);
+    if (!pieces.length) return "";
+    return polarizationWords(current, engine().polar.sum(pieces.map(function (segment) { return segment.J; })));
+  }
+
+  function polarizationWords(current, J) {
+    var e = engine().polar.named(J);
     var says = function (key) { return word(current, "readouts." + key); };
-    if (e.degree < 0.1) return says("unpolarized");
-    var partly = e.degree < 0.9 ? says("partly") + ": " : "";
-    var chi = Math.abs(e.ellipticity) / DEG;
+    if (e.shape === "unpolarized") return says("unpolarized");
+    var partly = e.partly ? says("partly") + ": " : "";
     var azimuth = e.azimuth / DEG;
     if (azimuth < 0) azimuth += 180;
     var turning = says(e.ellipticity > 0 ? "counterclockwise" : "clockwise");
-    if (chi > 40) return partly + says("circular") + ", " + turning;
+    if (e.shape === "circular") return partly + says("circular") + ", " + turning;
     var axis = Math.round(azimuth) + "°";
     if (azimuth < 3 || azimuth > 177) axis = says("horizontal");
     else if (Math.abs(azimuth - 90) < 3) axis = says("vertical");
-    if (chi < 3) return partly + says("linear") + ", " + axis;
+    if (e.shape === "linear") return partly + says("linear") + ", " + axis;
     return partly + says("elliptical") + ", " + axis + ", " + turning;
   }
 
@@ -1280,6 +1288,49 @@
       }
       figure.hidden = false;
     }
+  }
+
+  // ----- A beam clicked on the table -----
+
+  // The small label at the place clicked: its light's colour, power, width
+  // and polarization there (beam-pick.js readBeam).
+  function showBeam(current, light, point) {
+    var box = current.container.querySelector("[data-playground-beam]");
+    if (!box || !current.scene) return;
+    while (box.firstChild) box.removeChild(box.firstChild);
+    var says = function (key) { return word(current, "readouts." + key); };
+    var list = make("dl", "playground-beam__list");
+    addRow(list, says("colour"), colourText(current, light));
+    if (isPhotonSource(light.source)) {
+      addRow(list, says("photonsHere"), says("ofSent").replace("{share}", percent(light.power / engine().sources.SOURCES.photonSource.power)));
+    } else {
+      addRow(list, says("power"), si(light.power, "W"));
+    }
+    addRow(list, says("widthHere"), si(light.width, "m"));
+    addRow(list, says("polarization"), polarizationWords(current, light.J));
+    box.appendChild(list);
+    if (light.others > 0) {
+      box.appendChild(make("p", "playground-beam__others", says("othersHere").replace("{count}", String(light.others))));
+    }
+    current.scene.pin(box, point);
+  }
+
+  function hideBeam(current) {
+    if (current.scene) current.scene.pin(null);
+  }
+
+  // "red, 632.8 × 10⁻⁹ m", "white light", or the colours a prism or a
+  // coating left together.
+  function colourText(current, light) {
+    var says = function (key) { return word(current, "readouts." + key); };
+    var length = function (lam) { return valueText(current, { unit: "nm" }, lam); };
+    if (light.white) return says("white");
+    if (light.to - light.from > 1e-9) {
+      return says("mixture").replace("{from}", length(light.from)).replace("{to}", length(light.to));
+    }
+    if (!isVisible(light.from)) return says("infrared") + ", " + length(light.from);
+    var colour = COLOUR_NAMES.filter(function (one) { return light.from < one.below; })[0];
+    return says(colour.name) + ", " + length(light.from);
   }
 
   // Two beams of one source on a detector: their paths, the fringes'
@@ -1742,6 +1793,7 @@
   function choosePart(current, id, piece) {
     var part = partById(id);
     var which = piece === "box" ? "box" : "part";
+    hideBeam(current);
     var again = chosen && chosen.id === id && (chosen.piece || "part") === which;
     chosen = !part || again ? null : { kind: part.kind, id: id, piece: which };
     showChosen(current);
@@ -1835,11 +1887,17 @@
         },
         onLetGo: function () {
           if (build !== current) return;
+          hideBeam(current);
+          if (!chosen) return;
           chosen = null;
           showChosen(current);
         },
         onRemove: function (id) {
           if (build === current) removePart(current, id);
+        },
+        polarization: showPolarization,
+        onBeam: function (light, point) {
+          if (build === current) showBeam(current, light, point);
         }
       });
       status(current.container, "none");
@@ -1961,6 +2019,12 @@
         clearAll(current);
         return;
       }
+      if (closest(click.target, "[data-playground-polarization]")) {
+        showPolarization = !showPolarization;
+        markPolarization(current.container);
+        if (current.scene) current.scene.setPolarization(showPolarization);
+        return;
+      }
       if (!closest(click.target, "[data-playground-eye]")) return;
       chosenView = chosenView === "top" ? "angled" : "top";
       markButtons(current.container);
@@ -1977,6 +2041,7 @@
       }
     };
     current.onKey = function (key) {
+      if (key.key === "Escape") hideBeam(current);
       if (key.target && (key.target.type === "search" || key.target.type === "text" || key.target.type === "textarea")) return;   // its own undo
       if ((key.ctrlKey || key.metaKey) && !key.shiftKey && !key.altKey && (key.key === "z" || key.key === "Z")) {
         key.preventDefault();
@@ -1998,6 +2063,7 @@
     current.container.addEventListener("dragstart", current.onDragStart);
     build = current;
     markButtons(current.container);
+    markPolarization(current.container);
     markNew(current.container);
     showPictures(current.container);
     showSetups(current);

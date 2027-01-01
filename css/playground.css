@@ -334,6 +334,64 @@ html.playground-open #site-footer {
   cursor: default;
 }
 
+/* A switch that is on: See the polarization. */
+.playground-tool[aria-pressed="true"] {
+  border-color: var(--red);
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+/* What the light of a clicked beam is there, and a ring on the beam at the
+   place (scene.js places both). Clicks go through to the table. */
+.playground-beam {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: min(20rem, calc(100% - 12px));
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.playground-beam[hidden],
+.playground-beam-dot[hidden] {
+  display: none;
+}
+
+.playground-beam__list {
+  margin: 0;
+}
+
+.playground-beam .playground-note__row {
+  display: grid;
+  grid-template-columns: 6.6rem 1fr;
+  gap: 0.5rem;
+}
+
+.playground-beam .playground-note__row + .playground-note__row {
+  margin-top: 0.15rem;
+}
+
+.playground-beam__others {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
+.playground-beam-dot {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--card-bg);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--heading);
+  pointer-events: none;
+}
+
 /* The label over a source's button while it is off (scene.js places it:
    its left and top are the button's point on the screen): a small red tag
    pointing down at the button, a ring swelling out of it now and then. */
@@ -497,6 +555,11 @@ html.playground-open #site-footer {
 
   .playground-view__foot {
     right: 4rem;
+  }
+
+  /* No room for both: what the polarization marks mean, while they are on. */
+  [data-playground-polarization-note]:not([hidden]) ~ .playground-view__hint {
+    display: none;
   }
 }
 

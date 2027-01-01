@@ -4,10 +4,10 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, onPick, onMove, onLetGo, onRemove })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, onPick, onMove, onLetGo, onRemove, onBeam })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
-//         sendPhoton(photon), flash(id), select(id, piece), destroy(), canvas }
+//         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), pin(element, point), destroy(), canvas }
 //   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
 //   paintScreen, paintCamera (light.js): for page.js's pictures
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
@@ -75,6 +75,13 @@
 //   steps, off the holes, and keep clear of other parts' bases too. Their
 //   writing and looks are the part's page (page.js), painted by note.js;
 //   noteText(page) (an option) gives the words to write.
+// - The beams' polarization: setPolarization(on) draws the marks along them
+//   (arrows.js); the option `polarization` is how it starts.
+// - Reading a beam: a click (no drag) where no part is, on a beam or a few
+//   pixels beside it, calls onBeam(what, point) (beam-pick.js readBeam; the
+//   point on the table) after onLetGo(). pin(element, point) keeps the page's
+//   label at that point of the beam as the view moves, a small ring on the
+//   beam itself; pin(null) lets it go.
 // - Frames are drawn on demand only: after a drag, a zoom, a resize,
 //   while photons fly or during a glide. The canvas carries data-running="true" only while a
 //   glide is moving, as the laser page's canvases do while they run.
@@ -92,6 +99,8 @@ import {
 import {
   besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
 } from "./place.js";
+import { createArrows } from "./arrows.js";
+import { beamAt, readBeam } from "./beam-pick.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
 import { paintNote, lettersFor } from "./note.js";
 
@@ -140,6 +149,8 @@ const TURN_STEP = THREE.MathUtils.degToRad(5);
 const SOCKET_LEAD = 0.03;     // m: a cable rises this far out of its socket before it bends away
 const CABLE_REACH = 0.75;    // how far a box may be from its part, in cable lengths (the rest hangs and bends)
 const RING = Object.freeze({ min: 0.035, margin: 0.012, width: 0.005, knob: 0.011 });
+const BEAM_SLACK = Object.freeze({ mouse: 6, touch: 14 });   // pixels beside a beam that still click it
+const PIN = Object.freeze({ gap: 14, edge: 6 });            // pixels from a beam to its label, and from the label to the board's edge
 const TAG_LIFT = 0.012;       // m above a source's button: where its "Turn on" label points
 // Single photons (stage P10), slowed down a great deal so the eye can follow them.
 // The dot is drawn with the beams, before the parts' glass, and keeps its
@@ -213,6 +224,11 @@ export function createScene(options) {
   const area = insideArea(options.area);
   const light = createLight();
   scene.add(light.group);
+  const arrows = createArrows();
+  scene.add(arrows.group);
+  let polarization = !!options.polarization;
+  let pieces = [];             // the beams drawn (light.js piecesOf)
+  let pinned = null;           // { element, dot, point }: the label on a beam
   let selected = null;
   let selectedPiece = "part";
   // Photons on their way (sendPhoton) and the photon detectors' lamps.
@@ -264,6 +280,7 @@ export function createScene(options) {
     const flashing = showBulbs(time);
     renderer.render(scene, camera);
     placeTags();
+    placePinned();
     if (glide || flying || flashing) requestRender();
     canvas.setAttribute("data-running", glide || flying ? "true" : "false");
   }
@@ -403,6 +420,7 @@ export function createScene(options) {
     height = h;
     renderer.setSize(w, h, false);
     light.setViewHeight(h);
+    arrows.setViewHeight(h);
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     fitOrthographic();
@@ -586,6 +604,20 @@ export function createScene(options) {
     return { id: data.partId, piece: data.piece || "part", control: data.control || null };
   }
 
+  // The beam under the pointer, or a few pixels beside it (beam-pick.js), or null.
+  function beamUnder(event) {
+    if (glide || !pieces.length) return null;
+    aim(event);
+    const ray = raycaster.ray;
+    return beamAt({
+      pieces: pieces,
+      origin: [ray.origin.x, -ray.origin.z, ray.origin.y],
+      toward: [ray.direction.x, -ray.direction.z, ray.direction.y],
+      perPixel: function (x, y) { return worldPerPixel(new THREE.Vector3(x, BEAM_HEIGHT, -y)); },
+      slack: event.pointerType === "touch" ? BEAM_SLACK.touch : BEAM_SLACK.mouse
+    });
+  }
+
   // The point of the table under the pointer, in the table's frame.
   function tablePointAt(event) {
     aim(event);
@@ -746,9 +778,10 @@ export function createScene(options) {
           return;
         }
         const target = touchedBy(hover);
+        const onBeam = !target && beamUnder(hover);
         hover = null;
-        const button = target && (target.control === "power" || target.control === "shoot");
-        canvas.style.cursor = !target ? "" : button ? "pointer" : "grab";
+        const button = onBeam || (target && (target.control === "power" || target.control === "shoot"));
+        canvas.style.cursor = button ? "pointer" : target ? "grab" : "";
       });
     }
     hover = { clientX: event.clientX, clientY: event.clientY };
@@ -762,8 +795,12 @@ export function createScene(options) {
     if (drag) endDrag();
     else if (target && moved <= 5 && target.control !== "turn" && options.onPick) {
       options.onPick(target.id, { piece: target.piece === "box" ? "box" : "part", control: target.control });
-    } else if (!target && moved <= 5 && event.button === 0 && selected && options.onLetGo) {
-      options.onLetGo();            // a click on the empty table lets the chosen part go
+    } else if (!target && moved <= 5 && event.button === 0 && !glide) {
+      // A click on the empty table lets the chosen part go; on a beam, it
+      // also reads the beam.
+      const beam = beamUnder(event);
+      if (options.onLetGo) options.onLetGo();
+      if (beam && options.onBeam) options.onBeam(readBeam(pieces, beam), beam.point);
     }
     controlsOn();
   }
@@ -905,6 +942,43 @@ export function createScene(options) {
       tag.style.left = ((point.x + 1) / 2 * width) + "px";
       tag.style.top = ((1 - point.y) / 2 * height) + "px";
     });
+  }
+
+  // ----- The label on a beam -----
+
+  function pin(element, point) {
+    if (pinned) {
+      pinned.element.hidden = true;
+      if (pinned.dot.parentNode) pinned.dot.parentNode.removeChild(pinned.dot);
+      pinned = null;
+    }
+    if (!element) return;
+    const dot = document.createElement("span");
+    dot.className = "playground-beam-dot";
+    host.appendChild(dot);
+    pinned = { element: element, dot: dot, point: new THREE.Vector3(point.x, BEAM_HEIGHT, -point.y) };
+    placePinned();
+  }
+
+  // Above its point, or below it near the board's top, and always whole on
+  // the board; away while the view glides or the point is out of it.
+  function placePinned() {
+    if (!pinned) return;
+    const at = pinned.point.clone().project(camera);
+    const seen = !glide && at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1;
+    pinned.element.hidden = !seen;
+    pinned.dot.hidden = !seen;
+    if (!seen) return;
+    const x = (at.x + 1) / 2 * width;
+    const y = (1 - at.y) / 2 * height;
+    const wide = pinned.element.offsetWidth;
+    const tall = pinned.element.offsetHeight;
+    const left = Math.max(PIN.edge, Math.min(width - wide - PIN.edge, x - wide / 2));
+    const above = y - PIN.gap - tall;
+    pinned.element.style.left = left + "px";
+    pinned.element.style.top = (above >= PIN.edge ? above : y + PIN.gap) + "px";
+    pinned.dot.style.left = x + "px";
+    pinned.dot.style.top = y + "px";
   }
 
   function select(id, piece) {
@@ -1311,7 +1385,8 @@ export function createScene(options) {
 
   function showLight(seen) {
     if (destroyed) return;
-    light.show(seen.segments || [], seen.pumps);
+    pieces = light.show(seen.segments || [], seen.pumps);
+    arrows.show(polarization ? pieces : []);
     (seen.screens || []).forEach(function (one) {
       const group = table.byId[one.id];
       if (group) screenPicture(group, one.canvas);
@@ -1332,6 +1407,13 @@ export function createScene(options) {
       if (!bulbs[one.id]) bulbs[one.id] = { steady: false, until: 0 };
       bulbs[one.id].steady = !!one.lit;
     });
+    requestRender();
+  }
+
+  function setPolarization(on) {
+    if (destroyed) return;
+    polarization = !!on;
+    arrows.show(polarization ? pieces : []);
     requestRender();
   }
 
@@ -1360,6 +1442,9 @@ export function createScene(options) {
     photonLooks.forEach(function (look) { look.texture.dispose(); look.material.dispose(); });
     light.dispose();
     scene.remove(light.group);
+    arrows.dispose();
+    scene.remove(arrows.group);
+    pin(null);
     disposeKit(kit);
     ghostLook.dispose();
     scene.traverse(function (object) {
@@ -1382,7 +1467,7 @@ export function createScene(options) {
   return {
     setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
     movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash,
-    select: select, destroy: destroy, canvas: canvas
+    select: select, setPolarization: setPolarization, pin: pin, destroy: destroy, canvas: canvas
   };
 }
 

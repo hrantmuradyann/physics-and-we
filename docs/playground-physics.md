@@ -152,6 +152,10 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 - **Coherency matrix** of a source: J₀ = ⟨E E†⟩. Polarized: E E†; HeNe 500:1 vertical: (P/501)·diag(1, 500); unpolarized lamp: (P/2)·I.
 - A path's power is tr(M J₀ M†); its Stokes parameters come from M J₀ M†.
 
+**The marks on the beams** ("See the polarization", `ui/arrows.js`). The beam's coherency matrix is split into a fully polarized part p·P and an unpolarized part (1 − p)·P, p the degree of polarization. The polarized part is drawn as the curve its field runs along, E(t) = cos χ cos φ along the azimuth ψ and sin χ sin φ across it, φ growing with time: a double arrow for χ = 0, a circle of radius √½ of that arrow's half length for χ = ±45°. It is drawn in space, along h = ẑ × k̂ and v = ẑ, so a vertical field seen from straight above is a dot. The unpolarized part is a star of four double arrows of half length √((1 − p)/2), since half its power lies along any direction. Under p = 0.1 only the star is drawn and from 0.9 only the curve, as the card's words say it. The size does not show the power.
+
+**The label on a clicked beam** (`ui/beam-pick.js`) gives the light at the point of its axis nearest to the line of sight: the power running that way, and 2w(z), the mean of the two axes, as on the cards.
+
 ## 6. Sources
 
 | Source | Model of | λ | Power | Beam | Polarization | Spectrum (coherence) |

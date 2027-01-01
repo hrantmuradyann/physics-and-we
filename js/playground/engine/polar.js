@@ -23,7 +23,7 @@
      var M = P.polarizer({ theta: Math.PI / 4, tPass: 1, tBlock: 0 });
      P.power(P.transform(M, J));                       // ≈ 2.5e-3 (Malus)
 
-   transform, power, stokes and ellipse are plain arithmetic and do not
+   transform, power, stokes, ellipse, named and sum are plain arithmetic and do not
    check their inputs; the functions that take physical values do.
 
    Tests: tests/playground/polar.test.js
@@ -211,6 +211,30 @@
     };
   }
 
+  // What the light is called: the card's and the beam's words (page.js) and
+  // the marks on the beams (ui/arrows.js) agree because both ask here.
+  // shape: "unpolarized" (under 10 % of it polarized), "linear" (χ under
+  // 3°), "circular" (over 40°) or "elliptical"; partly: under 90 % of it is
+  // polarized.
+  function named(J) {
+    var e = ellipse(J);
+    var chi = Math.abs(e.ellipticity) * 180 / Math.PI;
+    var shape = "elliptical";
+    if (chi < 3) shape = "linear";
+    if (chi > 40) shape = "circular";
+    if (e.degree < 0.1) shape = "unpolarized";
+    return Object.assign({ shape: shape, partly: e.degree < 0.9 }, e);
+  }
+
+  // The coherency matrices of beams that do not interfere, added up.
+  function sum(list) {
+    return [0, 1].map(function (r) {
+      return [0, 1].map(function (c) {
+        return list.reduce(function (total, J) { return C.add(total, J[r][c]); }, C.of(0));
+      });
+    });
+  }
+
   O.polar = Object.freeze({
     polarizer: polarizer,
     wavePlate: wavePlate,
@@ -223,6 +247,8 @@
     transform: transform,
     power: power,
     stokes: stokes,
-    ellipse: ellipse
+    ellipse: ellipse,
+    named: named,
+    sum: sum
   });
 })(this);
