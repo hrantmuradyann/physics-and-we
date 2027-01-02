@@ -11,6 +11,10 @@
       "hy": "Օպտիկական սեղան՝ M6 անցքերով, վերևից կամ անկյան տակ",
       "en": "An optical table with M6 holes, seen from the top or at an angle"
     },
+    "altKeys": {
+      "hy": "Enter՝ հաջորդ մասը, Shift + Enter՝ նախորդը։ Սլաքները տեղափոխում են այն, [ և ] ստեղները պտտում են, Delete-ը հանում է սեղանից, Ctrl կամ Cmd + C-ն պատճենում է, + V-ն դնում է պատճենը, Esc-ը բաց է թողնում",
+      "en": "Enter chooses the next part, Shift + Enter the one before. The arrows move it, [ and ] turn it, Delete takes it off the table, Ctrl or Cmd + C copies it and + V puts the copy down, Esc lets it go"
+    },
     "hint": {
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ շուրջը նայելու համար։",
       "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to look around."
@@ -35,6 +39,18 @@
       "hy": "Նայել կողքից",
       "en": "View at an angle"
     },
+    "polarization": {
+      "hy": "Տեսնել բևեռացումը",
+      "en": "See the polarization"
+    },
+    "sound": {
+      "hy": "Ֆոտոնների ձայնը",
+      "en": "Photon sound"
+    },
+    "dark": {
+      "hy": "Մարել սենյակի լույսը",
+      "en": "Lights off"
+    },
     "hintTop": {
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ նրա երկայնքով շարժվելու համար։",
       "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to move along it."
@@ -42,6 +58,124 @@
     "undo": {
       "hy": "Չեղարկել",
       "en": "Undo"
+    },
+    "redo": {
+      "hy": "Կրկնել",
+      "en": "Redo"
+    },
+    "ruler": {
+      "hy": "Քանոն",
+      "en": "Ruler"
+    },
+    "save": {
+      "hy": "Պահել նկարը",
+      "en": "Save a picture"
+    },
+    "keys": {
+      "title": {
+        "hy": "Ստեղնաշար",
+        "en": "Keyboard"
+      },
+      "items": [
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + C",
+            "en": "Ctrl / Cmd + C"
+          },
+          "does": {
+            "hy": "Պատճենել ընտրված մասը",
+            "en": "Copy the chosen part, with its settings"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + V",
+            "en": "Ctrl / Cmd + V"
+          },
+          "does": {
+            "hy": "Սեղանին դնել պատճենը",
+            "en": "Put the copy on the table"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + Z",
+            "en": "Ctrl / Cmd + Z"
+          },
+          "does": {
+            "hy": "Հետարկել",
+            "en": "Undo"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + Shift + Z",
+            "en": "Ctrl / Cmd + Shift + Z"
+          },
+          "does": {
+            "hy": "Վերադարձնել հետարկածը",
+            "en": "Redo"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Enter",
+            "en": "Enter"
+          },
+          "does": {
+            "hy": "Ընտրել հաջորդ մասը (Shift + Enter՝ նախորդը)",
+            "en": "Choose the next part (Shift + Enter: the one before)"
+          }
+        },
+        {
+          "keys": {
+            "hy": "← ↑ → ↓",
+            "en": "← ↑ → ↓"
+          },
+          "does": {
+            "hy": "Տեղափոխել մասը մեկ անցքով (Shift-ով՝ 1 մմ)",
+            "en": "Move the part by one hole (with Shift: 1 mm)"
+          }
+        },
+        {
+          "keys": {
+            "hy": "[  ]",
+            "en": "[  ]"
+          },
+          "does": {
+            "hy": "Պտտել մասը 5°-ով",
+            "en": "Turn the part by 5°"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Delete",
+            "en": "Delete"
+          },
+          "does": {
+            "hy": "Հանել մասը սեղանից",
+            "en": "Take the part off the table"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Esc",
+            "en": "Esc"
+          },
+          "does": {
+            "hy": "Բաց թողնել մասը",
+            "en": "Let the part go"
+          }
+        }
+      ],
+      "note": {
+        "hy": "Enter-ը, սլաքները, [ ] և Delete ստեղները գործում են, երբ սեղմել ես սեղանի կամ նրա վրայի մասի վրա։",
+        "en": "Enter, the arrows, [ ] and Delete work once you have clicked the table or a part on it."
+      }
+    },
+    "link": {
+      "hy": "Պատճենել հղումը",
+      "en": "Copy link"
     },
     "clear": {
       "hy": "Մաքրել սեղանը",
@@ -114,6 +248,28 @@
             }
           },
           {
+            "id": "tunable",
+            "name": {
+              "hy": "Ցանկացած գույնի լազեր",
+              "en": "Laser of any colour"
+            },
+            "text": {
+              "hy": "Սպիտակ լազեր և զտիչ, որը նրա լույսից առանձնացնում է մեկ գույն։ Շարժի՛ր սողնակը և ընտրի՛ր գույնը՝ մանուշակագույնից մինչև կարմիր։ Ուղղաձիգ բևեռացված է, 3 մՎտ։",
+              "en": "A white laser and a filter that picks one colour out of its light. Move the slider to choose the colour, from violet to red. Polarized vertically, 3 mW."
+            }
+          },
+          {
+            "id": "infrared",
+            "name": {
+              "hy": "Ինֆրակարմիր լազեր, 1064 նմ",
+              "en": "Infrared laser, 1064 nm"
+            },
+            "text": {
+              "hy": "Ուժեղ Nd:YAG լազեր՝ մինչև 2 Վտ, ուղղաձիգ բևեռացված։ Աչքը նրա լույսը չի տեսնում, էկրանը մութ է մնում, բայց հզորաչափը այն չափում է։ Ոսպնյակով հավաքի՛ր այն կրկնապատկող բյուրեղի մեջ, և կստանաս կանաչ լույս։",
+              "en": "A strong Nd:YAG laser, up to 2 W, polarized vertically. The eye cannot see its light and a screen stays dark, but the power meter reads it. Focus it into the doubling crystal with a lens and green light comes out."
+            }
+          },
+          {
             "id": "lamp",
             "name": {
               "hy": "Սպիտակ լամպ",
@@ -125,6 +281,17 @@
             }
           },
           {
+            "id": "gasLamp",
+            "name": {
+              "hy": "Գազային լամպ",
+              "en": "Gas lamp"
+            },
+            "text": {
+              "hy": "Ապակե խողովակ՝ մեջը գազ, որ լուսարձակում է, երբ միջով հոսանք է անցնում։ Ամեն գազ տալիս է միայն իր մի քանի գույնը, և դրանցով այն կարելի է ճանաչել։",
+              "en": "A glass tube of gas that glows when a current runs through it. Each gas gives only a few colours of its own, and you can tell the gas by them."
+            }
+          },
+          {
             "id": "photonSource",
             "name": {
               "hy": "Միաֆոտոն աղբյուր",
@@ -133,6 +300,17 @@
             "text": {
               "hy": "Լույսն ուղարկում է մեկ ֆոտոն մեկ անգամ՝ դանդաղեցված, որ կարողանաս հետևել ամեն մեկին։ Կարող է արձակել ինքնուրույն կամ ամեն սեղմելիս՝ մեկական։ Ամեն ֆոտոն դուրս է գալիս հորիզոնական բևեռացված։",
               "en": "Sends light one photon at a time, slowed down so you can follow each one. It can shoot by itself, or once for each click. Every photon leaves polarized horizontally."
+            }
+          },
+          {
+            "id": "pairSource",
+            "name": {
+              "hy": "Խճճված ֆոտոնների աղբյուր",
+              "en": "Entangled photon source"
+            },
+            "text": {
+              "hy": "Ներսի բյուրեղը մեկ ֆոտոնը բաժանում է երկուսի, և դրանք միաժամանակ դուրս են գալիս երկու ծայրերից։ Առանձին վերցրած՝ նրանցից ոչ մեկը որոշակի բևեռացում չունի, բայց եթե երկուսն էլ չափես նույն ձևով, արդյունքները համընկնում են։",
+              "en": "A crystal inside splits one photon into two, and they leave at the same moment, one out of each end. Neither has a polarization of its own. Yet measure both in the same way, and the results agree."
             }
           }
         ]
@@ -248,6 +426,17 @@
             }
           },
           {
+            "id": "curvedMirror",
+            "name": {
+              "hy": "Կոր հայելի",
+              "en": "Curved mirror"
+            },
+            "text": {
+              "hy": "Գնդի ներսի պես կորացած հայելի․ լույսը հավաքում է մի կետում, ինչպես ոսպնյակը։ Մինուս նշանով կիզակետային հեռավորության դեպքում դուրս է ցցված և լույսը ցրում է։",
+              "en": "A mirror curved like the inside of a ball: it brings the light together in a point, as a lens does. With a minus focal length it bulges out and spreads the light."
+            }
+          },
+          {
             "id": "partMirror",
             "name": {
               "hy": "Կիսաթափանցիկ հայելի",
@@ -353,6 +542,39 @@
               "hy": "Քվարցե թիթեղ, որ ուղիղ բևեռացումը դարձնում է շրջանային, և հակառակը։",
               "en": "A quartz plate that turns straight polarization into circular, and back."
             }
+          },
+          {
+            "id": "sugarTube",
+            "name": {
+              "hy": "Շաքարաջրով խողովակ",
+              "en": "Sugar-water tube"
+            },
+            "text": {
+              "hy": "Շաքարի մոլեկուլները պտտում են լույսի բևեռացումը։ Որքան շատ է շաքարը կամ երկար է խողովակը, այնքան շատ։ Կապույտ լույսը պտտվում է ավելի շատ, քան կարմիրը։ Շաքարի գործարաններում այդպես են չափում շաքարի քանակը։",
+              "en": "Sugar molecules turn the light's polarization. The more sugar and the longer the tube, the more it turns. Blue light turns more than red. Sugar factories measure their sugar this way."
+            }
+          },
+          {
+            "id": "faraday",
+            "name": {
+              "hy": "Ֆարադեյի պտտիչ",
+              "en": "Faraday rotator"
+            },
+            "text": {
+              "hy": "Բյուրեղ ուժեղ մագնիսի մեջ։ Լույսի բևեռացումը պտտում է 45°-ով։ Եթե հայելին լույսը հետ ուղարկի, այն չի վերադառնա նախկինին, այլ կպտտվի ևս 45°-ով։ Պտտիչը դի՛ր երկու բևեռացնողների միջև, որոնց անկյունները 45°-ով տարբերվում են, և լույսը կանցնի միայն մի կողմից։",
+              "en": "A crystal inside a strong magnet. It turns the light's polarization by 45°. If a mirror sends the light back, it does not turn back: it turns by another 45°. Put the rotator between two polarizers set 45° apart, and light gets through only one way."
+            }
+          },
+          {
+            "id": "calcite",
+            "name": {
+              "hy": "Կալցիտի բյուրեղ",
+              "en": "Calcite crystal"
+            },
+            "text": {
+              "hy": "Բնական բյուրեղ, որի միջով ամեն ինչ կրկնակի է երևում։ Ճառագայթը բաժանվում է երկու զուգահեռ ճառագայթի՝ իրարից 3 մմ հեռու. ուղիղ գնացողը բևեռացված է ուղղաձիգ, մյուսը՝ հորիզոնական։",
+              "en": "A natural crystal that makes you see everything double. It splits a beam into two parallel beams, 3 mm apart. The one that goes straight on is polarized vertically, the other one horizontally."
+            }
           }
         ]
       },
@@ -374,6 +596,17 @@
             }
           },
           {
+            "id": "cylinderLens",
+            "name": {
+              "hy": "Գլանաձև ոսպնյակ",
+              "en": "Cylindrical lens"
+            },
+            "text": {
+              "hy": "Լույսը հավաքում է միայն մեկ ուղղությամբ, և կլոր ճառագայթը էկրանին գիծ է դառնում։",
+              "en": "Brings the light together in one direction only, so a round beam becomes a line on a screen."
+            }
+          },
+          {
             "id": "iris",
             "name": {
               "hy": "Դիաֆրագմա",
@@ -387,12 +620,56 @@
           {
             "id": "slit",
             "name": {
-              "hy": "Ճեղք և անցք",
-              "en": "Slit and pinhole"
+              "hy": "Ճեղք",
+              "en": "Slit"
             },
             "text": {
-              "hy": "Շատ նեղ ճեղք կամ փոքրիկ անցք․ նրանից հետո լույսը տարածվում է շերտերով և օղակներով։",
-              "en": "A very narrow slit or a tiny hole: the light spreads out behind it in fringes and rings."
+              "hy": "Մեկ շատ նեղ ճեղք․ որքան նեղ է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
+              "en": "One very narrow slit: the narrower it is, the more the light spreads out behind it."
+            }
+          },
+          {
+            "id": "doubleSlit",
+            "name": {
+              "hy": "Երկու ճեղք",
+              "en": "Double slit"
+            },
+            "text": {
+              "hy": "Երկու շատ նեղ ճեղք իրար կողքի․ դրանց լույսը հանդիպում է և կազմում լուսավոր ու մութ շերտեր։",
+              "en": "Two very narrow slits side by side: their light meets and makes bright and dark stripes."
+            }
+          },
+          {
+            "id": "pinhole",
+            "name": {
+              "hy": "Փոքր անցք",
+              "en": "Pinhole"
+            },
+            "text": {
+              "hy": "Փոքրիկ կլոր անցք․ նրանից հետո լույսը տարածվում է օղակներով։",
+              "en": "A tiny round hole: the light spreads out behind it into rings."
+            }
+          },
+          {
+            "id": "slide",
+            "name": {
+              "hy": "Սլայդ F տառով",
+              "en": "Slide with the letter F"
+            },
+            "text": {
+              "hy": "Սև թիթեղ՝ F տառի տեսքով բացվածքով։ Ոսպնյակը նրա լույսից պատկեր է ստանում էկրանին, և տառից երևում է՝ պատկերը շրջվա՞ծ է։",
+              "en": "A black plate with an opening shaped like an F. A lens turns its light into an image on a screen, and the letter shows if the image is turned over."
+            }
+          },
+          {
+            "id": "ball",
+            "name": {
+              "hy": "Փոքր գնդիկ",
+              "en": "Small ball"
+            },
+            "text": {
+              "hy": "Պողպատե գնդիկ՝ սոսնձված թափանցիկ ապակու վրա։ Դիր այն լազերի լայն ճառագայթի մեջ, իսկ հեռվում՝ էկրան․ նրա կլոր ստվերի ճիշտ մեջտեղում լուսավոր կետ կա։ Լույսը գնդիկը շրջանցում է բոլոր կողմերից, և միայն մեջտեղում է այդ ամբողջ լույսը հասնում միասին, համաչափ քայլով։ Դա Պուասոնի կետն է։",
+              "en": "A steel ball glued to clear glass. Put it in a wide laser beam, with a screen far behind it: right in the middle of its round shadow there is a bright dot. Light goes round the ball on every side, and only in the middle does all of it arrive in step. This is Poisson's spot."
             }
           },
           {
@@ -410,10 +687,32 @@
       },
       {
         "title": {
-          "hy": "Գույներ",
-          "en": "Colour"
+          "hy": "Ապակի և գույներ",
+          "en": "Glass and colour"
         },
         "items": [
+          {
+            "id": "glassBlock",
+            "name": {
+              "hy": "Ապակե չորսու",
+              "en": "Glass block"
+            },
+            "text": {
+              "hy": "Հղկված ապակու կտոր։ Շրջի՛ր այն, և ճառագայթը դուրս կգա կողք տեղաշարժված։ Ամեն երեսից լույսի մի փոքր մասն անդրադառնում է։",
+              "en": "A polished block of glass. Turn it, and the beam comes out shifted to the side. Each face also reflects a little of the light."
+            }
+          },
+          {
+            "id": "rightPrism",
+            "name": {
+              "hy": "Ուղղանկյուն պրիզմա",
+              "en": "Right-angle prism"
+            },
+            "text": {
+              "hy": "Լույսը թեքում է 90°-ով առանց հայելու․ ապակու ներսում ամբողջ լույսն անդրադառնում է երկար կողմից։ Եթե երկար կողմը շրջես դեպի լույսը, այն հետ կգա։",
+              "en": "Turns the light by 90° without a mirror: inside the glass, all of it reflects from the long side. Turn the long side to the light, and the light comes back."
+            }
+          },
           {
             "id": "prism",
             "name": {
@@ -434,6 +733,28 @@
             "text": {
               "hy": "Միլիմետրում 300 նուրբ ակոս․ լույսը դուրս է գալիս մի քանի ճառագայթով, ամեն գույն՝ իր անկյունով։",
               "en": "300 fine grooves per millimetre: the light leaves in several beams, each colour at its own angle."
+            }
+          },
+          {
+            "id": "colourFilter",
+            "name": {
+              "hy": "Գունավոր զտիչ",
+              "en": "Colour filter"
+            },
+            "text": {
+              "hy": "Կարմիր, կանաչ կամ կապույտ ապակի․ բաց է թողնում իր գույնի լույսը, մյուսները կլանում է։ Կարմիրը բաց է թողնում նաև ինֆրակարմիր լույսը։",
+              "en": "Red, green or blue glass: it lets its own colour through and absorbs the others. The red one lets infrared light through too."
+            }
+          },
+          {
+            "id": "doubler",
+            "name": {
+              "hy": "Հաճախությունը կրկնապատկող բյուրեղ",
+              "en": "Doubling crystal"
+            },
+            "text": {
+              "hy": "Բյուրեղ, որը երկու ինֆրակարմիր ֆոտոնից ստանում է մեկ կանաչ։ Այսպես են աշխատում կանաչ լազերային ցուցիչները։ Նրան պետք է Nd:YAG լազերի 1064 նմ լույսը՝ բևեռացված բյուրեղի առանցքի երկայնքով։ Որքան ուժեղ և նեղ է ճառագայթը, այնքան շատ է կանաչը, ուստի լույսը հավաքի՛ր դրա մեջ ոսպնյակով։",
+              "en": "A crystal that makes one green photon out of two infrared ones. Green laser pointers work this way. It needs the 1064 nm light of an Nd:YAG laser, polarized along the crystal's axis. The stronger and narrower the beam, the more green, so focus the light into it with a lens."
             }
           }
         ]
@@ -478,6 +799,17 @@
             }
           },
           {
+            "id": "spectrometer",
+            "name": {
+              "hy": "Սպեկտրա­չափ",
+              "en": "Spectrometer"
+            },
+            "text": {
+              "hy": "Ցույց է տալիս, թե ինչ գույներ կան լույսի մեջ։ Լույսը մտնում է փոքր ոսպնյակով, և սեղանին դրված էկրանին ամեն գույն բարձրանում է իր տեղում՝ այնքան բարձր, որքան շատ է այդ գույնի լույսը։",
+              "en": "Shows which colours are in the light. The light goes in through a small lens, and on the display on the table each colour rises at its own place: the more light of that colour, the higher."
+            }
+          },
+          {
             "id": "photonDetector",
             "name": {
               "hy": "Ֆոտոնների դետեկտոր լամպով",
@@ -486,6 +818,17 @@
             "text": {
               "hy": "Ամեն անգամ, երբ ֆոտոնն ընկնում է նրա պատուհանին, լամպը բռնկվում է։ Սովորական լույսի տակ լամպը մնում է վառ։",
               "en": "Its lamp flashes each time a photon lands on its window. Under ordinary light the lamp stays lit."
+            }
+          },
+          {
+            "id": "photonCamera",
+            "name": {
+              "hy": "Ֆոտոնային տեսախցիկ",
+              "en": "Photon camera"
+            },
+            "text": {
+              "hy": "Այնքան զգայուն տեսախցիկ է, որ ամեն ֆոտոն մի կետ է թողնում, և կետերը մնում են։ Նկարը կառուցվում է կամաց-կամաց։",
+              "en": "A camera so sensitive that every photon leaves a dot, and the dots stay. The picture builds up little by little."
             }
           },
           {
@@ -557,6 +900,22 @@
     "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
   },
   "inspector": {
+    "place": {
+      "hy": "{n}-ը {all}-ից",
+      "en": "{n} of {all} on the table"
+    },
+    "aim": {
+      "hy": "Ուղղել դեպի մաս",
+      "en": "Aim at a part"
+    },
+    "aimCancel": {
+      "hy": "Չեղարկել",
+      "en": "Cancel"
+    },
+    "duplicate": {
+      "hy": "Եվս մեկը",
+      "en": "Duplicate"
+    },
     "close": {
       "hy": "Փակել",
       "en": "Close"
@@ -589,64 +948,330 @@
         "en": "Nd:YAG"
       }
     },
+    "more": {
+      "hy": "Ցույց տալ ավելին",
+      "en": "Show more"
+    },
+    "fewer": {
+      "hy": "Ցույց տալ ավելի քիչ",
+      "en": "Show fewer"
+    },
+    "groups": [
+      {
+        "title": {
+          "hy": "Լույս և ալիքներ",
+          "en": "Light and waves"
+        },
+        "items": [
+          {
+            "id": "malus",
+            "name": {
+              "hy": "Մալյուսի օրենքը",
+              "en": "Malus's law"
+            },
+            "try": {
+              "hy": "Պտտի՛ր բևեռացուցիչը և հետևի՛ր հզորաչափին։",
+              "en": "Turn the polarizer and watch the meter."
+            }
+          },
+          {
+            "id": "michelson",
+            "name": {
+              "hy": "Մայքելսոնի ինտերֆերաչափ",
+              "en": "Michelson interferometer"
+            },
+            "try": {
+              "hy": "Շարժի՛ր հայելին միկրոմետրով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։ Ստեղնաշարի սլաքներով օղակները շարժվում են մեկ առ մեկ։",
+              "en": "Move the mirror with the micrometer: the rings come out of the middle or sink into it. The arrow keys move them one by one."
+            }
+          },
+          {
+            "id": "doubleSlit",
+            "name": {
+              "hy": "Յունգի երկու ճեղքը",
+              "en": "Young's double slit"
+            },
+            "try": {
+              "hy": "Մոտեցրո՛ւ ճեղքերն իրար՝ շերտերը կհեռանան իրարից։ Սեղմի՛ր էկրանին՝ շերտերը մոտիկից տեսնելու համար։",
+              "en": "Bring the two slits closer together and the stripes spread apart. Click the screen to see them close up."
+            }
+          },
+          {
+            "id": "poisson",
+            "name": {
+              "hy": "Պուասոնի կետը",
+              "en": "Poisson's spot"
+            },
+            "try": {
+              "hy": "Գնդիկի կլոր ստվերի հենց կենտրոնում լուսավոր կետ կա. լույսը շրջանցում է գնդիկը բոլոր կողմերից և միայն այնտեղ է ամբողջը հասնում նույն փուլով։ Սեղմի՛ր գնդիկին և փոքրացրո՛ւ այն. կետը կմեծանա։",
+              "en": "In the very middle of the ball's round shadow there is a bright dot: light goes round the ball on every side, and only there does all of it arrive in step. Click the ball and make it smaller, and the dot grows."
+            }
+          },
+          {
+            "id": "brewster",
+            "name": {
+              "hy": "Բրյուստերի անկյունը",
+              "en": "Brewster's angle"
+            },
+            "try": {
+              "hy": "Պտտի՛ր կիսաալիքային թիթեղը մինչև 45°. լույսի բևեռացումը հորիզոնական է դառնում, և ապակին այն գրեթե չի անդրադարձնում։ Ջրի և ապակու փայլը նույն պատճառով է բևեռացված, և բևեռացնող ակնոցը կարող է այն մարել։",
+              "en": "Turn the half-wave plate to 45°: the light is now polarized horizontally, and the glass hardly reflects it. Glare from water and windows is polarized for the same reason, so polarizing sunglasses can take it away."
+            }
+          },
+          {
+            "id": "lensImage",
+            "name": {
+              "hy": "Ոսպնյակը պատկեր է ստանում",
+              "en": "A lens makes an image"
+            },
+            "try": {
+              "hy": "F տառը էկրանին գլխիվայր է, աջն ու ձախն էլ տեղերով փոխված են։ Շարժի՛ր էկրանը կամ ոսպնյակը․ պատկերը կաղոտանա, այն հստակ է միայն մեկ հեռավորության վրա։",
+              "en": "The F on the screen is upside down, and its left and right are swapped. Move the screen or the lens: the image blurs, because it is sharp at one distance only."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Գույներ",
+          "en": "Colours"
+        },
+        "items": [
+          {
+            "id": "prismSpectrum",
+            "name": {
+              "hy": "Պրիզմայի սպեկտր",
+              "en": "Prism spectrum"
+            },
+            "try": {
+              "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
+              "en": "Make the slit narrower and the colours get sharper."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Քվանտային",
+          "en": "Quantum"
+        },
+        "items": [
+          {
+            "id": "bb84",
+            "name": {
+              "hy": "Քվանտային բանալի (BB84)",
+              "en": "Quantum key (BB84)"
+            },
+            "try": {
+              "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
+              "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
+            }
+          },
+          {
+            "id": "eraser",
+            "name": {
+              "hy": "Քվանտային ռետին",
+              "en": "Quantum eraser"
+            },
+            "try": {
+              "hy": "Ամեն զույգի մեկ ֆոտոնը դեպի տեսախցիկ երկու ճանապարհ ունի, և թիթեղը նշում է, թե որով է այն անցել։ Ուստի շերտեր չկան։ Հիմա տեսախցիկի քարտում թո՛ղ միայն այն կետերը, որոնց զույգը որսվել է․ շերտերը հայտնվում են։ Զույգի կողմում 45°-ով դրված բևեռացնողը ջնջել է նշանը։ Պտտի՛ր այն մինչև 0°, և շերտերը կվերանան։ Պտտի՛ր մինչև 135°, և լուսավոր ու մութ շերտերը կփոխվեն տեղերով։",
+              "en": "One photon of each pair has two ways to the camera, and a plate marks the way it took. So there are no stripes. Now, on the camera's card, keep only the dots whose partner was caught: stripes appear. The polarizer on the partner's side, at 45°, erased the mark. Turn it to 0° and the stripes are gone. Turn it to 135° and the bright and dark stripes change places."
+            }
+          },
+          {
+            "id": "meeting",
+            "name": {
+              "hy": "Երկու ֆոտոնի հանդիպում",
+              "en": "Two photons meet"
+            },
+            "try": {
+              "hy": "Զույգի երկու ֆոտոնները միաժամանակ հասնում են կիսաթափանցիկ խորանարդին և միշտ դուրս են գալիս նույն կողմից. երկու դետեկտորները երբեք միասին չեն գրանցում (Հոնգ–Օու–Մանդելի երևույթ)։ Մի փոքր տեղաշարժիր շարժական հայելին. ֆոտոններից մեկը կուշանա, և դետեկտորները կսկսեն գրանցել միասին։",
+              "en": "Both photons of a pair reach the splitter at the same moment and always leave it by the same side, so the two detectors never click together (the Hong–Ou–Mandel effect). Move the mirror on the stage a little: one photon comes late, and the detectors start to click together."
+            }
+          }
+        ]
+      },
+      {
+        "title": {
+          "hy": "Լազերներ",
+          "en": "Lasers"
+        },
+        "items": [
+          {
+            "id": "lasers",
+            "name": {
+              "hy": "Չորս լազեր",
+              "en": "Four lasers"
+            },
+            "try": {
+              "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
+              "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
+            }
+          },
+          {
+            "id": "green",
+            "name": {
+              "hy": "Ինֆրակարմիրը դառնում է կանաչ",
+              "en": "Infrared becomes green"
+            },
+            "try": {
+              "hy": "Վարդագույն ճառագայթը Nd:YAG լազերի ինֆրակարմիր լույսն է, որն աչքը չի տեսնում։ Ոսպնյակն այն հավաքում է բյուրեղի մեջ, և դուրս է գալիս կանաչ լույս։ Բյուրեղը մի քանի աստիճան շրջի՛ր կամ տեղափոխի՛ր մեկ անցք առաջ, և կանաչը կթուլանա։",
+              "en": "The pink beam is the infrared light of an Nd:YAG laser, which the eye cannot see. The lens focuses it into the crystal, and green light comes out. Turn the crystal a few degrees, or move it one hole along the beam, and the green fades."
+            }
+          }
+        ]
+      }
+    ],
+    "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). groups: the setups under their headings; each item's id must match a setup in js/playground/engine/setups.js (tests/playground/setups.test.js). name is the button's word, try one line on what to do."
+  },
+  "challenges": {
+    "title": {
+      "hy": "Մարտահրավերներ",
+      "en": "Challenges"
+    },
+    "lead": {
+      "hy": "Ամեն մեկը նոր սեղան է բացում։ Ցանկացած եղանակ, որ աշխատում է, ճիշտ է։ «Չեղարկել» կոճակը կվերադարձնի քո սեղանը։",
+      "en": "Each puts a new table down. Any way that works is right. Undo brings your table back."
+    },
+    "hintWord": {
+      "hy": "Հուշում",
+      "en": "Hint"
+    },
+    "again": {
+      "hy": "Սկսել նորից",
+      "en": "Start over"
+    },
+    "all": {
+      "hy": "Բոլոր մարտահրավերները",
+      "en": "All challenges"
+    },
+    "doneWord": {
+      "hy": "կատարված է",
+      "en": "done"
+    },
     "items": [
       {
-        "id": "malus",
+        "id": "corner",
         "name": {
-          "hy": "Մալյուսի օրենքը",
-          "en": "Malus's law"
+          "hy": "Անկյան հետևում",
+          "en": "Around the corner"
         },
-        "try": {
-          "hy": "Պտտի՛ր բևեռացուցիչը և հետևի՛ր հզորաչափին։",
-          "en": "Turn the polarizer and watch the meter."
+        "goal": {
+          "hy": "Ստիպի՛ր լազերի լույսին թեքվել։ Այն պետք է հասնի հզորաչափին ուղիղ անկյան տակ այն ուղղության նկատմամբ, որով դուրս է եկել լազերից, և պահպանի իր հզորության առնվազն մեկ երրորդը։",
+          "en": "Make the laser's light turn a corner. It should reach the power meter at a right angle to the way it left the laser, with at least a third of its power."
+        },
+        "hint": {
+          "hy": "Ճառագայթի ճանապարհին հայելի՛ դիր։ Նրա փայլուն կողմը պետք է նայի լույսի եկած և գնալիք ուղղությունների ճիշտ մեջտեղը։",
+          "en": "Put a mirror in the beam. Its shiny side should face halfway between where the light comes from and where it should go."
         }
       },
       {
-        "id": "michelson",
+        "id": "halves",
         "name": {
-          "hy": "Մայքելսոնի ինտերֆերաչափ",
-          "en": "Michelson interferometer"
+          "hy": "Հավասար բաժին",
+          "en": "Fair shares"
         },
-        "try": {
-          "hy": "Շարժի՛ր հայելին միկրոմետրով. օղակները դուրս են գալիս կենտրոնից կամ մտնում նրա մեջ։ Ստեղնաշարի սլաքներով օղակները շարժվում են մեկ առ մեկ։",
-          "en": "Move the mirror with the micrometer: the rings come out of the middle or sink into it. The arrow keys move them one by one."
+        "goal": {
+          "hy": "Մեկ լազերի լույսը բաժանի՛ր երկու հզորաչափի միջև այնպես, որ նրանք նույնը ցույց տան՝ մինչև 5 % տարբերությամբ։ Ամեն մեկին պետք է հասնի լազերի հզորության առնվազն մեկ հինգերորդը։",
+          "en": "Share the light of one laser between two power meters so that they read the same, to within 5 %. Each should get at least a fifth of the laser's power."
+        },
+        "hint": {
+          "hy": "Որոշ մասեր լույսի մի մասը բաց են թողնում, մնացածն ուղարկում են կողք։ Փորձի՛ր խորանարդները կամ կիսաթափանցիկ հայելին։",
+          "en": "Some parts let a share of the light through and send the rest aside. Try the cubes, or the partly reflecting mirror."
         }
       },
       {
-        "id": "prismSpectrum",
+        "id": "green",
         "name": {
-          "hy": "Պրիզմայի սպեկտր",
-          "en": "Prism spectrum"
+          "hy": "Միայն կանաչը",
+          "en": "Only the green"
         },
-        "try": {
-          "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
-          "en": "Make the slit narrower and the colours get sharper."
+        "goal": {
+          "hy": "Լամպի սպիտակ լույսի մեջ բոլոր գույները կան։ Թո՛ղ էկրանին հասնի միայն կանաչը։",
+          "en": "The lamp's white light has every colour in it. Let only its green reach the screen."
+        },
+        "hint": {
+          "hy": "Գունավոր ապակին պահում է մյուս գույները, բայց լամպի ճառագայթը լայն է. ոչինչ չպետք է անցնի եզրի կողքով։ Կամ պրիզմայով բաժանի՛ր գույները և որսա՛ կանաչը։",
+          "en": "Coloured glass holds the other colours back, but the lamp's beam is wide: none of it may slip past the edge. Or spread the colours with a prism and catch the green."
         }
       },
       {
-        "id": "bb84",
+        "id": "crossed",
         "name": {
-          "hy": "Քվանտային բանալի (BB84)",
-          "en": "Quantum key (BB84)"
+          "hy": "Խաչված բևեռացնողների միջով",
+          "en": "Through crossed polarizers"
         },
-        "try": {
-          "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
-          "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
+        "goal": {
+          "hy": "Այս երկու բևեռացնողները խաչված են և կանգնեցնում են ողջ լույսը։ Երկուսն էլ թո՛ղ այնպես, ինչպես կան, և այնուամենայնիվ լազերի հզորության մեկ քսաներորդը երկուսի միջով հասցրո՛ւ հզորաչափին։",
+          "en": "These two polarizers are crossed and stop all the light. Leave both as they are, and still get a twentieth of the laser's power through the two of them to the meter."
+        },
+        "hint": {
+          "hy": "Կարևորն այն է, թե լույսն ինչպես է տատանվում, երբ հասնում է երկրորդին։ Նրանց արանքում դի՛ր մի բան, որը դա փոխում է։ Նույնիսկ երրորդ բևեռացնողը կարող է։",
+          "en": "What counts is how the light swings when it meets the second one. Put something between them that changes that. Even a third polarizer can."
         }
       },
       {
-        "id": "lasers",
+        "id": "circle",
         "name": {
-          "hy": "Չորս լազեր",
-          "en": "Four lasers"
+          "hy": "Պտտվող լույս",
+          "en": "Light that turns"
         },
-        "try": {
-          "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
-          "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
+        "goal": {
+          "hy": "Այնպես արա՛, որ լազերի լույսն էկրանին հասնի շրջանային բևեռացումով։ Սեղմի՛ր էկրանին՝ լույսի բևեռացումը կարդալու համար։",
+          "en": "Make the laser's light circularly polarized when it reaches the screen. Click the screen to read how its light is polarized."
+        },
+        "hint": {
+          "hy": "Քառորդալիքային թիթեղը (λ/4) դա կանի, եթե լույսը տատանվում է թիթեղի առանցքի նկատմամբ 45° անկյան տակ։",
+          "en": "A quarter-wave plate (λ/4) does it, if the light swings at 45° to the plate's axis."
+        }
+      },
+      {
+        "id": "wider",
+        "name": {
+          "hy": "Երեք անգամ ավելի լայն",
+          "en": "Three times wider"
+        },
+        "goal": {
+          "hy": "Լազերի ճառագայթը դարձրո՛ւ մոտ երեք անգամ ավելի լայն, քան դուրս է գալիս լազերից, բայց զուգահեռ. էկրանի ճանապարհին այն ո՛չ պետք է լայնանա, ո՛չ նեղանա։",
+          "en": "Make the laser's beam about three times wider than it leaves the laser, and still parallel: it should neither spread nor shrink on its way to the screen."
+        },
+        "hint": {
+          "hy": "Վերցրո՛ւ երկու ոսպնյակ։ Առաջինը լայնացնում է լույսը, երկրորդը նորից դարձնում է զուգահեռ։ Երկրորդի կիզակետային հեռավորությունը պետք է երեք անգամ մեծ լինի առաջինից, իսկ երկուսի կիզակետերը՝ նույն տեղում։",
+          "en": "Take two lenses. The first spreads the light, the second makes it parallel again. The second one's focal length should be three times the first one's, and their focal points should lie at the same place."
+        }
+      },
+      {
+        "id": "stripes",
+        "name": {
+          "hy": "Լույս գումարած լույս՝ մութ",
+          "en": "Light plus light is dark"
+        },
+        "goal": {
+          "hy": "Էկրանին ստացի՛ր առնվազն երեք լուսավոր շերտ կամ օղակ՝ արանքները մութ, այնպես, որ լազերի լույսը հանդիպի ինքն իրեն։",
+          "en": "Draw at least three bright stripes or rings on the screen, with dark between them, by letting the laser's light meet itself."
+        },
+        "hint": {
+          "hy": "Լույսին երկու ճանապարհ տո՛ւր դեպի նույն տեղը։ Ամենաարագը լազերին մոտ դրված երկու նեղ ճեղքն է, բայց երկու հայելին և ճառագայթաբաժանիչ խորանարդն էլ կարող են։",
+          "en": "Give the light two ways to the same place. Two narrow slits close to the laser are the quickest; two mirrors and a beamsplitter cube do it too."
+        }
+      },
+      {
+        "id": "laser",
+        "name": {
+          "hy": "Կառուցի՛ր լազեր",
+          "en": "Build a laser"
+        },
+        "goal": {
+          "hy": "Հելիումով և նեոնով լցված այս լուսարձակող խողովակը կարող է լազեր դառնալ, բայց մի բան պակասում է։ Նրանից կամ մի բյուրեղից լազերային ճառագայթ ստացի՛ր և ուղղի՛ր հզորաչափին։",
+          "en": "This glowing tube of helium and neon could be a laser, but something is missing. Get a laser beam out of it, or out of a crystal, onto the power meter."
+        },
+        "hint": {
+          "hy": "Լույսը պետք է նորից ու նորից անցնի գազի միջով. երկու ծայրերում հայելի՛ դիր՝ դեմքով դեպի խողովակը։ Հզորաչափի կողմինը պետք է մի քիչ լույս բաց թողնի՝ մոտ 1 կամ 2 %։ Սեղմի՛ր խողովակին՝ կարդալու, թե ինչն է դեռ պակասում։",
+          "en": "The light must run through the gas again and again: put a mirror at each end, facing the tube. The mirror on the meter's side must let a little out, about 1 or 2 %. Click the tube to read what it still needs."
         }
       }
     ],
-    "_readme": "notes: what the setups' sticky notes say, by their ids in setups.js (\\n starts a new line; few words, so the letters stay big). Each item's id must match a setup in js/playground/engine/setups.js (same order; tests/playground/setups.test.js). name is the button's word, try one line on what to do."
+    "_readme": "The challenges. Each item's id must match one in js/playground/engine/challenges.js, where its starting table and the exact goal are: if a number in a goal changes here, change it there too. goal: what the light must do, hint: opens on request."
   },
   "controls": {
     "_readme": "The words of the chosen part's settings on the board's card (js/playground/page.js).",
@@ -798,17 +1423,9 @@
       "hy": "Անդրադարձնում է",
       "en": "Reflects"
     },
-    "shape": {
-      "hy": "Բացվածք",
-      "en": "Opening"
-    },
-    "slit": {
-      "hy": "Ճեղք",
-      "en": "Slit"
-    },
-    "pinhole": {
-      "hy": "Փոքր անցք",
-      "en": "Pinhole"
+    "separation": {
+      "hy": "Ճեղքերի հեռավորությունը",
+      "en": "Distance between the slits"
     },
     "width": {
       "hy": "Ճեղքի լայնություն",
@@ -833,6 +1450,10 @@
     "auto": {
       "hy": "Արձակում է ինքնուրույն",
       "en": "Shoots by itself"
+    },
+    "clearPicture": {
+      "hy": "Մաքրել նկարը",
+      "en": "Clear the picture"
     },
     "rate": {
       "hy": "Ֆոտոններ վայրկյանում",
@@ -897,6 +1518,106 @@
     "lineNdYag": {
       "hy": "Nd:YAG",
       "en": "Nd:YAG"
+    },
+    "gas": {
+      "hy": "Գազ",
+      "en": "Gas"
+    },
+    "gasHydrogen": {
+      "hy": "Ջրածին",
+      "en": "Hydrogen"
+    },
+    "gasHelium": {
+      "hy": "Հելիում",
+      "en": "Helium"
+    },
+    "gasNeon": {
+      "hy": "Նեոն",
+      "en": "Neon"
+    },
+    "gasSodium": {
+      "hy": "Նատրիում",
+      "en": "Sodium"
+    },
+    "gasMercury": {
+      "hy": "Սնդիկ",
+      "en": "Mercury"
+    },
+    "filterColour": {
+      "hy": "Գույն",
+      "en": "Colour"
+    },
+    "filterRed": {
+      "hy": "Կարմիր",
+      "en": "Red"
+    },
+    "filterGreen": {
+      "hy": "Կանաչ",
+      "en": "Green"
+    },
+    "filterBlue": {
+      "hy": "Կապույտ",
+      "en": "Blue"
+    },
+    "curved": {
+      "hy": "Ինչպես է հավաքում լույսը",
+      "en": "Brings the light together"
+    },
+    "curvedAcross": {
+      "hy": "Կողքերից",
+      "en": "From the sides"
+    },
+    "curvedUp": {
+      "hy": "Վերևից և ներքևից",
+      "en": "From above and below"
+    },
+    "glass": {
+      "hy": "Ապակի",
+      "en": "Glass"
+    },
+    "glassOrdinary": {
+      "hy": "Սովորական (N-BK7)",
+      "en": "Ordinary (N-BK7)"
+    },
+    "glassDense": {
+      "hy": "Խիտ (N-SF11)",
+      "en": "Dense (N-SF11)"
+    },
+    "wavelength": {
+      "hy": "Ալիքի երկարություն",
+      "en": "Wavelength"
+    },
+    "sugar": {
+      "hy": "Շաքար 100 մլ լուծույթում",
+      "en": "Sugar in 100 ml of solution"
+    },
+    "grams": {
+      "hy": "գ",
+      "en": "g"
+    },
+    "pairRate": {
+      "hy": "Զույգեր վայրկյանում",
+      "en": "Pairs a second"
+    },
+    "shootPair": {
+      "hy": "Արձակել մեկ զույգ",
+      "en": "Shoot one pair"
+    },
+    "together": {
+      "hy": "Միայն որսված զույգով կետերը",
+      "en": "Only dots with a caught partner"
+    },
+    "side": {
+      "hy": "Երկրորդ ճառագայթը գնում է",
+      "en": "Second beam goes"
+    },
+    "sideLeft": {
+      "hy": "ձախ",
+      "en": "Left"
+    },
+    "sideRight": {
+      "hy": "աջ",
+      "en": "Right"
     }
   },
   "help": {
@@ -918,8 +1639,8 @@
       "en": "On: photons go out by themselves, one after another. Off: one photon goes out for each click."
     },
     "rate": {
-      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։",
-      "en": "How many photons go out each second."
+      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։ Երբ դրանք շատ են, թռչելիս երևում են միայն մի քանիսը, բայց հաշվվում են բոլորը։ Եթե մի քանի աղբյուրի արագությունը նույնն է, դրանք իրենց ֆոտոններն արձակում են միաժամանակ, և այդ ֆոտոնները կարող են հանդիպել։",
+      "en": "How many photons go out each second. When there are many, you see only some of them fly, but all of them count. Sources with the same rate send their photons at the same moment, so those photons can meet."
     },
     "polarAngle-polarizer": {
       "hy": "Թե որ լույսն է անցնում՝ 0°՝ հորիզոնական բևեռացվածը, 90°՝ ուղղաձիգը։ Որքան լույսի բևեռացումը տարբերվում է սրանից, այնքան քիչ լույս է անցնում։ 90° տարբերության դեպքում գրեթե ոչինչ չի անցնում։",
@@ -945,6 +1666,10 @@
       "hy": "Որքան լայն է մասը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։",
       "en": "How wide the part is. Make it wider than the beam: light that misses it goes past its side."
     },
+    "diameter-ball": {
+      "hy": "Որքան մեծ է գնդիկը։ Որքան փոքր է այն և որքան հեռու է էկրանը, այնքան մեծ է ստվերի մեջտեղի լուսավոր կետը։",
+      "en": "How big the ball is. The smaller it is, and the farther the screen, the bigger the bright dot in the middle of its shadow."
+    },
     "diameter-lens": {
       "hy": "Որքան լայն է ոսպնյակը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։ Փոքր կիզակետային հեռավորությամբ ոսպնյակը շատ լայն լինել չի կարող։",
       "en": "How wide the lens is. Make it wider than the beam: light that misses it goes past its side. A lens with a short focal length cannot be very wide."
@@ -952,6 +1677,10 @@
     "diameter-iris": {
       "hy": "Որքան լայն է անցքը։ Փոքր անցքը ճառագայթի ավելի քիչ մասն է բաց թողնում։",
       "en": "How wide the hole is. A smaller hole lets less of the beam through."
+    },
+    "diameter-slide": {
+      "hy": "Որքան լայն է կլոր թիթեղը։ Տառի չափը չի փոխվում։ Լայն թիթեղը կանգնեցնում է տառի կողքով անցնող լույսը։",
+      "en": "How wide the round plate is. The letter keeps its size. A wide plate stops the light that would go past it."
     },
     "diameter-slit": {
       "hy": "Որքան լայն է կլոր թիթեղը, ոչ թե նրա բացվածքը։ Թող այն լայն լինի ճառագայթից, որ լույսը կողքով չանցնի։",
@@ -989,13 +1718,17 @@
       "hy": "Որքան ուժեղ է լամպը։ Եթե շատ թույլ է, լազերը չի միանում։ Դրանից հետո որքան ուժեղ է լամպը, այնքան պայծառ է լազերը։",
       "en": "How strong the lamp is. If it is too weak, the laser does not start. After that, a stronger lamp makes a brighter laser."
     },
+    "power-infrared": {
+      "hy": "Որքան ուժեղ է լազերը։ Կրկնապատկող բյուրեղում երկու անգամ ավելի շատ լույսից ստացվում է չորս անգամ ավելի շատ կանաչ։",
+      "en": "How strong the laser is. In the doubling crystal, twice the light makes four times the green."
+    },
     "power": {
       "hy": "Որքան ուժեղ է այս լազերը։ Որքան շատ լույս է այն ուղարկում ձողի մեջ, այնքան շատ էներգիա է ձողը ստանում։ Եթե շատ թույլ է, ձողը լազեր չի դառնում։",
       "en": "How strong this laser is. The more light it sends into the rod, the more energy the rod gets. If it is too weak, the rod does not become a laser."
     },
-    "shape": {
-      "hy": "Թե ինչի միջով է անցնում լույսը։ Ճեղքը երկար ու նեղ է և լույսը տարածում է շերտերով։ Փոքր անցքը կլոր է և լույսը տարածում է օղակներով։",
-      "en": "What the light goes through. A slit is long and narrow and spreads the light into stripes. A pinhole is a tiny round hole and spreads it into rings."
+    "separation": {
+      "hy": "Որքան հեռու են երկու ճեղքերն իրարից՝ մեջտեղից մեջտեղ։ Որքան մոտ են դրանք, այնքան հեռու են իրարից շերտերը։",
+      "en": "How far apart the two slits are, from the middle of one to the middle of the other. The closer they are, the farther apart the stripes."
     },
     "width": {
       "hy": "Որքան լայն է ճեղքը։ Որքան նեղ է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
@@ -1076,6 +1809,82 @@
     "turned-box": {
       "hy": "Պտտում է միայն տուփը, ոչ թե բուն մասը։ Լույսը չի փոխվում։",
       "en": "Turns only the box, not the part itself. The light does not change."
+    },
+    "gas": {
+      "hy": "Թե ինչ գազ կա խողովակում։ Ամեն գազ լուսարձակում է իր գույներով։ Նատրիումն ու սնդիկը սովորաբար գազ չեն, բայց տաք լամպում գոլորշի են դառնում։",
+      "en": "Which gas is in the tube. Each one glows with its own colours. Sodium and mercury are not gases at room temperature, but in the warm lamp they turn to vapour."
+    },
+    "filterColour": {
+      "hy": "Թե որ գույնի լույսն է անցնում ապակու միջով։ Մյուս գույները կլանվում են։",
+      "en": "Which colour of light gets through the glass. The other colours are absorbed."
+    },
+    "focal-curvedMirror": {
+      "hy": "Հայելուց ինչ հեռավորության վրա է լույսը հավաքվում մի կետում։ Դա հայելու կորության շառավղի կեսն է։ Մինուս նշանով հայելին դուրս է ցցված և լույսը ցրում է։",
+      "en": "How far in front of the mirror the light comes together in a point. It is half the radius of the mirror's curve. With a minus sign the mirror bulges out and spreads the light."
+    },
+    "focal-cylinderLens": {
+      "hy": "Ոսպնյակից ինչ հեռավորության վրա է լույսը հավաքվում մի գծում։ Մինուս նշանով ոսպնյակը լույսը ցրում է, բայց նույնպես միայն մեկ ուղղությամբ։",
+      "en": "How far behind the lens the light comes together in a line. With a minus sign the lens spreads the light out instead, again in one direction only."
+    },
+    "diameter-cylinderLens": {
+      "hy": "Որքան լայն է ոսպնյակը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։ Փոքր կիզակետային հեռավորությամբ ոսպնյակը շատ լայն լինել չի կարող։",
+      "en": "How wide the lens is. Make it wider than the beam: light that misses it goes past its side. A lens with a short focal length cannot be very wide."
+    },
+    "curved": {
+      "hy": "Թե որ կողմով է ոսպնյակը կորացած։ Եթե լույսը հավաքվում է կողքերից, էկրանի գիծն ուղղաձիգ է, եթե վերևից և ներքևից՝ հորիզոնական։",
+      "en": "Which way the lens is curved. Light brought together from the sides draws a vertical line on a screen; from above and below, a horizontal one."
+    },
+    "glass": {
+      "hy": "Խիտ ապակին լույսն ավելի ուժեղ է թեքում և ավելի շատ է անդրադարձնում։",
+      "en": "Dense glass bends the light more and reflects more of it."
+    },
+    "turned-glassBlock": {
+      "hy": "Ինչպես է չորսուն կանգնած լույսի ճանապարհին։ Որքան շատ շրջես, այնքան ճառագայթը կտեղաշարժվի։ Սովորական ապակու համար 56,5°-ում հորիզոնական բևեռացված լույսը գրեթե չի անդրադառնում։",
+      "en": "How the block stands in the light. The more you turn it, the further the beam is shifted. With ordinary glass at 56.5°, light polarized horizontally is hardly reflected at all."
+    },
+    "wavelength": {
+      "hy": "Թե ինչ գույն ունի լույսը։ Մոտ 400՝ մանուշակագույն, 450՝ կապույտ, 530՝ կանաչ, 580՝ դեղին, 650՝ կարմիր։",
+      "en": "The colour of the light. Near 400 it is violet, 450 blue, 530 green, 580 yellow, 650 red."
+    },
+    "sugar": {
+      "hy": "Որքան շաքար է լուծված ջրում։ Կրկնակի շաքարը լույսի բևեռացումը պտտում է կրկնակի։ 0՝ մաքուր ջուր, որը ոչինչ չի պտտում։",
+      "en": "How much sugar is dissolved in the water. Twice the sugar turns the light's polarization twice as much. 0 is pure water, which turns nothing."
+    },
+    "length-sugarTube": {
+      "hy": "Որքան երկար է խողովակը։ Կրկնակի երկար խողովակը բևեռացումը պտտում է կրկնակի։",
+      "en": "How long the tube is. A tube twice as long turns the polarization twice as much."
+    },
+    "design-faraday": {
+      "hy": "Թե որ գույնն է պտտվում ուղիղ 45°-ով՝ 532՝ կանաչ, 632.8՝ կարմիր, 1064՝ Nd:YAG լազերի անտեսանելի լույսը։ Ավելի կարճ ալիքի երկարությամբ լույսը պտտվում է ավելի շատ։",
+      "en": "The colour that turns by exactly 45°: 532 is green, 632.8 red, 1064 the invisible light of an Nd:YAG laser. Light with a shorter wavelength turns more."
+    },
+    "turned-faraday": {
+      "hy": "Թե ուր է նայում մագնիսի սլաքը։ Շրջի՛ր 180°-ով, և լույսը կպտտվի հակառակ ուղղությամբ։",
+      "en": "Which way the magnet's arrow points. Turn it round by 180° and the light turns the other way."
+    },
+    "auto-pairSource": {
+      "hy": "Միացված՝ զույգերն արձակվում են ինքնուրույն, մեկը մյուսի հետևից։ Անջատված՝ ամեն սեղմելիս արձակվում է մեկ զույգ։",
+      "en": "On: pairs go out by themselves, one after another. Off: one pair goes out for each click."
+    },
+    "pairRate": {
+      "hy": "Քանի զույգ է արձակվում ամեն վայրկյան։ Երբ դրանք շատ են, թռչելիս երևում են միայն մի քանիսը, բայց հաշվվում են բոլորը։",
+      "en": "How many pairs go out each second. When there are many, you see only some of them fly, but all of them count."
+    },
+    "together": {
+      "hy": "Խճճված զույգերի համար։ Միացված՝ նկարում մնում են միայն այն ֆոտոնները, որոնց զույգընկերը նույնպես որսվել է։ Անջատված՝ երևում են բոլորը։",
+      "en": "For entangled pairs. On: the picture keeps only the photons whose partner was caught too. Off: it shows them all."
+    },
+    "polarAngle-doubler": {
+      "hy": "Բյուրեղի առանցքի ուղղությունը։ 0°-ը հորիզոնական է, 90°-ը՝ ուղղաձիգ։ Կանաչ է դառնում միայն այս առանցքով բևեռացված լույսը, և կանաչն էլ նույն կերպ է բևեռացված։",
+      "en": "Which way the crystal's axis points. 0° is horizontal, 90° is vertical. Only light polarized along it turns green, and the green is polarized the same way."
+    },
+    "turned-doubler": {
+      "hy": "Շրջում է բյուրեղը սեղանի վրա։ Լույսը պետք է գա գրեթե ուղիղ. 3° շրջելիս կանաչը կիսով չափ պակասում է։",
+      "en": "Turns the crystal on the table. The light must come in almost straight: turned by 3°, it makes only half as much green."
+    },
+    "side": {
+      "hy": "Որ կողմ է շեղվում երկրորդ ճառագայթը, եթե նայես լույսի ուղղությամբ։ Առաջինի հետևից դի՛ր նույնպիսի բյուրեղ՝ մյուս կողմն ընտրած, և երկու ճառագայթը նորից կմիանան։",
+      "en": "Which way the second beam moves, looking along the light. Put another crystal behind this one, set to the other side, and the two beams come together again."
     }
   },
   "readouts": {
@@ -1176,6 +1985,18 @@
       "hy": "Գրանցված ֆոտոններ",
       "en": "Clicks"
     },
+    "caught": {
+      "hy": "Որսված ֆոտոններ",
+      "en": "Photons caught"
+    },
+    "dotChance": {
+      "hy": "Մեկ ֆոտոնի կետ թողնելու հավանականությունը",
+      "en": "Chance of a dot, per photon"
+    },
+    "photonPicture": {
+      "hy": "Ամեն կետը մեկ ֆոտոն է",
+      "en": "Each dot is one photon"
+    },
     "clickChance": {
       "hy": "Մեկ ֆոտոնը գրանցելու հավանականությունը",
       "en": "Chance of a click, per photon"
@@ -1211,6 +2032,130 @@
     "infrared": {
       "hy": "ինֆրակարմիր, անտեսանելի",
       "en": "infrared, invisible"
+    },
+    "power": {
+      "hy": "Հզորությունը",
+      "en": "Power"
+    },
+    "widthHere": {
+      "hy": "Լայնությունն այստեղ",
+      "en": "Width here"
+    },
+    "photonsHere": {
+      "hy": "Այս ճանապարհով գնացող ֆոտոններ",
+      "en": "Photons going this way"
+    },
+    "othersHere": {
+      "hy": "Այստեղով անցնող այլ ճառագայթներ՝ {count}",
+      "en": "Other beams passing here: {count}"
+    },
+    "white": {
+      "hy": "սպիտակ լույս",
+      "en": "white light"
+    },
+    "mixture": {
+      "hy": "գույների խառնուրդ՝ {from}-ից մինչև {to}",
+      "en": "a mix of colours, {from} to {to}"
+    },
+    "violet": {
+      "hy": "մանուշակագույն",
+      "en": "violet"
+    },
+    "blue": {
+      "hy": "կապույտ",
+      "en": "blue"
+    },
+    "green": {
+      "hy": "կանաչ",
+      "en": "green"
+    },
+    "yellow": {
+      "hy": "դեղին",
+      "en": "yellow"
+    },
+    "orange": {
+      "hy": "նարնջագույն",
+      "en": "orange"
+    },
+    "red": {
+      "hy": "կարմիր",
+      "en": "red"
+    },
+    "itsColours": {
+      "hy": "Նրա գույները",
+      "en": "Its colours"
+    },
+    "linesSeen": {
+      "hy": "Գույները լույսի մեջ",
+      "en": "Colours in the light"
+    },
+    "nanometres": {
+      "hy": "{lines} նմ",
+      "en": "{lines} nm"
+    },
+    "spectrumSteps": {
+      "hy": "Լույսն ըստ գույների․ մի գույնը մյուսից շատ ավելի թույլ է, ուստի ամեն գիծ 100 անգամ ավելի թույլ լույս է, քան իր վերևինը",
+      "en": "The light by colour: one is far weaker than another, so each line across stands for 100 times less light than the one above"
+    },
+    "spectrumPicture": {
+      "hy": "Լույսն ըստ գույների․ ամենաուժեղ գույնը միշտ հասնում է վերև",
+      "en": "The light by colour: the strongest colour always reaches the top"
+    },
+    "turns": {
+      "hy": "Պտտում է բևեռացումը",
+      "en": "Turns the polarization by"
+    },
+    "turnsFromTo": {
+      "hy": "{least}-ից մինչև {most}",
+      "en": "{least} to {most}"
+    },
+    "turnsClockwise": {
+      "hy": "{angle} ժամսլաքի ուղղությամբ, երբ նայում ես ճառագայթին",
+      "en": "{angle} clockwise, as you look into the beam"
+    },
+    "turnsCounterclockwise": {
+      "hy": "{angle} ժամսլաքի հակառակ ուղղությամբ, երբ նայում ես ճառագայթին",
+      "en": "{angle} counterclockwise, as you look into the beam"
+    },
+    "pairsSent": {
+      "hy": "Ուղարկված զույգեր",
+      "en": "Pairs sent"
+    },
+    "together": {
+      "hy": "Երկուսը միասին գրանցված",
+      "en": "Clicked together"
+    },
+    "togetherChance": {
+      "hy": "Մեկ զույգի երկուսն էլ գրանցելու հավանականությունը",
+      "en": "Chance that both click, per pair"
+    },
+    "togetherChanceEach": {
+      "hy": "Ամեն անգամ երկուսի միասին գրանցելու հավանականությունը",
+      "en": "Chance that both click, each time"
+    },
+    "togetherTwo": {
+      "hy": "{one} և {other} միասին",
+      "en": "{one} and {other} together"
+    },
+    "itsLetter": {
+      "hy": "Նրա տառը զույգերի ցանկում",
+      "en": "Its letter in the list of pairs"
+    },
+    "itsLetterHere": {
+      "hy": "Նրա տառը աղբյուրների քարտերում",
+      "en": "Its letter on the sources' cards"
+    },
+    "clickChancePair": {
+      "hy": "Մեկ զույգից ֆոտոն գրանցելու հավանականությունը",
+      "en": "Chance of a click, per pair"
+    },
+    "dotChancePair": {
+      "hy": "Մեկ զույգից կետ ստանալու հավանականությունը",
+      "en": "Chance of a dot, per pair"
+    },
+    "greenMade": {
+      "hy": "Ստացված կանաչ լույս",
+      "en": "Green light made"
     }
   },
   "meeting": {
@@ -1244,8 +2189,8 @@
       "en": "The fringes are too close together to see. Make the two paths more equal, and lay the two beams on top of each other."
     },
     "polarizations": {
-      "hy": "Շերտեր չկան. երկու ճառագայթների բևեռացումներն իրար ուղղահայաց են, իսկ այդպիսի լույսը չի ինտերֆերում։",
-      "en": "No fringes: the two beams are polarized at right angles to each other, and such light does not interfere."
+      "hy": "Շերտեր չկան. երկու ճառագայթները կրում են իրար ուղղահայաց երկու բևեռացման լույս, իսկ այդպիսի լույսը չի ինտերֆերում։",
+      "en": "No fringes: the two beams carry light of two polarizations at right angles to each other, and such light does not interfere."
     },
     "coherence": {
       "hy": "Շերտեր չկան. այս լույսի համար ճանապարհները շատ են տարբերվում։ Հավասարեցրո՛ւ դրանք և ճառագայթները դի՛ր իրար վրա։",
@@ -1307,8 +2252,99 @@
       "en": "No rod stands close enough beside this lamp. Stand it right beside a rod, parallel to it."
     }
   },
+  "doubling": {
+    "_readme": "One sentence on the doubling crystal's card: whether it makes green light, or what is missing.",
+    "makes": {
+      "hy": "Երկու ինֆրակարմիր ֆոտոնից ստացվում է մեկ կանաչ։ Երկու անգամ ուժեղ լույսը տալիս է չորս անգամ շատ կանաչ։",
+      "en": "Two infrared photons become one green one. Twice the light makes four times the green."
+    },
+    "colour": {
+      "hy": "Նրան պետք է 1064 նմ լույս, օրինակ՝ Nd:YAG լազերի։ Մյուս գույների լույսը միայն անցնում է միջով։",
+      "en": "It needs 1064 nm light, such as an Nd:YAG laser's. Light of other colours only passes through."
+    },
+    "turned": {
+      "hy": "Լույսը թեք է մտնում, և նոր կանաչ լույսը մարում է հինը։ Բյուրեղը շրջի՛ր ուղիղ դեպի ճառագայթը։",
+      "en": "The light comes in at an angle, so new green light cancels the old. Turn the crystal to face the beam."
+    },
+    "polarization": {
+      "hy": "Լույսը բևեռացված է առանցքին ուղղահայաց։ Բյուրեղի առանցքը պտտի՛ր 90°-ով։",
+      "en": "The light is polarized across the crystal's axis. Turn the axis by 90°."
+    },
+    "weak": {
+      "hy": "Լույսը շատ լայն է կամ թույլ, և կանաչը գրեթե չի ստացվում։ Հավաքի՛ր այն ոսպնյակով բյուրեղի մեջ։",
+      "en": "The light is too wide or too weak to make much green. Focus it into the crystal with a lens."
+    }
+  },
   "notes": {
     "_readme": "Short notes on the board.",
+    "ruler": {
+      "hy": "Քաշի՛ր մի տեղից մյուսը՝ հեռավորությունը և անցքերի շարքերի հետ կազմած անկյունը տեսնելու համար։ Քանոնը կպչում է անցքերին և մասերի կենտրոններին (լազերի դեպքում՝ լույսի ելքին)։",
+      "en": "Drag from one place to another to read the distance and the angle to the rows of holes. The ruler catches holes and the middles of parts (for a laser, where its light comes out)."
+    },
+    "rulerKeys": {
+      "hy": "Shift՝ ազատ չափել, Esc՝ հանել քանոնը։",
+      "en": "Shift: measure freely. Esc: put the ruler away."
+    },
+    "aim": {
+      "hy": "Սեղմի՛ր այն մասին, որին պետք է հասնի լույսը։ Եթե սեղմես այն մասին, որտեղից լույսը գալիս է, այն ետ կգնա նույն ճանապարհով։",
+      "en": "Click the part the light should go to. Click the one it comes from to send it straight back."
+    },
+    "aimAimed": {
+      "hy": "Ուղղված է։ Լույսը գնում է դեպի՝ {part}։",
+      "en": "Aimed. The light goes to: {part}."
+    },
+    "aimBack": {
+      "hy": "Լույսը վերադառնում է նույն ճանապարհով։",
+      "en": "The light goes straight back the way it came."
+    },
+    "aimStops": {
+      "hy": "Ուղղված է, բայց ճանապարհին լույսը հանդիպում է մեկ այլ մասի՝ {part}։",
+      "en": "Aimed, but on the way the light meets another part: {part}."
+    },
+    "aimThrough": {
+      "hy": "Ուղղված է, բայց այս հայելին այս լույսը բաց է թողնում։",
+      "en": "Aimed, but this mirror lets this light through."
+    },
+    "aimNoLight": {
+      "hy": "Այս հայելուն դեռ լույս չի հասնում։ Նախ ճառագայթ ուղղի՛ր դեպի այն։",
+      "en": "No light reaches this mirror yet. Bring a beam to it first."
+    },
+    "aimMisses": {
+      "hy": "Լույսը կանցներ հայելու ապակու կողքով։ Տեղափոխի՛ր հայելին այնպես, որ լույսն ընկնի նրա մեջտեղը։",
+      "en": "The light would miss this mirror's glass. Move the mirror so the light falls on its middle."
+    },
+    "aimBehind": {
+      "hy": "Չի ստացվի. այդ մասը լույսի գրեթե ուղիղ ճանապարհին է, իսկ հայելին լույսը միայն կողք կարող է թեքել։",
+      "en": "Out of reach: that part is nearly straight ahead of the light. A mirror can only turn the light aside."
+    },
+    "aimSeveral": {
+      "hy": "Մի քանի ճառագայթ է հասնում. հաշվի է առնված ամենաուժեղը։",
+      "en": "Several beams arrive; this is for the strongest."
+    },
+    "linkCopied": {
+      "hy": "Հղումը պատճենված է. ով այն բացի, կտեսնի այս սեղանը։",
+      "en": "Link copied. Whoever opens it sees this table."
+    },
+    "linkByHand": {
+      "hy": "Պատճենի՛ր այս հղումը.",
+      "en": "Copy this link:"
+    },
+    "fromLink": {
+      "hy": "Այս սեղանը բացվել է հղումով։ «Չեղարկել» կոճակը կվերադարձնի նախորդը։",
+      "en": "This table came with the link. Undo brings back the one before."
+    },
+    "badLink": {
+      "hy": "Այս հղումը վնասված է կամ կիսատ, ուստի բացվեց սովորական սեղանը։",
+      "en": "This link is damaged or cut short, so here is the usual table."
+    },
+    "challengeDone": {
+      "hy": "Ստացվեց։ Մարտահրավերն արդեն նշված է որպես կատարված։",
+      "en": "You did it! The challenge has its tick now."
+    },
+    "noPicture": {
+      "hy": "Այս բրաուզերը չկարողացավ պահել նկարը։",
+      "en": "This browser could not save the picture."
+    },
     "intoLaser": {
       "hy": "Լույսի մի մասը վերադառնում է լազերի մեջ։",
       "en": "Some light goes back into the laser."
@@ -1320,6 +2356,10 @@
     "leaves": {
       "hy": "Լույսը դուրս է գալիս սեղանից. իսկական լաբորատորիայում այն կանգնեցրո՛ւ ճառագայթի արգելակով։",
       "en": "Light leaves the table: in a real lab, stop it with a beam block."
+    },
+    "blinded": {
+      "hy": "Չափազանց շատ լույս է։ Այս տեսախցիկը որսում է առանձին ֆոտոններ, և սովորական լույսից ամբողջ նկարը սպիտակում է։",
+      "en": "Far too much light. This camera catches single photons, and ordinary light turns its whole picture white."
     },
     "overexposed": {
       "hy": "Չափազանց պայծառ է. կրճատի՛ր լուսակայումը կամ ճառագայթի մեջ դի՛ր ND զտիչ։",
@@ -1344,6 +2384,10 @@
     "infrared": {
       "hy": "Վարդագույն ճառագայթներն ինֆրակարմիր լույս են, որն աչքը չի տեսնում․ այստեղ դրանք գունավորված են, որ կարողանաս հետևել։",
       "en": "The pink beams are infrared light, which the eye cannot see: they are coloured here so you can follow them."
+    },
+    "polarization": {
+      "hy": "Սլաք՝ լույսի էլեկտրական դաշտը տատանվում է մեկ գծի երկայնքով։ Շրջան կամ էլիպս՝ այն պտտվում է։ Աստղ՝ տատանվում է բոլոր ուղղություններով։",
+      "en": "Arrow: the light's electric field swings along one line. Circle or ellipse: it turns round. Star: it swings every way."
     }
   }
 }

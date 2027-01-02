@@ -333,3 +333,70 @@ test("the glow runs out of both ends, alone or with one mirror, spreading 2 mrad
 test("a table without a laser medium: nothing to do", () => {
   assert.equal(Object.keys(light([part("card", "screen", 0)]).rods).length, 0);
 });
+
+test("how a laser's light is polarized: unpolarized where nothing favours a direction, along a polarizer between the mirrors, upright from ruby", () => {
+  const degree = (rod) => O.polar.ellipse(rod.front.J).degree;
+  // Nd:YAG, and the gas tube without Brewster windows, between plain mirrors.
+  for (const kind of ["ndYag", "heneTube"]) {
+    const pump = kind === "ndYag" ? [lamp(20e3)] : [];
+    const settings = kind === "ndYag" ? {} : { on: true };
+    for (const y of [0, 0.3]) {
+      const moved = [part("rod", kind, 0, settings)].concat(pump, mirrors(0.98, 0.2)).map((one) => Object.assign({}, one, { y: one.y + y }));
+      const rod = light(moved).rods.rod;
+      assert.equal(rod.says, "lases", kind);
+      assert.ok(degree(rod) < 1e-3, kind + ": " + degree(rod));
+      assertClose(O.polar.power(rod.front.J), rod.front.power, 1e-9);
+    }
+  }
+  for (const theta of [0, 30, 90]) {
+    const rod = light([part("rod", "ndYag", 0), lamp(20e3), part("pol", "polarizer", 0.1, { theta: theta * Math.PI / 180 })].concat(mirrors(0.5, 0.2))).rods.rod;
+    assert.equal(rod.says, "lases");
+    const e = O.polar.ellipse(rod.front.J);
+    assertClose(e.degree, 1, 1e-6);
+    assertClose(Math.abs(Math.cos(e.azimuth - theta * Math.PI / 180)), 1, 1e-6);
+  }
+  assertClose(degree(light([part("rod", "ruby", 0), lamp(100e3)].concat(mirrors(0.8, 0.2))).rods.rod), 1, 1e-6);
+});
+
+test("something pushed into a laser's light from the side: the laser loses more and more, keeps to the free side, and stops only when hardly a gap is left", () => {
+  // The rod's radius is 3 mm. edge: where the near edge of the part stands, beside the axis.
+  const with_ = (kind, edge, x) => {
+    const reach = O.parts.build({ kind: kind, settings: {} }).reach;
+    return light([part("rod", "ruby", 0), lamp(200e3), part("x", kind, x || 0.15, {}, 0, reach + edge)].concat(mirrors(0.8, 0.3))).rods.rod;
+  };
+  const free = light([part("rod", "ruby", 0), lamp(200e3)].concat(mirrors(0.8, 0.3))).rods.rod;
+  for (const kind of ["block", "lens"]) {
+    assertClose(with_(kind, 5 * mm).loss, free.loss, 1e-6, kind + ": well beside the light it does nothing");
+    let before = free.loss;
+    for (const edge of [2, 1, 0.1, -0.1, -1, -2]) {
+      const rod = with_(kind, edge * mm);
+      assert.equal(rod.says, "lases", kind + " at " + edge + " mm");
+      assert.ok(rod.loss > before && rod.loss < before + 0.45, kind + " at " + edge + " mm: " + rod.loss + " after " + before);
+      assert.ok(rod.front.x < 0 && rod.front.x - rod.front.wh < edge * mm, "its beam is on the free side");
+      before = rod.loss;
+    }
+    assert.notEqual(with_(kind, -3.2 * mm).says, "lases");
+  }
+  // On the other side of the rod it is the same.
+  assertClose(with_("block", 1 * mm, -0.15).loss, with_("block", 1 * mm).loss, 0.02);
+});
+
+test("a laser from outside grows in a pumped rod only by what the pump puts in", () => {
+  // The infrared laser through an Nd:YAG rod with a lamp beside it. By hand:
+  // P2/P1 = e^g, and the ions lifted beyond those that hold g give P2 − P1.
+  for (const power of [1e3, 20e3]) {
+    for (const sent of [0.1, 2]) {
+      const { rod, result } = traced([
+        part("laser", "infrared", -0.3, { on: true, power: sent }), part("rod", "ndYag", 0, {}), lamp(power), part("meter", "meter", 0.3, {})
+      ]);
+      const out = readOn(result, "meter");
+      assertClose(out / sent, Math.exp(rod.gain), 0.02, power + " W, " + sent + " W in");
+      const most = rod.light * 0.9 * 808 / 1064;             // every lifted ion gives a photon
+      const added = most * (1 - rod.gain / rod.unloaded);
+      assert.ok(Math.abs(added - (out - sent)) < 0.05 * (out - sent) + 1e-6 * most, "the ions' energy: " + added + " W, the light's " + (out - sent));
+    }
+  }
+  // Strong light lowers the gain, weak light leaves it.
+  const gain = (sent) => light([part("laser", "infrared", -0.3, { on: true, power: sent }), part("rod", "ndYag", 0, {}), lamp(20e3)]).rods.rod;
+  assert.ok(gain(2).gain < gain(0.1).gain && gain(0.1).gain <= gain(0.1).unloaded);
+});

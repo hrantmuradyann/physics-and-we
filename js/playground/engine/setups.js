@@ -19,7 +19,9 @@
    play with (none: the whole table in sight, no card over it). Four of
    them are the owner's choice (2026-12-31): Malus's law, the Michelson,
    the prism's spectrum and BB84; the four lasers side by side came the
-   same day, also the owner's wish (a ruby laser alone before).
+   same day, also the owner's wish (a ruby laser alone before). The others
+   came on 2027-01-02; the owner took five of them out again the same day
+   (their tables live on in tests/playground/old-setups.js).
 
    Tests: tests/playground/setups.test.js (every setup traced: the light
    reaches its detectors and shows what the setup is for)
@@ -97,6 +99,23 @@
     ];
   }
 
+  // An Nd:YAG laser whose infrared light a lens brings to a focus in a
+  // doubling crystal (doc §17). The dichroic mirror behind it sends the
+  // infrared aside into the block and lets the green through.
+  function greenLaser() {
+    return [
+      part("diode", "pumpDiode", hole(-15), AXIS, 0, { on: true }),
+      part("yagMirror", "dichroic", hole(-8), AXIS, 0, { line: 1064e-9 }),
+      part("yag", "ndYag", hole(-4), AXIS, 0, { length: 0.03 }),
+      part("yagOutput", "partMirror", hole(0), AXIS, 180 * DEG, { refl: 0.9 }),
+      part("lens", "lens", hole(4), AXIS, 0, { focal: 0.1 }),
+      part("crystal", "doubler", hole(8), AXIS),
+      part("apart", "dichroic", hole(12), AXIS, 135 * DEG, { line: 1064e-9 }),
+      part("block", "block", hole(12), hole(5), 90 * DEG),
+      part("card", "screen", hole(18), AXIS)
+    ];
+  }
+
   // Sticky notes that say what stands where: flat on the table, so light
   // never meets them, and no parts for the tracer. The page puts them there
   // (page.js) with the words of the same id in data/playground.json's
@@ -135,12 +154,40 @@
       ]
     },
     {
+      // Young's double slit: two slits 0.03 mm wide and 0.15 mm apart, as on
+      // a school's slit plate, and the screen 0.9 m behind them. The stripes
+      // are λL/d = 3.2 mm apart, and every fifth is missing (d = 5b). The
+      // green laser's beam, 3.5 mm wide, lights both slits evenly. The light
+      // comes towards the viewer, so the screen shows its face.
+      id: "doubleSlit",
+      chosen: "slits",
+      parts: [
+        part("laser", "green", hole(5), hole(19), -90 * DEG),
+        part("slits", "slit", hole(5), hole(17), -90 * DEG, { shape: "double", width: 30e-6, separation: 150e-6 }),
+        part("card", "screen", hole(5), hole(-19), -90 * DEG)
+      ]
+    },
+    {
+      // Poisson's spot: a red beam, opened up by a small lens, on a ball of
+      // 1.5 mm; 1 m behind it the shadow has a bright dot in its very middle,
+      // 0.7 mm across to its first dark ring (0.383 λL/a from the middle).
+      // The light comes towards the viewer, so the screen shows its face.
+      id: "poisson",
+      chosen: "card",
+      parts: [
+        part("laser", "hene", hole(5), hole(19), -90 * DEG),
+        part("lens", "lens", hole(5), hole(15), -90 * DEG, { focal: 0.02, size: 15e-3 }),
+        part("ball", "ball", hole(5), hole(7), -90 * DEG, { diameter: 1.5e-3 }),
+        part("card", "screen", hole(5), hole(-33), -90 * DEG, { width: 0.08, height: 0.08 })
+      ]
+    },
+    {
       // The lens images the lit slit on the screen, 2f to 2f; the prism,
       // turned so every colour gets out, spreads the images into a spectrum.
       // The screen stands where the 550 nm image is sharp, moved 9 mm along
       // itself so the spectrum is in its middle. The slit is in a 2-inch
-      // mount: the lamp's beam is about 14 mm wide there, and some of it
-      // went round a 1-inch one and washed over the spectrum.
+      // mount: the lamp's light reaches past a 1-inch one, and some of it
+      // went round that and washed over the spectrum.
       id: "prismSpectrum",
       chosen: "slit",
       parts: [
@@ -149,6 +196,25 @@
         part("lens", "lens", hole(-4), AXIS, 0, { focal: 0.1 }),
         part("prism", "prism", hole(-2), AXIS - 0.006, -36 * DEG),
         part("card", "screen", 0.0404, -0.1886, -67.34 * DEG)
+      ]
+    },
+    {
+      // Brewster's angle: a red beam on a glass block turned to 56.5°, where
+      // N-BK7 reflects no light polarized level (56.6° at this colour). The
+      // laser's light is upright: about 15 % of it comes back from each face,
+      // to the side card. The plate at 45° makes it level, and both
+      // reflections go out. The polarizer first takes out the 1/500 of the
+      // laser's light that is polarized the other way: a card shows even that.
+      id: "brewster",
+      chosen: "plate",
+      parts: [
+        part("laser", "hene", hole(-16), AXIS),
+        part("polarizer", "polarizer", hole(-9), AXIS, 0, { theta: 90 * DEG }),
+        part("plate", "halfWave", hole(-6), AXIS),
+        part("block", "glassBlock", hole(0), AXIS, 56.5 * DEG),
+        part("side", "screen", hole(0) + 0.07, AXIS - 0.19, -67 * DEG, { width: 0.1 }),
+        part("card", "screen", hole(10), AXIS),
+        part("stop", "block", -0.0177, 0.1703, 113 * DEG)      // what goes round inside the glass and out at its end
       ]
     },
     {
@@ -172,6 +238,65 @@
       ]
     },
     {
+      // A lens makes an image: lamp light through the letter F, and a 100 mm
+      // lens 150 mm behind it. On the screen, 300 mm behind the lens, the F
+      // is twice as large, upside down and left to right, and sharp only
+      // there: 1/f = 1/a + 1/b. The plate is wide, to stop the lamp's light
+      // round it.
+      id: "lensImage",
+      chosen: "card",
+      parts: [
+        part("lamp", "lamp", hole(-9), AXIS),
+        part("slide", "slide", hole(-6), AXIS, 0, { size: 0.05 }),
+        part("lens", "lens", hole(0), AXIS, 0, { focal: 0.1 }),
+        part("card", "screen", hole(12), AXIS)
+      ]
+    },
+    {
+      // The quantum eraser. To the right, one photon of each pair goes
+      // through a Michelson interferometer with equal arms onto the photon
+      // camera; one mirror is turned by 0.055° and a lens spreads the light,
+      // which makes stripes about 3.2 mm apart. The other mirror stands 13.7 µm
+      // nearer, so that both ways take as long: a pair's photon is in step
+      // with itself over about 0.1 mm only. The λ/4 plate, passed twice, turns the polarization of that
+      // arm's light over (h to v), so the way taken could be read from it: no
+      // stripes, whatever is done to the partner. A polarizer at 45° before
+      // the partner's detector makes that impossible to read for the pairs it
+      // lets through: their dots alone draw stripes.
+      id: "eraser",
+      chosen: "camera",
+      parts: [
+        part("source", "pairSource", hole(2), AXIS),
+        part("cube", "bsCube", hole(9), AXIS),
+        part("plate", "quarterWave", hole(12), AXIS, 0, { theta: 45 * DEG }),
+        part("mirror1", "mirror", hole(15), AXIS, 180 * DEG),
+        part("mirror2", "mirror", hole(9), hole(6) - 13.7e-6, -89.945 * DEG),
+        part("lens", "lens", hole(9), hole(-2), -90 * DEG, { focal: -0.03 }),
+        part("camera", "photonCamera", hole(9), hole(-12), -90 * DEG),
+        part("polarizer", "polarizer", hole(-4), AXIS, 0, { theta: 45 * DEG }),
+        part("detector", "photonDetector", hole(-9), AXIS, 180 * DEG)
+      ],
+      pages: { source: { rate: 300 } }
+    },
+    {
+      // Hong, Ou and Mandel (doc §16): two mirrors send both photons of each
+      // pair onto one splitter, where they meet at a right angle after equal
+      // ways. They always leave it by the same side, so the two detectors
+      // never click together; with one mirror moved by 0.05 mm one photon
+      // comes late, and they do for 43 % of the pairs.
+      id: "meeting",
+      chosen: "source",
+      parts: [
+        part("source", "pairSource", 0, hole(-6)),
+        part("mirror1", "stageMirror", 0.25, hole(-6), 157.5 * DEG),
+        part("mirror2", "mirror", -0.25, hole(-6), 22.5 * DEG),
+        part("cube", "bsCube", 0, hole(-6) + 0.25, 45 * DEG),
+        part("detector1", "photonDetector", 0.11, hole(-6) + 0.36, 45 * DEG),
+        part("detector2", "photonDetector", -0.11, hole(-6) + 0.36, 135 * DEG)
+      ],
+      pages: { source: { rate: 2 } }
+    },
+    {
       // Four lasers built from their parts, side by side, from the back of
       // the table to its front. All are dark until their pumps are turned on.
       id: "lasers",
@@ -182,6 +307,13 @@
         note("heliumNeon", 0.49, hole(-3), 2, "large", "blue"),
         note("neodymium", 0.24, -0.41, -3, "large", "green")
       ]
+    },
+    {
+      // Infrared becomes green: about 70 mW of 11 W. A hole nearer or
+      // farther the crystal is out of the focus, and far less is made.
+      id: "green",
+      chosen: "crystal",
+      parts: greenLaser()
     }
   ];
 

@@ -13,7 +13,7 @@ The second lab: a realistic optical table where visitors build setups from real-
 
 Decided by me: name "Optics playground", hidden route `?view=playground`, reached from a second banner on the Labs page; a stainless optical table top 1200 × 900 mm with M6 holes on a 25 mm grid; beam height 100 mm; parts look like Thorlabs hardware, but no logo or brand name on the site.
 
-## The parts (19)
+## The parts (the first 19; all of them now: the table in `docs/playground-part-rules.md`)
 
 Sources: HeNe 632.8 nm, green 532 nm, violet 405 nm, white lamp. Mirrors and splitters: mirror, mirror on a translation stage, plate splitter, cube splitter, polarizing cube. Polarization: polarizer, λ/2, λ/4. Lenses and apertures: lens (f from the catalogue list), iris, slit / pinhole, ND filter. Colour: prism, grating. Detectors: screen, power meter, camera, beam block. Each optic comes on its post, post holder and base. Numbers: physics doc §11.
 
@@ -88,11 +88,43 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | P8 ✅ | moving and turning: drag a part or a box (snapped to the holes; Shift free), its cable following and pulling the box along when stretched; a knob on the red ring turns it (5° steps); a part may not stand on another; the light follows the drag live (the detectors' pictures at the drop when slow); the keyboard moves and turns the chosen part | any setup rearranged by hand |
 | P9 ✅ | adding, removing, keeping: a tile adds a part (dragged onto the board, or a click puts it at the free hole nearest the view's middle; a new source starts off); Remove in the card and Delete; Undo (30 steps); Clear the table; the table kept in localStorage; at most 40 parts | an empty table filled from the parts list |
 | P10 ✅ | single photons: a single-photon source (its box and a yellow single-mode fibre) and a photon detector with a lamp that flashes at each click; the photons fly as dots along the light's path; the clicks counted on the card; a ready setup for BB84 (a sender and a receiver, no names) | BB84: the plates set alike, one lamp flashes; set unlike, either, half and half |
-| later | a share link; white-light fringes; a mutation check for the playground | |
+| 2027-01-02 ✅ | fifteen new parts, ten setups, eight challenges, handy tools (Status, "The night of 2 January 2027") | everything new was on a green background until the owner had looked at it all and asked for "normal" (the same day) |
+| later | see the end of "The night of 2 January 2027" | |
 
 ## Status
 
-P0–P10 done (2026-12-30). Left for later: the "later" row above.
+P0–P10 done (2026-12-30). Below: what came after, the newest first.
+
+### The night of 2 January 2027
+
+The physics is in `docs/playground-physics.md` §16 (slits, slides, photons) and §17 (glass, colours, polarization). All Armenian words are drafts, for the owner to check.
+
+| No. | What | Simplified |
+|---|---|---|
+| 1 | **Double slit:** a third shape of the slit part, with the distance between the slits. Setup `doubleSlit` | the light behind two slits is drawn as one beam; a second slit standing in the stripes does not see them |
+| 2 | **Photon camera:** each photon leaves a dot, drawn by the exact light on the sensor. Setup `photonSlit` | every photon on the sensor leaves a dot, and there are no false dots; the room's light is left out |
+| 3 | **Slide with the letter F:** images, blur and shadows come from the light's matrix, not from a lens formula. Setup `lensImage` | lenses blur nothing at their edges |
+| 4 | **Gas lamp, colour filters, spectrometer.** Setup `gases` | each gas has only its strong visible lines, all equally wide; the lamp's 2 mW is an assumption |
+| 5 | **Glass block, right-angle prism, curved mirror, cylindrical lens.** Setup `brewster` | the cylindrical lens has two positions only, upright and lying, because a beam has one width across and one up and down |
+| 6 | **Laser of any colour, sugar-water tube, Faraday rotator.** Setup `sugar`. An optical isolator and a laser that runs one way round a ring come out by themselves | sugar turns light in proportion to its amount; the magnet's field is the same all through the crystal; nothing absorbs |
+| 7 | **Entangled photon source:** a pair of photons, one out of each end, and the list of pairs on its card. Setups `entangled`, `eraser` | one pair at a time, none lost in the source; two photons of a pair that meet on one splitter do not leave together, as real ones would (Hong–Ou–Mandel) |
+| 8 | **Doubling crystal:** 1064 nm becomes 532 nm, also between a laser's mirrors. Setup `green`. An Nd:YAG laser with the crystal between its mirrors gives no green until a polarizer stands there too: it takes the polarization the crystal leaves alone | no heat and no absorption; green made on two ways through is added as power; only 1064 nm works |
+| C | **Calcite crystal:** two beams out of one, two letters out of one. Setup `calcite` | the second beam goes left or right, never up or down, because all light runs at one height |
+| 9 | **See the polarization:** arrows, circles and stars along the beams; a click on a beam reads its light | all marks are one size, so they say nothing about strength |
+| 10 | **Lights off:** the room goes dark and the beams glow | the glow is a look, not computed scattering |
+| 11 | **Handy tools:** ruler, Duplicate, Redo, Save a picture, Copy link. A link holds the whole table, after the `#`, so it never reaches the server | changing a part's default setting changes what old links show |
+| 12 | **Eight challenges.** Each goal looks only at the light that arrives, so any way that works is right | |
+| Aim | **Aim at a part,** on a mirror's card: the angle is found on the mirror's real face and then checked by a trace | for the strongest beam only |
+| Sound | **Photon sound:** a soft click for each photon detected, a pitch for each detector, off to begin with | at most 30 clicks a second |
+| 13 | **An audit:** `audit.test.js` works the physics out by other ways than the engine's; `random-tables.test.js` throws every part together. They found, among others, a sliver of light made stronger, infrared made by the grating and metal beside a laser's light that cost nothing. All repaired | |
+
+Left out on purpose:
+- **A Q-switch and pulses.** The light on the table is steady. Everything that reads it (beams, cards, screens, the laser search) works out one steady state, and a pulse of 10 ns would need a clock of its own. The laser lab shows Q-switching.
+- **An optical fibre.** What a fibre lets in depends on its core, its angle and the beam's shape, and it bends out of the table's plane. Here a beam is a straight line at one height.
+
+Left for later: white-light fringes as a ready setup, two photons meeting on a splitter (Hong–Ou–Mandel), a mutation check for the playground.
+
+### 30 and 31 December 2026
 
 Two new mirrors (2026-12-31, the owner: "mirror that let light go through one side, and from other reflects, mirror that lets only some light go through and reflects the rest"):
 - `partMirror`: the plate splitter's glass and ring with its own share reflected, a slider from 10 to 90 %.
@@ -145,11 +177,11 @@ Laser notes (2026-12-31; physics in playground-physics.md §14 and §15):
 - The card of a rod says in one sentence whether it lases, or what is missing (`laser.*` in data/playground.json, `verdictOf` in page.js). Turning a lamp or a pump laser on opens the card of the rod it pumps.
 - A table saved before, whose ruby still had its lamp in it, gets a flashlamp beside the rod, set the same (`lampOfOldRuby` in page.js).
 - `engine/ruby.js` and `trace.cavity` are gone: `media.js`, `pumping.js`, `lasers.js`, `rods.js` do their work for every medium. ruby's numbers did not change.
-- A curved mirror was thought of for the tube, and left out: two flat ones within about 20 cm of its middle make it lase.
+- A curved mirror was thought of for the tube, and left out that day (it came on 2027-01-02): two flat ones within about 20 cm of its middle make it lase.
 - The ready setup "Four lasers" (the owner: "4 different on 1 board, ruby with flash, ruby with pump, HeNe, Nd:YAG, side by side") took the place of the ruby laser alone, which is its back row. All dark until turned on; no card opens with it, so the whole table shows. `BOX_PLACES` in page.js puts its meter's console where the view shows it.
 - The dichroic mirror has two kinds (`passes`): "pump" (violet, the pump goes in through it) and "laser" (amber, after the output mirror: green goes back, only red comes out; the owner's wish).
 - Speed, found with the four lasers on: every echo of the gas tube's glow was diffracted at its bore, and a screen's picture took up to 11 s; a glow is not a single wave, so `clipped()` in detect.js leaves it out. The balance of a ruby's light looks its list up by halving (pumping.js).
-- Left for later: a Q-switch, frequency doubling.
+- Left for later: a Q-switch (left out since, see above), frequency doubling (done on 2027-01-02).
 
 Sticky notes (2026-12-31, the owner: "something like sticky note. it has to look beautiful, with option to write few things on them, size should be realistic … use those sticky notes in four lasers, to say which is which"):
 - Real sizes (3 × 3, 5 × 3, 6 × 4 inches), four paper colours, a near edge that curls up, a soft painted shadow (the scene has no real ones). The writing takes the largest letters that fit. It was in a handwriting font at first; then the owner asked for "very very clear" text, and, of plain bold Noto Sans, "I want it to look like written from hand with some marker". So: a marker font the computer has (Marker Felt on a Mac; Noto Sans for Armenian, which no such font has), letter by letter, each a little turned and moved, with thick round strokes, near-black, up to 1.3 times taller (the slanted view flattens it), and the texture is read a little sharper than usual (`paperMaterial`).

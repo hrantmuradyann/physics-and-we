@@ -15,6 +15,12 @@ export const FINISHES = Object.freeze({
   tableSide: "#1c1e21",      // the table's black painted sides
   floor: "#3a3d42",
   room: "#2a2d32",           // the dim lab around the table
+  ceiling: "#ffffff",        // its soft light from above,
+  bounced: "#8a8f96",        // and what the floor sends back up
+  night: "#04060b",          // the same room with the lights off,
+  nightLight: "#7f9fe6",     // the little bluish light left in it,
+  cardNight: "#5d606b",      // a white card beside its bright picture, to an eye used to the dark,
+  fieldNight: "#a9b6cf",     // and the polarization marks in it, paler than white
 
   // The parts (js/playground/ui/models.js)
   anodized: "#1e1f22",       // black anodized aluminium
@@ -32,6 +38,7 @@ export const FINISHES = Object.freeze({
   mirrorCoat: "#e6e8ea",     // protected silver
   halfMirrorCoat: "#c9b7a0", // a 50:50 coating, faintly gold
   glass: "#e8f2f4",          // clear glass, faintly green at its edges
+  thickGlass: "#a9d3c8",     // a thick block of it, seen through its length: greener
   polarizerGlass: "#4d4660", // a sheet polarizer, grey-violet
   ndGlass: "#3d3f42",        // absorptive grey glass
   quartz: "#eef4f8",
@@ -39,6 +46,17 @@ export const FINISHES = Object.freeze({
   grating: "#b9b6d6",        // a grating's faint rainbow sheen
   ruby: "#d3123f",           // the ruby rod, its chromium's pink-red
   rubyGlow: "#ff2a1f",       // its own red light while it is pumped
+  // The gas lamp's tube, by its gas, and the colour filters' glass.
+  gases: Object.freeze({ hydrogen: "#ff5f9e", helium: "#ffb98a", neon: "#ff5420", sodium: "#ffb300", mercury: "#a9d0ff" }),
+  sugarWater: "#f3dfae",     // sugar dissolved in water, as clear syrup: a little golden
+  ktp: "#dfe9ee",            // the doubling crystal, clear as glass
+  calcite: "#eef0ea",        // a clear crystal of it, a little milky
+  copper: "#b87346",         // what holds and warms it
+  tgg: "#e9d9b4",            // the Faraday rotator's crystal, nearly clear
+  filters: Object.freeze({ red: "#c8101c", green: "#0e8f3c", blue: "#1536b8" }),
+  spectrumDark: "#08090c",   // the spectrometer's display
+  spectrumGrid: "#23272e",
+  spectrumText: "#eef1f4",
   ndYag: "#c9a9dc",          // the Nd:YAG rod, its neodymium's pale lilac
   neon: "#ff5a2e",           // the helium-neon tube's glow, orange-pink
   xenon: "#dfe9ff",          // the flashlamp's light, blue-white
@@ -50,6 +68,8 @@ export const FINISHES = Object.freeze({
   display: "#0e2a1e",        // the meter's dark display
   displayText: "#9df2c0",    // its glowing digits
   cameraDark: "#000000",     // an unlit camera pixel
+  cameraFull: "#ffffff",     // one with far too much light
+  coolBody: "#a3a9ae",       // the photon camera's big housing, pale grey paint
   sensor: "#3a3550",         // a sensor's face
   aperture: "#050506",       // a dark opening
   engraving: "#e8e8e8",      // white engraved scales
@@ -60,6 +80,7 @@ export const FINISHES = Object.freeze({
   supply: "#2a2c30",         // a source's box, dark painted steel
   button: "#c6c9cd",         // its push button's light grey cap
   trigger: "#b8261f",        // the photon source's trigger, a red cap
+  pairGlow: "#8a63ff",       // the ultraviolet light in the pair source's crystal, as its faint violet shine
   powerOff: "#26302a",       // the button's ring, unlit
   powerOn: "#3be070",        // lit green while the light is on
   emissionOff: "#3a3020",    // the "light out" lamp, unlit
@@ -88,6 +109,8 @@ export const FINISHES = Object.freeze({
   ink: "#05070d",            // a black marker
   pen: "#0a2478",            // a blue ballpoint, on a notebook's page
   noteShadow: "#000000",
+  field: "#ffffff",          // the marks of a beam's polarization (arrows.js),
+  fieldEdge: "#14213a",      // with a dark navy edge, to show on the light and on the steel
   selection: "#d40000",      // the ring round the part chosen (the site's red)
   blocked: "#9aa0a6"         // the ring while the part would stand on another (stage P8)
 });

@@ -176,5 +176,5 @@
     return { h: bands + medium.level * line, v: bands + line };
   }
 
-  O.media = Object.freeze({ KINDS: KINDS, get: get, absorption: absorption, unpumped: unpumped, along: along });
+  O.media = Object.freeze({ KINDS: KINDS, get: get, absorption: absorption, unpumped: unpumped, along: along, onLine: onLine });
 })(this);

@@ -26,16 +26,25 @@ const ENGINE_FILES = [
   "media.js",
   "pumping.js",
   "gauss.js",
+  "shadow.js",
   "polar.js",
   "surfaces.js",
   "sources.js",
+  "doubling.js", "calcite.js",
+  "outlines.js",
   "parts.js",
+  "rounds.js",
   "trace.js",
   "waves.js",
   "lasers.js",
   "rods.js",
+  "slide.js",
   "detect.js",
-  "setups.js"
+  "pairs.js",
+  "photons.js",
+  "setups.js",
+  "challenges.js",
+  "aim.js"
 ];
 
 // mistake (optional): { file, from, to }, one piece of code changed on the

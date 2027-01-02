@@ -7,6 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { oldSetup } = require("./old-setups.js");
 
 const O = loadEngine();
 const S = O.setups;
@@ -88,15 +89,15 @@ function width(hit) {
 }
 
 test("every setup: real parts with ids of their own, its chosen part on the table, light on a detector", () => {
-  const words = require("../../data/playground.json").setups.items.map((item) => item.id);
-  assert.deepEqual([...S.LIST.map((setup) => setup.id)], words, "the same ids, in the same order, as data/playground.json");
+  const words = require("../../data/playground.json").setups.groups.flatMap((group) => group.items.map((item) => item.id));
+  assert.deepEqual([...S.LIST.map((setup) => setup.id)].sort(), words.sort(), "the same ids as data/playground.json");
   for (const setup of S.LIST) {
     const ids = setup.parts.map((part) => part.id);
     assert.equal(new Set(ids).size, ids.length, setup.id + ": no id twice");
     for (const part of setup.parts) assert.ok(O.parts.KINDS.includes(part.kind), part.kind);
     if (setup.chosen) assert.ok(ids.includes(setup.chosen), setup.id + " chooses one of its parts");
-    // The four lasers are dark until their pumps are turned on: here with their light.
-    const result = setup.id === "lasers" ? lit(setup).result : traced(setup);
+    // Lasers need their light, which the page works out first; the four are dark until turned on.
+    const result = ["lasers", "green"].includes(setup.id) ? lit(setup).result : traced(setup);
     assert.equal(result.flags.truncated, false, setup.id);
     assert.ok(result.hits.length > 0, setup.id + " lights a detector");
     // Nothing but weak ghosts leaves the table.
@@ -108,7 +109,6 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     });
     assert.ok(leaving < 0.06 * source, setup.id + ": " + (100 * leaving / source).toFixed(1) + " % leaves the table");
   }
-  assert.deepEqual([...S.LIST.map((setup) => setup.id)], ["malus", "michelson", "prismSpectrum", "bb84", "lasers"], "the owner's four and the four lasers");
   assert.throws(() => S.LIST.push({}), /not extensible/, "frozen");
   assert.equal(S.byId("nope"), null);
 });
@@ -157,6 +157,67 @@ test("the Michelson: both arms on the screen, rings there, one fringe per λ/2 o
   assert.ok(Math.abs(middle(5e-3 + 158.2e-9) - middle(5e-3)) > 0.3 * middle(5e-3), "λ/4 on: bright ↔ dark");
 });
 
+test("Young's double slit: stripes λL/d = 3.2 mm apart, the fifth missing; closer slits, wider stripes", () => {
+  const setup = S.byId("doubleSlit");
+  const row = (change) => {
+    const hits = on(traced(setup, change), "card");
+    const seen = O.detect.image({ hits: hits, grid: { xMin: -0.02, xMax: 0.02, nx: 4000, zMin: -1e-7, zMax: 1e-7, nz: 1 } });
+    return { xs: seen.xs, values: seen.layers[0].irradiance };
+  };
+  const brightestNear = (seen, x, half) => {
+    let best = -1;
+    seen.xs.forEach((one, i) => { if (Math.abs(one - x) <= half && (best < 0 || seen.values[i] > seen.values[best])) best = i; });
+    return { x: seen.xs[best], value: seen.values[best] };
+  };
+  // Green light, 0.9 m from the slits to the screen.
+  const apart = 532e-9 * 0.9 / 150e-6;
+  assertClose(apart, 3.19e-3, 0.001);
+  const seen = row();
+  const middle = brightestNear(seen, 0, 0.3 * apart).value;
+  for (const order of [-2, -1, 1, 2]) assertClose(brightestNear(seen, order * apart, 0.3 * apart).x, order * apart, 0.02, "stripe " + order);
+  // Slits 0.03 mm wide, a fifth of their distance: one slit's light is dark there.
+  assert.ok(brightestNear(seen, 5 * apart, 0.05 * apart).value < 0.005 * middle, "the fifth is missing");
+  // As close as the slider goes, 0.1 mm: 4.8 mm.
+  const wider = 532e-9 * 0.9 / 100e-6;
+  assertClose(brightestNear(row({ slits: { separation: 100e-6 } }), wider, 0.3 * wider).x, wider, 0.04);
+});
+
+test("a lens makes an image: twice as large, turned over, and sharp only where 1/f = 1/a + 1/b", () => {
+  // f = 100, a = 150, b = 300 mm: size −2, so the upright's middle (1.4 mm to
+  // the left) is 2.8 mm to the right, and the top arm is at the bottom.
+  const light = (change) => {
+    const grid = { xMin: -8e-3, xMax: 8e-3, nx: 80, zMin: -8e-3, zMax: 8e-3, nz: 80 };
+    const total = new Array(6400).fill(0);
+    O.detect.image({ hits: on(traced(S.byId("lensImage"), change), "card"), grid: grid }).layers
+      .forEach((layer) => layer.irradiance.forEach((value, i) => { total[i] += value; }));
+    return (x, z) => total[Math.floor((z + 8) / 0.2) * 80 + Math.floor((x + 8) / 0.2)];       // mm
+  };
+  const sharp = light();
+  for (const [x, z] of [[-2.8, 0], [-2.8, 5], [-2.8, -5], [3, -4.8], [1.5, 0]]) {
+    assert.ok(sharp(x, z) > 0.7 * sharp(-2.8, 0), "bright at " + x + ", " + z);
+  }
+  for (const [x, z] of [[2.8, 0.1], [3, 4.8], [1, 2.4], [1, -2.4]]) {
+    assert.ok(sharp(x, z) < 0.02 * sharp(-2.8, 0), "dark at " + x + ", " + z);
+  }
+  // The lens a few holes nearer to the screen: the gap between the arms fills.
+  const blurred = light({ lens: { focal: 0.15 } });
+  assert.ok(blurred(0.5, -1.5) > 0.3 * blurred(-1, 0), "a wrong focal length blurs it");
+});
+
+test("Poisson's spot: a bright dot in the very middle of the ball's shadow, a dark ring round it; a smaller ball, a bigger dot", () => {
+  // How bright the card is at x beside the shadow's middle.
+  function brightAt(x, diameter) {
+    const hits = on(traced(S.byId("poisson"), { ball: { diameter: diameter } }), "card");
+    const grid = { xMin: x - 5e-10, xMax: x + 5e-10, nx: 1, zMin: -5e-10, zMax: 5e-10, nz: 1 };
+    return O.detect.image({ hits: hits, grid: grid }).layers[0].irradiance[0];
+  }
+  for (const diameter of [1.5e-3, 1e-3]) {
+    const dark = 2.4048 * 632.8e-9 / (Math.PI * diameter);         // J₀'s first zero, the card 1 m behind
+    assert.ok(brightAt(dark, diameter) < 0.05 * brightAt(0, diameter), diameter + " m: dark at " + dark);
+  }
+  assert.ok(brightAt(0.2e-3, 1e-3) > 1.5 * brightAt(0.2e-3, 1.5e-3), "the smaller ball's dot is bigger");
+});
+
 test("the prism spectrum: all 31 colours on the screen, violet farthest from red", () => {
   const hits = on(traced(S.byId("prismSpectrum")), "card");
   const main = {};
@@ -167,6 +228,45 @@ test("the prism spectrum: all 31 colours on the screen, violet farthest from red
   assert.ok(Math.abs(at(0) - at(30)) > 0.02, "spread over more than 2 cm");
   assert.ok(at(0) < at(15) && at(15) < at(30), "in order");
   assert.ok(width(main[15]) < 1e-3, "each colour a sharp image of the slit");
+});
+
+test("the gases' fingerprints: each gas its own sharp, separate lines on the screen, violet to red in order", () => {
+  const linesOn = (gas) => {
+    const hits = on(traced(oldSetup("gases"), { lamp: { gas: gas } }), "card");
+    const main = {};
+    hits.forEach((hit) => { if (!main[hit.sample] || main[hit.sample].power < hit.power) main[hit.sample] = hit; });
+    return Object.values(main).sort((a, b) => a.lam - b.lam);
+  };
+  for (const gas of Object.keys(O.sources.GASES)) {
+    const lines = linesOn(gas);
+    assert.equal(lines.length, O.sources.GASES[gas].length, gas + ": every line lands on the screen");
+    lines.forEach((hit, i) => {
+      assert.ok(Math.abs(hit.offset) < 0.045, gas + ": on the card, not at its edge");
+      assert.ok(width(hit) < 5 * 0.505 * 500e-6, gas + ": no wider than the slit's image, f₂/f₁ = 5 times the slit, " + width(hit));
+      if (i > 0) assert.ok(hit.offset > lines[i - 1].offset, gas + ": in order");
+    });
+  }
+  // Hydrogen's four are far apart: each gap is many times a line's width.
+  const hydrogen = linesOn("hydrogen");
+  assert.deepEqual(hydrogen.map((hit) => Math.round(hit.lam * 1e9)), [410, 434, 486, 656]);
+  for (let i = 1; i < 4; i++) assert.ok(hydrogen[i].offset - hydrogen[i - 1].offset > 12e-3);
+  // As far apart as the prism's angles say: f₂·tan of N-SF11's deviations
+  // at 70° (n from its Sellmeier formula: 1.8389 and 1.7760).
+  const deviation = (n) => Math.asin(n * Math.sin(60 * DEG - Math.asin(Math.sin(70 * DEG) / n)));
+  const spread = 0.5 * Math.tan(deviation(1.8389) - deviation(1.7760));
+  assertClose(hydrogen[3].offset - hydrogen[0].offset, spread, 0.02);
+});
+
+test("Brewster's angle: both reflections on the side card go out when the plate turns the light level", () => {
+  const power = (theta, id) => on(traced(S.byId("brewster"), { plate: { theta: theta } }), id).reduce((sum, hit) => sum + hit.power, 0);
+  const sent = 5e-3 * O.parts.polarizerAt(632.8e-9).tPass;
+  // At Brewster's angle a face reflects ((n² − 1)/(n² + 1))² = 15.45 % of
+  // upright light (n = 1.51509): R from the front, R(1 − R)² from the back.
+  const R = 0.1545;
+  assertClose(power(0, "side") / sent, R + R * (1 - R) ** 2, 0.02);
+  assertClose(power(0, "card") / sent, (1 - R) ** 2, 0.02);
+  assert.ok(power(45 * DEG, "side") < 1e-4 * power(0, "side"), "left: " + power(45 * DEG, "side") / power(0, "side"));
+  assertClose(power(45 * DEG, "card") / sent, 1, 3e-3, "all of it goes through");
 });
 
 test("the grating: orders −1, 0 and +1 on the screen, ±24 mm apart, +1 the strongest", () => {
@@ -269,7 +369,8 @@ test("the light runs to the table top's edge: LIGHT_BOUNDS, used by the page, th
   const path = require("node:path");
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   const page = read("js/playground/page.js");
-  assert.equal((page.match(/bounds: E\.setups\.LIGHT_BOUNDS/g) || []).length, 2, "page.js traces on the whole table");
+  assert.equal((page.match(/bounds: E\.setups\.LIGHT_BOUNDS/g) || []).length, 1, "page.js traces on the whole table");
+  assert.match(read("js/playground/table.js"), /bounds: E\.setups\.LIGHT_BOUNDS/, "and a kept table or a link is checked on it");
   assert.ok(!/bounds: E\.setups\.BOUNDS/.test(page), "never on the parts' area alone");
   const table = read("js/playground/ui/scene.js").match(/export const TABLE = Object\.freeze\(\{\s*length: ([\d.]+),\s*width: ([\d.]+)/);
   assert.equal(Number(table[1]), L.xMax - L.xMin, "as long as the table top");

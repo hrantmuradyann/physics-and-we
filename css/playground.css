@@ -4,6 +4,7 @@
      .container--playground  the page's own, wider container
      .playground-stage       setups and parts | the table; one column on a phone
      .playground-setups      the ready setups, at the top of the parts' column
+     .playground-challenges  the challenges, folded, under them
      .playground-view        the 3D table (its canvas is made by js/playground/),
                              with the eye button in its corner, the chosen
                              part's card (.playground-note) and the notes under it
@@ -305,6 +306,18 @@ html.playground-open #site-footer {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  gap: 0.8rem;
+}
+
+.playground-tools__group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.playground-tools__pair {
+  display: flex;
   gap: 0.35rem;
 }
 
@@ -317,6 +330,10 @@ html.playground-open #site-footer {
   font: inherit;
   font-size: 0.8rem;
   cursor: pointer;
+}
+
+.playground-tool[hidden] {
+  display: none;
 }
 
 .playground-tool:hover {
@@ -332,6 +349,289 @@ html.playground-open #site-footer {
   color: var(--muted);
   background-color: var(--card-bg);
   cursor: default;
+}
+
+/* The tools' icons show on a phone only, where the words are small. */
+.playground-tool__icon {
+  display: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* On a phone: two rows under the board, four across, icon over words. They
+   scroll away with the page: only the board stays (.playground-view). */
+@media (max-width: 639px) {
+  .playground-tools__group,
+  .playground-tools__pair {
+    display: contents;
+  }
+
+  .playground-tools {
+    position: static;
+    grid-area: tools;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0.3rem;
+  }
+
+  .playground-tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.35rem 0.15rem;
+    font-size: 0.7rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .playground-tool__icon {
+    display: block;
+  }
+}
+
+/* A switch that is on: See the polarization, Lights off. */
+.playground-tool[aria-pressed="true"] {
+  border-color: var(--red);
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+
+/* The list of keys, beside the tools. */
+.playground-keys {
+  position: absolute;
+  top: 0.7rem;
+  right: 11.5rem;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 25rem;
+  max-width: calc(100% - 12.2rem);
+  max-height: calc(100% - 1.4rem);
+  overflow-y: auto;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.playground-keys[hidden] {
+  display: none;
+}
+
+.playground-keys__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.playground-keys__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--heading);
+}
+
+.playground-keys__list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playground-keys__row {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 0.8rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.playground-keys__key {
+  font: inherit;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.playground-keys__note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+
+@media (max-width: 639px) {
+  .playground-tools__group--keys,
+  .playground-keys {
+    display: none;
+  }
+}
+
+/* The ruler (scene.js places both): its line, with a dot at each end, in
+   navy edged in white, so it shows on steel and in the dark; its number in
+   the middle. Clicks go through to the table. */
+.playground-ruler {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.playground-ruler[hidden] {
+  display: none;
+}
+
+/* While a mirror is aimed: what to click, and Cancel (a phone has no Esc). */
+.playground-aim:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.playground-aim p {
+  margin: 0;
+}
+
+.playground-aim .playground-tool {
+  flex: none;
+  width: auto;
+  white-space: nowrap;
+  pointer-events: auto;               /* the notes around it let clicks through to the table */
+}
+
+.playground-note__actions[hidden] {
+  display: none;
+}
+
+/* The board's hint about dragging makes room for it. */
+[data-playground-aim-note]:not([hidden]) ~ .playground-view__hint {
+  display: none;
+}
+
+.playground-ruler__line {
+  position: absolute;
+  height: 3px;
+  margin-top: -1.5px;
+  transform-origin: 0 50%;
+  background-color: var(--heading);
+  box-shadow: 0 0 0 1px var(--card-bg);
+}
+
+.playground-ruler__line::before,
+.playground-ruler__line::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: var(--heading);
+  box-shadow: 0 0 0 1px var(--card-bg);
+}
+
+.playground-ruler__line::before { left: -4.5px; }
+.playground-ruler__line::after { right: -4.5px; }
+
+.playground-ruler__text {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 8px));
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* The link in a field, to copy by hand. */
+.playground-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  width: 30rem;
+  max-width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  font-size: 0.84rem;
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.playground-link[hidden] {
+  display: none;
+}
+
+.playground-link__field {
+  flex: 1 1 10rem;
+  min-width: 0;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+/* What the light of a clicked beam is there, and a ring on the beam at the
+   place (scene.js places both). Clicks go through to the table. */
+.playground-beam {
+  position: absolute;
+  z-index: 1;
+  width: max-content;
+  max-width: min(20rem, calc(100% - 12px));
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.playground-beam[hidden],
+.playground-beam-dot[hidden] {
+  display: none;
+}
+
+.playground-beam__list {
+  margin: 0;
+}
+
+.playground-beam .playground-note__row {
+  display: grid;
+  grid-template-columns: 6.6rem 1fr;
+  gap: 0.5rem;
+}
+
+.playground-beam .playground-note__row + .playground-note__row {
+  margin-top: 0.15rem;
+}
+
+.playground-beam__others {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
+.playground-beam-dot {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--card-bg);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--heading);
+  pointer-events: none;
 }
 
 /* The label over a source's button while it is off (scene.js places it:
@@ -415,7 +715,7 @@ html.playground-open #site-footer {
 .playground-view__foot {
   position: absolute;
   left: 0.8rem;
-  right: 9.5rem;
+  right: 12.5rem;
   bottom: 0.6rem;
   z-index: 1;
   display: flex;
@@ -449,6 +749,23 @@ html.playground-open #site-footer {
 }
 
 .playground-view__hint[hidden] {
+  display: none;
+}
+
+/* A note that was up long enough to be read (page.js showNote, NOTE_FADE). */
+.playground-view__foot > [data-leaving] {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playground-view__foot > [data-leaving] {
+    transition: none;
+  }
+}
+
+/* With the ruler out a drag measures: its own words instead. */
+[data-playground-ruler-note]:not([hidden]) ~ .playground-view__hint {
   display: none;
 }
 
@@ -497,6 +814,16 @@ html.playground-open #site-footer {
 
   .playground-view__foot {
     right: 4rem;
+  }
+
+  /* No keys on a phone. */
+  .playground-view__keys {
+    display: none;
+  }
+
+  /* No room for both: what the polarization marks mean, while they are on. */
+  [data-playground-polarization-note]:not([hidden]) ~ .playground-view__hint {
+    display: none;
   }
 }
 
@@ -555,6 +882,13 @@ html.playground-open #site-footer {
   display: none;
 }
 
+/* The words under the table begin beside an open card, not behind it. */
+@media (min-width: 1100px) {
+  .playground-note:not([hidden]) ~ .playground-view__foot {
+    left: 20.4rem;
+  }
+}
+
 .playground-note__name {
   font-size: 0.98rem;
   color: var(--heading);
@@ -607,9 +941,15 @@ html.playground-open #site-footer {
   margin: 0.5rem 0 0;
 }
 
-/* The card's last line: the part off the table (stage P9). */
-.playground-note__remove {
+/* The card's last line: the part off the table (stage P9), and one more like it. */
+.playground-note__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
   margin-top: 0.7rem;
+}
+
+.playground-note__remove {
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -877,6 +1217,10 @@ html.playground-open #site-footer {
   border-bottom: 1px solid var(--line);
 }
 
+.playground-setups__group + .playground-setups__group {
+  margin-top: 0.6rem;
+}
+
 .playground-setups__list {
   display: flex;
   flex-wrap: wrap;
@@ -914,6 +1258,27 @@ html.playground-open #site-footer {
   color: var(--heading);
 }
 
+.playground-setups__item[hidden] {
+  display: none;
+}
+
+.playground-setups__more {
+  margin-top: 0.7rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--red);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.playground-setups__more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .playground-setups__try {
   margin: 0.6rem 0 0;
   font-size: 0.84rem;
@@ -924,12 +1289,150 @@ html.playground-open #site-footer {
   display: none;
 }
 
+/* ----- The challenges, under the ready setups: one line until opened ----- */
+
+.playground-challenges {
+  margin-bottom: 1.1rem;
+}
+
+.playground-challenges summary {
+  cursor: pointer;
+}
+
+.playground-challenges summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.playground-challenges__title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.playground-challenges__count {
+  margin-left: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.playground-challenges .playground-parts__hint {
+  margin: 0.4rem 0 0.6rem;
+  color: var(--text);
+}
+
+.playground-challenges__list {
+  display: grid;
+  gap: 0.3rem;
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.playground-challenges__item[hidden] {
+  display: none;
+}
+
+.playground-challenge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playground-challenge:hover {
+  border-color: var(--heading);
+}
+
+.playground-challenge:focus-visible,
+.playground-challenge__again:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.playground-challenge[aria-expanded="true"] {
+  border-color: var(--heading);
+  font-weight: 600;
+}
+
+.playground-challenge__tick {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--heading);
+}
+
+.playground-challenge__tick[hidden],
+.playground-challenge__body[hidden] {
+  display: none;
+}
+
+.playground-challenge__body {
+  padding: 0.5rem 0.2rem 0.5rem;
+  font-size: 0.84rem;
+}
+
+.playground-challenge__body p {
+  margin: 0 0 0.5rem;
+}
+
+.playground-challenge__hint summary {
+  margin-bottom: 0.3rem;
+  color: var(--accent);
+}
+
+.playground-challenge__again {
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.playground-challenge__again + .playground-challenge__again {
+  margin-left: 1rem;
+}
+
 /* On a phone the pinned board is a little over half the screen, the parts
    scroll under it, and the chosen part's card is a strip along the board's
    bottom that scrolls in itself, so the table stays in sight above it.
    (After the board's own rules, so these win.) */
 @media (max-width: 639px) {
+  .playground-stage {
+    grid-template-areas:
+      "view"
+      "tools"
+      "parts";
+    gap: 0.5rem;
+  }
+
+  /* An opened challenge comes to just under the board, not behind it. */
+  .playground-challenges__item {
+    scroll-margin-top: calc(max(60vh, 300px) + 1.5rem);
+  }
+
+  /* The board alone is pinned, the tools under it scroll with the page. */
+  .playground-view {
+    display: contents;
+  }
+
   .playground-view__canvas {
+    grid-area: view;
+    position: sticky;
+    top: calc(var(--playground-top, 0px) + 0.6rem);
+    z-index: 2;
     height: 60vh;
     min-height: 300px;
   }
@@ -941,7 +1444,79 @@ html.playground-open #site-footer {
     width: auto;
     max-height: 55%;
   }
+
+  /* With a card there, a short message goes above the table, and the
+     standing notes wait: there is no room for them. */
+  .playground-note:not([hidden]) ~ .playground-view__foot {
+    top: 0.6rem;
+    bottom: auto;
+  }
+
+  .playground-note:not([hidden]) ~ .playground-view__scale {
+    display: none;
+  }
+
+  .playground-note:not([hidden]) ~ .playground-view__foot > :not([data-playground-message], .playground-link) {
+    display: none;
+  }
+
   .playground-note__picture {
     max-height: 9rem;
+  }
+
+  /* Big enough for a finger: about 40 px. */
+  .playground-setup,
+  .playground-setups__more,
+  .playground-challenge,
+  .playground-challenges summary,
+  .playground-note__remove,
+  .playground-view__foot .playground-tool,
+  .playground-control__button,
+  .playground-control__choice,
+  .playground-control--switch {
+    min-height: 2.5rem;
+  }
+
+  .playground-challenges__head {
+    padding-top: 0.5rem;
+  }
+
+  .playground-note__close,
+  .playground-control__step {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .playground-note__name {
+    margin-right: 2.4rem;
+  }
+
+  .playground-control__slider {
+    min-height: 2.2rem;
+  }
+
+  .playground-control__switch {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .playground-control__help {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .playground-control__help::after {
+    inset: -0.5rem;
+  }
+
+  .playground-power {
+    padding: 0.35rem 0.6rem;
+  }
+
+  /* Under 16 px an iPhone zooms into a field as it is touched. */
+  .playground-search__input,
+  .playground-control__choice,
+  .playground-control__text {
+    font-size: 1rem;
   }
 }

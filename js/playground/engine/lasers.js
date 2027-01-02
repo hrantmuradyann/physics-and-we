@@ -46,6 +46,10 @@
      front, back  the beam out of that end, null without one:
                 { power, x, angle, wh, wv, bendH, bendV, J, lam }
 
+     OpticsEngine.lasers.withCrystals({ loops, shares })
+                                 the loops with doubling crystals in them that
+                                 take these shares of the light (rods.js)
+
    An unpumped ruby in the light's way absorbs it, and lets more through as
    the light lifts its ions: that comes out of the same balance.
 
@@ -72,11 +76,13 @@
   var check = root.LaserEngine.check;
 
   var FAINT = 1e-5;                   // a way that keeps less of the light's power than this is no way back
+  var ENOUGH = 10;                    // rays in one direction that find no new way: the rest will not either
   var MOST_LOOPS = 12;                // the best of them are looked at closely
   var ROUNDS = 40;                    // times round a loop, for its rays
   var TURN = 8;                       // rounds of its waves at a time
   var MOST_TURNS = 12;
   var MOST_KEPT = Math.sqrt(0.999);   // of the light's amplitude, by any mirrors in one way from rod to rod
+  var DOUBLINGS = 30;                 // light followed for 2^30 steps, about a second
   var NO_LIGHT = 1e-6;                // of all the light the rods could make: less is no laser beam
 
   // ----- A rod's numbers -----
@@ -112,8 +118,8 @@
   // numbers of the rod it comes to.
   function endName(node) { return node % 2 ? "back" : "front"; }
 
-  function waysFrom(table, node, launch) {
-    return table.pencil(table.rods[node >> 1].id, endName(node), launch).map(function (one) {
+  function waysFrom(table, node, launch, shares) {
+    return table.pencil(table.rods[node >> 1].id, endName(node), launch, shares).map(function (one) {
       var to = table.rods.map(function (rod) { return rod.id; }).indexOf(one.id);
       return {
         from: node, to: 2 * to + (one.end === "front" ? 1 : 0), rod: table.rods[to],
@@ -137,16 +143,29 @@
       [2 * i, 2 * i + 1].forEach(function (node) {
         var found = table.search(rod.id, endName(node));
         if (!found.mirror) bare[rod.id] = true;
+        var launched = {};
+        var nothingNew = {};            // for each direction of the search: how many in a row
         found.launches.forEach(function (launch) {
+          // Light that leaves the rod the same way takes the same ways.
+          var start = launch.x + " " + launch.angle;
+          if (launched[start] || nothingNew[launch.fan] >= ENOUGH) return;
+          launched[start] = true;
+          if (known[node + launch.path]) return;          // found already, by a ray before this one
+          nothingNew[launch.fan] = (nothingNew[launch.fan] || 0) + 1;
           waysFrom(table, node, launch).forEach(function (way) {
             var name = node + way.path;
             if (known[name]) return;
             known[name] = true;
             ways.push(way);
+            nothingNew[launch.fan] = 0;
           });
         });
       });
     });
+    // The ways that keep most of the light first: findLoops stops after so
+    // many, and a block of bare glass alone has dozens of faint ones, round
+    // and round inside it.
+    ways.sort(function (a, b) { return strongest(b.jones) - strongest(a.jones); });
     return { ways: ways, bare: bare };
   }
 
@@ -225,7 +244,11 @@
   // The rays out of one rod's end after this way and the rod at its end.
   function alongWay(rays, way) {
     var here = Object.assign({}, rays, { x: rays.x - way.launch.x, angle: rays.angle - way.launch.angle });
-    way.cuts.forEach(function (cut) { keep(way.rod, here, cut.h[0][0], cut.h[0][1], cut.from, cut.to); });
+    way.cuts.forEach(function (cut) {
+      // Something on one side only: no need to keep to the middle of it all.
+      var wide = cut.oneSided ? Math.max(4 * way.rod.half, Math.min(-cut.from, cut.to)) : Infinity;
+      keep(way.rod, here, cut.h[0][0], cut.h[0][1], Math.max(cut.from, -wide), Math.min(cut.to, wide));
+    });
     var there = moved(here, way.h);
     there.x = way.x + way.swaps * there.x;
     there.angle = way.angle + way.swaps * there.angle;
@@ -302,7 +325,7 @@
     var rod = C.diag(C.of(Math.sqrt(help.h / help.v)), C.of(1));
     var all = C.identity();
     loop.forEach(function (way) { all = C.matMul(C.matMul(rod, way.jones), all); });
-    return Math.pow(growth(toList(all), 2).by, 2);
+    return Math.pow(growth(toList(all), 2), 2);
   }
 
   function toList(m) { return [m[0][0], m[0][1], m[1][0], m[1][1]]; }
@@ -332,7 +355,8 @@
       angle: way.angle + way.swaps * (way.h[1][0] * ray.x + way.h[1][1] * ray.angle),
       cuts: way.cuts.map(function (cut) {
         var here = cut.h[0][0] * ray.x + cut.h[0][1] * ray.angle;
-        return { h: cut.h, v: cut.v, from: cut.from - here, to: cut.to - here, up: cut.up };
+        var bar = cut.bar && [cut.bar[0] - here, cut.bar[1] - here];
+        return { h: cut.h, v: cut.v, from: cut.from - here, to: cut.to - here, up: cut.up, bar: bar };
       })
     };
   }
@@ -343,6 +367,7 @@
     var m = upright ? way.v : way.h;
     if (Math.abs(m[0][1]) < 1e-6) return way.cuts;
     return way.cuts.filter(function (cut) {
+      if (cut.bar && !upright) return true;          // metal in the middle
       var c = upright ? cut.v : cut.h;
       var end = c[0][1] / m[0][1];
       var start = c[0][0] - end * m[0][0];
@@ -372,6 +397,7 @@
       wave.through(G.multiply(here, inverse(before)), 0);
       if (upright) wave.cut(-cut.up, cut.up);
       else wave.cut(cut.from, cut.to);
+      if (cut.bar && !upright) wave.block(cut.bar[0], cut.bar[1]);
       before = here;
     });
     wave.through(G.multiply(all, inverse(before)), aside);
@@ -499,7 +525,7 @@
     var links = ways.map(function (way) { return linkOf(way, nodes); })
       .filter(function (link) { return link && C.abs2(link.wave) * strongest(link.jones) > FAINT; });
     return {
-      rods: table.rods, bare: found.bare, inLoop: inLoop, links: links,
+      rods: table.rods, pencil: table.pencil, bare: found.bare, inLoop: inLoop, links: links,
       nodes: Array.from({ length: count }, function (_, i) {
         return nodes[i] ? { shape: shapeOf(nodes[i]), passes: nodes[i].passes, spot: nodes[i].rod.medium.spot } : null;
       })
@@ -549,7 +575,7 @@
       waveWay(way, 0, 0, true).follow(v);
       wave = C.mul(W.overlap(there.h, h), W.overlap(there.v, v));
     }
-    return { from: way.from, to: way.to, wave: wave, jones: way.jones, opl: way.opl };
+    return { from: way.from, to: way.to, wave: wave, jones: way.jones, opl: way.opl, launch: way.launch, path: way.path };
   }
 
   // The Gaussian beam that is drawn and traced for a wave.
@@ -563,37 +589,91 @@
     };
   }
 
+  // The same loops with doubling crystals in the light's way, each turning
+  // this share of the light along its axis green: a loss for the laser.
+  function withCrystals(params) {
+    var where = "OpticsEngine.lasers.withCrystals";
+    check.params(where, params, ["loops", "shares"]);
+    var table = params.loops;
+    return Object.assign({}, table, {
+      links: table.links.map(function (link) {
+        var way = waysFrom(table, link.from, link.launch, params.shares).filter(function (one) { return one.path === link.path; })[0];
+        return way ? Object.assign({}, link, { jones: way.jones }) : link;
+      })
+    });
+  }
+
   // ----- 2. How strong the light gets -----
 
-  // How much a square matrix (a list of n·n complex numbers, row by row)
-  // makes a vector grow each time, in the end, and that vector.
-  function growth(m, n) {
-    var vector = [];
-    for (var i = 0; i < n; i++) vector.push(C.of(1, 0.3 * i));
-    var logs = 0;
-    var ROUNDS_ALL = 72;
-    for (var round = 0; round < ROUNDS_ALL; round++) {
-      var next = [];
-      var size = 0;
-      for (var a = 0; a < n; a++) {
+  // The square of a matrix (a list of n·n complex numbers, row by row), its
+  // largest number made 1, and `most`, what it was: { m, most }; m null when
+  // nothing is left.
+  function squared(m, n) {
+    var next = [];
+    var most = 0;
+    for (var a = 0; a < n; a++) {
+      for (var b = 0; b < n; b++) {
         var re = 0;
         var im = 0;
-        for (var b = 0; b < n; b++) {
-          var c = m[a * n + b];
-          re += c.re * vector[b].re - c.im * vector[b].im;
-          im += c.re * vector[b].im + c.im * vector[b].re;
+        for (var c = 0; c < n; c++) {
+          var p = m[a * n + c];
+          var q = m[c * n + b];
+          re += p.re * q.re - p.im * q.im;
+          im += p.re * q.im + p.im * q.re;
         }
         next.push({ re: re, im: im });
-        size += re * re + im * im;
+        most = Math.max(most, Math.abs(re), Math.abs(im));
       }
-      size = Math.sqrt(size);
-      if (!(size > 1e-150)) return { by: 0, vector: vector };
-      for (a = 0; a < n; a++) next[a] = { re: next[a].re / size, im: next[a].im / size };
-      // The two ends of a rod take turns: count whole pairs of rounds.
-      if (round >= ROUNDS_ALL / 2) logs += Math.log(size);
-      vector = next;
     }
-    return { by: Math.exp(logs / (ROUNDS_ALL / 2)), vector: vector };
+    if (!(most > 1e-150)) return { m: null, most: 0 };
+    return { m: next.map(function (one) { return { re: one.re / most, im: one.im / most }; }), most: most };
+  }
+
+  // How much such a matrix makes light grow each time, in the end: its
+  // largest eigenvalue's size. Worked out from the matrix 2^DOUBLINGS times in
+  // a row, so that two lights that grow almost alike (ruby's level and
+  // upright light between good mirrors) are told apart too.
+  function growth(m, n) {
+    var all = m;
+    var logs = 0;
+    for (var k = 0; k < DOUBLINGS; k++) {
+      var twice = squared(all, n);
+      if (!twice.m) return 0;
+      logs = 2 * logs + Math.log(twice.most);
+      all = twice.m;
+    }
+    return Math.exp(logs / Math.pow(2, DOUBLINGS));
+  }
+
+  // How the light at every end is polarized once the laser has run for a
+  // while. It starts from the glow, which has no polarization, and goes round
+  // 2^DOUBLINGS times, about a second. Whatever polarization grows even a
+  // little better then has all the light; where nothing on the table favours
+  // one, both stay, and the laser is unpolarized, as a real one is that has no
+  // polarizing part in it. For each end a coherency matrix of 1 W, or null.
+  function settled(m, n) {
+    var all = m;
+    for (var k = 0; k < DOUBLINGS; k++) {
+      all = squared(all, n).m;
+      if (!all) return [];
+    }
+    var ends = [];
+    for (var node = 0; node < n / 2; node++) {
+      var J = [[C.of(0), C.of(0)], [C.of(0), C.of(0)]];
+      for (var from = 0; from < n; from++) {
+        var h = all[2 * node * n + from];
+        var v = all[(2 * node + 1) * n + from];
+        J[0][0] = C.add(J[0][0], C.of(C.abs2(h)));
+        J[0][1] = C.add(J[0][1], C.mul(h, C.conj(v)));
+        J[1][0] = C.add(J[1][0], C.mul(v, C.conj(h)));
+        J[1][1] = C.add(J[1][1], C.of(C.abs2(v)));
+      }
+      var power = J[0][0].re + J[1][1].re;
+      ends.push(power > 1e-18 ? J.map(function (row) {
+        return row.map(function (one) { return C.scale(one, 1 / power); });
+      }) : null);
+    }
+    return ends;
   }
 
   // The matrix of all links at the wavelength lam, each rod's gain in it:
@@ -640,7 +720,7 @@
         both.push(sum);
       }
     }
-    var kept = Math.sqrt(growth(both, n).by);
+    var kept = Math.sqrt(growth(both, n));
     return kept > MOST_KEPT ? MOST_KEPT / kept : 1;
   }
 
@@ -662,7 +742,7 @@
         var power = 1 / (1 + off * off);
         return { h: Math.pow(gain.h, power), v: Math.pow(gain.v, power) };
       });
-      var by = growth(matrixAt(links, count, there, lam, medium.lam), 2 * count).by * heldBack(links, count, lam, medium.lam);
+      var by = growth(matrixAt(links, count, there, lam, medium.lam), 2 * count) * heldBack(links, count, lam, medium.lam);
       if (by > best.by * (1 + 1e-9)) best = { lam: lam, by: by };
     }
     look(medium.lam);
@@ -718,9 +798,11 @@
       var lam = links.length ? bestColour(links, count, gains, rod.medium) : rod.lam;
       var part = heldBack(links, count, lam, rod.lam);
       if (part < 1) links = links.map(function (link) { return Object.assign({}, link, { wave: C.scale(link.wave, part) }); });
+      var matrix = matrixAt(links, count, gains, lam, rod.lam);
+      var grows = growth(matrix, 2 * count);
       var group = {
-        members: members, links: links, lam: lam, line: rod.lam,
-        mode: growth(matrixAt(links, count, gains, lam, rod.lam), 2 * count)
+        members: members, links: links, lam: lam, line: rod.lam, grows: grows,
+        polarized: grows > 1 ? settled(matrix, 2 * count) : []
       };
       Object.keys(members).forEach(function (member) { groupOfRod[member] = group; });
       groups.push(group);
@@ -762,7 +844,7 @@
 
     function grows(change) {
       var gains = pumps.map(function (pump, k) { return change(grown(table.rods[k], k === i ? gain : pump.gain)); });
-      return growth(matrixAt(group.links, count, gains, group.lam, group.line), 2 * count).by;
+      return growth(matrixAt(group.links, count, gains, group.lam, group.line), 2 * count);
     }
     function asItIs(one) { return one; }
     // Without the light it adds: the polarization it helps most kept whole.
@@ -802,34 +884,30 @@
     var full = [];                     // for each end: all the light its group's rods could make, W
     var polarized = [];
     groups.forEach(function (group) {
-      // Each end's polarization, from the light that grows most.
+      // Each end's polarization (upright where no light grows).
       for (var node = 0; node < count; node++) {
         if (!group.members[node >> 1]) continue;
-        var h = group.mode.vector[2 * node];
-        var v = group.mode.vector[2 * node + 1];
-        var size = Math.sqrt(C.abs2(h) + C.abs2(v));
-        polarized[node] = group.mode.by > 0 && size > 1e-9
-          ? [C.scale(h, 1 / size), C.scale(v, 1 / size)] : [C.of(0), C.of(1)];
+        polarized[node] = group.polarized[node] || [[C.of(0), C.of(0)], [C.of(0), C.of(1)]];
       }
       // What comes into each end's rod for 1 W out of another end.
       var between = {};
       group.links.forEach(function (link) {
         var key = link.from + ">" + link.to;
         var wave = C.mul(link.wave, C.expi(2 * Math.PI * (link.opl / group.lam - Math.floor(link.opl / group.line))));
-        var sent = polarized[link.from];
-        if (!between[key]) between[key] = { from: link.from, to: link.to, h: C.of(0), v: C.of(0) };
-        var sum = between[key];
-        sum.h = C.add(sum.h, C.mul(wave, C.add(C.mul(link.jones[0][0], sent[0]), C.mul(link.jones[0][1], sent[1]))));
-        sum.v = C.add(sum.v, C.mul(wave, C.add(C.mul(link.jones[1][0], sent[0]), C.mul(link.jones[1][1], sent[1]))));
+        if (!between[key]) between[key] = { from: link.from, to: link.to, jones: [[C.of(0), C.of(0)], [C.of(0), C.of(0)]] };
+        between[key].jones = between[key].jones.map(function (row, a) {
+          return row.map(function (one, b) { return C.add(one, C.mul(wave, link.jones[a][b])); });
+        });
       });
       var found = Object.keys(between).map(function (key) {
-        return { from: between[key].from, to: between[key].to, h: C.abs2(between[key].h), v: C.abs2(between[key].v) };
+        var comes = O.polar.transform(between[key].jones, polarized[between[key].from]);
+        return { from: between[key].from, to: between[key].to, h: comes[0][0].re, v: comes[1][1].re };
       });
       // Ways that end together were added as powers here, and as waves in
       // the light that grows: the same growth for both.
       var gains = pumps.map(function (pump, i) { return grown(rods[i], pump.gain); });
       var asPowers = growthOfPowers(found, count, gains);
-      var by = asPowers > 0 ? group.mode.by * group.mode.by / asPowers : 1;
+      var by = asPowers > 0 ? group.grows * group.grows / asPowers : 1;
       found.forEach(function (link) { links.push({ from: link.from, to: link.to, h: link.h * by, v: link.v * by }); });
     });
 
@@ -842,7 +920,7 @@
       for (var node = 0; node < count; node++) {
         if (!group.members[node >> 1]) continue;
         full[node] = all;
-        out[node] = group.mode.by > 1 ? 0.3 * all : 0;
+        out[node] = group.grows > 1 ? 0.3 * all : 0;
       }
     });
     var held = pumps.map(function (pump) { return pump.gain; });
@@ -887,13 +965,12 @@
       var gain = gains[link.to >> 1];
       m[link.to * count + link.from] = C.of(link.h * gain.h + link.v * gain.v);
     });
-    return growth(m, count).by;
+    return growth(m, count);
   }
 
   function beamOf(table, state, node, lam, pump) {
     var power = state.out[node];
     if (!power || !table.nodes[node]) return null;
-    var e = state.polarized[node];
     var shape = Object.assign({}, table.nodes[node].shape);
     // Only the channel that a thin pump beam makes amplifies.
     if (pump.spot < table.nodes[node].spot) {
@@ -901,12 +978,11 @@
     }
     return Object.assign({
       power: power, lam: lam,
-      J: [
-        [C.of(power * C.abs2(e[0])), C.scale(C.mul(e[0], C.conj(e[1])), power)],
-        [C.scale(C.mul(e[1], C.conj(e[0])), power), C.of(power * C.abs2(e[1]))]
-      ]
+      J: state.polarized[node].map(function (row) {
+        return row.map(function (one) { return C.scale(one, power); });
+      })
     }, shape);
   }
 
-  O.lasers = Object.freeze({ loops: loops, light: light });
+  O.lasers = Object.freeze({ loops: loops, withCrystals: withCrystals, light: light });
 })(this);

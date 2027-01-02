@@ -32,6 +32,15 @@
                  A splitter or a one-way mirror also gets light from both
                  sides at once
 
+   in light as wide as the part or wider, a lamp's and two lasers', from every
+   side (shade-checks.js, shade-checks.test.js), `checkShade(tools, kind)`:
+
+     jumps       moved and turned in small steps, the light past it changes
+                 little by little (`jumpProblems`)
+     shade       behind the part's metal, its clamps and its post it is dark,
+                 and nowhere else (the owner, 2027-01-02: "this is fundamental
+                 law")
+
    and, without the model, on tables thrown together at random
    (laser-checks.js, laser-checks.test.js), `checkInLight(O, kind)`:
 
@@ -52,6 +61,7 @@ const { pathToFileURL } = require("node:url");
 const laser = require("../laser/helpers.js");
 const { loadEngine, DEG } = require("./helpers.js");
 const { laserProblems, besideProblems } = require("./laser-checks.js");
+const { shadeProblems, jumpProblems } = require("./shade-checks.js");
 
 // vendor/ is read from the real repo: the mutation check does not copy it.
 const THREE_FILE = path.join(__dirname, "..", "..", "vendor", "three", "three.module.js");
@@ -113,13 +123,21 @@ function settingsOf(O, kind) {
   if (O.sources.KINDS.includes(kind)) return [{ on: false }];
   const range = O.parts.SIZES[kind];
   if (range) {
-    const widest = kind === "lens" ? O.parts.lensMaxDiameter(0.1) : range.max;
+    const widest = kind === "lens" || kind === "cylinderLens" ? O.parts.lensMaxDiameter(0.1) : range.max;
     list.push({ size: range.min }, { size: widest });
   }
   if (kind === "lens") list.push({ focal: -0.05 }, { focal: 0.05, flip: true });
+  if (kind === "cylinderLens") list.push({ curved: "up" }, { focal: -0.05 }, { focal: 0.05, curved: "up", size: 0.05 }, { focal: -0.05, curved: "up" });
+  if (kind === "curvedMirror") list.push({ focal: -0.05 }, { focal: 0.05, size: O.parts.SIZES.curvedMirror.max }, { focal: 1 });
+  if (kind === "glassBlock") list.push({ glass: "nsf11" });
   if (kind === "stageMirror") list.push({ travel: 12e-3 });
   if (kind === "iris") list.push({ diameter: 5e-3 });
-  if (kind === "slit") list.push({ shape: "pinhole" });
+  if (kind === "ball") list.push({ diameter: O.parts.BALL.min }, { diameter: O.parts.BALL.max });
+  if (kind === "slit") {
+    const apart = O.parts.SLITS.separation;
+    list.push({ shape: "pinhole" }, { shape: "double" });
+    list.push({ shape: "double", separation: apart.min, width: O.parts.slitMaxWidth(apart.min) }, { shape: "double", separation: apart.max, width: 500e-6 });
+  }
   // The screen's card at its smallest, its widest and its highest.
   if (kind === "screen") {
     const card = O.parts.SCREEN_SIZES;
@@ -129,6 +147,10 @@ function settingsOf(O, kind) {
   }
   if (kind === "partMirror") list.push({ refl: 0.1 }, { refl: 0.99 });
   if (kind === "dichroic") list.push({ line: O.parts.DICHROIC_LINES[0] }, { line: O.parts.DICHROIC_LINES[0], passes: "laser" });
+  if (kind === "sugarTube") list.push({ length: 0.1, sugar: 80 }, { sugar: 0 });
+  if (kind === "faraday") list.push({ design: 532 * 1e-9 }, { design: 1064 * 1e-9 });
+  if (kind === "calcite") list.push({ side: "right" });
+  if (kind === "colourFilter") list.push({ colour: "green" }, { colour: "blue" });
   // A laser rod as short as it gets, and one on a single post.
   if (kind === "ruby" || kind === "ndYag") list.push({ length: O.media.get(kind).length.min }, { length: 0.02 });
   // Its axis across the laser's polarization, and halfway: it splits the light.
@@ -281,7 +303,7 @@ function lightAgainstModel(tools, kind, settings, model) {
 
   function look(result, where) {
     const sent = result.segments[0].power;
-    result.segments.forEach(function (segment) {
+    result.segments.forEach(function (segment, index) {
       if (segment.power < SHOWN * sent) return;
       const piece = nearPart(segment, near);
       if (!piece) return;
@@ -297,6 +319,10 @@ function lightAgainstModel(tools, kind, settings, model) {
       if (segment.finish.partId !== "part") return;
       // Light goes through an iris's or a slit's opening: nothing is there.
       if (hasHole && segment.finish.kind === "optic") return;
+      // Nor is it in a slot between two pieces of the part, where most of a
+      // thin beam goes on and only its edge is cut.
+      const slot = index + ":gap";
+      if (result.segments.some(function (next) { return next.parted.some(function (cut) { return cut.indexOf(slot) === 0; }); })) return;
       // A beam whose middle passes beside the part leaves the light of its
       // edge there: the part is that far to the side.
       const seen = segment.finish.outline;
@@ -364,15 +390,25 @@ function worksProblems(O, kind, settings) {
 }
 
 // A slit or a pinhole is too fine to cut into the model's foil: it is drawn
-// as a light line or dot. Light goes through it both ways, so it must be
-// the first thing seen in the middle from the front and from behind, not
-// solid foil (the owner found that, 2026-12-31).
-function openingProblems(model, settings) {
+// as a light line or dot, a double slit as two lines. Light goes through it
+// both ways, so across the middle, from the front and from behind, there must
+// be as many openings to see as the engine's foil has, not solid foil (the
+// owner found that, 2026-12-31).
+function openingProblems(O, model, kind, settings) {
   if (!model.fineOpening) return [];
+  const hole = O.parts.build({ kind: kind, settings: settings }).faces.find(function (face) { return face.type === "aperture"; });
+  const wanted = hole.open ? hole.open.length : 1;
   const problems = [];
   [[-1, "the front"], [1, "behind"]].forEach(function (side) {
-    const seen = model.all({ x: side[0] * 0.1, y: 0 }, { x: -side[0] * 0.1, y: 0 });
-    if (!seen.length || !seen[0].opening) problems.push(nameOf(settings) + ", from " + side[1] + ": solid metal where its opening is");
+    let count = 0;
+    let before = false;
+    for (let y = -4e-3; y <= 4e-3; y += 0.1e-3) {
+      const seen = model.all({ x: side[0] * 0.1, y: y }, { x: -side[0] * 0.1, y: y });
+      const open = seen.length > 0 && seen[0].opening;
+      if (open && !before) count += 1;
+      before = open;
+    }
+    if (count !== wanted) problems.push(nameOf(settings) + ", from " + side[1] + ": " + count + " openings to see, not " + wanted);
   });
   return problems;
 }
@@ -505,7 +541,7 @@ function check(tools, kind, build) {
       const model = modelOf(tools, kind, settings, build);
       found.stands = found.stands.concat(standsProblems(tools, kind, settings, model));
       const light = lightAgainstModel(tools, kind, settings, model);
-      found.works = found.works.concat(openingProblems(model, settings));
+      found.works = found.works.concat(openingProblems(tools.O, model, kind, settings));
       model.dispose();
       found.metal = found.metal.concat(light.through);
       found.nothing = found.nothing.concat(light.empty);
@@ -525,6 +561,28 @@ function check(tools, kind, build) {
   ];
 }
 
+// Is it dark behind the part in wide light? With each of its settings, or
+// with these only; turns: from how many sides; build: another model.
+function checkShade(tools, kind, options) {
+  const problems = [];
+  const turns = options && options.turns;
+  const build = options && options.build || tools.models.buildPart;
+  (options && options.settings || settingsOf(tools.O, kind)).forEach(function (settings) {
+    const group = build(kind, tools.kit);
+    tools.models.updatePart(group, kind, Object.assign({}, tools.O.parts.DEFAULTS[kind], settings));
+    problems.push(...shadeProblems(tools, kind, settings, group, turns).map(function (text) { return nameOf(settings) + ", " + text; }));
+    tools.models.disposePart(group);
+  });
+  return [{ id: "shade", says: "behind its metal it is dark, whatever the light, and nowhere else", problems: problems }];
+}
+
+// Moved and turned in small steps, does it let light past it all of a sudden?
+function checkJumps(O, kind) {
+  const problems = [];
+  settingsOf(O, kind).forEach(function (settings) { problems.push(...jumpProblems(O, kind, settings)); });
+  return [{ id: "jumps", says: "moved and turned in small steps, it never lets light past all of a sudden", problems: problems }];
+}
+
 // The part on tables thrown together at random: the same kind of list.
 function checkInLight(O, kind) {
   const beside = [];
@@ -540,7 +598,7 @@ function checkInLight(O, kind) {
   ];
 }
 
-module.exports = { load: load, check: check, checkInLight: checkInLight, settingsOf: settingsOf };
+module.exports = { load: load, check: check, checkShade: checkShade, checkInLight: checkInLight, settingsOf: settingsOf };
 
 // ----- Run by hand: a report -----
 
@@ -551,7 +609,7 @@ async function report(kinds) {
   wanted.forEach(function (kind) {
     console.log("\n" + kind);
     const known = tools.O.parts.KINDS.includes(kind);
-    check(tools, kind).concat(known ? checkInLight(tools.O, kind) : []).forEach(function (one) {
+    check(tools, kind).concat(known ? checkShade(tools, kind).concat(checkJumps(tools.O, kind)) : [], known ? checkInLight(tools.O, kind) : []).forEach(function (one) {
       console.log((one.problems.length ? "  ✗ " : "  ✓ ") + one.says);
       one.problems.slice(0, 5).forEach(function (text) { console.log("      " + text); });
       if (one.problems.length > 5) console.log("      and " + (one.problems.length - 5) + " more");

@@ -51,9 +51,8 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
     for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
     for (const item of group.items) for (const lang of ["hy", "en"]) assert.ok(item.name[lang].trim());
   }
-  assert.equal(data.parts.groups.reduce((n, group) => n + group.items.length, 0), 37,
-    "the plan's 19 rows, its detectors row being four parts, stage P10's photon source and detector, the partly reflecting and one-way mirrors, the laser media and their pumps (seven), and the four notes");
-  for (const item of data.setups.items) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
+  for (const group of data.setups.groups) for (const lang of ["hy", "en"]) assert.ok(group.title[lang].trim());
+  for (const item of data.setups.groups.flatMap((group) => group.items)) for (const key of ["name", "try"]) for (const lang of ["hy", "en"]) assert.ok(item[key][lang].trim(), item.id + "." + key);
   // The words page.js writes into the card.
   for (const group of ["controls", "help", "readouts", "meeting", "laser"]) {
     for (const [key, value] of Object.entries(data[group])) {
@@ -67,13 +66,16 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   const meetings = Array.from(page.matchAll(/says = "([a-zA-Z]+)"/g), (m) => m[1]);
   assert.ok(meetings.length >= 7);
   for (const key of meetings.concat("path", "contrast")) assert.ok(data.meeting[key], "meeting." + key);
+  const verdicts = Array.from(page.matchAll(/verdict = "([a-zA-Z]+)"/g), (m) => m[1]);
+  assert.ok(verdicts.length >= 5);
+  for (const key of verdicts) for (const lang of ["hy", "en"]) assert.ok(data.doubling[key] && data.doubling[key][lang].trim(), "doubling." + key + "." + lang);
   assert.ok(data.readouts.screenPicture.hy.includes("{width}") && data.readouts.screenPicture.en.includes("{width}"));
   // The board's messages (stage P9).
   const messages = Array.from(page.matchAll(/say\([a-zA-Z.]+, "([a-zA-Z]+)"\)/g), (m) => m[1]);
   assert.ok(messages.length >= 3);
   for (const key of messages) for (const lang of ["hy", "en"]) assert.ok(data.notes[key] && data.notes[key][lang].trim(), "notes." + key + "." + lang);
   // What page.js needs.
-  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-shoot-word", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale"]) {
+  for (const name of ["data-playground-canvas", "data-playground-eye", "data-playground-eye-name=\"top\"", "data-playground-eye-name=\"angled\"", "data-playground-hint=\"top\"", "data-playground-status=\"failed\"", "data-playground-part", "data-playground-picture", "data-playground-part-text", "data-playground-inspect", "data-playground-inspect-close", "data-playground-inspect-name", "data-playground-inspect-place", "data-playground-inspect-text", "data-playground-setup", "data-playground-setup-try", "data-playground-try", "data-playground-remove", "data-playground-undo", "data-playground-clear", "data-playground-empty", "data-playground-message", "data-playground-turn-on", "data-playground-shoot-word", "data-playground-controls", "data-playground-readouts", "data-playground-meeting", "data-playground-overexposed", "data-playground-figure", "data-playground-figure-canvas", "data-playground-figure-caption", "data-playground-board-note=\"leaves\"", "data-playground-board-note=\"intoLaser\"", "data-playground-board-note=\"mirrorBack\"", "data-playground-search", "data-playground-search-none", "data-playground-scale", "data-playground-polarization", "data-playground-polarization-note", "data-playground-beam", "data-playground-dark", "data-playground-redo", "data-playground-ruler", "data-playground-ruler-note", "data-playground-save", "data-playground-link", "data-playground-link-box", "data-playground-link-field", "data-playground-link-close", "data-playground-duplicate", "data-playground-challenge", "data-playground-challenge-body", "data-playground-challenge-tick", "data-playground-challenge-done", "data-playground-challenge-count", "data-playground-challenge-again", "data-playground-challenge-close", "data-playground-challenge-lead", "data-playground-aim", "data-playground-aim-row", "data-playground-aim-note", "data-playground-aim-cancel", "data-playground-sound", "data-playground-keys", "data-playground-keys-box", "data-playground-keys-close", "data-playground-more"]) {
     assert.ok(html.includes(name), name);
   }
   assert.doesNotMatch(html, /\sstyle\s*=/i);
@@ -130,7 +132,7 @@ test("js/playground: page.js loads the scene only when the page is shown; colour
   assert.match(scene, /forceContextLoss\(\)/, "a rebuild frees its WebGL context");
   assert.match(scene, /renderer\.dispose\(\)/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
-  for (const file of ["models.js", "scene.js", "place.js"]) {
+  for (const file of fs.readdirSync(path.join(ROOT, "js/playground/ui")).filter((name) => name !== "finishes.js" && name !== "light.js")) {
     assert.doesNotMatch(read("js/playground/ui/" + file), /["']#[0-9a-fA-F]{3,8}["']/, file + " takes its colours from finishes.js");
   }
   assert.match(read("js/playground/ui/finishes.js"), /#[0-9a-fA-F]{6}/);
@@ -140,6 +142,9 @@ test("data/playground.json: every part has an id that js/playground/ui/models.js
   const data = JSON.parse(fs.readFileSync(path.join(ROOT, "data/playground.json"), "utf8"));
   const models = fs.readFileSync(path.join(ROOT, "js/playground/ui/models.js"), "utf8");
   const listed = models.match(/PART_IDS = Object\.freeze\(\[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
+  // The newer parts are in two files of their own, each listed by its builder.
+  const more = ["light", "glass"].map((name) => read("js/playground/ui/models-" + name + ".js")).join("\n");
+  for (const found of more.matchAll(/\n  (\w+): function \(kit\)/g)) listed.push(found[1]);
   const ids = [];
   for (const group of data.parts.groups) {
     for (const item of group.items) {
@@ -147,10 +152,13 @@ test("data/playground.json: every part has an id that js/playground/ui/models.js
       for (const key of ["name", "text"]) {
         assert.ok(item[key] && item[key].hy && item[key].en, item.id + " has its " + key + " in hy and en");
       }
-      assert.ok(new RegExp("\\n  " + item.id + ": function").test(models), item.id + " has a builder");
+      // Three tiles are one part, with one opening each (page.js SHAPES).
+      const kind = item.id === "doubleSlit" || item.id === "pinhole" ? "slit" : item.id;
+      assert.ok(new RegExp("\\n  " + kind + ": function").test(models + more), item.id + " has a builder");
     }
   }
-  assert.deepEqual([...ids].sort(), [...listed].sort());
+  assert.deepEqual([...ids].sort(), [...listed, "doubleSlit", "pinhole"].sort());
+  assert.match(read("js/playground/page.js"), /var SHAPES = \{ slit: "slit", doubleSlit: "double", pinhole: "pinhole" \};/);
   assert.equal(new Set(ids).size, ids.length, "no id twice");
 });
 
@@ -173,13 +181,17 @@ test("the screen has a width and a height slider, their ranges the engine's; the
     assert.ok(parts.SCREEN_SIZES[key].min < parts.DEFAULTS.screen[key] && parts.DEFAULTS.screen[key] < parts.SCREEN_SIZES[key].max, key);
   }
   assert.match(page, /engine\(\)\.parts\.SCREEN_SIZES\[control\.key\]/);
+  // The double slit's distance: the engine's range, and its choices.
+  assert.deepEqual([parts.SLITS.separation.min, parts.SLITS.separation.max], [100e-6, 1e-3]);
+  assert.match(page, /key: "separation", type: "range", word: "separation", min: 100e-6, max: 1 \* MM/);
+  assert.match(page, /key: "shape", type: "choice", values: \["slit", "double", "pinhole"\], byTile: true/);
 });
 
 test("the photon source shoots by itself, so many a second, or once for a click on the card or on the table", () => {
   const page = read("js/playground/page.js");
   const rows = page.slice(page.indexOf("photonSource: SWITCH_ON.concat(["));
   assert.match(rows, /key: "auto", type: "switch", word: "auto", page: true/);
-  assert.match(rows, /key: "rate", type: "range", word: "rate", min: 0\.5, max: 20, steps: 39,[^}]*only: \{ key: "auto", is: true \}/);
+  assert.match(rows, /key: "rate", type: "range", word: "rate", min: 0\.5, max: 1000, log: true,[^}]*only: \{ key: "auto", is: true \}/);
   assert.match(rows, /key: "shoot", type: "button", word: "shoot", action: "shoot", only: \{ key: "auto", is: false \}/);
   assert.match(page, /touched\.control === "shoot"\) shootOne\(current, id\)/, "the trigger on the table");
   assert.match(page, /\[data-playground-action=shoot\]/, "the button on the card");
@@ -218,7 +230,7 @@ test("every setting of every part has a ? that says what it does, in both langua
   };
   for (const kind of kinds) {
     for (const control of (CONTROLS[kind] || []).concat([TURNED])) {
-      if (control.type !== "button") check(kind, control, false);   // a button says itself what it does
+      if (control.type !== "button" && !control.byTile) check(kind, control, false);   // a button says itself what it does
     }
     check(kind, TURNED, true);
   }
@@ -251,9 +263,37 @@ test("every round optic has a size slider on its card, its range the engine's; a
     assert.match(block, /\bSIZE\b/, kind + " has the size row");
     assert.equal(parts.DEFAULTS[kind].size, 25.4e-3, kind + ": 1 inch by default");
   }
-  // Their models grow with them: the lens makes its own ring, the others scale (models.js GROWS).
-  const grows = read("js/playground/ui/models.js").match(/const GROWS = \[([^\]]*)\]/)[1].match(/"([^"]+)"/g).map((q) => q.slice(1, -1));
-  assert.deepEqual(grows.concat(["lens"]).sort(), Object.keys(parts.SIZES).sort());
+  // Their models grow with them: the lenses make their own ring, the others scale (models.js GROWS).
+  const grows = ["models.js", "models-light.js", "models-glass.js"].flatMap((file) =>
+    (read("js/playground/ui/" + file).match(/const GROWS = \[([^\]]*)\]/)[1].match(/"([^"]+)"/g) || []).map((q) => q.slice(1, -1)));
+  assert.deepEqual(grows.concat(["lens", "cylinderLens"]).sort(), Object.keys(parts.SIZES).sort());
   assert.match(page, /part\.settings = fitLens\(part\.settings\)/, "every lens change goes through fitLens");
   assert.match(page, /lensMaxDiameter\(settings\.focal\)/);
+});
+
+test("the notes on the board go by themselves, after enough time to read them (the owner's wish)", () => {
+  const page = read("js/playground/page.js");
+  // Each is shown by showNote, which takes it away again; never by `hidden` alone.
+  for (const name of ["board-note", "polarization-note", "ruler-note", "hint"]) {
+    const uses = page.split("each(").filter((use) => use.includes("\"[data-playground-" + name + "]\""));
+    assert.ok(uses.length > 0, name);
+    for (const use of uses) {
+      assert.ok(use.includes("showNote("), name + " is shown by showNote");
+      assert.ok(!/\.hidden = /.test(use.slice(0, use.indexOf("});"))), name + " is not hidden by hand");
+    }
+  }
+  assert.match(read("css/playground.css"), /\[data-leaving\] \{\s*opacity: 0;/);
+});
+
+test("the buttons among the words under the table can be pressed: those words let clicks through, the buttons do not", () => {
+  const html = read("sections/playground.html");
+  const css = read("css/playground.css");
+  const foot = html.slice(html.indexOf("playground-view__foot"));
+  assert.match(css, /\.playground-view__foot \{[^}]*pointer-events: none/);
+  for (const [box, rule] of [["data-playground-link-box", ".playground-link {"], ["data-playground-aim-note", ".playground-aim .playground-tool {"]]) {
+    assert.ok(foot.includes(box), box);
+    const start = css.indexOf("\n" + rule);
+    assert.ok(start > 0, rule);
+    assert.match(css.slice(start, css.indexOf("}", start)), /pointer-events: auto/, rule);
+  }
 });

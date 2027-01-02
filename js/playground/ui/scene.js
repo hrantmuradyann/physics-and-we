@@ -4,12 +4,14 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, onPick, onMove, onLetGo, onRemove })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, dark, ruler, rulerText, onPick, onMove, onLetGo, onRemove, onStep, onBeam })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
-//         movePart(id, place), freeSpot(kind), ghost(kind, pointer), showLight(light),
-//         sendPhoton(photon), flash(id), select(id, piece), destroy(), canvas }
-//   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
-//   paintScreen, paintCamera (light.js): for page.js's pictures
+//         movePart(id, place), freeSpot(kind), freeSpotBeside(id), ghost(kind, pointer), showLight(light),
+//         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), setRuler(on), picture(), pin(element, point), destroy(), canvas }
+//   makePictures([{ id, kind, settings }], size) → { id: data URL }, one picture for each
+//     of the drawer's tiles
+//   paintScreen, paintCamera (light.js), paintSpectrum (spectrum.js): for
+//   page.js's pictures; newPicture, addDot, paintPicture (photon-picture.js)
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
 //   defaultBox(part) → { x, y, angle } or null: where a part's box stands beside it
 //
@@ -47,7 +49,8 @@
 //   onMove(id, { part, box }, done) reports the places as it moves and at
 //   the drop (done: true); a drop where it would stand on another piece
 //   (its footprint, measured from its model) puts it back. The arrows and
-//   [ ] do the same from the keyboard; Esc calls onLetGo(). movePart(id,
+//   [ ] do the same from the keyboard; Esc calls onLetGo(), Enter
+//     onStep(1) and Shift + Enter onStep(-1): the next part or the one before. movePart(id,
 //   place) moves a part from the page.
 // - Adding and removing (stage P9): addPart(part) and removePart(id) put
 //   one part (with its box and cable) on the table or take it off;
@@ -61,7 +64,7 @@
 //   beams (light.js), each screen's picture on its card ({ id, canvas }: on
 //   both faces, as on a thin translucent screen, so it shows from either
 //   side), each meter's reading on its display ({ id, text }), each
-//   camera's picture on its monitor ({ id, canvas }), counters ({ id, lit })
+//   camera's or spectrometer's picture on its box ({ id, canvas }), counters ({ id, lit })
 //   keeps a photon detector's lamp lit while ordinary light is on it, rods
 //   ({ id, lit }) shows a pumped rod's own light, and pumps ({ a rod's id:
 //   "lamp", "laser" or "current" }) is how bright its laser may get
@@ -75,6 +78,18 @@
 //   steps, off the holes, and keep clear of other parts' bases too. Their
 //   writing and looks are the part's page (page.js), painted by note.js;
 //   noteText(page) (an option) gives the words to write.
+// - The beams' polarization: setPolarization(on) draws the marks along them
+//   (arrows.js); the option `polarization` is how it starts.
+// - The room's lights: setDark(on) turns them off or on, in a short fade (at
+//   once for reduced motion); the option `dark` is how it starts. Only the
+//   room's light changes (LIT, UNLIT): what gives light of its own, the beams,
+//   the screens' pictures, the displays and the lit buttons, stays as bright,
+//   and the beams glow (light.js). Nothing of the traced light changes.
+// - Reading a beam: a click (no drag) where no part is, on a beam or a few
+//   pixels beside it, calls onBeam(what, point) (beam-pick.js readBeam; the
+//   point on the table) after onLetGo(). pin(element, point) keeps the page's
+//   label at that point of the beam as the view moves, a small ring on the
+//   beam itself; pin(null) lets it go.
 // - Frames are drawn on demand only: after a drag, a zoom, a resize,
 //   while photons fly or during a glide. The canvas carries data-running="true" only while a
 //   glide is moving, as the laser page's canvases do while they run.
@@ -90,12 +105,16 @@ import {
   SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
-  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear
-} from "./place.js";
+  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear, rulerCatch, measured, frameTop, frameAngled } from "./place.js";
+import { createArrows } from "./arrows.js";
+import { beamAt, readBeam } from "./beam-pick.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
+import { paintSpectrum } from "./spectrum.js";
+import { newPicture, addDot, paintPicture } from "./photon-picture.js";
 import { paintNote, lettersFor } from "./note.js";
 
-export { paintScreen, paintCamera, nextId };
+export { createClicks } from "./click-sound.js";
+export { paintScreen, paintCamera, paintSpectrum, newPicture, addDot, paintPicture, nextId };
 
 // Where a part's box stands when a setup puts the part down (stage P7):
 // beside it, as models.js's SATELLITES says; null for a part with no box.
@@ -134,12 +153,23 @@ const ANGLED = Object.freeze({
 });
 
 // Moving things (stage P8).
+// The room's light with its lamps on and off: how strong the ceiling's soft
+// light, its weak lamp and the parts' reflections are, and the colours.
+const LIT = Object.freeze({ soft: 2.2, lamp: 0.6, reflections: 0.5, light: FINISHES.ceiling, below: FINISHES.bounced, room: FINISHES.room, card: FINISHES.card });
+const UNLIT = Object.freeze({ soft: 0.2, lamp: 0.12, reflections: 0.09, light: FINISHES.nightLight, below: FINISHES.nightLight, room: FINISHES.night, card: FINISHES.cardNight });
+const FADE_SECONDS = 0.6;
+const PICTURE_RATIO = 2;      // a saved picture has at least this many pixels to one of the page's
+
+const FRAME = Object.freeze({ gap: 18, nearest: 0.6 });   // pixels kept free round a table in sight; how near the view comes, of its first distance
 const AREA_MARGIN = 0.03;    // m: pieces stay this far inside the traced area
 const BOX_STEP = 0.005;      // m: a box's grid (a part's posts snap to the holes)
 const TURN_STEP = THREE.MathUtils.degToRad(5);
 const SOCKET_LEAD = 0.03;     // m: a cable rises this far out of its socket before it bends away
 const CABLE_REACH = 0.75;    // how far a box may be from its part, in cable lengths (the rest hangs and bends)
 const RING = Object.freeze({ min: 0.035, margin: 0.012, width: 0.005, knob: 0.011 });
+const BEAM_SLACK = Object.freeze({ mouse: 6, touch: 14 });   // pixels beside a beam that still click it
+const FINGER = 10;            // pixels beside a part that a finger still presses
+const PIN = Object.freeze({ gap: 14, edge: 6 });            // pixels from a beam to its label, and from the label to the board's edge
 const TAG_LIFT = 0.012;       // m above a source's button: where its "Turn on" label points
 // Single photons (stage P10), slowed down a great deal so the eye can follow them.
 // The dot is drawn with the beams, before the parts' glass, and keeps its
@@ -173,7 +203,7 @@ export function createScene(options) {
   const canvas = renderer.domElement;
   canvas.setAttribute("data-running", "false");
   if (options.label) {
-    canvas.setAttribute("role", "img");
+    canvas.setAttribute("role", "application");   // a screen reader leaves the keys to it
     canvas.setAttribute("aria-label", options.label);
   }
   host.appendChild(canvas);
@@ -184,8 +214,9 @@ export function createScene(options) {
   // Even, matte light (the owner's choice: no shine on the table): a soft
   // light from the whole ceiling and a weak one from above, a little to the
   // side, so the holes' rims read. The steel is matte, so nothing mirrors.
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f96, 2.2));
-  const ceiling = new THREE.DirectionalLight(0xffffff, 0.6);
+  const soft = new THREE.HemisphereLight(LIT.light, LIT.below, LIT.soft);
+  scene.add(soft);
+  const ceiling = new THREE.DirectionalLight(LIT.light, LIT.lamp);
   ceiling.position.set(0.6, 3, 0.9);
   scene.add(ceiling);
 
@@ -196,7 +227,7 @@ export function createScene(options) {
   const environment = pmrem.fromScene(room, 0.04).texture;
   room.dispose();
   scene.environment = environment;
-  scene.environmentIntensity = 0.5;
+  scene.environmentIntensity = LIT.reflections;
 
   const brush = makeBrushTexture();
   scene.add(makeTable(brush));
@@ -213,6 +244,14 @@ export function createScene(options) {
   const area = insideArea(options.area);
   const light = createLight();
   scene.add(light.group);
+  const arrows = createArrows();
+  scene.add(arrows.group);
+  let polarization = !!options.polarization;
+  let pieces = [];             // the beams drawn (light.js piecesOf)
+  let darkness = 0;            // 0 with the room's lights on, 1 off, between in the fade
+  let dimming = null;          // the fade: { from, to, start }
+  const ruler = makeRuler();   // { on, from, to, element, line, text }
+  let pinned = null;           // { element, dot, point }: the label on a beam
   let selected = null;
   let selectedPiece = "part";
   // Photons on their way (sendPhoton) and the photon detectors' lamps.
@@ -233,13 +272,19 @@ export function createScene(options) {
   angledControls.minDistance = 0.25;
   angledControls.maxDistance = 3.0;
   angledControls.screenSpacePanning = false;   // a pan slides along the table
+  angledControls.zoomToCursor = true;          // what is under the pointer or the fingers stays there
 
   const topControls = new OrbitControls(orthographic, canvas);
   topControls.enableRotate = false;
   topControls.minZoom = 0.6;
   topControls.maxZoom = 25;
+  topControls.zoomToCursor = true;
   topControls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
   topControls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+
+  // Where each view starts: the first one over the work area; then, for
+  // every table put on (frameTable), so that all of it is in sight.
+  let homes = null;            // { angled: { x, z, radius }, top: { x, z, half } }
 
   let camera = perspective;
   let width = 1;
@@ -260,12 +305,15 @@ export function createScene(options) {
     if (destroyed) return;
     const time = performance.now();
     if (glide) moveGlide(time);
+    if (dimming) moveDimming(time);
     const flying = movePhotons(time);
     const flashing = showBulbs(time);
     renderer.render(scene, camera);
     placeTags();
-    if (glide || flying || flashing) requestRender();
-    canvas.setAttribute("data-running", glide || flying ? "true" : "false");
+    placePinned();
+    placeRuler();
+    if (glide || dimming || flying || flashing) requestRender();
+    canvas.setAttribute("data-running", glide || dimming || flying ? "true" : "false");
   }
 
   // ----- Single photons (stage P10) -----
@@ -403,9 +451,11 @@ export function createScene(options) {
     height = h;
     renderer.setSize(w, h, false);
     light.setViewHeight(h);
+    arrows.setViewHeight(h);
     perspective.aspect = w / h;
     perspective.updateProjectionMatrix();
     fitOrthographic();
+    if (!glide) placeFog(1);
     // Drawn at once, not on the next frame: a resized canvas is blank, and
     // the observer runs after layout but before the page is painted, so the
     // board never shows empty (it flickered as the footer came up and
@@ -422,8 +472,8 @@ export function createScene(options) {
 
   // ----- The two views -----
 
-  function topDistance(fov) {
-    return topHalfHeight() / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+  function topDistance(fov, half) {
+    return half / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
   }
 
   // Further back on a narrow (portrait) screen, so the work area fits.
@@ -437,14 +487,86 @@ export function createScene(options) {
     return { position: target.clone().add(offset), target: target.clone() };
   }
 
+  function angledHome() {
+    return homes ? homes.angled : { x: 0, z: 0, radius: angledRadius() };
+  }
+
+  function topHome() {
+    return homes ? homes.top : { x: 0, z: 0, half: topHalfHeight() };
+  }
+
   function angledPose() {
-    return pose(ANGLED.polar, ANGLED.azimuth, angledRadius(), new THREE.Vector3(0, 0, 0));
+    const home = angledHome();
+    return pose(ANGLED.polar, ANGLED.azimuth, home.radius, new THREE.Vector3(home.x, 0, home.z));
+  }
+
+  // Everything on the table, beside what covers the board (options.covered:
+  // { left, right, top, bottom } in pixels), for both views; an empty table
+  // has the first view. Parts far apart (metres) do not all fit.
+  function findHomes() {
+    const points = [];
+    table.group.updateMatrixWorld(true);
+    Object.keys(table.byId).forEach(function (id) {
+      [table.byId[id], table.boxById[id]].forEach(function (piece) {
+        if (!piece) return;
+        const box = new THREE.Box3().setFromObject(piece);
+        [box.min.x, box.max.x].forEach(function (x) {
+          [0, box.max.y].forEach(function (y) {
+            [box.min.z, box.max.z].forEach(function (z) { points.push([x, y, z]); });
+          });
+        });
+      });
+    });
+    homes = null;
+    if (!points.length) return;
+    const covered = options.covered ? options.covered() : { left: 0, right: 0, top: 0, bottom: 0 };
+    const gap = FRAME.gap;
+    const free = {
+      left: 2 * (covered.left + gap) / width - 1, right: 1 - 2 * (covered.right + gap) / width,
+      bottom: 2 * (covered.bottom + gap) / height - 1, top: 1 - 2 * (covered.top + gap) / height
+    };
+    if (free.right - free.left < 0.2 || free.top - free.bottom < 0.2) return;
+    const aspect = width / height;
+    const top = frameTop({ points: points, free: free, aspect: aspect, least: FRAME.nearest * topHalfHeight() });
+    const angled = frameAngled({
+      points: points, free: free, aspect: aspect, polar: ANGLED.polar, azimuth: ANGLED.azimuth,
+      fov: THREE.MathUtils.degToRad(ANGLED.fov), nearest: FRAME.nearest * ANGLED.radius, farthest: angledControls.maxDistance
+    });
+    top.half = Math.min(top.half, topHalfHeight() / topControls.minZoom);
+    [top, angled].forEach(function (home) {
+      home.x = THREE.MathUtils.clamp(home.x, -WORK.roamX, WORK.roamX);
+      home.z = THREE.MathUtils.clamp(home.z, -WORK.roamZ, WORK.roamZ);
+    });
+    homes = { angled: angled, top: top };
+  }
+
+  // A new table: the view goes where all of it is in sight, at once.
+  function frameTable() {
+    if (destroyed) return;
+    findHomes();
+    glide = null;
+    canvas.setAttribute("data-running", "false");
+    if (view === "top") useTop();
+    else useAngled(angledPose(), ANGLED.fov);
+    requestRender();
   }
 
   // The fog belongs to the angled view: from straight above every part of
   // the table is as far from the camera, so fog would only grey it all.
   function useFog(on) {
-    scene.fog = on ? new THREE.Fog(FINISHES.room, FOG_NEAR, FOG_FAR) : null;
+    scene.fog = on ? new THREE.Fog(scene.background) : null;
+    placeFog(1);
+  }
+
+  // back: how far the camera stands back, 1 in the angled view. On a narrow
+  // board that view is from farther away (angledRadius), and the fog begins
+  // as much farther off, or it would grey the parts. In the dark the room
+  // begins farther off too, or it would swallow them.
+  function placeFog(back) {
+    if (!scene.fog) return;
+    const farther = Math.max(angledRadius() / ANGLED.radius, angledHome().radius / ANGLED.radius, 1 + darkness);
+    scene.fog.near = FOG_NEAR * back * farther;
+    scene.fog.far = FOG_FAR * back * farther;
   }
 
   function useAngled(place, fov) {
@@ -463,11 +585,12 @@ export function createScene(options) {
   function useTop() {
     camera = orthographic;
     useFog(false);
-    orthographic.zoom = 1;
+    const home = topHome();
+    orthographic.zoom = topHalfHeight() / home.half;
     fitOrthographic();
-    orthographic.position.set(0, TOP_HEIGHT, 0);
-    topControls.target.set(0, 0, 0);
-    orthographic.lookAt(0, 0, 0);
+    orthographic.position.set(home.x, TOP_HEIGHT, home.z);
+    topControls.target.set(home.x, 0, home.z);
+    orthographic.lookAt(home.x, 0, home.z);
     topControls.enabled = true;
     angledControls.enabled = false;
     topControls.update();
@@ -476,18 +599,21 @@ export function createScene(options) {
   // The camera glides from where the perspective camera is to the other
   // view, as one move of its angles, distance, target and lens.
   function startGlide(to) {
+    findHomes();                            // parts may have moved since
     let from;
     if (camera === orthographic) {
-      // From the top: start right above the table, with the narrow lens.
-      from = { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV), target: new THREE.Vector3(), fov: TOP_FOV };
+      // From the top: start right above what is seen now, with the narrow lens.
+      from = { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV, topHalfHeight() / orthographic.zoom), target: topControls.target.clone(), fov: TOP_FOV };
     } else {
       const offset = new THREE.Vector3().subVectors(perspective.position, angledControls.target);
       const spherical = new THREE.Spherical().setFromVector3(offset);
       from = { polar: spherical.phi, azimuth: spherical.theta, radius: spherical.radius, target: angledControls.target.clone(), fov: perspective.fov };
     }
+    const above = topHome();
+    const beside = angledHome();
     const goal = to === "top"
-      ? { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV), target: new THREE.Vector3(), fov: TOP_FOV }
-      : { polar: ANGLED.polar, azimuth: ANGLED.azimuth, radius: angledRadius(), target: new THREE.Vector3(), fov: ANGLED.fov };
+      ? { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV, above.half), target: new THREE.Vector3(above.x, 0, above.z), fov: TOP_FOV }
+      : { polar: ANGLED.polar, azimuth: ANGLED.azimuth, radius: beside.radius, target: new THREE.Vector3(beside.x, 0, beside.z), fov: ANGLED.fov };
     // Turn the short way round.
     let turn = goal.azimuth - from.azimuth;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -519,9 +645,8 @@ export function createScene(options) {
     perspective.position.copy(place.position);
     perspective.lookAt(target);
     // The fog stays as far behind the middle of the view as the camera is far from it.
-    const back = radius / angledRadius();
-    scene.fog.near = FOG_NEAR * back;
-    scene.fog.far = FOG_FAR * back;
+    const back = radius / angledHome().radius;
+    placeFog(back);
     if (k >= 1) {
       const done = glide.view;
       glide = null;
@@ -537,6 +662,7 @@ export function createScene(options) {
     view = next;
     if (reducedMotion) {
       glide = null;
+      findHomes();
       if (next === "top") useTop();
       else useAngled(angledPose(), ANGLED.fov);
       requestRender();
@@ -584,6 +710,34 @@ export function createScene(options) {
     if (!hits.length) return null;
     const data = hits[0].object.userData;
     return { id: data.partId, piece: data.piece || "part", control: data.control || null };
+  }
+
+  // The same for a press: a finger is less exact than a mouse, and a part
+  // may be 10 px wide on a phone, so what is just beside it counts too.
+  function pressedOn(event) {
+    let found = touchedBy(event);
+    for (let i = 0; i < 8 && !found && event.pointerType === "touch"; i += 1) {
+      const angle = i * Math.PI / 4;
+      found = touchedBy({
+        clientX: event.clientX + FINGER * Math.cos(angle),
+        clientY: event.clientY + FINGER * Math.sin(angle)
+      });
+    }
+    return found;
+  }
+
+  // The beam under the pointer, or a few pixels beside it (beam-pick.js), or null.
+  function beamUnder(event) {
+    if (glide || !pieces.length) return null;
+    aim(event);
+    const ray = raycaster.ray;
+    return beamAt({
+      pieces: pieces,
+      origin: [ray.origin.x, -ray.origin.z, ray.origin.y],
+      toward: [ray.direction.x, -ray.direction.z, ray.direction.y],
+      perPixel: function (x, y) { return worldPerPixel(new THREE.Vector3(x, BEAM_HEIGHT, -y)); },
+      slack: event.pointerType === "touch" ? BEAM_SLACK.touch : BEAM_SLACK.mouse
+    });
   }
 
   // The point of the table under the pointer, in the table's frame.
@@ -666,7 +820,17 @@ export function createScene(options) {
 
   function onPointerDown(event) {
     if (event.target !== canvas || pressed) return;
-    const target = glide || event.button !== 0 ? null : touchedBy(event);
+    if (ruler.on && event.button === 0 && !glide) {
+      pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, target: null, measuring: true };
+      ruler.from = rulerPointAt(event);
+      ruler.to = null;
+      angledControls.enabled = false;
+      topControls.enabled = false;
+      try { canvas.setPointerCapture(event.pointerId); } catch (error) { /* as below */ }
+      requestRender();
+      return;
+    }
+    const target = glide || event.button !== 0 ? null : pressedOn(event);
     pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, target: target };
     if (!target || !pieceGroup(target.id, target.piece)) return;
     angledControls.enabled = false;           // this press is ours: a click, a drag or a turn
@@ -733,22 +897,28 @@ export function createScene(options) {
 
   function onPointerMove(event) {
     if (pressed && event.pointerId === pressed.pointerId) {
+      if (pressed.measuring) {
+        ruler.to = rulerPointAt(event) || ruler.to;
+        requestRender();
+        return;
+      }
       if (!drag && pressed.target && Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 5) startDrag(event);
       if (drag) moveDrag(event);
       return;
     }
-    if (pressed || event.pointerType === "touch") return;
+    if (pressed || ruler.on || event.pointerType === "touch") return;
     // The cursor shows what a press would do, one raycast a frame.
     if (!hover) {
       requestAnimationFrame(function () {
-        if (destroyed || !hover || pressed) {
+        if (destroyed || !hover || pressed || ruler.on) {
           hover = null;
           return;
         }
         const target = touchedBy(hover);
+        const onBeam = !target && beamUnder(hover);
         hover = null;
-        const button = target && (target.control === "power" || target.control === "shoot");
-        canvas.style.cursor = !target ? "" : button ? "pointer" : "grab";
+        const button = onBeam || (target && (target.control === "power" || target.control === "shoot"));
+        canvas.style.cursor = button ? "pointer" : target ? "grab" : "";
       });
     }
     hover = { clientX: event.clientX, clientY: event.clientY };
@@ -756,14 +926,23 @@ export function createScene(options) {
 
   function onPointerUp(event) {
     if (!pressed || event.pointerId !== pressed.pointerId) return;
+    if (pressed.measuring) {
+      pressed = null;
+      controlsOn();
+      return;
+    }
     const target = pressed.target;
     const moved = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y);
     pressed = null;
     if (drag) endDrag();
     else if (target && moved <= 5 && target.control !== "turn" && options.onPick) {
       options.onPick(target.id, { piece: target.piece === "box" ? "box" : "part", control: target.control });
-    } else if (!target && moved <= 5 && event.button === 0 && selected && options.onLetGo) {
-      options.onLetGo();            // a click on the empty table lets the chosen part go
+    } else if (!target && moved <= 5 && event.button === 0 && !glide) {
+      // A click on the empty table lets the chosen part go; on a beam, it
+      // also reads the beam.
+      const beam = beamUnder(event);
+      if (options.onLetGo) options.onLetGo();
+      if (beam && options.onBeam) options.onBeam(readBeam(pieces, beam), beam.point);
     }
     controlsOn();
   }
@@ -784,7 +963,14 @@ export function createScene(options) {
   // takes it off the table.
   function onKeyDown(event) {
     if (event.key === "Escape") {
+      if (ruler.on) return;                   // page.js puts the ruler away
       if (selected && options.onLetGo) options.onLetGo();
+      return;
+    }
+    // The next part on the table, or with Shift the one before.
+    if (event.key === "Enter" && !drag) {
+      event.preventDefault();
+      if (options.onStep) options.onStep(event.shiftKey ? -1 : 1);
       return;
     }
     if ((event.key === "Delete" || event.key === "Backspace") && selected && !drag) {
@@ -905,6 +1091,43 @@ export function createScene(options) {
       tag.style.left = ((point.x + 1) / 2 * width) + "px";
       tag.style.top = ((1 - point.y) / 2 * height) + "px";
     });
+  }
+
+  // ----- The label on a beam -----
+
+  function pin(element, point) {
+    if (pinned) {
+      pinned.element.hidden = true;
+      if (pinned.dot.parentNode) pinned.dot.parentNode.removeChild(pinned.dot);
+      pinned = null;
+    }
+    if (!element) return;
+    const dot = document.createElement("span");
+    dot.className = "playground-beam-dot";
+    host.appendChild(dot);
+    pinned = { element: element, dot: dot, point: new THREE.Vector3(point.x, BEAM_HEIGHT, -point.y) };
+    placePinned();
+  }
+
+  // Above its point, or below it near the board's top, and always whole on
+  // the board; away while the view glides or the point is out of it.
+  function placePinned() {
+    if (!pinned) return;
+    const at = pinned.point.clone().project(camera);
+    const seen = !glide && at.z < 1 && Math.abs(at.x) < 1 && Math.abs(at.y) < 1;
+    pinned.element.hidden = !seen;
+    pinned.dot.hidden = !seen;
+    if (!seen) return;
+    const x = (at.x + 1) / 2 * width;
+    const y = (1 - at.y) / 2 * height;
+    const wide = pinned.element.offsetWidth;
+    const tall = pinned.element.offsetHeight;
+    const left = Math.max(PIN.edge, Math.min(width - wide - PIN.edge, x - wide / 2));
+    const above = y - PIN.gap - tall;
+    pinned.element.style.left = left + "px";
+    pinned.element.style.top = (above >= PIN.edge ? above : y + PIN.gap) + "px";
+    pinned.dot.style.left = x + "px";
+    pinned.dot.style.top = y + "px";
   }
 
   function select(id, piece) {
@@ -1029,6 +1252,8 @@ export function createScene(options) {
     if (destroyed) return;
     clearTable();
     dropPhotons();
+    ruler.from = null;                        // it measured the table before
+    ruler.to = null;
     Object.keys(bulbs).forEach(function (id) { delete bulbs[id]; });
     parts.forEach(addPiece);
     light.show([]);
@@ -1094,7 +1319,7 @@ export function createScene(options) {
   // (the way every new source points): at 0° that light met its back.
   const START_ANGLE = {
     mirror: 3 * Math.PI / 4, stageMirror: 3 * Math.PI / 4, partMirror: 3 * Math.PI / 4, dichroic: 3 * Math.PI / 4,
-    oneWayMirror: 3 * Math.PI / 4
+    oneWayMirror: 3 * Math.PI / 4, curvedMirror: 3 * Math.PI / 4
   };
 
   function turnedFor(kind, place) {
@@ -1108,8 +1333,9 @@ export function createScene(options) {
   }
 
   // Would a new part of this kind (and its box) stand clear of everything?
-  function fits(kind, place) {
-    const prints = footprintsOf(kind);
+  // prints: its footprints, when they are not a new one's (a wider lens).
+  function fits(kind, place, prints) {
+    prints = prints || footprintsOf(kind);
     const spot = withBox(kind, place);
     const mine = [Object.assign({ footprint: prints.part, outline: prints.outline, flat: prints.flat }, place)];
     if (spot.box) mine.push(Object.assign({ footprint: prints.box }, spot.box));
@@ -1125,11 +1351,42 @@ export function createScene(options) {
     });
   }
 
+  // The point of the table in the middle of what is in sight; on a phone
+  // that is above the new part's card, which opens along the bottom.
+  function middleInSight() {
+    const covered = options.covered ? options.covered(true) : { top: 0, bottom: 0 };
+    const box = canvas.getBoundingClientRect();
+    return tablePointAt({
+      clientX: box.left + box.width / 2,
+      clientY: box.top + (covered.top + box.height - covered.bottom) / 2
+    });
+  }
+
   function freeSpot(kind) {
     if (destroyed) return null;
-    const middle = (camera === orthographic ? topControls : angledControls).target;
-    const place = freeHoleNear({ x: middle.x, y: -middle.z }, TABLE.pitch, area, function (one) { return fits(kind, turnedFor(kind, one)); });
+    const target = (camera === orthographic ? topControls : angledControls).target;
+    const middle = middleInSight() || { x: target.x, y: -target.z };
+    const place = freeHoleNear(middle, TABLE.pitch, area, function (one) { return fits(kind, turnedFor(kind, one)); });
     return place ? withBox(kind, turnedFor(kind, place)) : null;
+  }
+
+  // The nearest place to a part on the table where another just like it has
+  // room, turned the same way: { x, y, angle, box }, or null.
+  function freeSpotBeside(id) {
+    const group = table.byId[id];
+    if (destroyed || !group) return null;
+    const kind = group.userData.kind;
+    const boxGroup = table.boxById[id];
+    // flat: clear of the other parts' base plates too (clash), so the copy
+    // stands apart and is not taken for the same part.
+    const prints = {
+      part: group.userData.footprint, outline: group.userData.outline, flat: true,
+      box: boxGroup ? boxGroup.userData.footprint : null
+    };
+    const from = placeOf(group);
+    const turned = function (place) { return { x: place.x, y: place.y, angle: from.angle }; };
+    const place = freeHoleNear(from, TABLE.pitch, area, function (one) { return fits(kind, turned(one), prints); });
+    return place ? withBox(kind, turned(place)) : null;
   }
 
   function hideGhost() {
@@ -1303,15 +1560,27 @@ export function createScene(options) {
     display.texture.needsUpdate = true;
   }
 
-  // The camera's picture on its monitor: the page's canvas, always one size.
+  // The camera's picture on its monitor, the spectrometer's on its box: the
+  // page's canvas, always one size.
   function monitorPicture(group, canvas) {
     const display = group.userData.display || displayOn(group, canvas);
     display.texture.needsUpdate = true;
   }
 
+  // New dots on a photon camera's monitor, between two traces.
+  function showPicture(id, canvas) {
+    const monitor = destroyed ? null : table.boxById[id];
+    if (!monitor) return;
+    monitorPicture(monitor, canvas);
+    requestRender();
+  }
+
   function showLight(seen) {
     if (destroyed) return;
-    light.show(seen.segments || [], seen.pumps);
+    const screens = {};
+    Object.keys(table.byId).forEach(function (id) { if (table.byId[id].userData.kind === "screen") screens[id] = true; });
+    pieces = light.show(seen.segments || [], seen.pumps, screens);
+    arrows.show(polarization ? pieces : []);
     (seen.screens || []).forEach(function (one) {
       const group = table.byId[one.id];
       if (group) screenPicture(group, one.canvas);
@@ -1335,8 +1604,135 @@ export function createScene(options) {
     requestRender();
   }
 
+  // ----- The ruler (page.js's button) -----
+  //
+  // While it is out, a press on the board and a drag measures along the
+  // table, from place to place: an end goes to the middle of a part it is on
+  // or near (where its light meets it or starts), or to a hole near it
+  // (place.js rulerCatch); with Shift, exactly where the pointer is. Parts
+  // are then not chosen or dragged. The line and its number are HTML over
+  // the canvas, placed after every frame; the line stays until the next
+  // press, a new table, or the ruler is put away.
+  function setRuler(on) {
+    ruler.on = !!on;
+    ruler.from = null;
+    ruler.to = null;
+    canvas.style.cursor = on ? "crosshair" : "";
+    requestRender();
+  }
+
+  function rulerPointAt(event) {
+    const point = tablePointAt(event);
+    if (!point) return null;
+    const inside = clampToArea(point, area);
+    if (event.shiftKey) return { x: onStep(inside.x, 1e-4), y: onStep(inside.y, 1e-4) };
+    const touched = touchedBy(event);
+    if (touched && touched.piece !== "box" && !table.byId[touched.id].userData.flat) return placeOf(table.byId[touched.id]);
+    const middles = Object.keys(table.byId).filter(function (id) {
+      return !table.byId[id].userData.flat;
+    }).map(function (id) { return placeOf(table.byId[id]); });
+    return rulerCatch(inside, middles, TABLE.pitch);
+  }
+
+  function makeRuler() {
+    const element = document.createElement("div");
+    element.className = "playground-ruler";
+    element.hidden = true;
+    const line = document.createElement("div");
+    line.className = "playground-ruler__line";
+    const text = document.createElement("span");
+    text.className = "playground-ruler__text";
+    element.appendChild(line);
+    element.appendChild(text);
+    host.appendChild(element);
+    return { on: false, from: null, to: null, element: element, line: line, text: text };
+  }
+
+  function placeRuler() {
+    const found = ruler.from && ruler.to ? measured(ruler.from, ruler.to) : null;
+    const ends = found && found.distance > 1e-6 && !glide ? [ruler.from, ruler.to].map(function (end) {
+      return new THREE.Vector3(end.x, 0, -end.y).project(camera);
+    }) : [];
+    ruler.element.hidden = ends.length === 0 || ends.some(function (end) { return end.z >= 1; });   // behind the viewer
+    if (ruler.element.hidden) return;
+    const x = ends.map(function (end) { return (end.x + 1) / 2 * width; });
+    const y = ends.map(function (end) { return (1 - end.y) / 2 * height; });
+    ruler.line.style.left = x[0] + "px";
+    ruler.line.style.top = y[0] + "px";
+    ruler.line.style.width = Math.hypot(x[1] - x[0], y[1] - y[0]) + "px";
+    ruler.line.style.transform = "rotate(" + Math.atan2(y[1] - y[0], x[1] - x[0]) + "rad)";
+    ruler.text.textContent = options.rulerText(found.distance, found.angle);
+    ruler.text.style.left = (x[0] + x[1]) / 2 + "px";
+    ruler.text.style.top = (y[0] + y[1]) / 2 + "px";
+  }
+
+  // ----- A picture to keep -----
+
+  // The table as it is seen now, as a PNG (a promise of a Blob, null if the
+  // browser cannot): without the page's buttons and labels, which are HTML,
+  // and without the chosen part's ring. Twice as fine as the screen's own
+  // pixels where those are coarse. The canvas does not keep its picture
+  // after a frame, so it is drawn and read in one go, then drawn again as
+  // it was before the screen shows it.
+  function picture() {
+    const ratio = renderer.getPixelRatio();
+    marker.group.visible = false;
+    if (ratio < PICTURE_RATIO) renderer.setPixelRatio(PICTURE_RATIO);
+    renderer.render(scene, camera);
+    const made = new Promise(function (resolve) { canvas.toBlob(resolve, "image/png"); });
+    if (ratio < PICTURE_RATIO) renderer.setPixelRatio(ratio);
+    showMarker();
+    renderer.render(scene, camera);
+    return made;
+  }
+
+  function setPolarization(on) {
+    if (destroyed) return;
+    polarization = !!on;
+    arrows.show(polarization ? pieces : []);
+    requestRender();
+  }
+
+  // ----- The room's lights -----
+
+  // 0: on, as the table always looked; 1: off. Only a little bluish light is
+  // left then, enough to work by.
+  function dimRoom(amount) {
+    darkness = amount;
+    const mix = function (key) { return LIT[key] + (UNLIT[key] - LIT[key]) * amount; };
+    const blend = function (colour, key) { colour.set(LIT[key]).lerp(new THREE.Color(UNLIT[key]), amount); };
+    soft.intensity = mix("soft");
+    ceiling.intensity = mix("lamp");
+    scene.environmentIntensity = mix("reflections");
+    blend(soft.color, "light");
+    blend(soft.groundColor, "below");
+    blend(ceiling.color, "light");
+    blend(scene.background, "room");
+    blend(kit.card.color, "card");
+    if (scene.fog) scene.fog.color.copy(scene.background);
+    if (!glide) placeFog(1);               // a glide sets its own, each frame
+    light.setDark(amount);
+    arrows.setDark(amount);
+  }
+
+  function moveDimming(time) {
+    const k = Math.min(1, (time - dimming.start) / (FADE_SECONDS * 1000));
+    dimRoom(dimming.from + (dimming.to - dimming.from) * k * k * (3 - 2 * k));
+    if (k >= 1) dimming = null;
+  }
+
+  function setDark(on) {
+    if (destroyed) return;
+    const to = on ? 1 : 0;
+    if (reducedMotion) dimRoom(to);
+    else dimming = { from: darkness, to: to, start: performance.now() };
+    requestRender();
+  }
+
   // ----- Start -----
 
+  dimRoom(options.dark ? 1 : 0);
+  setRuler(options.ruler);
   resize();
   if (view === "top") useTop();
   else useAngled(angledPose(), ANGLED.fov);
@@ -1360,6 +1756,10 @@ export function createScene(options) {
     photonLooks.forEach(function (look) { look.texture.dispose(); look.material.dispose(); });
     light.dispose();
     scene.remove(light.group);
+    arrows.dispose();
+    scene.remove(arrows.group);
+    pin(null);
+    if (ruler.element.parentNode) ruler.element.parentNode.removeChild(ruler.element);
     disposeKit(kit);
     ghostLook.dispose();
     scene.traverse(function (object) {
@@ -1380,9 +1780,9 @@ export function createScene(options) {
   }
 
   return {
-    setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
-    movePart: movePart, freeSpot: freeSpot, ghost: ghost, showLight: showLight, sendPhoton: sendPhoton, flash: flash,
-    select: select, destroy: destroy, canvas: canvas
+    setView: setView, setTable: setTable, frameTable: frameTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
+    movePart: movePart, freeSpot: freeSpot, freeSpotBeside: freeSpotBeside, ghost: ghost, showLight: showLight, showPicture: showPicture, sendPhoton: sendPhoton, flash: flash,
+    select: select, setPolarization: setPolarization, setDark: setDark, setRuler: setRuler, picture: picture, pin: pin, destroy: destroy, canvas: canvas
   };
 }
 
@@ -1502,7 +1902,7 @@ function sampleNote(group, kind) {
   return { dispose: function () { texture.dispose(); look.dispose(); } };
 }
 
-export function makePictures(ids, size) {
+export function makePictures(tiles, size) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
@@ -1523,11 +1923,22 @@ export function makePictures(ids, size) {
   const kit = createKit();
   const pictures = {};
   try {
-    ids.forEach(function (id) {
-      const part = buildPart(id, kit);
+    tiles.forEach(function (tile) {
+      const part = buildPart(tile.kind, kit);
+      if (tile.settings) showSettings(part, tile.kind, tile.settings);
+      // The slit, the double slit and the pinhole differ only in their
+      // opening, too small to see in so small a picture: drawn larger there.
+      const handles = part.userData.handles || {};
+      if (handles.slitLine) {
+        handles.slitLine.scale.set(1, 1.6, 1.8);
+        handles.pinholeDot.scale.set(1, 3, 3);
+        handles.slitPair.scale.set(1, 1.6, 1.8);
+        handles.slitPair.children.forEach(function (one, i) { one.position.z = (i - 0.5) * 0.002; });
+      }
       const flat = !!part.userData.flat;           // a note: seen from above, with a word on it
-      const writing = flat ? sampleNote(part, id) : null;
-      part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN;
+      const writing = flat ? sampleNote(part, tile.kind) : null;
+      // fromFront: seen as the light meets it, so that its letter can be read.
+      part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN + (part.userData.fromFront ? Math.PI : 0);
       scene.add(part);
       // Framed on the optic and its mount: the post and base below are
       // the same on every part, so only their top shows.
@@ -1540,7 +1951,7 @@ export function makePictures(ids, size) {
       camera.position.copy(middle).add(new THREE.Vector3(0.15, flat ? 1.3 : 0.25, 1).normalize().multiplyScalar(distance));
       camera.lookAt(middle);
       renderer.render(scene, camera);
-      pictures[id] = renderer.domElement.toDataURL("image/png");
+      pictures[tile.id] = renderer.domElement.toDataURL("image/png");
       scene.remove(part);
       disposePart(part);
       if (writing) writing.dispose();

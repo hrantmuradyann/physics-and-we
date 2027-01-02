@@ -218,7 +218,7 @@
     if (!shadows || !shadows.length) return all;
     var dark = [];
     shadows.forEach(function (shadow) {
-      var t = y / (shadow.up * wv);
+      var t = (y / wv - (shadow.rise || 0)) / shadow.up;
       if (Math.abs(t) >= 1) return;
       var half = (shadow.middle + shadow.round * Math.sqrt(1 - t * t)) * wh;
       var from = Math.max(lo, shadow.centre * wh - half);
@@ -236,10 +236,37 @@
     return Math.max(0, all);
   }
 
+  // The rows in which light between low and high is added up, [{ y, share }]
+  // (share: of the beam's light, how much falls in the row, wherever across):
+  // closer together at each shadow's top and bottom, where its outline runs
+  // round, so a small shadow in a big opening counts as well as a big one.
+  function rowsPast(low, high, wv, shadows) {
+    var ends = [low, high];
+    shadows.forEach(function (shadow) {
+      [-shadow.up, shadow.up].forEach(function (edge) {
+        var y = ((shadow.rise || 0) + edge) * wv;
+        if (y > low && y < high) ends.push(y);
+      });
+    });
+    ends.sort(function (a, b) { return a - b; });
+    var steps = 32;
+    var rows = [];
+    for (var n = 1; n < ends.length; n++) {
+      var middle = (ends[n] + ends[n - 1]) / 2;
+      var half = (ends[n] - ends[n - 1]) / 2;
+      for (var i = 0; i < steps; i++) {
+        var from = middle - half * Math.cos(Math.PI * i / steps);
+        var to = middle - half * Math.cos(Math.PI * (i + 1) / steps);
+        rows.push({ y: (from + to) / 2, share: shareInSlit((to - from) / 2, (to + from) / 2, wv) });
+      }
+    }
+    return rows;
+  }
+
   // Is the point (x across, y up) of a beam in one of its shadows?
   function inShadow(x, y, wh, wv, shadows) {
     for (var i = 0; i < shadows.length; i++) {
-      var t = y / (shadows[i].up * wv);
+      var t = (y / wv - (shadows[i].rise || 0)) / shadows[i].up;
       if (Math.abs(t) >= 1) continue;
       if (Math.abs(x / wh - shadows[i].centre) < shadows[i].middle + shadows[i].round * Math.sqrt(1 - t * t)) return true;
     }
@@ -264,6 +291,14 @@
     var total = 0;
     var up = function (y) { return Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv)); };
     var tall = 6 * wv;
+    if (shadows && shadows.length) {
+      var most = Math.min(a, tall);
+      rowsPast(-most, most, wv, shadows).forEach(function (row) {
+        var wide = middle + cos * Math.sqrt(Math.max(0, a * a - row.y * row.y));
+        total += row.share * litBetween(offset - wide, offset + wide, row.y, wh, wv, shadows);
+      });
+      return Math.min(1, total);
+    }
     if (tall < a) {
       // A beam far lower than the hole (a laser in a lens's 25 mm): only
       // its own height, ±6 wv, holds light; steps over the whole hole
@@ -271,7 +306,7 @@
       for (var k = 0; k < steps; k++) {
         var yk = -tall + 2 * tall * (k + 0.5) / steps;
         var half = middle + cos * Math.sqrt(a * a - yk * yk);
-        total += up(yk) * litBetween(offset - half, offset + half, yk, wh, wv, shadows) * 2 * tall / steps;
+        total += up(yk) * shareInSlit(half, offset, wh) * 2 * tall / steps;
       }
       return Math.min(1, total);
     }
@@ -280,23 +315,33 @@
       var y = a * Math.sin(phi);
       var dy = a * Math.cos(phi) * Math.PI / steps;
       var across = middle + cos * Math.sqrt(Math.max(0, a * a - y * y));
-      total += up(y) * litBetween(offset - across, offset + across, y, wh, wv, shadows) * dy;
+      total += up(y) * shareInSlit(across, offset, wh) * dy;
     }
     return Math.min(1, total);
   }
 
-  // The share in a slit: half its width, half its length (up), its middle.
-  function shareInBox(half, halfUp, offset, wh, wv, shadows) {
-    if (!shadows || !shadows.length) return shareInSlit(half, offset, wh) * shareInSlit(halfUp, 0, wv);
-    var steps = 64;
-    var tall = Math.min(halfUp, 6 * wv);
+  // The share in a slit: half its width, half its length (up), its middle;
+  // offsetUp: how high its middle is above the beam's (0 without one).
+  function shareInBox(half, halfUp, offset, wh, wv, shadows, offsetUp) {
+    var height = offsetUp || 0;
+    if (!shadows || !shadows.length) return shareInSlit(half, offset, wh) * shareInSlit(halfUp, height, wv);
+    var low = Math.max(height - halfUp, -6 * wv);
+    var high = Math.min(height + halfUp, 6 * wv);
+    if (!(high > low)) return 0;
     var total = 0;
-    for (var i = 0; i < steps; i++) {
-      var from = -tall + 2 * tall * i / steps;
-      var middle = from + tall / steps;
-      total += shareInSlit(tall / steps, middle, wv) * litBetween(offset - half, offset + half, middle, wh, wv, shadows);
-    }
+    rowsPast(low, high, wv, shadows).forEach(function (row) {
+      total += row.share * litBetween(offset - half, offset + half, row.y, wh, wv, shadows);
+    });
     return Math.min(1, total);
+  }
+
+  // The share of the light that is in one shadow and in none of `others`. Only
+  // a rectangle (a post, a clamp) stands higher or lower than the beam's middle.
+  function shareInShadow(shadow, wh, wv, others) {
+    if (shadow.rise) {
+      return shareInBox((shadow.middle + shadow.round) * wh, shadow.up * wv, shadow.centre * wh, wh, wv, others, shadow.rise * wv);
+    }
+    return shareOnTube(shadow.up * wv, shadow.middle * wh, shadow.round * wh / (shadow.up * wv), shadow.centre * wh, wh, wv, others);
   }
 
   O.gauss = Object.freeze({
@@ -314,6 +359,7 @@
     shareInSlit: shareInSlit,
     shareInHole: shareInHole,
     shareOnTube: shareOnTube,
+    shareInShadow: shareInShadow,
     shareInBox: shareInBox,
     inShadow: inShadow
   });

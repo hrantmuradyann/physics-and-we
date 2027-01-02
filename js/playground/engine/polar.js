@@ -23,7 +23,7 @@
      var M = P.polarizer({ theta: Math.PI / 4, tPass: 1, tBlock: 0 });
      P.power(P.transform(M, J));                       // ≈ 2.5e-3 (Malus)
 
-   transform, power, stokes and ellipse are plain arithmetic and do not
+   transform, power, stokes, ellipse, named and sum are plain arithmetic and do not
    check their inputs; the functions that take physical values do.
 
    Tests: tests/playground/polar.test.js
@@ -79,6 +79,38 @@
 
   function birefringence(lam) {
     return O.glass.index({ glass: "quartzE", lam: lam }) - O.glass.index({ glass: "quartzO", lam: lam });
+  }
+
+  // ----- Turning the light's polarization (doc §17) -----
+  // Both angles are from h towards v: above 0 is counterclockwise for
+  // someone looking into the beam.
+
+  // Sugar: how far one metre of a solution with this much table sugar
+  // (g in 100 ml) turns light, rad/m. Clockwise, so below 0, whichever way
+  // the light goes: light that a mirror sends back is turned back. 66.5° for
+  // 10 cm of 100 g in 100 ml at 589.3 nm, and more for shorter waves, as
+  // 1/(λ² − λ₀²) with λ₀ = 146 nm.
+  var SUGAR = { turn: 665 * Math.PI / 180, at: 589.3e-9, lam0: 146e-9 };
+
+  function sugarTurn(params) {
+    var where = "OpticsEngine.polar.sugarTurn";
+    check.params(where, params, ["lam", "sugar"]);
+    var lam = check.between(where, "lam", params.lam, 300e-9, 2500e-9);
+    var sugar = check.between(where, "sugar", params.sugar, 0, 100);
+    return -SUGAR.turn * sugar / 100 *
+      (SUGAR.at * SUGAR.at - SUGAR.lam0 * SUGAR.lam0) / (lam * lam - SUGAR.lam0 * SUGAR.lam0);
+  }
+
+  // The Faraday effect in TGG, its Verdet constant, rad/(T·m): light going
+  // along the magnet's field is turned clockwise (below 0), light going
+  // against it just as far the other way. So seen from one side both turn
+  // alike, and light that a mirror sends back turns as far again. −133 at
+  // 632.8 nm.
+  var TGG = { strength: 4.45e7 * 1e-18, lam0: 258.2e-9 };
+
+  function verdet(lam) {
+    check.between("OpticsEngine.polar.verdet", "lam", lam, 300e-9, 2500e-9);
+    return -TGG.strength / (lam * lam - TGG.lam0 * TGG.lam0);
   }
 
   // A mirror of power reflectance refl, the same for h and v: √R·diag(1, −1).
@@ -198,6 +230,14 @@
     ];
   }
 
+  // And back: the coherency matrix of light with these Stokes numbers.
+  function fromStokes(s) {
+    return C.matrix(
+      C.of((s[0] + s[1]) / 2), C.of(s[2] / 2, -s[3] / 2),
+      C.of(s[2] / 2, s[3] / 2), C.of((s[0] - s[1]) / 2)
+    );
+  }
+
   // The polarization ellipse, for the readouts: its long axis' angle from h
   // (−π/2 to π/2), its ellipticity angle χ (0 straight, ±π/4 circular; its
   // sign is S₃'s) and the degree of polarization (0 to 1).
@@ -211,10 +251,36 @@
     };
   }
 
+  // What the light is called: the card's and the beam's words (page.js) and
+  // the marks on the beams (ui/arrows.js) agree because both ask here.
+  // shape: "unpolarized" (under 10 % of it polarized), "linear" (χ under
+  // 3°), "circular" (over 40°) or "elliptical"; partly: under 90 % of it is
+  // polarized.
+  function named(J) {
+    var e = ellipse(J);
+    var chi = Math.abs(e.ellipticity) * 180 / Math.PI;
+    var shape = "elliptical";
+    if (chi < 3) shape = "linear";
+    if (chi > 40) shape = "circular";
+    if (e.degree < 0.1) shape = "unpolarized";
+    return Object.assign({ shape: shape, partly: e.degree < 0.9 }, e);
+  }
+
+  // The coherency matrices of beams that do not interfere, added up.
+  function sum(list) {
+    return [0, 1].map(function (r) {
+      return [0, 1].map(function (c) {
+        return list.reduce(function (total, J) { return C.add(total, J[r][c]); }, C.of(0));
+      });
+    });
+  }
+
   O.polar = Object.freeze({
     polarizer: polarizer,
     wavePlate: wavePlate,
     retardance: retardance,
+    sugarTurn: sugarTurn,
+    verdet: verdet,
     mirror: mirror,
     splitter: splitter,
     oneWay: oneWay,
@@ -223,6 +289,9 @@
     transform: transform,
     power: power,
     stokes: stokes,
-    ellipse: ellipse
+    fromStokes: fromStokes,
+    ellipse: ellipse,
+    named: named,
+    sum: sum
   });
 })(this);
