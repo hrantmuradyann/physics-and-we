@@ -1729,6 +1729,15 @@
     var older = arrived.aperture;
     var newH = 1 / Math.sqrt(1 / (wh * wh) + 1 / (fitH * fitH));
     var newV = 1 / Math.sqrt(1 / (wv * wv) + 1 / (fitV * fitV));
+    var wide = !hole.open && !hole.letter && (hole.radius === null || hole.radius > WIDE_HOLE);
+    if (wide && O.sources.spectrumOf(arrived.sourceKind).kind !== "line") {
+      // A lamp's light is not one wave, so a wide opening only takes its edge
+      // away: behind it the middle is as bright as before. (The Gaussian that
+      // fits a laser's light there is up to 2.5 times brighter.)
+      var wider = Math.sqrt(share * wh * wv / (newH * newV));
+      newH = Math.min(wh, newH * wider);
+      newV = Math.min(wv, newV * wider);
+    }
     var child = onward(arrived, { through: scalar(Math.sqrt(share)) });
     // The lamp's light (M² > 1) keeps its spread of angles through a hole:
     // the hole cuts its width, not its divergence, so its M² falls with

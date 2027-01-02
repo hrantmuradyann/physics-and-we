@@ -398,6 +398,30 @@ test("a 2 mm iris 5 cm before the screen casts its sharp shadow (too near for th
   assert.equal(at(1.1e-3), 0, "dark outside it");
 });
 
+test("the lamp behind wide openings: no opening makes the meter read more, and it reads what single rays give", () => {
+  // The lamp's light ray by ray: places Ø24 mm and directions ±2° (1/e²),
+  // each chosen by itself, and straight lines through every opening.
+  let seed = 7;
+  const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const spread = (w) => w / 2 * Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+  const rays = Array.from({ length: 4e4 }, () => [spread(12e-3), spread(12e-3), spread(2 * Math.PI / 180), spread(2 * Math.PI / 180)]);
+  const through = (ray, x, radius) => Math.hypot(ray[0] + ray[2] * x, ray[1] + ray[3] * x) < radius;
+  const byRays = (openings, x) => rays.filter((ray) => openings.every((one) => through(ray, one.x, one.radius)) && through(ray, x, 4.75e-3)).length / rays.length;
+  const meterAt = (parts, x) => D.meter({ hits: on(run([laser("lamp")].concat(parts, { id: "meter", kind: "meter", x, y: 0, angle: 0 })), "meter") }).power / 4.3e-3;
+  const iris = (x, diameter) => ({ id: "iris", kind: "iris", x, y: 0, angle: 0, settings: { diameter } });
+  const filter = (id, x) => ({ id, kind: "nd", x, y: 0, angle: 0, settings: { od: 0.1 } });
+  const bare = meterAt([], 0.45);
+  assertClose(bare, byRays([], 0.45), 0.03, "the lamp alone");
+  [25e-3, 15e-3, 10e-3, 5e-3].forEach((diameter) => {
+    const read = meterAt([iris(0.15, diameter)], 0.45);
+    assert.ok(read < bare, "an iris of " + diameter + " m: " + read + " against " + bare);
+    assertClose(read, byRays([{ x: 0.15, radius: diameter / 2 }], 0.45), 0.2, "an iris of " + diameter + " m");
+  });
+  // Two weak grey filters, each Ø23 mm inside its mount.
+  const both = meterAt([filter("nd1", 0.15), filter("nd2", 0.3)], 0.45);
+  assertClose(both, 10 ** -0.2 * byRays([{ x: 0.15, radius: 11.5e-3 }, { x: 0.3, radius: 11.5e-3 }], 0.45), 0.2, "two filters");
+});
+
 test("the meter: all of a small beam, part of the wide lamp; its range", () => {
   const hene = run([laser(), { id: "meter", kind: "meter", x: 0.3, y: 0, angle: 0 }]);
   const reading = D.meter({ hits: on(hene, "meter") });
