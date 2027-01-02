@@ -247,7 +247,7 @@ test("laser: any rod or tube that lases; a ready laser, or the glow alone, is no
 });
 
 test("every goal answers for every ready setup, and only the setups that do it count", () => {
-  const does = { michelson: ["stripes"], doubleSlit: ["stripes"] };
+  const does = { michelson: ["stripes"], doubleSlit: ["stripes"], poisson: ["stripes"] };
   E.setups.LIST.forEach((setup) => {
     const seen = look(setup.parts);
     const counted = Array.from(E.challenges.LIST, (one) => one.id).filter((id) => E.challenges.done(Object.assign({ id }, seen)));

@@ -168,6 +168,20 @@
       ]
     },
     {
+      // Poisson's spot: a red beam, opened up by a small lens, on a ball of
+      // 1.5 mm; 1 m behind it the shadow has a bright dot in its very middle,
+      // 0.7 mm across to its first dark ring (0.383 λL/a from the middle).
+      // The light comes towards the viewer, so the screen shows its face.
+      id: "poisson",
+      chosen: "card",
+      parts: [
+        part("laser", "hene", hole(5), hole(19), -90 * DEG),
+        part("lens", "lens", hole(5), hole(15), -90 * DEG, { focal: 0.02, size: 15e-3 }),
+        part("ball", "ball", hole(5), hole(7), -90 * DEG, { diameter: 1.5e-3 }),
+        part("card", "screen", hole(5), hole(-33), -90 * DEG, { width: 0.08, height: 0.08 })
+      ]
+    },
+    {
       // The lens images the lit slit on the screen, 2f to 2f; the prism,
       // turned so every colour gets out, spreads the images into a spectrum.
       // The screen stands where the 550 nm image is sharp, moved 9 mm along

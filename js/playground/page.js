@@ -245,7 +245,7 @@
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
-  var MORE_SETUPS = ["doubleSlit", "brewster", "lensImage", "eraser", "meeting", "green"];   // shown after "Show more"
+  var MORE_SETUPS = ["doubleSlit", "poisson", "brewster", "lensImage", "eraser", "meeting", "green"];   // shown after "Show more"
   var moreSetups = false;         // is the longer list open?
 
   // What was added from 2027-01-02 on, shown on a green background (the
@@ -260,7 +260,8 @@
       "pairSource", "doubler", "calcite", "ball"
     ],
     setups: [
-      "brewster", "green", "doubleSlit", "lensImage", "eraser", "meeting"
+      "brewster", "green", "doubleSlit", "lensImage", "eraser", "meeting",
+      "poisson"
     ],
     settings: [
       "photonSource.rate"

@@ -204,6 +204,20 @@ test("a lens makes an image: twice as large, turned over, and sharp only where 1
   assert.ok(blurred(0.5, -1.5) > 0.3 * blurred(-1, 0), "a wrong focal length blurs it");
 });
 
+test("Poisson's spot: a bright dot in the very middle of the ball's shadow, a dark ring round it; a smaller ball, a bigger dot", () => {
+  // How bright the card is at x beside the shadow's middle.
+  function brightAt(x, diameter) {
+    const hits = on(traced(S.byId("poisson"), { ball: { diameter: diameter } }), "card");
+    const grid = { xMin: x - 5e-10, xMax: x + 5e-10, nx: 1, zMin: -5e-10, zMax: 5e-10, nz: 1 };
+    return O.detect.image({ hits: hits, grid: grid }).layers[0].irradiance[0];
+  }
+  for (const diameter of [1.5e-3, 1e-3]) {
+    const dark = 2.4048 * 632.8e-9 / (Math.PI * diameter);         // J₀'s first zero, the card 1 m behind
+    assert.ok(brightAt(dark, diameter) < 0.05 * brightAt(0, diameter), diameter + " m: dark at " + dark);
+  }
+  assert.ok(brightAt(0.2e-3, 1e-3) > 1.5 * brightAt(0.2e-3, 1.5e-3), "the smaller ball's dot is bigger");
+});
+
 test("the prism spectrum: all 31 colours on the screen, violet farthest from red", () => {
   const hits = on(traced(S.byId("prismSpectrum")), "card");
   const main = {};

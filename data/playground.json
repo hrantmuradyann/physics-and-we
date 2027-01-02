@@ -997,6 +997,17 @@
             }
           },
           {
+            "id": "poisson",
+            "name": {
+              "hy": "Պուասոնի կետը",
+              "en": "Poisson's spot"
+            },
+            "try": {
+              "hy": "Գնդիկի կլոր ստվերի հենց կենտրոնում լուսավոր կետ կա. լույսը շրջանցում է գնդիկը բոլոր կողմերից և միայն այնտեղ է ամբողջը հասնում նույն փուլով։ Սեղմի՛ր գնդիկին և փոքրացրո՛ւ այն. կետը կմեծանա։",
+              "en": "In the very middle of the ball's round shadow there is a bright dot: light goes round the ball on every side, and only there does all of it arrive in step. Click the ball and make it smaller, and the dot grows."
+            }
+          },
+          {
             "id": "brewster",
             "name": {
               "hy": "Բրյուստերի անկյունը",
