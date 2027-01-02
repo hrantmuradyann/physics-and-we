@@ -1924,6 +1924,15 @@ export function makePictures(tiles, size) {
     tiles.forEach(function (tile) {
       const part = buildPart(tile.kind, kit);
       if (tile.settings) showSettings(part, tile.kind, tile.settings);
+      // The slit, the double slit and the pinhole differ only in their
+      // opening, too small to see in so small a picture: drawn larger there.
+      const handles = part.userData.handles || {};
+      if (handles.slitLine) {
+        handles.slitLine.scale.set(1, 1.6, 1.8);
+        handles.pinholeDot.scale.set(1, 3, 3);
+        handles.slitPair.scale.set(1, 1.6, 1.8);
+        handles.slitPair.children.forEach(function (one, i) { one.position.z = (i - 0.5) * 0.002; });
+      }
       const flat = !!part.userData.flat;           // a note: seen from above, with a word on it
       const writing = flat ? sampleNote(part, tile.kind) : null;
       // fromFront: seen as the light meets it, so that its letter can be read.
