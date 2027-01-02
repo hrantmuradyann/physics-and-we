@@ -26,6 +26,7 @@ const ENGINE_FILES = [
   "media.js",
   "pumping.js",
   "gauss.js",
+  "shadow.js",
   "polar.js",
   "surfaces.js",
   "sources.js",

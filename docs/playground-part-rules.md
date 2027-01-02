@@ -26,7 +26,7 @@ How it works (`pastPart` in trace.js):
 - Seen along the beam, the part counts as a round tube as wide as its walls are from there: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). A part with flat sides and a height of its own is a rectangle from every side: the screen's card, as wide and as high as it is set, the glass block, the right-angle prism and the calcite (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
 - The share of the beam outside that outline is 1 − `shareOnTube(reach, middle, cos θ, offset, wh, wv)`; for a disc this is `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
 - Nothing is added when less than 10⁻³ of the beam is outside the disc (`CLIP`).
-- The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them; none when all of the light went through a gap inside the part's outline, as beside a prism's glass): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part does not interfere with the light through it. Every share of a beam must be taken with its shadows: pass `arrived.shadows` to `shareInHole`, `shareInBox` or `shareOnTube` and divide by `arrived.lit`.
+- The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them; none when all of the light went through a gap inside the part's outline, as beside a prism's glass): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part meets the light through it only at the shadow's edge. The shadow's edge is not sharp (2027-01-02, `shadow.js`, physics doc §9): a laser's light makes fringes there and a bright dot in the middle behind something round, a lamp's shadow is blurred. Every share of a beam must be taken with its shadows: use `onTube` or `inBox` in trace.js and divide by `arrived.lit`.
 
 For a new part, there is nothing extra to write, as long as its faces are its real size: the optic's faces and its metal outline (`body()`, rule 4). The reach comes from them.
 
@@ -100,6 +100,7 @@ Not sized, on purpose:
 - the mirror on the moving stage (the stage would have to grow too);
 - the iris (it has its own opening slider, up to 25 mm);
 - the cubes and the prism (in cages);
+- the small ball (its diameter is its own slider, 1–10 mm, `BALL` in parts.js);
 - the glass block, the right-angle prism, the calcite, the doubling crystal, the sugar-water tube and the Faraday rotator (one size each; a wide beam goes past them);
 - the grating, the detectors and the light sources. The screen isn't round: it has a **Width** (4–50 cm) and a **Height** (4–16 cm) of its own (`SCREEN_SIZES` in parts.js; the owner's wish, 2026-12-31). The beam is 10 cm above the table and the card's middle is at the beam, so a higher one would reach the table.
 
@@ -186,6 +187,7 @@ The reach comes from `build()`, the opening from the faces' `clear`, both in mm 
 | iris | 21.85 | none (its own sums) | — |
 | slit, two slits, pinhole | 16.5 | none (its own sums) | 10–75 |
 | slide (the letter F) | 16.5 | none (its own sums) | 10–75, the letter stays 4 × 6 mm |
+| small ball | its own radius, 0.5–5 (1.5 to begin with), from every side; the glass it is glued to does nothing, its clamp is below the light | none | — (the ball itself 1–10) |
 | ND filter | 16.5 | 11.5 | 10–75 |
 | colour filter | 16.5 | 11.5 | 10–75 |
 | prism | 20.5 | 15.5, cage window | — |

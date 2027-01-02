@@ -122,6 +122,7 @@ function settingsOf(O, kind) {
   if (kind === "glassBlock") list.push({ glass: "nsf11" });
   if (kind === "stageMirror") list.push({ travel: 12e-3 });
   if (kind === "iris") list.push({ diameter: 5e-3 });
+  if (kind === "ball") list.push({ diameter: O.parts.BALL.min }, { diameter: O.parts.BALL.max });
   if (kind === "slit") {
     const apart = O.parts.SLITS.separation;
     list.push({ shape: "pinhole" }, { shape: "double" });

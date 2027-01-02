@@ -662,6 +662,17 @@
             }
           },
           {
+            "id": "ball",
+            "name": {
+              "hy": "Փոքր գնդիկ",
+              "en": "Small ball"
+            },
+            "text": {
+              "hy": "Պողպատե գնդիկ՝ սոսնձված թափանցիկ ապակու վրա։ Դիր այն լազերի լայն ճառագայթի մեջ, իսկ հեռվում՝ էկրան․ նրա կլոր ստվերի ճիշտ մեջտեղում լուսավոր կետ կա։ Լույսը գնդիկը շրջանցում է բոլոր կողմերից, և միայն մեջտեղում է այդ ամբողջ լույսը հասնում միասին, համաչափ քայլով։ Դա Պուասոնի կետն է։",
+              "en": "A steel ball glued to clear glass. Put it in a wide laser beam, with a screen far behind it: right in the middle of its round shadow there is a bright dot. Light goes round the ball on every side, and only in the middle does all of it arrive in step. This is Poisson's spot."
+            }
+          },
+          {
             "id": "nd",
             "name": {
               "hy": "Չեզոք զտիչ",
@@ -1643,6 +1654,10 @@
     "diameter": {
       "hy": "Որքան լայն է մասը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։",
       "en": "How wide the part is. Make it wider than the beam: light that misses it goes past its side."
+    },
+    "diameter-ball": {
+      "hy": "Որքան մեծ է գնդիկը։ Որքան փոքր է այն և որքան հեռու է էկրանը, այնքան մեծ է ստվերի մեջտեղի լուսավոր կետը։",
+      "en": "How big the ball is. The smaller it is, and the farther the screen, the bigger the bright dot in the middle of its shadow."
     },
     "diameter-lens": {
       "hy": "Որքան լայն է ոսպնյակը։ Թող այն լայն լինի ճառագայթից․ կողքով ընկնող լույսը շարունակում է իր ճանապարհը։ Փոքր կիզակետային հեռավորությամբ ոսպնյակը շատ լայն լինել չի կարող։",

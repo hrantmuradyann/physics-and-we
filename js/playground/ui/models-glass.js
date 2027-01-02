@@ -204,6 +204,28 @@ export const BUILDERS = {
     return group;
   },
 
+  ball: function (kit) {
+    // A steel ball glued to a clear glass plate, 1 mm thick, which stands in
+    // a clamp well below the light.
+    const group = new THREE.Group();
+    const low = BEAM_HEIGHT - 0.03;
+    const plate = box(0.001, 0.055, 0.05, kit.glass, 0, low + 0.0275, 0);
+    const ball = mesh(new THREE.SphereGeometry(1, 40, 24), kit.silver);
+    ball.position.y = BEAM_HEIGHT;
+    group.add(plate, ball);
+    group.add(box(0.014, 0.01, 0.056, kit.anodized, 0, low, 0));
+    group.add(postAssembly(kit, low - 0.005, 0.04));
+    group.userData.handles = {
+      // The ball touches the plate behind it.
+      show: function (s) {
+        ball.scale.setScalar(s.diameter / 2);
+        plate.position.x = s.diameter / 2 + 0.0005;
+      }
+    };
+    group.userData.handles.show({ diameter: 0.01 });      // easy to see in its picture
+    return group;
+  },
+
   calcite: function (kit) {
     // A piece of calcite as it breaks, 28 mm from face to face, 25 mm wide
     // and 20 mm high, on a round table: seen from above a leaning box. It

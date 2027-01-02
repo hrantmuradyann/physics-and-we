@@ -81,7 +81,8 @@
    { glass } ("nbk7" or "nsf11"), iris { diameter }, slit { shape, width,
    separation, diameter, size } (shape "slit", "double" or "pinhole";
    separation: of the double slit's two, middle to middle, their width at
-   most slitMaxWidth(separation)), slide { size }, nd { od, size }, gasLamp { on, gas }
+   most slitMaxWidth(separation)), slide { size }, ball { diameter } (BALL:
+   a steel ball on a clear plate that does nothing to the light), nd { od, size }, gasLamp { on, gas }
    (sources.js GASES), colourFilter { colour, size } (FILTERS), mirror and
    bsPlate { size }, screen
    { width, height } (its card, SCREEN_SIZES), ruby and ndYag { length }
@@ -110,7 +111,7 @@
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
     "polarizer", "halfWave", "quarterWave", "sugarTube", "faraday", "doubler", "calcite",
-    "lens", "cylinderLens", "iris", "slit", "slide", "nd",
+    "lens", "cylinderLens", "iris", "slit", "slide", "ball", "nd",
     "prism", "rightPrism", "glassBlock", "grating", "colourFilter",
     "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
   ]);
@@ -144,6 +145,7 @@
     iris: Object.freeze({ diameter: 25 * mm }),
     slit: Object.freeze({ shape: "slit", width: 100e-6, separation: 250e-6, diameter: 50e-6, size: INCH }),
     slide: Object.freeze({ size: INCH }),
+    ball: Object.freeze({ diameter: 3 * mm }),
     nd: Object.freeze({ od: 1, size: INCH }),
     colourFilter: Object.freeze({ colour: "red", size: INCH }),
     ruby: Object.freeze({ length: O.media.get("ruby").length.usual }),
@@ -189,6 +191,9 @@
     width: Object.freeze({ min: 5e-6, max: 500e-6 }),
     separation: Object.freeze({ min: 100e-6, max: 1 * mm })
   });
+  // How big the small ball can be (m).
+  var BALL = Object.freeze({ min: 1 * mm, max: 10 * mm });
+
   // The slide's letter (m): an F, 4 mm wide and 6 mm high, open in a black
   // plate. An F because it shows both flips: upside down and left to right.
   // Three boxes that touch: the upright, the upper arm and the middle one,
@@ -792,6 +797,7 @@
     }
     if (kind === "partMirror") check.between(where, "refl", settings.refl, PART_REFL.min, PART_REFL.max);
     if (kind === "iris") check.between(where, "diameter", settings.diameter, 1.4 * mm, 25 * mm);
+    if (kind === "ball") check.between(where, "diameter", settings.diameter, BALL.min, BALL.max);
     if (kind === "slit") {
       if (SLITS.shapes.indexOf(settings.shape) === -1) {
         check.fail(where, "shape must be one of " + SLITS.shapes.join(", ") + ", got " + check.describe(settings.shape) + ".");
@@ -971,11 +977,30 @@
         return thin("detector", 14 * mm, 50 * mm, { detector: "photonCamera" }).concat(housingBehind(150 * mm, 50 * mm, 14 * mm), body({
           from: -12 * mm, to: 0, half: 20 * mm, holeFrom: 14 * mm, holeTo: 14 * mm, holeSides: 0
         }), solid(150 * mm, 168 * mm, 6 * mm));
+      case "ball":
+        return ballFaces(s.diameter / 2);
       case "block":
         return [segment("absorb", point(0, -20 * mm), point(0, 20 * mm), point(-1, 0), { detector: "block" })]
           .concat(housingBehind(12 * mm, 20 * mm, Infinity));
     }
     return [];
+  }
+
+  // A ball as seen from above: a ring of short walls. All that light meets of
+  // the part (trace.js outlineOf: a disc from every side): the glass it is
+  // glued to is thin, clear and coated, its clamp is below the light.
+  var BALL_WALLS = 24;
+  function ballFaces(radius) {
+    function at(i) {
+      var angle = 2 * Math.PI * i / BALL_WALLS;
+      return point(radius * Math.cos(angle), radius * Math.sin(angle));
+    }
+    var walls = [];
+    for (var i = 0; i < BALL_WALLS; i++) {
+      var outward = 2 * Math.PI * (i + 0.5) / BALL_WALLS;
+      walls.push(segment("stop", at(i), at(i + 1), point(Math.cos(outward), Math.sin(outward))));
+    }
+    return walls;
   }
 
   // The hole in the slit part's foil.
@@ -1086,7 +1111,9 @@
       // How far up and down it goes, for a rectangle (the screen's card, a
       // block or a prism on its own); null for a round part, which goes up
       // as far as it reaches across.
-      halfHeight: halfHeightOf(params.kind, settings)
+      halfHeight: halfHeightOf(params.kind, settings),
+      // A ball looks the same from every side.
+      ball: params.kind === "ball"
     };
   }
 
@@ -1182,6 +1209,7 @@
     SIZES: SIZES,
     SCREEN_SIZES: SCREEN_SIZES,
     SLITS: SLITS,
+    BALL: BALL,
     LETTER: LETTER,
     slitMaxWidth: slitMaxWidth,
     PART_REFL: Object.freeze(PART_REFL),

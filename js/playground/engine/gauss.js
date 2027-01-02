@@ -236,6 +236,30 @@
     return Math.max(0, all);
   }
 
+  // The rows in which light between low and high is added up, [{ y, share }]
+  // (share: of the beam's light, how much falls in the row, wherever across):
+  // closer together at each shadow's top and bottom, where its outline runs
+  // round, so a small shadow in a big opening counts as well as a big one.
+  function rowsPast(low, high, wv, shadows) {
+    var ends = [low, high];
+    shadows.forEach(function (shadow) {
+      [-shadow.up * wv, shadow.up * wv].forEach(function (y) { if (y > low && y < high) ends.push(y); });
+    });
+    ends.sort(function (a, b) { return a - b; });
+    var steps = 32;
+    var rows = [];
+    for (var n = 1; n < ends.length; n++) {
+      var middle = (ends[n] + ends[n - 1]) / 2;
+      var half = (ends[n] - ends[n - 1]) / 2;
+      for (var i = 0; i < steps; i++) {
+        var from = middle - half * Math.cos(Math.PI * i / steps);
+        var to = middle - half * Math.cos(Math.PI * (i + 1) / steps);
+        rows.push({ y: (from + to) / 2, share: shareInSlit((to - from) / 2, (to + from) / 2, wv) });
+      }
+    }
+    return rows;
+  }
+
   // Is the point (x across, y up) of a beam in one of its shadows?
   function inShadow(x, y, wh, wv, shadows) {
     for (var i = 0; i < shadows.length; i++) {
@@ -264,6 +288,14 @@
     var total = 0;
     var up = function (y) { return Math.sqrt(2 / Math.PI) / wv * Math.exp(-2 * y * y / (wv * wv)); };
     var tall = 6 * wv;
+    if (shadows && shadows.length) {
+      var most = Math.min(a, tall);
+      rowsPast(-most, most, wv, shadows).forEach(function (row) {
+        var wide = middle + cos * Math.sqrt(Math.max(0, a * a - row.y * row.y));
+        total += row.share * litBetween(offset - wide, offset + wide, row.y, wh, wv, shadows);
+      });
+      return Math.min(1, total);
+    }
     if (tall < a) {
       // A beam far lower than the hole (a laser in a lens's 25 mm): only
       // its own height, ±6 wv, holds light; steps over the whole hole
@@ -271,7 +303,7 @@
       for (var k = 0; k < steps; k++) {
         var yk = -tall + 2 * tall * (k + 0.5) / steps;
         var half = middle + cos * Math.sqrt(a * a - yk * yk);
-        total += up(yk) * litBetween(offset - half, offset + half, yk, wh, wv, shadows) * 2 * tall / steps;
+        total += up(yk) * shareInSlit(half, offset, wh) * 2 * tall / steps;
       }
       return Math.min(1, total);
     }
@@ -280,7 +312,7 @@
       var y = a * Math.sin(phi);
       var dy = a * Math.cos(phi) * Math.PI / steps;
       var across = middle + cos * Math.sqrt(Math.max(0, a * a - y * y));
-      total += up(y) * litBetween(offset - across, offset + across, y, wh, wv, shadows) * dy;
+      total += up(y) * shareInSlit(across, offset, wh) * dy;
     }
     return Math.min(1, total);
   }
@@ -290,15 +322,13 @@
   function shareInBox(half, halfUp, offset, wh, wv, shadows, offsetUp) {
     var height = offsetUp || 0;
     if (!shadows || !shadows.length) return shareInSlit(half, offset, wh) * shareInSlit(halfUp, height, wv);
-    var steps = 64;
     var low = Math.max(height - halfUp, -6 * wv);
-    var tall = (Math.min(height + halfUp, 6 * wv) - low) / 2;
-    if (!(tall > 0)) return 0;
+    var high = Math.min(height + halfUp, 6 * wv);
+    if (!(high > low)) return 0;
     var total = 0;
-    for (var i = 0; i < steps; i++) {
-      var middle = low + tall * (2 * i + 1) / steps;
-      total += shareInSlit(tall / steps, middle, wv) * litBetween(offset - half, offset + half, middle, wh, wv, shadows);
-    }
+    rowsPast(low, high, wv, shadows).forEach(function (row) {
+      total += row.share * litBetween(offset - half, offset + half, row.y, wh, wv, shadows);
+    });
     return Math.min(1, total);
   }
 

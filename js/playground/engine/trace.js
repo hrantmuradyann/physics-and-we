@@ -175,6 +175,7 @@
   var BESIDE_STEP = 0.5e-3;     // and how finely: nothing on the table is thinner
   var LEAST_MADE = 1e-9;        // W: less green light than this is not followed
   var REFLECTS = ["mirror", "split", "oneway"];
+  var MOST_SHADOWS = 6;         // in one beam: light going round past a part would gather one each time
 
   // ----- Small helpers -----
 
@@ -774,7 +775,7 @@
         group: beam.group + medium.ng * length,
         abcd: beam.abcd ? { h: G.multiply(spaceH, beam.abcd.h), v: G.multiply(spaceV, beam.abcd.v) } : null,
         whole: beam.whole ? { h: G.multiply(spaceH, beam.whole.h), v: G.multiply(spaceV, beam.whole.v) } : null,
-        shadows: carried(beam.shadows, beam.qh, spaceH),
+        shadows: carried(beam.shadows, beam.qh, spaceH, spaceV),
         pieceLength: length, parent: index_
       });
       // A rod has absorbed some of it on the way, or made it stronger.
@@ -833,7 +834,7 @@
       child.qv = v.q;
       child.fh = C.mul(arrived.fh, h.factor);
       child.fv = C.mul(arrived.fv, v.factor);
-      child.shadows = carried(child.shadows, arrived.qh, change.matrices.h);
+      child.shadows = carried(child.shadows, arrived.qh, change.matrices.h, change.matrices.v);
       if (arrived.abcd) {
         child.abcd = { h: G.multiply(change.matrices.h, arrived.abcd.h), v: G.multiply(change.matrices.v, arrived.abcd.v) };
       }
@@ -853,22 +854,72 @@
       dir: S.reflect(arrived.dir, normal),
       mirrored: -arrived.mirrored,
       swaps: -arrived.swaps,
-      shadows: turnedRound(arrived.shadows)
+      shadows: arrived.shadows.map(mirroredShadow)
     }, change));
   }
 
-  // The shadows seen the other way round: left is right.
-  function turnedRound(shadows) {
-    return shadows.map(function (shadow) { return Object.assign({}, shadow, { centre: -shadow.centre }); });
+  // A shadow seen in a mirror: left is right.
+  function mirroredShadow(shadow) {
+    return Object.assign({}, shadow, {
+      centre: -shadow.centre, from: Object.assign({}, shadow.from, { mirrored: -shadow.from.mirrored })
+    });
   }
 
-  // The shadows after a step with the matrix m: in units of the beam's
-  // width they stay as they are, except that rays that have crossed the
-  // axis (past a focus) have changed sides.
-  function carried(shadows, q, m) {
+  // The shadows after a step with the matrices h across and v up: in units of
+  // the beam's width they stay as they are, except that rays that have crossed
+  // the axis (past a focus) have changed sides. Their waves go on (shadow.js).
+  function carried(shadows, q, h, v) {
     if (!shadows.length) return shadows;
     var inverse = C.div(C.of(1), q);
-    return m[0][0] + m[0][1] * inverse.re < 0 ? turnedRound(shadows) : shadows;
+    var side = h[0][0] + h[0][1] * inverse.re < 0 ? -1 : 1;
+    return shadows.map(function (shadow) {
+      return Object.assign({}, shadow, {
+        centre: side * shadow.centre,
+        from: Object.assign({}, shadow.from, { h: G.multiply(h, shadow.from.h), v: G.multiply(v, shadow.from.v) })
+      });
+    });
+  }
+
+  // The light behind a part whose outline (m, across the beam and up, `deeper`
+  // than where the light met it) takes `onPart` of the whole Gaussian, wh and
+  // wv its radii there: { shadows, lit }.
+  function inShadowOf(arrived, outline, wh, wv, onPart, deeper) {
+    if (arrived.shadows.length >= MOST_SHADOWS) return { shadows: arrived.shadows, lit: arrived.lit };
+    return {
+      shadows: arrived.shadows.concat({
+        centre: outline.centre / wh, middle: outline.middle / wh, round: outline.round / wh, up: outline.up / wv,
+        from: O.shadow.castBy(arrived, outline, { h: wh, v: wv }, deeper)
+      }),
+      lit: arrived.lit - onPart
+    };
+  }
+
+  // The share of the whole Gaussian's light that is in an opening: a tube seen
+  // from its side or end, or a rectangle (gauss.shareOnTube, shareInBox),
+  // without what is in shadow. A shadow's edge is not sharp (shadow.js).
+  function onTube(arrived, a, middle, cos, offset, wh, wv) {
+    var soft = softShadows(arrived, wh, wv, { tube: { a: a, middle: middle, cos: cos, offset: offset } });
+    if (soft) return O.shadow.share(soft);
+    return G.shareOnTube(a, middle, cos, offset, wh, wv, arrived.shadows);
+  }
+
+  function inBox(arrived, half, halfUp, offset, wh, wv, offsetUp) {
+    var soft = softShadows(arrived, wh, wv, { box: { half: half, halfUp: halfUp, offset: offset, offsetUp: offsetUp || 0 } });
+    if (soft) return O.shadow.share(soft);
+    return G.shareInBox(half, halfUp, offset, wh, wv, arrived.shadows, offsetUp);
+  }
+
+  // What shadow.share needs for this opening ({ tube } or { box }), or null
+  // where the plain shadow does.
+  function softShadows(arrived, wh, wv, opening) {
+    if (!arrived.shadows.length) return null;
+    var found = {
+      shadows: arrived.shadows, w: { h: wh, v: wv },
+      waves: O.shadow.inStep(arrived.sourceKind, Math.max(arrived.m2h, arrived.m2v))
+    };
+    if (!O.shadow.isSoft(found)) return null;
+    Object.assign(found, opening);
+    return O.shadow.isAtEdge(found) ? found : null;
   }
 
   function powerOf(beam) {
@@ -916,8 +967,9 @@
   // the beam. centre: where its middle is across the beam (along h); middle
   // and cos: the straight part's half length, and how round its two ends are.
   // A rectangular part (the screen) is a rectangle from every side: no round
-  // ends, its own height.
+  // ends, its own height. A ball is a disc from every side.
   function outlineOf(arrived, place) {
+    if (place.built.ball) return { centre: across(arrived, place), radius: place.built.reach, middle: 0, cos: 1 };
     var from = Infinity;
     var to = -Infinity;
     cornersOf(place).forEach(function (corner) {
@@ -958,12 +1010,14 @@
   // windows, beside its glass).
   function pastPart(arrived, place, outline, record, parted) {
     var lam = arrived.lam;
-    var wh = G.describe({ q: arrived.qh, lam: lam, m2: arrived.m2h, n: 1 }).w;
-    var wv = G.describe({ q: arrived.qv, lam: lam, m2: arrived.m2v, n: 1 }).w;
+    // A ball is widest in its middle, any other part where the light meets it.
+    var deeper = place.built.ball ? dot(minus(toWorld(place, { u: 0, w: 0 }), arrived.origin), arrived.dir) : 0;
+    var wh = radiusAfter(arrived.qh, deeper, lam, arrived.m2h);
+    var wv = radiusAfter(arrived.qv, deeper, lam, arrived.m2v);
     // All of it well inside the outline: nothing goes past.
     var room = Math.min(outline.radius, outline.middle + outline.cos * outline.radius) - Math.abs(outline.centre);
     if (room > 2.8 * Math.max(wh, wv)) return null;
-    var onPart = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, arrived.shadows);
+    var onPart = onTube(arrived, outline.radius, outline.middle, outline.cos, outline.centre, wh, wv);
     var outside = 1 - onPart / arrived.lit;
     var inShadow = outside < CLIP;
     if (parted) outside = Math.min(outside + parted.gaps, 1 - parted.taken);
@@ -973,11 +1027,9 @@
     // All of it goes through a gap in the part (beside a prism's glass): the
     // part's outline, gap and all, is not its shadow.
     if (!inShadow) {
-      change.shadows = arrived.shadows.concat({
-        centre: outline.centre / wh, middle: outline.middle / wh,
-        round: outline.cos * outline.radius / wh, up: outline.radius / wv
-      });
-      change.lit = arrived.lit - onPart;
+      Object.assign(change, inShadowOf(arrived, {
+        centre: outline.centre, middle: outline.middle, round: outline.cos * outline.radius, up: outline.radius
+      }, wh, wv, onPart, deeper));
     }
     return onward(arrived, change);
   }
@@ -1010,7 +1062,9 @@
       var wh = radiusAfter(beam.qh, distance, beam.lam, beam.m2h);
       if (Math.abs(outline.centre) - half > 1.6 * wh) return;      // under 10⁻³ of it
       var wv = radiusAfter(beam.qv, distance, beam.lam, beam.m2v);
-      var share = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, beam.shadows) / beam.lit;
+      var space = [[1, distance], [0, 1]];
+      var there = Object.assign({}, beam, { shadows: carried(beam.shadows, beam.qh, space, space) });
+      var share = onTube(there, outline.radius, outline.middle, outline.cos, outline.centre, wh, wv) / beam.lit;
       if (share < CLIP) return;
       // Most of it goes through a gap in the part: all of it does.
       if (Math.abs(outline.centre) < half && goesBetween(beam, place, 0.5 * wh)) return;
@@ -1110,7 +1164,8 @@
           origin: there, qh: stepH.q, qv: stepV.q,
           fh: C.mul(arrived.fh, stepH.factor), fv: C.mul(arrived.fv, stepV.factor),
           opl: arrived.opl + distance, group: arrived.group + distance,
-          abcd: arrived.abcd ? { h: G.multiply(space, arrived.abcd.h), v: G.multiply(space, arrived.abcd.v) } : null
+          abcd: arrived.abcd ? { h: G.multiply(space, arrived.abcd.h), v: G.multiply(space, arrived.abcd.v) } : null,
+          shadows: carried(arrived.shadows, arrived.qh, space, space)
         }), { face: flat, point: there }, record, hits, flags, index);
         goingPast(null);
         return children;
@@ -1337,11 +1392,11 @@
     var centre = across(arrived, place);
     if (face.hole === "slit") return shareInSlits(arrived, openAcross(arrived, face), face.length, w.h, w.v);
     if (face.high) {
-      return G.shareInBox((one.to - one.from) / 2, face.high, (one.from + one.to) / 2, w.h, w.v, arrived.shadows) / arrived.lit;
+      return inBox(arrived, (one.to - one.from) / 2, face.high, (one.from + one.to) / 2, w.h, w.v) / arrived.lit;
     }
     if (face.letter) return shareInLetter(arrived, letterAcross(arrived, face), w.h, w.v);
     var size = face.clear || face.radius;
-    var whole = G.shareInHole(size, centre / cos, w.h / cos, w.v, arrived.shadows) / arrived.lit;
+    var whole = onTube(arrived, size, 0, cos, centre, w.h, w.v) / arrived.lit;
     var from = Math.max(one.from, centre - size * cos);
     var to = Math.min(one.to, centre + size * cos);
     if (to <= from) return 0;
@@ -1369,7 +1424,7 @@
   // The share of a beam's light in these slits, each as long as the others.
   function shareInSlits(arrived, open, length, wh, wv) {
     return open.reduce(function (sum, slit) {
-      return sum + G.shareInBox((slit[1] - slit[0]) / 2, length / 2, (slit[0] + slit[1]) / 2, wh, wv, arrived.shadows);
+      return sum + inBox(arrived, (slit[1] - slit[0]) / 2, length / 2, (slit[0] + slit[1]) / 2, wh, wv);
     }, 0) / arrived.lit;
   }
 
@@ -1386,8 +1441,8 @@
 
   function shareInLetter(arrived, letter, wh, wv) {
     return letter.reduce(function (sum, box) {
-      return sum + G.shareInBox((box.across[1] - box.across[0]) / 2, (box.up[1] - box.up[0]) / 2,
-        (box.across[0] + box.across[1]) / 2, wh, wv, arrived.shadows, (box.up[0] + box.up[1]) / 2);
+      return sum + inBox(arrived, (box.across[1] - box.across[0]) / 2, (box.up[1] - box.up[0]) / 2,
+        (box.across[0] + box.across[1]) / 2, wh, wv, (box.up[0] + box.up[1]) / 2);
     }, 0) / arrived.lit;
   }
 
@@ -1797,7 +1852,7 @@
       if (Math.abs(offset) > face.outer) return finish("stopped");
       share = open ? shareInSlits(arrived, open, face.length, wh, wv)
         : letter ? shareInLetter(arrived, letter, wh, wv)
-        : G.shareInHole(face.radius, centre / cos, wh / cos, wv, arrived.shadows) / arrived.lit;
+        : onTube(arrived, face.radius, 0, cos, centre, wh, wv) / arrived.lit;
       // A slide's light is no Gaussian: what of its picture falls in the hole.
       if (arrived.aperture && arrived.aperture.letter && !arrived.shadows.length) {
         var here = Object.assign({ m2: { h: arrived.m2h, v: arrived.m2v } }, arrived);
@@ -1864,10 +1919,11 @@
     }
     child.qh = narrowed(arrived.qh, lam, child.m2h, newH);
     child.qv = narrowed(arrived.qv, lam, child.m2v, newV);
-    // The hole's own edge decides what goes on: earlier shadows are only
-    // counted in its share.
+    // Behind a small hole its own edge decides what goes on: earlier shadows
+    // are only counted in its share. A wide one leaves them in the light.
     child.shadows = [];
     child.lit = 1;
+    if (wide && arrived.shadows.length) Object.assign(child, shadowsThrough(arrived, wh, wv, newH, newV));
     if (older && (older.letter || older.share < share && hole.radius > WIDE_HOLE)) {
       // An earlier hole made the light what it is; this one only cuts off
       // its edge, as a sharp shadow. (A slide's light: slide.js, whatever
@@ -1885,6 +1941,26 @@
     child.abcd = { h: IDENTITY, v: IDENTITY };
     child.mirrored = 1;
     return child;
+  }
+
+  // The same shadows in the narrower beam newH, newV behind a wide hole:
+  // { shadows, lit }.
+  function shadowsThrough(arrived, wh, wv, newH, newV) {
+    var lit = 1;
+    var shadows = [];
+    arrived.shadows.forEach(function (shadow) {
+      var now = Object.assign({}, shadow, {
+        centre: shadow.centre * wh / newH, middle: shadow.middle * wh / newH,
+        round: shadow.round * wh / newH, up: shadow.up * wv / newV
+      });
+      // What falls in this one and in none before it.
+      lit -= G.shareOnTube(now.up * newV, now.middle * newH, now.round * newH / (now.up * newV), now.centre * newH, newH, newV, shadows);
+      shadows.push(now);
+    });
+    var all = { box: { half: 3 * newH, halfUp: 3 * newV, offset: 0, offsetUp: 0 } };
+    var soft = softShadows(Object.assign({}, arrived, { shadows: shadows }), newH, newV, all);
+    if (soft) lit = O.shadow.share(soft);
+    return { shadows: shadows, lit: Math.max(1e-6, lit) };
   }
 
   // A hole as one of aperture.edges, half wide and up high from its middle.

@@ -218,6 +218,8 @@
       SIZE
     ],
     slide: [SIZE],
+    // Its range the engine's (parts.js BALL).
+    ball: [{ key: "diameter", type: "range", word: "diameter", min: 1 * MM, max: 10 * MM, steps: 90, unit: "cm", digits: 2 }],
     nd: [{ key: "od", type: "choice", word: "od", values: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 1, 1.3, 1.5, 2, 3, 4], unit: "od" }, SIZE],
     colourFilter: [
       {
@@ -255,7 +257,7 @@
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
       "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
       "tunable", "infrared", "sugarTube", "faraday", "doubleSlit",
-      "pairSource", "doubler", "calcite"
+      "pairSource", "doubler", "calcite", "ball"
     ],
     setups: [
       "brewster", "green", "doubleSlit", "lensImage", "eraser", "meeting"

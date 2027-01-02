@@ -95,6 +95,7 @@
   var G = O.gauss;
   var P = O.polar;
   var check = root.LaserEngine.check;
+  var inStep = O.shadow.inStep;
   var LIGHT = 299792458;             // m/s, exact (SI)
   var PLANCK = 6.62607015e-34;       // J·s, exact (SI)
   var nm = 1e-9;
@@ -142,6 +143,7 @@
   var FEW_ROUNDS = 24;               // no more than this many are added two by two
   var FULL = 0.9999;                 // a hole passing more than this is not diffracted
   var EDGE = 3;                      // the light within 3 w counts
+  var ROOM_ROUND = 1.4;              // a small shadow's close-up is this many times as wide
   var CLOSE_UPS = [400, 300, 200, 150, 100, 60, 40, 30, 20, 15, 10, 7, 5, 3, 2].map(function (size) { return size * 1e-3; });   // m wide
 
   function dot(a, b) { return a.x * b.x + a.y * b.y; }
@@ -598,14 +600,6 @@
     });
   }
 
-  // Is light of this M² one wave across a hole? The lamp's (M² > 1) is not:
-  // it is the sum of many independent beams, and its fitted Gaussian is what
-  // it looks like. Nor is a rod's or a gas tube's glow, however little of it
-  // a narrow bore leaves.
-  function inStep(kind, m2) {
-    return oneWave(kind) || (!/Glow$/.test(kind) && m2 < 1.5);
-  }
-
   // Is the beam diffracted at the face, or does its Gaussian do?
   function clipped(hit) {
     var ap = hit.aperture;
@@ -702,10 +696,12 @@
     // What those edges cut off is gone from the picture and from its power.
     if (inside || !fitted && fromSlide(hit)) hit.aperture.edges.forEach(function (edge) { size /= Math.sqrt(edge.share); });
 
+    var behind = behindShadows(hit, across, zs, { across: Math.abs(step(xs) * c), up: Math.abs(step(zs)) }, sh.w, sv.w);
+
     var shape = shapeOnFace(hit, across, zs, fitted);
     var start = C.scale(C.expi(k * hit.opl + shape.phase), size);
     var turns = tilt.map(function (value) { return C.mul(value, start); });
-    if (shape.field) return [slideLight(hit, shape.field, turns, across, zs)];
+    if (shape.field) return [slideLight(hit, shape.field, turns, across, zs, behind)];
     return (shape.rows || [{ values: null, turn: 0 }]).map(function (row) {
       var re = new Float64Array(nx * nz);
       var im = new Float64Array(nx * nz);
@@ -713,12 +709,12 @@
         var values = shape.planes ? shape.planes[j] : row.values;
         var up = shape.planes ? C.of(1) : shape.column[j];
         for (var i = 0; i < nx; i++) {
-          if (hit.shadows.length && G.inShadow(across[i], zs[j], sh.w, sv.w, hit.shadows)) continue;
           if (inside && !inside(across[i], zs[j])) continue;
           var a = values[i].re * turns[i].re - values[i].im * turns[i].im;
           var b = values[i].re * turns[i].im + values[i].im * turns[i].re;
           re[j * nx + i] = a * up.re - b * up.im;
           im[j * nx + i] = a * up.im + b * up.re;
+          if (behind) throughShadow(re, im, j * nx + i, behind);
         }
       }
       return {
@@ -731,9 +727,25 @@
     });
   }
 
+  // What the parts a beam went past make of its field at each place
+  // (shadow.js), or null without any.
+  function behindShadows(hit, across, ups, cell, wh, wv) {
+    if (!hit.shadows.length) return null;
+    return O.shadow.behind({
+      shadows: hit.shadows, w: { h: wh, v: wv }, waves: inStep(hit.sourceKind, Math.max(hit.m2.h, hit.m2.v)),
+      across: across, ups: ups, cell: cell
+    });
+  }
+
+  function throughShadow(re, im, n, behind) {
+    var a = re[n];
+    re[n] = a * behind.re[n] - im[n] * behind.im[n];
+    im[n] = a * behind.im[n] + im[n] * behind.re[n];
+  }
+
   // A slide's field as one of fieldsOf's lights: turned by the beam's own
-  // phases, and dark in the shadow of a part it went past.
-  function slideLight(hit, field, turns, across, zs) {
+  // phases, and behind the parts it went past.
+  function slideLight(hit, field, turns, across, zs, behind) {
     var k = 2 * Math.PI / hit.lam;
     var nx = across.length;
     var sh = shapeOf(hit.qh, hit.lam, hit.m2.h);
@@ -742,9 +754,9 @@
       var i = n % nx;
       var a = field.re[n];
       var b = field.im[n];
-      var dark = hit.shadows.length && G.inShadow(across[i], zs[(n - i) / nx], sh.w, sv.w, hit.shadows);
-      field.re[n] = dark ? 0 : a * turns[i].re - b * turns[i].im;
-      field.im[n] = dark ? 0 : a * turns[i].im + b * turns[i].re;
+      field.re[n] = a * turns[i].re - b * turns[i].im;
+      field.im[n] = a * turns[i].im + b * turns[i].re;
+      if (behind) throughShadow(field.re, field.im, n, behind);
     }
     var c = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x });
     var s = dot(hit.along, hit.dir);
@@ -1053,6 +1065,12 @@
     });
   }
 
+  // Is this place of the face, at the beam's height, in a plain shadow of this light?
+  function isDarkAt(hit, x) {
+    var c = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x });
+    return G.inShadow((x - hit.offset) * c, 0, shapeOf(hit.qh, hit.lam, hit.m2.h).w, 1, hit.shadows);
+  }
+
   function withoutShadows(hit) {
     return Object.assign({}, hit, { shadows: [] });
   }
@@ -1141,6 +1159,23 @@
     });
   }
 
+  // Does a part's shadow in this light have a soft edge (shadow.js)?
+  function hasSoftShadow(hit) {
+    if (!hit.shadows.length) return false;
+    return O.shadow.isSoft({
+      shadows: hit.shadows, w: { h: shapeOf(hit.qh, hit.lam, hit.m2.h).w, v: shapeOf(hit.qv, hit.lam, hit.m2.v).w },
+      waves: inStep(hit.sourceKind, Math.max(hit.m2.h, hit.m2.v))
+    });
+  }
+
+  // The share of such a beam's light in the disc.
+  function shadowInDisc(hit, shape, radius) {
+    var reach = EDGE * shape.wFace;
+    return sumInDisc(radius, shape.centre - reach, shape.centre + reach, EDGE * shape.wv, function (total, xs, zs) {
+      addBeam(total, fieldsOf(hit, xs, zs, true)[0], 1, xs.length, 0);
+    });
+  }
+
   // The fringes of such a wave (roundsOf) in the disc, point by point.
   function waveInDisc(wave, radius) {
     var from = Infinity;
@@ -1165,6 +1200,7 @@
     var shapes = hits.map(axisOf);
     var shares = hits.map(function (hit, a) {
       if (patterned(hit)) return slitInDisc(hit, shapes[a], radius);
+      if (hasSoftShadow(hit)) return shadowInDisc(hit, shapes[a], radius);
       // The disc's middle as the beam sees it, along its own h.
       var side = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x }) >= 0 ? 1 : -1;
       return G.shareInHole(radius, -side * shapes[a].centre, shapes[a].wFace, shapes[a].wv, hit.shadows) / hit.lit;
@@ -1312,8 +1348,8 @@
   // ----- A close-up -----
 
   // The part of a face that shows its light large: { xMin, xMax, zMin,
-  // zMax }, a square window of one of the sizes CLOSE_UPS round the light,
-  // cut to the whole face `within`, which it never passes. The whole face
+  // zMax }, a square window of one of the sizes CLOSE_UPS round the light, or
+  // round the shadow of something small in it, cut to the whole face `within`, which it never passes. The whole face
   // when there is no light on it.
   function closeUp(params) {
     var where = "OpticsEngine.detect.closeUp";
@@ -1346,6 +1382,12 @@
       to = Math.max(to, shape.centre + widths * shape.wFace);
       up = Math.max(up, widths * shape.wv);
     });
+    var small = smallShadow(hits, most, (to - from) / 2);
+    if (small && small.x - small.half > within.xMin && small.x + small.half < within.xMax) {
+      from = small.x - small.half;
+      to = small.x + small.half;
+      up = small.half;
+    }
     // Light wider than the face is seen only on the face.
     var wanted = Math.max(Math.min((to - from) / 2, halfX), Math.min(up, halfZ));
     var side = Infinity;
@@ -1358,6 +1400,24 @@
     var x = Math.min(within.xMax - half, Math.max(within.xMin + half, (from + to) / 2));
     var z = Math.min(within.zMax - tall, Math.max(within.zMin + tall, 0));
     return { xMin: x - half, xMax: x + half, zMin: z - tall, zMax: z + tall };
+  }
+
+  // The shadow of something small in wide light, with a little room round it:
+  // { x, half } (m on the face), or null. What there is to see is in it and at
+  // its edge (Poisson's spot), far too fine in a picture of all the light.
+  function smallShadow(hits, most, halfOfLight) {
+    var found = null;
+    hits.forEach(function (hit) {
+      if (!(hit.power > 0.5 * most)) return;
+      var c = dot(hit.along, { x: -hit.dir.y, y: hit.dir.x });
+      var wh = shapeOf(hit.qh, hit.lam, hit.m2.h).w;
+      var wv = shapeOf(hit.qv, hit.lam, hit.m2.v).w;
+      hit.shadows.forEach(function (shadow) {
+        var half = ROOM_ROUND * Math.max((shadow.middle + shadow.round) * wh / Math.abs(c), shadow.up * wv);
+        if (half < halfOfLight / 2) found = { x: hit.offset + shadow.centre * wh / c, half: half };
+      });
+    });
+    return found;
   }
 
   // ----- Light on the same way -----
@@ -1533,6 +1593,7 @@
     // one is dark (it went round a part, the other came through it), they
     // do not meet.
     var alikeShadows = sameShadows(a, b);
+    if (!alikeShadows && (isDarkAt(a, (a.offset + b.offset) / 2) || isDarkAt(b, (a.offset + b.offset) / 2))) return null;
     var xs = [(a.offset + b.offset) / 2];
     var fieldA = fieldsOf(alikeShadows ? withoutShadows(a) : a, xs, [0], true)[0];
     var fieldB = fieldsOf(alikeShadows ? withoutShadows(b) : b, xs, [0], true)[0];
