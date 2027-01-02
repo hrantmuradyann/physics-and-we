@@ -979,7 +979,7 @@
         }
       }
       return {
-        source: group.source, sample: group.sample, lam: group.lam,
+        source: group.source, kind: group.kind, sample: group.sample, lam: group.lam,
         share: shareOfSource(group),
         irradiance: plainArray(total)
       };

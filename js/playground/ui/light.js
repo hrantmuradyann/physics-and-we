@@ -101,7 +101,8 @@ const FULL = Object.freeze({
 const FULL_GREEN = 0.1;        // W: the same for the green light of a doubling crystal, which must be seen to fade
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
 const PUMPS_UNDER = 900e-9;    // m: infrared light of a shorter wavelength is a pump's
-const SEEN_STRENGTH = 0.03;    // strengthOf: a beam fainter than this is not seen on the steel
+const VEIL = 0.25;             // how much darker the unlit part of a white card looks beside white light
+const SEEN_STRENGTH = 0.15;    // strengthOf: a beam fainter than this is not seen on the steel
 const PHOTONS_SEEN = 0.1;
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
@@ -144,6 +145,45 @@ export function colourOf(lam) {
 // The same, as red, green and blue from 0 to 1 for a picture (spectrum.js).
 export function displayColour(lam) {
   return colourOf(lam).map(toDisplay);
+}
+
+// How much each of the white lamp's wavelengths counts in a mix of colours.
+// By its power alone the lamp is orange (it is a 2800 K bulb), but the eye
+// gets used to a lamp and takes it for white (the owner, 2027-01-02). So they
+// are weighted until all of them together make white; each alone keeps its
+// colour, and light that has lost some of them is coloured.
+let lampWeights = null;
+
+function weightOf(kind, lam) {
+  if (kind !== "lamp") return 1;
+  if (!lampWeights) lampWeights = whiteWeights();
+  return lampWeights.get(Math.round(lam * 1e12)) || 1;
+}
+
+function whiteWeights() {
+  const samples = window.OpticsEngine.sources.beamsOf("lamp").map(function (beam) {
+    return { lam: beam.lam, colour: colourOf(beam.lam), power: window.OpticsEngine.polar.power(beam.J), weight: 1 };
+  });
+  for (let round = 0; round < 200; round += 1) {
+    const sum = [0, 0, 0];
+    samples.forEach(function (one) {
+      for (let i = 0; i < 3; i += 1) sum[i] += one.weight * one.power * one.colour[i];
+    });
+    const mean = (sum[0] + sum[1] + sum[2]) / 3;
+    // A wavelength whose colour there is too little of counts more.
+    samples.forEach(function (one) {
+      const c = one.colour;
+      const all = c[0] + c[1] + c[2];
+      if (!(all > 0)) return;
+      let more = 0;
+      for (let i = 0; i < 3; i += 1) more += c[i] / all * (sum[i] > 0 ? mean / sum[i] : 1);
+      one.weight *= more;
+    });
+  }
+  let plain = 0;
+  let weighted = 0;
+  samples.forEach(function (one) { plain += one.power; weighted += one.weight * one.power; });
+  return new Map(samples.map(function (one) { return [Math.round(one.lam * 1e12), one.weight * plain / weighted]; }));
 }
 
 // A mix of linear colours weighted by power, brought to full brightness
@@ -249,6 +289,7 @@ export function piecesOf(segments, pumps) {
     }
     const key = segment.source + ":" + way;
     const colour = colourOf(segment.lam);
+    const weight = segment.power * weightOf(segment.sourceKind, segment.lam);
     let piece = byPlace.get(key);
     const bundle = piece ? null : bundles.find(function (one) { return one.first === segment || hardlyApart(segment, one.first); });
     if (bundle && bundle.piece) {
@@ -265,7 +306,7 @@ export function piecesOf(segments, pumps) {
     const sent = colourPower.get(colourKey(segment)) || 0;
     piece.sentOut += sent;
     piece.members.push({ segment: segment, sent: sent });
-    for (let i = 0; i < 3; i += 1) piece.colour[i] += colour[i] * segment.power;
+    for (let i = 0; i < 3; i += 1) piece.colour[i] += colour[i] * weight;
     if (segment.power > piece.segment.power) piece.segment = segment;
   });
   pieces.forEach(function (piece) {
@@ -731,7 +772,8 @@ export function paintScreen(canvas, image, dark, turned) {
   const total = new Float64Array(nx * nz);
   const sums = new Float64Array(3 * nx * nz);
   image.layers.forEach(function (layer) {
-    const colour = colourOf(layer.lam);
+    const weight = weightOf(layer.kind, layer.lam);
+    const colour = colourOf(layer.lam).map(function (c) { return c * weight; });
     // The last bit of a source's light does not show, as in its beam.
     const shows = rise(layer.share, LEFT_OVER.none, LEFT_OVER.full);
     if (shows === 0) return;
@@ -744,6 +786,7 @@ export function paintScreen(canvas, image, dark, turned) {
     }
   });
   const full = EYE_FULL * Math.max(image.brightest, EYE_FLOOR);
+  const veil = dark ? 0 : VEIL * whiteness(sums);
   for (let j = 0; j < nz; j += 1) {
     const row = nz - 1 - j;               // the picture's top is the highest z
     for (let i = 0; i < nx; i += 1) {
@@ -751,19 +794,34 @@ export function paintScreen(canvas, image, dark, turned) {
       const out = 4 * (row * nx + (turned ? nx - 1 - i : i));
       const seen = Math.min(1, lightness(total[k] / full));
       looks[k] = seen;
-      if (seen <= 0 && !dark) continue;
+      if (seen <= 0 && !dark) {
+        picture.data[out + 3] = 255 * veil;              // black, see-through
+        continue;
+      }
       const colour = mixed([sums[3 * k], sums[3 * k + 1], sums[3 * k + 2]]);
       const white = Math.max(0, (seen - 0.85) / 0.15) * 0.6;
       for (let c = 0; c < 3; c += 1) {
         picture.data[out + c] = 255 * (dark
           ? night[c] * (1 - seen) + (colour[c] + (1 - colour[c]) * white) * seen
-          : colour[c]);
+          : colour[c] * seen / (seen + veil * (1 - seen)));
       }
-      picture.data[out + 3] = dark ? 255 : 255 * seen;
+      picture.data[out + 3] = dark ? 255 : 255 * (seen + veil * (1 - seen));
     }
   }
   context.putImageData(picture, 0, 0);
   if (!dark) glare(context, looks, sums, nx, nz, image.xs[1] - image.xs[0]);
+}
+
+// How white the light of a picture is: 0 pure colours (a rainbow too, whose
+// every place has its own), 1 white. The brighter places count more.
+function whiteness(sums) {
+  let least = 0;
+  let most = 0;
+  for (let k = 0; k < sums.length; k += 3) {
+    least += Math.min(sums[k], sums[k + 1], sums[k + 2]);
+    most += Math.max(sums[k], sums[k + 1], sums[k + 2]);
+  }
+  return most > 0 ? least / most : 0;
 }
 
 // A soft glow behind each small bright spot: a run of lit columns (every

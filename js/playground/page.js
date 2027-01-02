@@ -386,6 +386,7 @@
   var started = false;            // the table was set up once (restored or the first setup)
   var setupId = null;             // the setup on the table, null once the visitor places parts
   var table = [];                 // its parts: { id, kind, x, y, angle, settings, page, box }
+  var copied = null;              // the part Ctrl/Cmd + C copied, as it was then
   var chosen = null;              // { kind, id }: id null when no part of that kind is on the table
   var openHelp = null;            // the setting whose "?" is open: { part: its part's id, word }
   var seen = null;                // the last trace and what the detectors saw
@@ -1049,12 +1050,26 @@
   // with its writing), at the nearest place with room for it. Chosen at once.
   function duplicatePart(current, id) {
     var part = partById(id);
-    if (!part || !current.scene) return;
+    if (part) putCopy(current, part);
+  }
+
+  // Ctrl/Cmd + C and V (the owner, 2027-01-02): the chosen part as it is now;
+  // pasted as often as wanted, even when the first one is gone.
+  function copyPart() {
+    var part = chosen && partById(chosen.id);
+    if (part) copied = JSON.parse(JSON.stringify(part));
+    return !!part;
+  }
+
+  function putCopy(current, part) {
+    if (!current.scene) return;
     if (table.length >= MAX_PARTS) {
       say(current, "full");
       return;
     }
-    var place = current.scene.freeSpotBeside(id);
+    var first = partById(part.id);
+    var isThere = first && first.kind === part.kind;
+    var place = isThere ? current.scene.freeSpotBeside(part.id) : current.scene.freeSpot(part.kind);
     if (!place) {
       say(current, "noRoom");
       return;
@@ -3134,6 +3149,12 @@
       } else if (letter === "y" && key.ctrlKey && !key.shiftKey) {
         key.preventDefault();
         undo(current, true);
+      } else if (letter === "c" && !key.shiftKey && !String(global.getSelection ? global.getSelection() : "")) {
+        // Marked words on the page are copied as words.
+        if (copyPart()) key.preventDefault();
+      } else if (letter === "v" && !key.shiftKey && copied) {
+        key.preventDefault();
+        if (!key.repeat) putCopy(current, copied);
       }
     };
     current.onPress = function (press) {

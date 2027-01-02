@@ -358,3 +358,25 @@ test("light.js: green that runs with infrared is drawn green, the pink under it 
     done();
   }
 });
+
+test("light.js: all the white lamp's colours together are white, each alone keeps its own", async () => {
+  const { drawing, done } = await lightModule();
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const sandbox = {};
+  vm.runInNewContext(fs.readFileSync(require.resolve("../../js/laser/ui/materials.js"), "utf8"), sandbox);
+  globalThis.window.LaserUI = sandbox.LaserUI;
+  try {
+    const result = O.trace.run({ parts: [
+      { id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0, settings: { on: true } },
+      { id: "end", kind: "block", x: 0.2, y: 0, angle: 0, settings: {} }
+    ], bounds: BOUNDS });
+    const [beam] = drawing.piecesOf(result.segments, {});
+    assert.ok(Math.min(...beam.colour) / Math.max(...beam.colour) > 0.95, "white: " + beam.colour);
+    const red = result.segments.filter((one) => Math.abs(one.lam - 650 * nm) < 1 * nm);
+    const alone = drawing.piecesOf(red, {})[0].colour;
+    assert.ok(alone[1] < 0.05 * alone[0] && alone[2] < 0.05 * alone[0], "red stays red");
+  } finally {
+    done();
+  }
+});

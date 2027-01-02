@@ -12,8 +12,8 @@
       "en": "An optical table with M6 holes, seen from the top or at an angle"
     },
     "altKeys": {
-      "hy": "Enter՝ հաջորդ մասը, Shift + Enter՝ նախորդը։ Սլաքները տեղափոխում են այն, [ և ] ստեղները պտտում են, Delete-ը հանում է սեղանից, Esc-ը բաց է թողնում",
-      "en": "Enter chooses the next part, Shift + Enter the one before. The arrows move it, [ and ] turn it, Delete takes it off the table, Esc lets it go"
+      "hy": "Enter՝ հաջորդ մասը, Shift + Enter՝ նախորդը։ Սլաքները տեղափոխում են այն, [ և ] ստեղները պտտում են, Delete-ը հանում է սեղանից, Ctrl կամ Cmd + C-ն պատճենում է, + V-ն դնում է պատճենը, Esc-ը բաց է թողնում",
+      "en": "Enter chooses the next part, Shift + Enter the one before. The arrows move it, [ and ] turn it, Delete takes it off the table, Ctrl or Cmd + C copies it and + V puts the copy down, Esc lets it go"
     },
     "hint": {
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ շուրջը նայելու համար։",
