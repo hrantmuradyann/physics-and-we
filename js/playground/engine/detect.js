@@ -12,9 +12,10 @@
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
        → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
      OpticsEngine.detect.meter({ hits: hits }) → { power, underRange }
-     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], pairs, meets, light, lit }
+     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], pairs, meets, several, light, lit }
      OpticsEngine.detect.photonCamera({ hits: hits }) → the same, each chance with its places
-     (pairs: of the entangled pairs' photons, pairs.js)
+     (pairs, meets: of the entangled pairs' photons, pairs.js; several: of
+     single photons from two sources or more, photons.js)
      OpticsEngine.detect.landing({ places: one of them, random: [r1, r2, r3] }) → { x, z }
      OpticsEngine.detect.camera({ hits: hits, grid: ..., exposure: 1e-3 })
        → { counts, electrons, saturated, peak }
@@ -1568,9 +1569,7 @@
     var pairs = apart.photons.map(function (one) {
       return {
         source: one.source, photon: one.photon,
-        answer: answerTo(one, function (own) {
-          return groupsOf(own).reduce(function (sum, group) { return sum + Math.max(0, powerInDisc(group, COUNTER.radius)); }, 0);
-        })
+        answer: answerTo(one, allInDisc(COUNTER.radius))
       };
     });
     groupsOf(apart.others).forEach(function (group) {
@@ -1581,6 +1580,7 @@
     });
     return {
       chances: chances, pairs: pairs, meets: meetsOf(apart.photons, COUNTER.radius),
+      several: severalOf(apart.others.filter(isSinglePhoton), COUNTER.radius, allInDisc(COUNTER.radius)),
       light: light, lit: light > COUNTER.lightFloor
     };
   }
@@ -1692,6 +1692,67 @@
     });
   }
 
+  // ----- Single photons from several sources (doc §16) -----
+  //
+  // Photons sent at the same moment from different sources can meet too: for
+  // photons.js, what the light of every two sources has in common here, as in
+  // meetsOf. null: the light of fewer than two gets here. { sources: [ids],
+  // parts: for each source [the share of its photons sent polarized level,
+  // upright], answers: for each [the chance that a level, an upright one
+  // clicks], common[a][b][k][l] = ∫ E_a E_b*, a and b different sources }.
+  function severalOf(hits, radius, measure) {
+    var bySource = {};
+    hits.forEach(function (hit) {
+      (bySource[hit.source] = bySource[hit.source] || []).push(hit);
+    });
+    var ids = Object.keys(bySource);
+    if (ids.length < 2) return null;
+    var photons = ids.map(function (id) {
+      var all = bySource[id];
+      var sent = O.sources.SOURCES[all[0].sourceKind].power;
+      var strongest = all.slice().sort(function (a, b) { return b.power - a.power; }).slice(0, MOST_WAYS);
+      return {
+        parts: [all[0].J0[0][0].re / sent, all[0].J0[1][1].re / sent],
+        answers: [1, -1].map(function (s1) { return measure(asIf(all, [1, s1, 0, 0], sent)) / sent; }),
+        // Light between two mirrors stands for many rounds (rounds.js).
+        ways: all.some(function (hit) { return hit.rounds; }) ? [] : strongest.map(function (hit) { return { hit: hit, shape: axisOf(hit) }; })
+      };
+    });
+    return {
+      sources: ids,
+      parts: photons.map(function (one) { return one.parts; }),
+      answers: photons.map(function (one) { return one.answers; }),
+      common: photons.map(function (one, a) {
+        return photons.map(function (other, b) { return a === b ? null : sumOfWays(one.ways, other.ways, radius); });
+      })
+    };
+  }
+
+  function sumOfWays(ways, others, radius) {
+    var sum = [[C.of(0), C.of(0)], [C.of(0), C.of(0)]];
+    ways.forEach(function (a) {
+      others.forEach(function (b) {
+        var one = sharedBy(a, b, radius);
+        for (var k = 0; k < 2; k++) {
+          for (var l = 0; l < 2; l++) sum[k][l] = C.add(sum[k][l], one[k][l]);
+        }
+      });
+    });
+    return sum;
+  }
+
+  function isSinglePhoton(hit) {
+    var source = O.sources.SOURCES[hit.sourceKind];
+    return Boolean(source && source.photons);
+  }
+
+  // All the light of these hits in a disc (W).
+  function allInDisc(radius) {
+    return function (hits) {
+      return groupsOf(hits).reduce(function (sum, group) { return sum + Math.max(0, powerInDisc(group, radius)); }, 0);
+    };
+  }
+
   function normalOf(hit) {
     return { x: -hit.along.y, y: hit.along.x };
   }
@@ -1722,6 +1783,7 @@
   function photonCamera(params) {
     var where = "OpticsEngine.detect.photonCamera";
     check.params(where, params, ["hits"]);
+    var radius = PHOTON_CAMERA.size / Math.sqrt(Math.PI);      // of a disc as big as the square sensor
     var bySource = {};
     var ordinary = [];
     var apart = pairsApart(readHits(where, params.hits));
@@ -1741,20 +1803,26 @@
     Object.keys(bySource).forEach(function (id) {
       var places = placesOf(bySource[id]);
       if (!places) return;
-      var cell = (places.xMax - places.xMin) / places.nx * (places.zMax - places.zMin) / places.nz;
-      var power = places.sums[places.sums.length - 1] * cell;
+      var power = onSensor(places);
       var sent = O.sources.SOURCES[bySource[id][0].sourceKind].power;
       if (power > 0) chances.push({ source: id, chance: Math.min(1, power / sent), places: places });
     });
     var light = 0;
     groupsOf(ordinary).forEach(function (group) {
-      // In a disc as big as the square sensor.
-      light += Math.max(0, powerInDisc(group, PHOTON_CAMERA.size / Math.sqrt(Math.PI)));
+      light += Math.max(0, powerInDisc(group, radius));
     });
     return {
-      chances: chances, pairs: pairs, meets: meetsOf(apart.photons, PHOTON_CAMERA.size / Math.sqrt(Math.PI)),
+      chances: chances, pairs: pairs, meets: meetsOf(apart.photons, radius),
+      several: severalOf(apart.others.filter(isSinglePhoton), radius, function (hits) { return onSensor(placesOf(hits)); }),
       light: light, lit: light > PHOTON_CAMERA.lightFloor
     };
+  }
+
+  // The power of the light whose places these are (W).
+  function onSensor(places) {
+    if (!places) return 0;
+    var cell = (places.xMax - places.xMin) / places.nx * (places.zMax - places.zMin) / places.nz;
+    return places.sums[places.sums.length - 1] * cell;
   }
 
   // The light of one source on the sensor: a grid over the part of it the

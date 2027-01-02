@@ -1617,8 +1617,8 @@
       "en": "On: photons go out by themselves, one after another. Off: one photon goes out for each click."
     },
     "rate": {
-      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։ Երբ դրանք շատ են, թռչելիս երևում են միայն մի քանիսը, բայց հաշվվում են բոլորը։",
-      "en": "How many photons go out each second. When there are many, you see only some of them fly, but all of them count."
+      "hy": "Քանի ֆոտոն է արձակվում ամեն վայրկյան։ Երբ դրանք շատ են, թռչելիս երևում են միայն մի քանիսը, բայց հաշվվում են բոլորը։ Եթե մի քանի աղբյուրի արագությունը նույնն է, դրանք իրենց ֆոտոններն արձակում են միաժամանակ, և այդ ֆոտոնները կարող են հանդիպել։",
+      "en": "How many photons go out each second. When there are many, you see only some of them fly, but all of them count. Sources with the same rate send their photons at the same moment, so those photons can meet."
     },
     "polarAngle-polarizer": {
       "hy": "Թե որ լույսն է անցնում՝ 0°՝ հորիզոնական բևեռացվածը, 90°՝ ուղղաձիգը։ Որքան լույսի բևեռացումը տարբերվում է սրանից, այնքան քիչ լույս է անցնում։ 90° տարբերության դեպքում գրեթե ոչինչ չի անցնում։",
@@ -2103,6 +2103,10 @@
       "hy": "Մեկ զույգի երկուսն էլ գրանցելու հավանականությունը",
       "en": "Chance that both click, per pair"
     },
+    "togetherChanceEach": {
+      "hy": "Ամեն անգամ երկուսի միասին գրանցելու հավանականությունը",
+      "en": "Chance that both click, each time"
+    },
     "togetherTwo": {
       "hy": "{one} և {other} միասին",
       "en": "{one} and {other} together"
@@ -2110,6 +2114,10 @@
     "itsLetter": {
       "hy": "Նրա տառը զույգերի ցանկում",
       "en": "Its letter in the list of pairs"
+    },
+    "itsLetterHere": {
+      "hy": "Նրա տառը աղբյուրների քարտերում",
+      "en": "Its letter on the sources' cards"
     },
     "clickChancePair": {
       "hy": "Մեկ զույգից ֆոտոն գրանցելու հավանականությունը",

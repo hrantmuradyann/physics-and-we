@@ -424,7 +424,7 @@
   var COUNT_EVERY = 200;          // ms: the card's counts are written no more often
   var countsDue = false;          // new counts for the chosen part's card
   var countsShown = -Infinity;    // ms: when it last showed them
-  var photonsDue = {};            // by source id: how much of its next photon's wait is over (1: it goes)
+  var photonsDue = {};            // by pair source, or "every …" for the single-photon sources of one rate: how much of the next photon's wait is over (1: it goes)
   var counts = { sent: {}, clicks: {}, together: {} };   // photons (or pairs) sent by each source, clicks of each detector, and of two for one pair (togetherKey)
   var countsAt = 0;               // counted from 0 again (the chances changed): a photon on its way then is not counted
   var chanceKey = "";             // the chances they were counted with
@@ -667,7 +667,7 @@
 
   function sendFrom(current, source, many) {
     if (source.kind === "pairSource") sendPairs(current, source, many);
-    else sendPhotons(current, source, many);
+    else sendPhotons(current, [source.id], many);
   }
 
   // ----- Keeping the table: Undo, and localStorage -----
@@ -1318,7 +1318,7 @@
         if (!hitsOn[hit.partId]) hitsOn[hit.partId] = [];
         hitsOn[hit.partId].push(hit);
       });
-      var found = { result: result, light: light, hits: hitsOn, images: {}, closeUps: {}, readings: {}, shots: {}, spectra: {}, counters: {} };
+      var found = { result: result, light: light, hits: hitsOn, images: {}, closeUps: {}, readings: {}, shots: {}, spectra: {}, counters: {}, volleys: {} };
       var screens = [];
       var meters = [];
       var cameras = [];
@@ -1352,7 +1352,7 @@
         }
       });
       seen = found;
-      var key = chancesKey(found.counters);
+      var key = chancesKey(found.counters) + volleysText();
       if (key !== chanceKey) {
         chanceKey = key;
         counts = { sent: {}, clicks: {}, together: {} };
@@ -1514,7 +1514,7 @@
     return engine().sources.SOURCES.photonSource.power;
   }
 
-  // Does it catch single photons, each at most once (pickDetector)?
+  // Does it catch single photons, each at most once (photons.js, pairs.js)?
   function catchesPhotons(kind) {
     return kind === "photonDetector" || kind === "photonCamera";
   }
@@ -1534,6 +1534,14 @@
     return table.filter(function (part) { return part.kind === "pairSource"; }).map(function (part) {
       var found = engine().pairs.ends({ counters: counters, source: part.id });
       return found ? "~" + found.both.map(function (one) { return one.chance.toFixed(6); }).join(",") : "";
+    }).join("");
+  }
+
+  // Nor do single photons from several sources: who sends with whom, and the
+  // chances that two detectors click.
+  function volleysText() {
+    return volleysNow().filter(function (ids) { return ids.length > 1; }).map(function (ids) {
+      return "^" + ids.join("+") + volleyOf(ids).both.map(function (one) { return one.chance.toFixed(6); }).join(",");
     }).join("");
   }
 
@@ -1643,26 +1651,6 @@
     picture.getContext("2d").drawImage(from, 0, 0);
   }
 
-  // Which photon detector or photon camera gets one photon of the source (its
-  // id), or null: the photon is lost. At most one does: a photon is not split.
-  function pickDetector(sourceId) {
-    var choices = [];
-    var total = 0;
-    Object.keys(seen.counters).forEach(function (id) {
-      seen.counters[id].chances.forEach(function (one) {
-        if (one.source !== sourceId || !(one.chance > 0)) return;
-        choices.push({ id: id, chance: one.chance });
-        total += one.chance;
-      });
-    });
-    var left = Math.random() * Math.max(1, total);
-    for (var i = 0; i < choices.length; i++) {
-      left -= choices[i].chance;
-      if (left < 0) return choices[i].id;
-    }
-    return null;
-  }
-
   // The way the photon goes: the trace's segments from the source to the
   // detector that clicks, or, for a lost photon, to one of the places its
   // light ends (weighted by the light that ends there). { points, lam } or null.
@@ -1720,16 +1708,57 @@
     return taken;
   }
 
-  // So many photons of a source at once. Where each ends is drawn by itself;
-  // only the first is seen on its way, as more would only be a blur.
-  function sendPhotons(current, source, many) {
+  // ----- Photons sent at the same moment -----
+  //
+  // Single-photon sources that shoot by themselves at the same rate share one
+  // clock, as those in a lab that one laser sets off: their photons go at the
+  // same moment, and can meet (photons.js). At another rate, or sent by hand,
+  // a photon goes alone.
+
+  // The ids of the sources that send a photon when this one does, itself too.
+  function sentWith(source) {
+    if (!source.page.auto) return [source.id];
+    return table.filter(function (part) {
+      return part.kind === "photonSource" && part.settings.on !== false && part.page.auto && part.page.rate === source.page.rate;
+    }).map(function (part) { return part.id; });
+  }
+
+  // Those ids for every single-photon source that is on, each list once.
+  function volleysNow() {
+    var volleys = [];
+    table.forEach(function (part) {
+      if (part.kind !== "photonSource" || part.settings.on === false) return;
+      if (!volleys.some(function (ids) { return ids.indexOf(part.id) !== -1; })) volleys.push(sentWith(part));
+    });
+    return volleys;
+  }
+
+  // What can happen to the photons these sources send at one moment
+  // (photons.js together), worked out once for each new light.
+  function volleyOf(ids) {
+    var key = ids.join("+");
+    if (!seen.volleys[key]) seen.volleys[key] = engine().photons.together({ counters: seen.counters, sources: ids });
+    return seen.volleys[key];
+  }
+
+  // So many photons at once from each of these sources, which send theirs at
+  // the same moment. Only the first ones are seen on their way, as more would
+  // only be a blur.
+  function sendPhotons(current, ids, many) {
     var hitCameras = {};
     for (var i = 0; i < many; i++) {
-      counts.sent[source.id] = (counts.sent[source.id] || 0) + 1;
-      var target = pickDetector(source.id);
-      var path = i === 0 && !reducedMotion() ? photonPath(source.id, target) : null;
-      if (path) flyPhoton(current, target, path, photonArrives.bind(null, source.id, target, 0));
-      else if (photonArrives(source.id, target, PHOTON_TICK / 1000)) hitCameras[target] = true;
+      var ends = [];
+      volleyOf(ids).groups.forEach(function (group) {
+        var targets = engine().photons.draw({ group: group, counters: seen.counters, random: [Math.random(), Math.random()] });
+        group.sources.forEach(function (source, k) { ends.push({ source: source, target: targets[k] }); });
+      });
+      var volley = { key: ids.join("+"), ends: ends, flying: ends.length };
+      ends.forEach(function (end, k) {
+        counts.sent[end.source] = (counts.sent[end.source] || 0) + 1;
+        var path = i === 0 && !reducedMotion() ? photonPath(end.source, end.target) : null;
+        if (path) flyPhoton(current, end.target, path, arrives.bind(null, volley, k, 0));
+        else if (arrives(volley, k, PHOTON_TICK / 1000)) hitCameras[end.target] = true;
+      });
     }
     Object.keys(hitCameras).forEach(function (id) { showNewDots(current, id); });
     countsDue = true;
@@ -1743,40 +1772,52 @@
       counts.sent[source.id] = (counts.sent[source.id] || 0) + 1;
       var random = [];
       while (random.length < 8) random.push(Math.random());
-      var pair = { source: source.id, ends: engine().pairs.draw({ counters: seen.counters, source: source.id, random: random }), flying: 2 };
+      var ends = engine().pairs.draw({ counters: seen.counters, source: source.id, random: random });
+      var pair = { key: source.id, ends: ends, flying: 2 };
       for (var photon = 0; photon < 2; photon++) {
         var end = pair.ends[photon];
         var path = i === 0 && !reducedMotion() ? photonPath(source.id, end.target, { photon: photon, stokes: end.stokes }) : null;
-        if (path) flyPhoton(current, end.target, path, pairArrives.bind(null, pair, photon, 0));
-        else if (pairArrives(pair, photon, PHOTON_TICK / 1000)) hitCameras[end.target] = true;
+        if (path) flyPhoton(current, end.target, path, arrives.bind(null, pair, photon, 0));
+        else if (arrives(pair, photon, PHOTON_TICK / 1000)) hitCameras[end.target] = true;
       }
     }
     Object.keys(hitCameras).forEach(function (id) { showNewDots(current, id); });
     countsDue = true;
   }
 
-  // One photon of a pair is at its end; when both are, the two detectors have
-  // clicked together. true: a camera's picture is to be drawn again. spread: see
-  // soundOf.
-  function pairArrives(pair, photon, spread) {
-    var end = pair.ends[photon];
-    var partner = pair.ends[1 - photon];
-    pair.flying -= 1;
-    // Both on one detector: it clicks once.
-    if (end.target && end.target === partner.target && pair.flying === 1 && partById(end.target) && partById(end.target).kind === "photonDetector") return false;
-    if (pair.flying === 0 && end.target && partner.target && end.target !== partner.target) {
-      var key = togetherKey(pair.source, end.target, partner.target);
-      counts.together[key] = (counts.together[key] || 0) + 1;
-    }
+  // One photon of a volley (a pair, or those several sources sent at one
+  // moment) is at its end: the detector clicks, or the camera gets a dot; once
+  // all are, those detectors have clicked together. Two photons on one
+  // detector: it clicks once. volley: { key, ends: [{ target, … }], flying }.
+  // true: a camera's picture is to be drawn again. spread: see soundOf.
+  function arrives(volley, which, spread) {
+    var end = volley.ends[which];
+    volley.flying -= 1;
+    end.done = true;
+    if (volley.flying === 0) countTogether(volley);
     var part = end.target && partById(end.target);      // null: lost, or the detector was just taken off
     if (!part) return false;
     if (part.kind === "photonCamera") {
-      var dot = addDotAt(end.target, end, partner.target !== null);
+      var dot = end.source ? addDotOn(end.target, end.source) : addDotAt(end.target, end, volley.ends[1 - which].target !== null);
       if (dot) soundOf(end.target, spread);
       return dot;
     }
-    clickOf(end.target, spread);
+    var another = volley.ends.some(function (one) { return one.target === end.target && !one.done; });
+    if (!another) clickOf(end.target, spread);
     return false;
+  }
+
+  function countTogether(volley) {
+    var ids = [];
+    volley.ends.forEach(function (end) {
+      if (end.target && ids.indexOf(end.target) === -1) ids.push(end.target);
+    });
+    ids.forEach(function (id, i) {
+      ids.slice(i + 1).forEach(function (other) {
+        var key = togetherKey(volley.key, id, other);
+        counts.together[key] = (counts.together[key] || 0) + 1;
+      });
+    });
   }
 
   function togetherKey(sourceId, id1, id2) {
@@ -1807,11 +1848,14 @@
       .sort(function (a, b) { return b.chance - a.chance; });
   }
 
-  // A, B, C … for the detectors that catch photons of pairs, in the order they
-  // were put on the table: the cards call them so where there are more than two.
+  // A, B, C … for the detectors that catch photons of pairs, or of sources that
+  // send theirs at the same moment, in the order they were put on the table: the
+  // cards call them so where there are more than two.
   function letterOf(id) {
+    var volleys = volleysNow().filter(function (ids) { return ids.length > 1; });
     var ids = table.filter(function (part) {
-      return seen.counters[part.id] && seen.counters[part.id].pairs.length > 0;
+      return seen.counters[part.id] && (seen.counters[part.id].pairs.length > 0 ||
+        volleys.some(function (sources) { return volleyOf(sources).clicks[part.id] > 0; }));
     }).map(function (part) { return part.id; });
     return ids.length > 2 && ids.indexOf(id) !== -1 ? String.fromCharCode(65 + ids.indexOf(id)) : "";
   }
@@ -1827,20 +1871,6 @@
         countsDue = true;
       }
     });
-  }
-
-  // A photon is at its end: the detector clicks, or the camera gets a dot.
-  // true: the camera's picture is to be drawn again. spread: see soundOf.
-  function photonArrives(sourceId, target, spread) {
-    var part = target ? partById(target) : null;
-    if (!part) return false;
-    if (part.kind === "photonCamera") {
-      var dot = addDotOn(target, sourceId);
-      if (dot) soundOf(target, spread);
-      return dot;
-    }
-    clickOf(target, spread);
-    return false;
   }
 
   // Its click, each detector's at its own pitch. spread (s): photons counted
@@ -1905,17 +1935,28 @@
     if (!shown || !current || !current.scene || !seen) return;
     if (global.document && global.document.hidden) return;
     table.forEach(function (part) {
-      if (!sendsPhotons(part.kind)) return;
+      if (part.kind !== "pairSource") return;
       if (part.settings.on === false || !part.page.auto) {
         photonsDue[part.id] = 0;
         return;
       }
-      var due = (photonsDue[part.id] || 0) + passed * part.page.rate;
-      var many = Math.floor(due);
-      photonsDue[part.id] = due - many;
-      if (many > 0) sendFrom(current, part, many);
+      var pairs = dueNow(part.id, passed * part.page.rate);
+      if (pairs > 0) sendPairs(current, part, pairs);
+    });
+    volleysNow().forEach(function (ids) {
+      var page = partById(ids[0]).page;
+      if (!page.auto) return;
+      var many = dueNow("every " + page.rate, passed * page.rate);
+      if (many > 0) sendPhotons(current, ids, many);
     });
     showCounts();
+  }
+
+  // How many go now on this clock, which has gone on by so much of a photon's wait.
+  function dueNow(clock, passed) {
+    var due = (photonsDue[clock] || 0) + passed;
+    photonsDue[clock] = due - Math.floor(due);
+    return Math.floor(due);
   }
 
   function startPhotons() {
@@ -2010,12 +2051,18 @@
     var pieces = lightAt(part);
     var total = 0;
     var photonShare = 0;
+    var senders = {};              // the photons' sources, a pair source's two ends apart
     var strongest = null;
     pieces.forEach(function (segment) {
-      if (isPhotonSource(segment.source)) photonShare += segment.power / photonPower();
-      else total += segment.power;
+      if (isPhotonSource(segment.source)) {
+        photonShare += segment.power / photonPower();
+        senders[segment.source + "#" + segment.sample] = true;
+      } else {
+        total += segment.power;
+      }
       if (!strongest || segment.power > strongest.power) strongest = segment;
     });
+    photonShare /= Math.max(1, Object.keys(senders).length);
     if (isMedium(part.kind)) {
       showLaser(current, part, list);
       if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
@@ -2027,17 +2074,18 @@
     }
     if (part.kind === "photonSource") {
       addRow(list, says("sent"), String(counts.sent[part.id] || 0));
+      showVolley(current, part, list);
     } else if (part.kind === "pairSource") {
       showPairs(current, part, list);
     } else if (part.kind === "photonDetector") {
-      if (letterOf(part.id)) addRow(list, says("itsLetter"), letterOf(part.id));
+      if (letterOf(part.id)) addRow(list, says(hasPairs() ? "itsLetter" : "itsLetterHere"), letterOf(part.id));
       addRow(list, says("clicks"), String(counts.clicks[part.id] || 0));
       if (hasPairs()) addRow(list, says("pairsSent"), String(sentBy("pairSource")));
       if (!hasPairs() || sentBy("photonSource") > 0) addRow(list, says("sent"), String(sentBy("photonSource")));
       addRow(list, says(chanceWord("clickChance")), percent(chanceOn(part.id)));
       if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
     } else if (part.kind === "photonCamera") {
-      if (letterOf(part.id)) addRow(list, says("itsLetter"), letterOf(part.id));
+      if (letterOf(part.id)) addRow(list, says(hasPairs() ? "itsLetter" : "itsLetterHere"), letterOf(part.id));
       addRow(list, says("caught"), String(photographs[part.id] ? dotsOf(part).caught : 0));
       addRow(list, says(chanceWord("dotChance")), percent(chanceOn(part.id)));
       if (total > DARK) addRow(list, says("arriving"), si(total, "W"));
@@ -2165,8 +2213,7 @@
   function chanceOn(id) {
     var counter = seen.counters[id];
     if (!counter) return 0;
-    var chance = 0;
-    counter.chances.forEach(function (one) { chance += one.chance; });
+    var chance = singleChanceOn(id);
     counter.pairs.forEach(function (one) { chance += one.answer[0]; });
     // A pair whose photons both end here clicks it once.
     table.forEach(function (part) {
@@ -2174,6 +2221,27 @@
       if (met && partById(id) && partById(id).kind === "photonDetector") chance -= met.same[id] || 0;
     });
     return chance;
+  }
+
+  // Of all the photons the single-photon sources send, the share that makes
+  // this detector click (two at the same moment: once), or that leaves a dot.
+  function singleChanceOn(id) {
+    var isCamera = partById(id) && partById(id).kind === "photonCamera";
+    var caught = 0;
+    var sent = 0;
+    volleysNow().forEach(function (ids) {
+      var page = partById(ids[0]).page;
+      var often = page.auto ? page.rate : 1;
+      sent += often * ids.length;
+      if (!isCamera) {
+        caught += often * (volleyOf(ids).clicks[id] || 0);
+        return;
+      }
+      seen.counters[id].chances.forEach(function (one) {
+        if (ids.indexOf(one.source) !== -1) caught += often * one.chance;
+      });
+    });
+    return sent > 0 ? caught / sent : 0;
   }
 
   // "… per photon", or "… per pair" where pairs are the only photons.
@@ -2184,14 +2252,27 @@
   // The pair source's card: how many pairs, and how often both photons of a
   // pair were caught, for each two detectors.
   function showPairs(current, part, list) {
-    var says = function (key) { return word(current, "readouts." + key); };
-    addRow(list, says("pairsSent"), String(counts.sent[part.id] || 0));
-    var both = togetherOf(part.id);
+    addRow(list, word(current, "readouts.pairsSent"), String(counts.sent[part.id] || 0));
+    showTogether(current, list, part.id, togetherOf(part.id), "togetherChance");
+  }
+
+  // The card of a single-photon source that sends its photons at the same
+  // moment as others: how often two detectors click for them.
+  function showVolley(current, part, list) {
+    var ids = part.settings.on === false ? [] : sentWith(part);
+    if (ids.length < 2) return;
+    var both = volleyOf(ids).both.slice().sort(function (a, b) { return b.chance - a.chance; });
+    showTogether(current, list, ids.join("+"), both, "togetherChanceEach");
+  }
+
+  // both: [{ ids: [id, id], chance }]; key: who sent the photons (togetherKey).
+  function showTogether(current, list, key, both, chanceName) {
+    var says = function (name) { return word(current, "readouts." + name); };
     both.slice(0, MOST_TOGETHER).forEach(function (one) {
-      var count = String(counts.together[togetherKey(part.id, one.ids[0], one.ids[1])] || 0);
+      var count = String(counts.together[togetherKey(key, one.ids[0], one.ids[1])] || 0);
       if (both.length === 1) {
         addRow(list, says("together"), count);
-        addRow(list, says("togetherChance"), percent(one.chance));
+        addRow(list, says(chanceName), percent(one.chance));
       } else {
         var names = says("togetherTwo").replace("{one}", letterOf(one.ids[0])).replace("{other}", letterOf(one.ids[1]));
         addRow(list, names, count + " (" + percent(one.chance) + ")");

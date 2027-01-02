@@ -608,6 +608,22 @@ The photons must arrive together. Each is 4 nm wide (coherence length about 0.1 
 
 In the engine: `detect.counter` and `detect.photonCamera` give `meets` (what every two ways to the detector have in common), and `pairs.ends` the chances; `draw` uses them by itself. Checked by hand in `tests/playground/two-photons.test.js`.
 
+**Single photons from several sources that meet (2027-01-02, `photons.js`).** Photons alike in everything cannot be told apart, wherever they come from, so two from two separate single-photon sources leave a half-and-half splitter by the same side too. With M_D[a][b] = ∫_D E_a E_b*, one photon of each source, and lost light as one more detector, M = 1 − Σ M_D:
+
+  P(n₁ on D₁, n₂ on D₂, …) = Σ_σ Σ Π_a M_{D(a)}[a][σ(a)],
+
+over every exchange σ of the photons and every way to put them on the detectors with those numbers. For two photons and two detectors
+
+  P(A and B) = M_A[1][1] M_B[2][2] + M_B[1][1] M_A[2][2] + 2 Re(M_A[1][2] M_B[2][1])
+
+So everything that makes them unlike counts by itself: beams that do not lie on each other, or polarizations an angle χ apart, P = ½(1 − cos²χ). For n photons in n separate ways it is |permanent|², as it should be. Up to four photons are worked out together; of more that all meet, the others end each by itself.
+
+- *At the same moment.* Sources that shoot by themselves at the same rate share one clock, as those that one pulsed laser sets off in a lab. At another rate, or by hand, a photon goes alone.
+- *How long a photon is.* This source has one perfect colour, so a photon is taken as about 1 µs, 300 m, long, as single atoms in a cavity give them: longer than any two ways on the table differ (so no way has to be matched), and far shorter than the time to the next photon.
+- *With a pair's photon* (4 nm wide, 0.1 mm long) such a photon has next to nothing in common, and two pair sources make their pairs at random moments, which never agree to 0.1 mm. So those never meet.
+
+Checked in `tests/playground/several-photons.test.js`.
+
 **Simplified.** One pair at a time, never two; no photon is lost in the source. On a photon camera that both photons reach, each dot's place follows its own photon's light: that the two places depend on each other is not shown. Photons that go round between two partly reflecting mirrors (`rounds.js`) are drawn one by one.
 
 ## 17. Glass, colours and polarization (2027-01-02)
