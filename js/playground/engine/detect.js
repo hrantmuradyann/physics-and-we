@@ -134,6 +134,8 @@
   var MAX_POINTS_SLIT = 2048;
   var MAX_POINTS_HOLE = 256;
   var SPREAD = 5;
+  var BUNCH = 4;                     // rounds between two mirrors added up as one light (addWave)
+  var FEW_ROUNDS = 24;               // no more than this many are added two by two
   var FULL = 0.9999;                 // a hole passing more than this is not diffracted
   var EDGE = 3;                      // the light within 3 w counts
   var CLOSE_UPS = [400, 300, 200, 150, 100, 60, 40, 30, 20, 15, 10, 7, 5, 3, 2].map(function (size) { return size * 1e-3; });   // m wide
@@ -151,6 +153,11 @@
     var spectrum = O.sources.spectrumOf(kind);
     if (spectrum.kind === "line") return C.of(1);
     return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
+  }
+
+  // The same for a path difference (m), as a plain number (rounds.js).
+  function stepAfter(kind, path, lam) {
+    return envelope(kind, path / LIGHT, lam).re;
   }
 
   // A Gaussian slice of light `width` wide (its full width at half height, Hz).
@@ -830,6 +837,95 @@
     });
   }
 
+  // The many rounds of laser light between two mirrors (rounds.js) as one
+  // wave, [{ hit, by }]: each is `by` times the first one's amplitude,
+  // polarized alike. Added up as waves all at once, as two by two would take
+  // far too long. Empty when there are few: the group's beams are then added
+  // two by two.
+  function roundsOf(group) {
+    if (!oneWave(group.kind) || !group.hits.some(function (hit) { return hit.rounds; })) return [];
+    var first = group.hits.filter(function (hit) { return hit.rounds; })[0];
+    var wave = [];
+    group.hits.forEach(function (hit) {
+      var by = patterned(hit) || hit.m2.h > 1 || hit.m2.v > 1 ? null : O.rounds.leaves(first.jones, hit.jones);
+      if (by) wave.push({ hit: hit, by: by });
+    });
+    wave.sort(function (one, other) { return one.hit.opl - other.hit.opl; });
+    return wave.length > FEW_ROUNDS ? wave : [];
+  }
+
+  function isIn(wave, hit) {
+    return wave.some(function (one) { return one.hit === hit; });
+  }
+
+  // Adds all the fringes of such a wave's beams with each other. lights[i]
+  // is beam i's light (fieldsOf). A few rounds after one another (BUNCH) are
+  // so alike that their sum is one light; those lights are then added two by
+  // two, like any others.
+  function addWave(total, wave, lights, xs, zs) {
+    var power = wave[0].hit.power / Math.pow(C.abs(wave[0].by), 2);
+    var sums = [];
+    for (var from = 0; from < wave.length; from += BUNCH) {
+      sums.push(addBunch(total, wave.slice(from, from + BUNCH), lights.slice(from, from + BUNCH), power, xs, zs));
+    }
+    for (var a = 0; a < sums.length; a++) {
+      for (var b = a + 1; b < sums.length; b++) addFringes(total, sums[a], sums[b], C.of(power), xs, zs);
+    }
+  }
+
+  // The light of these beams together, and their fringes added to the
+  // picture: the square of the sum less the sum of the squares. What is
+  // finer than a cell is averaged, each beam against all of them
+  // (meanSlope).
+  function addBunch(total, wave, lights, power, xs, zs) {
+    var nx = xs.length;
+    var re = new Float64Array(total.length);
+    var im = new Float64Array(total.length);
+    var meanX = meanSlope(wave, lights, nx, zs.length, "slopeX");
+    var meanZ = meanSlope(wave, lights, nx, zs.length, "slopeZ");
+    wave.forEach(function (one, a) {
+      var light = lights[a];
+      var alongX = xs.map(function (x, i) { return averaged((light.slopeX[i] - meanX[i]) * step(xs) / 2); });
+      for (var j = 0; j < zs.length; j++) {
+        var alongZ = averaged((light.slopeZ[j] - meanZ[j]) * step(zs) / 2);
+        for (var i = 0; i < nx; i++) {
+          var n = j * nx + i;
+          var size = alongX[i] * alongZ;
+          var p = size * (light.re[n] * one.by.re - light.im[n] * one.by.im);
+          var q = size * (light.re[n] * one.by.im + light.im[n] * one.by.re);
+          re[n] += p;
+          im[n] += q;
+          total[n] -= power * (p * p + q * q);
+        }
+      }
+    });
+    for (var n = 0; n < total.length; n++) total[n] += power * (re[n] * re[n] + im[n] * im[n]);
+    return { re: re, im: im, slopeX: meanX, slopeZ: meanZ };
+  }
+
+  // How fast the phase of all these beams turns at each column (slopeX) or
+  // each row (slopeZ) of the picture: their mean, the brighter ones more.
+  function meanSlope(wave, lights, nx, nz, which) {
+    var alongX = which === "slopeX";
+    var count = alongX ? nx : nz;
+    // Seen along the picture's middle row or column.
+    var middle = Math.floor((alongX ? nz : nx) / 2);
+    var means = [];
+    for (var i = 0; i < count; i++) {
+      var n = alongX ? middle * nx + i : i * nx + middle;
+      var sum = 0;
+      var all = 1e-300;
+      wave.forEach(function (one, a) {
+        var light = lights[a];
+        var bright = (light.re[n] * light.re[n] + light.im[n] * light.im[n]) * (one.by.re * one.by.re + one.by.im * one.by.im);
+        sum += bright * light[which][i];
+        all += bright;
+      });
+      means.push(sum / all);
+    }
+    return means;
+  }
+
   // ----- The image -----
 
   // A plain array, for the engine's answer; rounding can leave a dark
@@ -869,8 +965,12 @@
         if (lights.length > 1) addFringes(total, lights[0], lights[1], C.of(power * slitsInStep(group.hits[a])), xs, zs);
       });
       for (var n = 0; n < size; n++) plain[n] += total[n];
+      var wave = roundsOf(group);
+      var inWave = group.hits.map(function (hit) { return isIn(wave, hit); });
+      if (wave.length) addWave(total, wave, wave.map(function (one) { return fields[group.hits.indexOf(one.hit)][0]; }), xs, zs);
       for (var a = 0; a < fields.length; a++) {
         for (var b = a + 1; b < fields.length; b++) {
+          if (inWave[a] && inWave[b]) continue;
           var factor = crossFactor(group.hits[a], group.hits[b], group.kind);
           if (C.abs(factor) > 0) addAllFringes(total, group.hits[a], fields[a], fields[b], factor, xs, zs);
         }
@@ -1030,6 +1130,22 @@
     });
   }
 
+  // The fringes of such a wave (roundsOf) in the disc, point by point.
+  function waveInDisc(wave, radius) {
+    var from = Infinity;
+    var to = -Infinity;
+    var up = 0;
+    wave.forEach(function (one) {
+      var shape = axisOf(one.hit);
+      from = Math.min(from, shape.centre - EDGE * shape.wFace);
+      to = Math.max(to, shape.centre + EDGE * shape.wFace);
+      up = Math.max(up, EDGE * shape.wv);
+    });
+    return sumInDisc(radius, from, to, up, function (total, xs, zs) {
+      addWave(total, wave, wave.map(function (one) { return fieldsOf(one.hit, xs, zs)[0]; }), xs, zs);
+    });
+  }
+
   // The light of one group (one source's wavelength sample) inside a disc
   // of the given radius in the face's middle: each beam's share in it, and
   // the fringes between them.
@@ -1044,8 +1160,13 @@
     });
     var power = 0;
     hits.forEach(function (hit, a) { power += hit.power * shares[a]; });
+    // Many rounds of light between two mirrors, wider than the disc: all at once.
+    var wave = roundsOf(group);
+    if (wave.every(function (one) { return shares[hits.indexOf(one.hit)] > FULL; })) wave = [];
+    if (wave.length) power += waveInDisc(wave, radius);
     for (var a = 0; a < hits.length; a++) {
       for (var b = a + 1; b < hits.length; b++) {
+        if (isIn(wave, hits[a]) && isIn(wave, hits[b])) continue;
         var factor = crossFactor(hits[a], hits[b], group.kind);
         if (!(C.abs(factor) > 0)) continue;
         if (shares[a] > FULL && shares[b] > FULL && !patterned(hits[a]) && !patterned(hits[b])) {
@@ -1227,13 +1348,19 @@
   }
 
   // Do two segments run together: from the same place to the same place
-  // (within half their width), and about as wide?
+  // (within half their width), and about as wide? Light that goes round
+  // between two mirrors (rounds.js) does whatever its width, and only some
+  // of its rounds are here, so the next one may be farther off.
   function runTogether(a, b) {
-    function near(p, q, w) { return Math.hypot(p.x - q.x, p.y - q.y) < Math.max(1e-4, 0.5 * w); }
-    function alike(w1, w2) { return w1 < 1.5 * w2 && w2 < 1.5 * w1; }
+    var rounds = a.segment.rounds || b.segment.rounds;
+    function near(p, q, w1, w2) {
+      var w = rounds ? Math.max(w1, w2) : 0.5 * Math.min(w1, w2);
+      return Math.hypot(p.x - q.x, p.y - q.y) < Math.max(1e-4, w);
+    }
+    function alike(w1, w2) { return rounds || (w1 < 1.5 * w2 && w2 < 1.5 * w1); }
     return alike(a.from, b.from) && alike(a.to, b.to) &&
-      near(a.segment.start, b.segment.start, Math.min(a.from, b.from)) &&
-      near(a.segment.end, b.segment.end, Math.min(a.to, b.to));
+      near(a.segment.start, b.segment.start, a.from, b.from) &&
+      near(a.segment.end, b.segment.end, a.to, b.to);
   }
 
   function beams(params) {
@@ -1650,6 +1777,7 @@
     spectrum: spectrum,
     CAMERA: CAMERA,
     coherence: coherence,
+    stepAfter: stepAfter,
     quantumEfficiency: quantumEfficiency,
     image: image,
     closeUp: closeUp,

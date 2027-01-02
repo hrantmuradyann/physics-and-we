@@ -42,7 +42,8 @@
        gauss.js), m2 { h, v }, factor { h, v } (the amplitude factors so far,
        with the Gouy phase), jones (the path's Jones matrix so far), opl and
        group (the phase and group paths so far, m), parent (the segment it
-       came from, −1 for light that begins there), depth, aperture (the last hard aperture
+       came from, −1 for light that begins there), depth, rounds (true: part of
+       light that goes round and round), aperture (the last hard aperture
        it passed, or null), sourceKind, J0 (the light its source sent out),
        swaps, shadows, lit (below), finish { kind, partId, share, outline } }
    finish.kind: "optic" (the light goes on as new segments), "stopped" (on
@@ -78,7 +79,7 @@
        along the face), along (the face's direction, a unit vector),
        cosIncidence, lam, source, sourceKind, sample, J0, power, qh, qv, m2,
        factor, jones, opl, group, dir, aperture, abcd, mirrored, swaps,
-       shadows, lit }
+       shadows, lit, rounds }
    mirrored: −1 when an odd number of mirrors since that aperture has
    turned the beam's left and right round, else 1; swaps: the same since
    the source.
@@ -99,6 +100,17 @@
    2000 segments in all (flags.truncated); light below 10⁻⁶ of its
    source's power is not followed. flags.leavesTable and flags.intoLaser
    (the ids of the lasers hit) are for the page's safety note.
+
+   ROUND AND ROUND. Light between two partly reflecting mirrors makes many
+   more rounds than that, and all of them count. When a beam comes back to
+   the face it left, the same way, rounds.js adds up all its rounds to come
+   and gives a few beams that stand for them; each is followed for one round
+   (`lap`). So such a segment's power alone means little: detect.js adds them
+   up as waves. Where rounds.js cannot do it (a curved mirror, a lens or a
+   wave plate between the mirrors) laser light is followed for up to 512
+   interactions, and fades out before that if it is still strong (goDeeper).
+   lasers.js works out a laser's own light another way, so none of this is
+   used for it (options.ends), nor for a round through a pumped rod.
 
    BESIDE THE MIDDLE. A beam is more than its central ray. The ray finds the
    parts straight ahead; a part that stands in the beam beside it, or whose
@@ -146,8 +158,11 @@
   var check = root.LaserEngine.check;
 
   var MAX_DEPTH = 64;
+  var MAX_DEEP = 512;           // the same for light going round where rounds.js cannot add it up
+  var CUT_OFF = 0.01;           // more amplitude than this left at MAX_DEEP fades out before it (goDeeper)
   var MAX_SEGMENTS = 2000;
   var MIN_SHARE = 1e-6;
+  var FAINT = 1e-7;             // the same for light between two mirrors, whose many rounds add up
   var BEFORE_FACE = 1e-7;       // how far before a face light is parted (m)
   var CLIP = 1e-3;              // a part cuts a beam with more than this share outside its opening
   var RAYS = 24;                // the rays across a wide beam that find a part's windows
@@ -316,7 +331,8 @@
       jones: C.identity(), opl: 0, group: 0,
       depth: 0, parent: -1, aperture: null, abcd: null, mirrored: 1, swaps: 1,
       shadows: [], lit: 1,
-      came: place.id, skip: [], aimed: null, before: null, aside: 0, cutShare: null, whole: null, launch: null, cuts: null
+      came: place.id, skip: [], aimed: null, before: null, aside: 0, cutShare: null, whole: null, launch: null, cuts: null,
+      last: null, left: null, lap: null, faint: false, rounds: false, deep: false, fades: false
     };
   }
 
@@ -517,10 +533,20 @@
     segments.forEach(function (segment) {
       if (segment.parent >= 0) wentOn[segment.parent] += segment.power;
     });
+    var own = segments.filter(function (segment) {
+      return segment.source === params.id && O.media.KINDS.indexOf(segment.sourceKind) !== -1;
+    });
+    function ends(segment) { return segment.finish.kind !== "optic" && segment.finish.kind !== "into-rod"; }
+    // Rounds between two mirrors stand for one another (rounds.js): only
+    // added up as waves are they the light that is there.
+    if (own.some(function (segment) { return segment.rounds; })) {
+      return O.detect.beams({ segments: own }).reduce(function (out, one) {
+        var finish = own[one.index].finish;
+        return ends(own[one.index]) ? out + one.power * finish.share : out;
+      }, 0);
+    }
     return segments.reduce(function (out, segment, i) {
-      var goesOut = segment.source === params.id && O.media.KINDS.indexOf(segment.sourceKind) !== -1 &&
-        segment.finish.kind !== "optic" && segment.finish.kind !== "into-rod";
-      return goesOut ? out + segment.power - wentOn[i] : out;
+      return own.indexOf(segment) !== -1 && ends(segment) ? out + segment.power - wentOn[i] : out;
     }, 0);
   }
 
@@ -641,6 +667,66 @@
     var flags = { leavesTable: false, intoLaser: [], truncated: false, limited: false };
     var arrivals = [];
 
+    // A beam that leaves a face: does it go round and round (rounds.js)? Then
+    // all its rounds are added up, and the few beams that stand for them are
+    // followed for one round each. Is this child still to be followed itself?
+    function roundAndRound(child, beam, left) {
+      // The piece of a beam on an optic beside its middle (throughWindows)
+      // has not been through that optic yet.
+      if (child.aimed) return true;
+      child.last = beam;
+      child.left = left;
+      if (beam.lap) {
+        var way = beam.lap[0];
+        var onIt = left === way.face && child.medium === way.medium && !child.skip.length && dot(child.dir, way.dir) > 1 - 1e-9;
+        child.lap = onIt && beam.lap.length > 1 ? beam.lap.slice(1) : null;
+        // Its round is done: the next one has a beam of its own.
+        return !(onIt && beam.lap.length === 1);
+      }
+      var round = O.rounds.find(child);
+      if (!round) return true;
+      var laser = O.sources.spectrumOf(child.sourceKind).kind === "line";
+      // A round through a laser medium or a crystal depends on its power.
+      var steady = round.every(function (one) { return one.medium === "air" || !turners[one.came] && !rods[one.came]; });
+      var all = steady ? O.rounds.follow({
+        round: round,
+        index: function (one) { return index(one.medium, one.lam, one.came, one.dir); },
+        inStep: function (path) { return laser ? null : O.detect.stepAfter(child.sourceKind, path, child.lam); }
+      }) : null;
+      if (!all) {
+        if (laser && steady) goDeeper(child, round, beam.depth + 1);
+        return true;
+      }
+      (all.goesOn ? all.beams.concat(all.goesOn) : all.beams).forEach(function (one) {
+        one.depth = beam.depth + 1;
+        one.faint = true;
+        one.rounds = true;
+        queue.push(one);
+      });
+      return false;
+    }
+
+    // Laser light that goes round where rounds.js cannot add it up (a curved
+    // mirror, a wave plate between the mirrors) is followed for more rounds
+    // than other light. If too much would still be left at the end, the
+    // rounds fade out evenly, the n-th of N at 1 − n/N of its amplitude.
+    // Broken off at once, they could send out more light than came in; faded
+    // like this they do not (Fejér's way of ending such a sum; doc §7).
+    function goDeeper(child, round, depth) {
+      var steps = round.length - 1;
+      child.rounds = true;
+      if (!child.deep) {
+        var size = Math.sqrt(powerOf(child) / powerOf(round[0]));
+        // Gone long before the end, or never.
+        if (size > 0.9999 || Math.pow(size, (MAX_DEPTH - depth) / steps) < CUT_OFF) return;
+        child.deep = true;
+        child.fades = Math.pow(size, (MAX_DEEP - depth) / steps) > CUT_OFF;
+      }
+      if (!child.fades) return;
+      var left = Math.floor((MAX_DEEP - depth) / steps);
+      child.jones = C.matScale(child.jones, C.of(left / (left + 1)));
+    }
+
     while (queue.length) {
       if (segments.length >= MAX_SEGMENTS) {
         flags.truncated = true;
@@ -670,7 +756,7 @@
         m2: { h: beam.m2h, v: beam.m2v },
         factor: { h: beam.fh, v: beam.fv },
         jones: beam.jones, opl: beam.opl, group: beam.group,
-        parent: beam.parent, depth: beam.depth, aperture: beam.aperture,
+        parent: beam.parent, depth: beam.depth, rounds: beam.rounds, aperture: beam.aperture,
         finish: { kind: "leaves", partId: null, share: 1, outline: null }
       };
       var index_ = segments.length;
@@ -703,6 +789,7 @@
         if (crystal.green) queue.push(crystal.green);
       }
       record.finish = { kind: "optic", partId: (beside ? beside.place : hit.face.part).id, share: 1, outline: null };
+      var left = hit && !beside ? hit.face : null;
       if (!pencil && !beside && middleOnMetal(arrived, hit)) beside = { place: hit.face.part };
       var children = beside
         ? meetBeside(arrived, beside.place, record, hits, flags, index)
@@ -710,12 +797,21 @@
       children.forEach(function (child, number) {
         child.depth = beam.depth + 1;
         if (child.whole) child.path = beam.path + "/" + record.finish.partId + "." + number;
-        if (child.depth > MAX_DEPTH) {
+        var goesOn = options.ends || roundAndRound(child, beam, left);
+        // What leaves with the first round belongs to it.
+        if (!goesOn || child.rounds && !beam.rounds) {
+          children.forEach(function (one) {
+            one.rounds = true;
+            one.faint = one.faint || !goesOn || child.deep;
+          });
+        }
+        if (!goesOn) return;
+        if (child.depth > (child.deep ? MAX_DEEP : MAX_DEPTH)) {
           flags.limited = true;
           return;
         }
-        var power = P.power(P.transform(child.jones, child.J0));
-        if (power < MIN_SHARE * child.sourcePower) return;
+        var power = powerOf(child);
+        if (power < (child.faint ? FAINT : MIN_SHARE) * child.sourcePower) return;
         queue.push(child);
       });
       if (!children.length && record.finish.kind === "optic") record.finish.kind = "stopped";
@@ -775,6 +871,10 @@
     return m[0][0] + m[0][1] * inverse.re < 0 ? turnedRound(shadows) : shadows;
   }
 
+  function powerOf(beam) {
+    return P.power(P.transform(beam.jones, beam.J0));
+  }
+
   function scalar(k) {
     return C.diag(C.of(k), C.of(k));
   }
@@ -785,7 +885,9 @@
   function interact(arrived, hit, record, hits, flags, index, options, arrivals) {
     var place = hit.face.part;
     // Light aimed at this part (meetBeside) is what fell on it already.
-    var fresh = arrived.came !== place.id && arrived.aimed !== place.id;
+    // So is a round between two mirrors on its way (rounds.js).
+    var onLap = arrived.lap && arrived.lap[0].face === hit.face;
+    var fresh = arrived.came !== place.id && arrived.aimed !== place.id && !onLap;
     var outline = outlineOf(arrived, place);
     record.finish.outline = { centre: outline.centre, across: outline.middle + outline.cos * outline.radius, up: outline.radius };
     var parted = null;
@@ -1558,7 +1660,8 @@
           factor: { h: arrived.fh, v: arrived.fv }, jones: arrived.jones,
           opl: arrived.opl, group: arrived.group, dir: dir,
           aperture: arrived.aperture, abcd: arrived.abcd || { h: IDENTITY, v: IDENTITY },
-          mirrored: arrived.mirrored, swaps: arrived.swaps, shadows: arrived.shadows, lit: arrived.lit
+          mirrored: arrived.mirrored, swaps: arrived.swaps, shadows: arrived.shadows, lit: arrived.lit,
+          rounds: arrived.rounds
         });
         return finish(face.type === "absorb" ? "absorbed" : "detected");
       }

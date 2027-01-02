@@ -1623,7 +1623,8 @@
     segments.forEach(function (segment) { goesOn[segment.parent] = (goesOn[segment.parent] || 0) + segment.power; });
     var taken = [];
     segments.forEach(function (segment, i) {
-      if (segment.source !== sourceId || segment.finish.kind !== "optic") return;
+      // Rounds between two mirrors stand for one another: their own powers say nothing.
+      if (segment.source !== sourceId || segment.finish.kind !== "optic" || segment.rounds) return;
       var power = segment.power - (goesOn[i] || 0);
       if (power > 1e-3 * segment.power) taken.push({ index: i, power: power });
     });

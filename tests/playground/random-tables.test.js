@@ -13,6 +13,7 @@ const O = loadEngine();
 const BOUNDS = O.setups.LIGHT_BOUNDS;
 const KINDS = Array.from(O.parts.KINDS);
 const WITH_SWITCH = KINDS.filter((kind) => "on" in (O.parts.DEFAULTS[kind] || {}));
+const ROUNDS_LIMIT = 1.05;
 const TABLES = Number(process.argv[2]) || 60;
 
 // Park and Miller's generator: the same numbers each time.
@@ -84,20 +85,27 @@ function checkTable(parts, name) {
   });
   const result = O.trace.run({ parts: parts, bounds: BOUNDS, rods: rods.forTrace });
   // What goes on from each piece of light is never more than that piece
-  // (but for the light that a rod makes stronger on its way).
+  // (but for the light that a rod makes stronger on its way, and rounds
+  // between two mirrors, which stand for one another: rounds.js).
   const after = result.segments.map(() => 0);
   let sent = 0;
   result.segments.forEach((segment) => {
     assert.ok(segment.power >= 0 && Number.isFinite(segment.power), name);
     if (segment.parent < 0) sent += segment.power;
-    else after[segment.parent] += segment.power;
+    else if (!segment.rounds) after[segment.parent] += segment.power;
   });
   const rodGlass = Array.from(O.media.KINDS).map((kind) => O.media.get(kind).glass);
   result.segments.forEach((segment, i) => {
     if (segment.medium !== "air" && rodGlass.includes(segment.medium)) return;
     assert.ok(after[i] <= segment.power * 1.001 + 1e-15, name + ": " + after[i] / segment.power + " times the light goes on from " + segment.finish.partId);
   });
-  O.detect.beams({ segments: result.segments });
+  const beams = O.detect.beams({ segments: result.segments });
+  if (result.segments.some((segment) => segment.rounds) && !Object.keys(rods.rods).length && !result.flags.truncated) {
+    const ends = beams.filter((beam) => result.segments[beam.index].finish.kind !== "optic")
+      .reduce((sum, beam) => sum + beam.power * result.segments[beam.index].finish.share, 0);
+    assert.ok(ends <= sent * ROUNDS_LIMIT, name + ": " + ends / sent + " times the light comes out of its rounds");
+    if (process.env.SHOW) console.log(name, (ends / sent).toFixed(4), result.segments.length, result.flags.limited);
+  }
   parts.forEach((part) => {
     const hits = result.hits.filter((hit) => hit.partId === part.id);
     if (!hits.length) return;

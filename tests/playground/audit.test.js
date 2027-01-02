@@ -250,10 +250,10 @@ test("a glass block in one arm of a Mach–Zehnder, turned a little: the two out
   });
 });
 
-test("two partly reflecting mirrors: Airy's formula up to R = 80 %; at 95 % the peak is too low, as written down", () => {
+test("two partly reflecting mirrors: Airy's formula (rounds.test.js has the better ones and the turned ones)", () => {
   const passes = (refl, gap) => {
     const light = run([laser(LAM, -0.2), part("a", "partMirror", 0, 0, 0, { refl }), part("b", "partMirror", gap, 0, 180, { refl }), part("m", "meter", 0.1, 0)]);
-    return { share: meter(light, "m") / light.segments[0].power, limited: light.flags.limited };
+    return meter(light, "m") / light.segments[0].power;
   };
   // The phase of a round is not known beforehand (the waves are curved): found
   // from the brightest gap, then every other gap must fit.
@@ -261,15 +261,11 @@ test("two partly reflecting mirrors: Airy's formula up to R = 80 %; at 95 % the 
   [0.5, 0.8].forEach((refl) => {
     const sharp = 4 * refl / (1 - refl) ** 2;
     const airy = (gap, best) => 1 / (1 + sharp * Math.sin(2 * Math.PI * (gap - best) / LAM) ** 2);
-    const found = gaps(6, 0.02, LAM / 2).map((gap) => ({ gap, share: passes(refl, gap).share }));
+    const found = gaps(6, 0.02, LAM / 2).map((gap) => ({ gap, share: passes(refl, gap) }));
     const wrong = (best) => Math.max(...found.map((one) => Math.abs(one.share - airy(one.gap, best))));
     const least = Math.min(...gaps(2000, 0.02, LAM / 2).map(wrong));
     assert.ok(least < 0.03, "R = " + refl + ": off by " + least);
   });
-  // Light is followed for 64 steps, 31 rounds here: (1 − R³¹)² of the peak.
-  const near = gaps(6, 0.02 + 0.86 * LAM / 2, 0.03 * LAM / 2).map((gap) => passes(0.95, gap));
-  assert.ok(near.every((one) => one.limited), "flagged");
-  assertClose(Math.max(...near.map((one) => one.share)), (1 - 0.95 ** 31) ** 2, 0.05);
 });
 
 test("a Michelson in lamplight: white light's fringes only at equal arms, sodium's come and go every 0.29 mm of the mirror", () => {

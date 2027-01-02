@@ -220,8 +220,7 @@
   // The partly reflecting mirror: the same plate, its coating alike for h
   // and v, reflecting the share the visitor sets: 10 % to 99 %, the most
   // for the HeNe tube, which gains only a few percent on each pass. (Light
-  // from outside that goes to and fro between two such good ones is only
-  // followed for trace.js MAX_DEPTH steps.)
+  // from outside that goes to and fro between two such good ones: rounds.js.)
   var PART_REFL = { min: 0.1, max: 0.99 };
   // The dichroic mirror: the same plate, its coating made for one laser. One
   // kind reflects that laser's light, as a plain mirror does, and lets

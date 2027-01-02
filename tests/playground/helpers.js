@@ -31,6 +31,7 @@ const ENGINE_FILES = [
   "sources.js",
   "doubling.js", "calcite.js",
   "parts.js",
+  "rounds.js",
   "trace.js",
   "waves.js",
   "lasers.js",
