@@ -554,11 +554,16 @@
     });
 
     // partId: the part it is in (each rod has a gain of its own, each tube
-    // of sugar water its own sugar).
-    function index(medium, lam, partId) {
+    // of sugar water its own sugar). dir: the light's way, which counts for
+    // the calcite's extraordinary ray.
+    function index(medium, lam, partId, dir) {
       if (medium === "air") return { n: 1, ng: 1, alpha: null };
       var rod = rods[partId];
       var turner = turners[partId];
+      if (medium === "calciteE") {
+        var ray = O.calcite.along({ lam: lam, dir: dir, axis: turnToWorld(turner, turner.built.filling.optic) });
+        return { n: ray.n, ng: ray.ng, h: ray.h, v: ray.v, alpha: null };
+      }
       var key = medium + ":" + lam + (rod || turner ? ":" + partId : "");
       if (!indexCache[key]) {
         var more = turner ? turner.built.filling.moreIndex : 0;
@@ -580,7 +585,7 @@
       var place = turners[beam.came];
       if (!place || beam.medium === "air") return 0;
       var filling = place.built.filling;
-      if (filling.doubles !== undefined) return 0;
+      if (!filling.turn && !filling.alongTurn) return 0;
       if (filling.turn) return filling.turn(beam.lam) * length;
       return filling.alongTurn(beam.lam) * length * dot(beam.dir, { x: place.c, y: place.s });
     }
@@ -646,10 +651,12 @@
       // A part beside the beam's middle, before that: its light ends there.
       var beside = pencil ? null : partBeside(beam, placed, hit, length);
       if (beside) length = Math.min(length, beside.drawnTo);
-      var medium = index(beam.medium, beam.lam, beam.came);
-      var space = G.space({ length: length, n: medium.n });
-      var stepH = G.propagate(beam.qh, space);
-      var stepV = G.propagate(beam.qv, space);
+      var medium = index(beam.medium, beam.lam, beam.came, beam.dir);
+      // The calcite's extraordinary ray spreads in its own way on each axis.
+      var spaceH = G.space({ length: length, n: medium.h || medium.n });
+      var spaceV = G.space({ length: length, n: medium.v || medium.n });
+      var stepH = G.propagate(beam.qh, spaceH);
+      var stepV = G.propagate(beam.qv, spaceV);
       var end = hit && !beside ? hit.point : { x: beam.origin.x + length * beam.dir.x, y: beam.origin.y + length * beam.dir.y };
       var record = {
         source: beam.source, sourceKind: beam.sourceKind, sample: beam.sample, lam: beam.lam, J0: beam.J0,
@@ -677,9 +684,9 @@
         fh: C.mul(beam.fh, stepH.factor), fv: C.mul(beam.fv, stepV.factor),
         opl: beam.opl + medium.n * length,
         group: beam.group + medium.ng * length,
-        abcd: beam.abcd ? { h: G.multiply(space, beam.abcd.h), v: G.multiply(space, beam.abcd.v) } : null,
-        whole: beam.whole ? { h: G.multiply(space, beam.whole.h), v: G.multiply(space, beam.whole.v) } : null,
-        shadows: carried(beam.shadows, beam.qh, space),
+        abcd: beam.abcd ? { h: G.multiply(spaceH, beam.abcd.h), v: G.multiply(spaceV, beam.abcd.v) } : null,
+        whole: beam.whole ? { h: G.multiply(spaceH, beam.whole.h), v: G.multiply(spaceV, beam.whole.v) } : null,
+        shadows: carried(beam.shadows, beam.qh, spaceH),
         pieceLength: length, parent: index_
       });
       // A rod has absorbed some of it on the way, or made it stronger.
@@ -1181,6 +1188,15 @@
     if (face.type === "aperture") {
       return Math.abs(dot(minus(hit.point, face.mid), face.along)) < face.outer ? on(dir, medium) : metal;
     }
+    if (face.type === "calcite") {
+      var ways = calciteWays(face, dir, medium, lam, index);
+      if (!ways.length) return metal;
+      var rest = ways.map(function (one) { return on(one.dir, one.medium); });
+      return {
+        name: "(" + rest.map(function (one) { return one.name; }).join("|") + ")",
+        out: rest.some(function (one) { return one.out; })
+      };
+    }
     if (face.inside === undefined) return on(dir, medium);
     var normal = normalAt(face, hit.point);
     var entering = dot(dir, normal) < 0;
@@ -1588,12 +1604,51 @@
         if (arrived.cuts) return openInRow(face, along()) ? [onward(arrived, {})] : finish("stopped");
         return aperture(arrived, face, along(), finish);
 
+      case "calcite":
+        return calciteWays(face, dir, arrived.medium, lam, index).map(function (one) {
+          return onward(arrived, {
+            dir: one.dir, medium: one.medium, through: one.through,
+            matrices: G.anamorphic({ theta: clamp(one.theta), thetaOut: clamp(one.thetaOut) })
+          });
+        });
+
       case "grating":
         return grating(arrived, hit, face, index);
 
       default:
         return refractive(arrived, hit, face, index);
     }
+  }
+
+  // Where light goes at a face of the calcite (calcite.js), and the part of
+  // it that goes there: coming in, its upright part as the ordinary ray and
+  // its level part as the extraordinary one; each goes out by itself. None:
+  // the light cannot get out.
+  function calciteWays(face, dir, medium, lam, index) {
+    var optic = turnToWorld(face.part, face.part.built.filling.optic);
+    var ways = [];
+    if (medium !== "calciteE") {
+      var n = index("calciteO", lam, face.part.id).n;
+      var entering = medium === "air";
+      var bent = S.refract(dir, face.normal, entering ? 1 : n, entering ? n : 1);
+      if (!bent.tir) {
+        ways.push({
+          dir: bent.dir, medium: entering ? "calciteO" : "air", theta: bent.theta, thetaOut: bent.thetaOut,
+          through: entering ? C.diag(C.of(0), C.of(1)) : null
+        });
+      }
+    }
+    if (medium !== "calciteO") {
+      var given = { lam: lam, dir: dir, normal: face.normal, axis: optic };
+      var extra = medium === "air" ? O.calcite.enter(given) : O.calcite.leave(given);
+      if (extra) {
+        ways.push(Object.assign(extra, {
+          medium: medium === "air" ? "calciteE" : "air",
+          through: medium === "air" ? C.diag(C.of(1), C.of(0)) : null
+        }));
+      }
+    }
+    return ways;
   }
 
   // Through a colour filter: `trans` of the light head on, its two faces'

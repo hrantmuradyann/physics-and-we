@@ -447,6 +447,17 @@
               "hy": "Բյուրեղ ուժեղ մագնիսի մեջ, որ լույսի բևեռացումը պտտում է 45°-ով։ Եթե հայելին լույսը հետ ուղարկի, այն չի վերադառնա նախկինին, այլ կպտտվի ևս 45°-ով։ Դի՛ր այն երկու բևեռացնողների միջև, որոնց անկյունները 45°-ով տարբերվում են, և լույսը կանցնի միայն մի կողմից։",
               "en": "A crystal inside a strong magnet that turns the light's polarization by 45°. Send the light back with a mirror and it does not turn back: it turns by another 45°. Put it between two polarizers set 45° apart, and light gets through only one way."
             }
+          },
+          {
+            "id": "calcite",
+            "name": {
+              "hy": "Կալցիտի բյուրեղ",
+              "en": "Calcite crystal"
+            },
+            "text": {
+              "hy": "Բնական բյուրեղ, որի միջով ամեն ինչ կրկնակի է երևում։ Ճառագայթը բաժանվում է երկու զուգահեռ ճառագայթի՝ իրարից 3 մմ հեռու. ուղիղ գնացողը բևեռացված է ուղղահայաց, մյուսը՝ հորիզոնական։",
+              "en": "A natural crystal that makes you see everything double. It splits a beam into two parallel beams, 3 mm apart: the straight one is polarized upright, the other one level."
+            }
           }
         ]
       },
@@ -843,6 +854,17 @@
             "try": {
               "hy": "F տառը էկրանին գլխիվայր է, աջն ու ձախն էլ տեղերով փոխված են։ Շարժի՛ր էկրանը կամ ոսպնյակը․ պատկերը կաղոտանա, այն հստակ է միայն մեկ հեռավորության վրա։",
               "en": "The F on the screen is upside down, and its left and right are swapped. Move the screen or the lens: the image blurs, because it is sharp at one distance only."
+            }
+          },
+          {
+            "id": "calcite",
+            "name": {
+              "hy": "Կրկնակի պատկեր",
+              "en": "Seeing double"
+            },
+            "try": {
+              "hy": "Կալցիտի բյուրեղը մեկ F տառից էկրանին երկուսն է ստանում։ Պտտի՛ր բևեռացնողը. 0°-ում և 90°-ում մնում է միայն մեկը, ամեն անգամ՝ մյուսը։",
+              "en": "The calcite crystal turns one letter F into two on the screen. Turn the polarizer: at 0° and at 90° only one is left, each time the other one."
             }
           }
         ]
@@ -1471,6 +1493,18 @@
     "together": {
       "hy": "Միայն որսված զույգով կետերը",
       "en": "Only dots with a caught partner"
+    },
+    "side": {
+      "hy": "Երկրորդ ճառագայթը գնում է",
+      "en": "Second beam goes"
+    },
+    "sideLeft": {
+      "hy": "ձախ",
+      "en": "Left"
+    },
+    "sideRight": {
+      "hy": "աջ",
+      "en": "Right"
     }
   },
   "help": {
@@ -1730,6 +1764,10 @@
     "turned-doubler": {
       "hy": "Շրջում է բյուրեղը սեղանի վրա։ Լույսը պետք է գա գրեթե ուղիղ. 3° շրջելիս կանաչը կիսով չափ պակասում է։",
       "en": "Turns the crystal on the table. The light must come in almost straight: turned by 3°, it makes only half as much green."
+    },
+    "side": {
+      "hy": "Որ կողմ է շեղվում երկրորդ ճառագայթը, եթե նայես լույսի ուղղությամբ։ Առաջինի հետևից դի՛ր նույնպիսի բյուրեղ՝ մյուս կողմն ընտրած, և երկու ճառագայթը նորից կմիանան։",
+      "en": "Which way the second beam moves, looking along the light. Put another crystal behind this one, set to the other side, and the two beams come together again."
     }
   },
   "readouts": {
@@ -2022,8 +2060,8 @@
       "en": "The fringes are too close together to see. Make the two paths more equal, and lay the two beams on top of each other."
     },
     "polarizations": {
-      "hy": "Շերտեր չկան. երկու ճառագայթների բևեռացումներն իրար ուղղահայաց են, իսկ այդպիսի լույսը չի ինտերֆերում։",
-      "en": "No fringes: the two beams are polarized at right angles to each other, and such light does not interfere."
+      "hy": "Շերտեր չկան. երկու ճառագայթները կրում են իրար ուղղահայաց երկու բևեռացման լույս, իսկ այդպիսի լույսը չի ինտերֆերում։",
+      "en": "No fringes: the two beams carry light of two polarizations at right angles to each other, and such light does not interfere."
     },
     "coherence": {
       "hy": "Շերտեր չկան. այս լույսի համար ճանապարհները շատ են տարբերվում։ Հավասարեցրո՛ւ դրանք և ճառագայթները դի՛ր իրար վրա։",

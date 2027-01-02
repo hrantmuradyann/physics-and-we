@@ -102,6 +102,7 @@ const SEEN_STRENGTH = 0.03;    // strengthOf: a beam fainter than this is not se
 const PHOTONS_SEEN = 0.1;
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
+const HARDLY_APART = 0.2;      // and closer than this share of their radius: the eye sees one white beam
 
 // ----- Colours -----
 
@@ -220,6 +221,7 @@ export function piecesOf(segments, pumps) {
     colourPower.set(colourKey(segment), segment.power);
     samples.set(segment.source, Math.max(samples.get(segment.source) || 0, segment.sample + 1));
   });
+  const bundles = bundlesOf(segments, samples);
   segments.forEach(function (segment) {
     if (!(segment.length > 0) || !(segment.power > 0)) return;
     const from = round(segment.start.x) + ":" + round(segment.start.y);
@@ -231,10 +233,16 @@ export function piecesOf(segments, pumps) {
     const key = segment.source + ":" + way;
     const colour = colourOf(segment.lam);
     let piece = byPlace.get(key);
+    const bundle = piece ? null : bundles.find(function (one) { return one.first === segment || hardlyApart(segment, one.first); });
+    if (bundle && bundle.piece) {
+      piece = bundle.piece;
+      byPlace.set(key, piece);
+    }
     if (!piece) {
       piece = { segment: segment, power: 0, colour: [0, 0, 0], sentOut: 0, samples: samples.get(segment.source) || 1, members: [] };
       byPlace.set(key, piece);
       pieces.push(piece);
+      if (bundle) bundle.piece = piece;
     }
     piece.power += segment.power;
     const sent = colourPower.get(colourKey(segment)) || 0;
@@ -261,6 +269,28 @@ export function piecesOf(segments, pumps) {
   const together = shown.map(function (piece) { return colourTogether(piece, shown); });
   shown.forEach(function (piece, i) { piece.colour = together[i]; });
   return shown.sort(function (a, b) { return last(a) - last(b); });
+}
+
+// Where all of a lamp's colours run almost the same way, its shortest
+// wavelength and its longest too: [{ first: the shortest's segment }]. Such as
+// behind the calcite, which moves blue 0.2 mm farther aside than red. Drawn
+// one over the other they would look like the last one, not white. Behind a
+// prism the two are far apart, and every colour stays a beam of its own.
+function bundlesOf(segments, samples) {
+  return segments.filter(function (first) {
+    const last = (samples.get(first.source) || 0) - 1;
+    return first.sample === 0 && last > 0 && segments.some(function (other) {
+      return other.sample === last && hardlyApart(other, first);
+    });
+  }).map(function (first) { return { first: first, piece: null }; });
+}
+
+function hardlyApart(one, other) {
+  if (one.source !== other.source || one.sample === other.sample || one.medium !== other.medium) return false;
+  if (one.finish.partId !== other.finish.partId) return false;
+  const limit = HARDLY_APART * Math.max(radii(other, 0), radii(other, other.length));
+  return Math.hypot(one.start.x - other.start.x, one.start.y - other.start.y) < limit &&
+    Math.hypot(one.end.x - other.end.x, one.end.y - other.end.y) < limit;
 }
 
 // Does the other beam run all along this piece?

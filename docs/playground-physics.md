@@ -77,6 +77,8 @@ Sellmeier: n² − 1 = Σ B_i λ²/(λ² − C_i), λ in µm.
 | YAG | laser rod | 2.28200, 3.27644 | 0.01185, 282.734 | Zelmon, Small, Page 1998 |
 | Water, 20 °C | sugar-water tube | 0.5684027565, 0.1726177391, 0.02086189578, 0.1130748688 | 0.005101829712, 0.01821153936, 0.02620722293, 10.69792721 | Daimon & Masumura 2007 |
 | TGG | Faraday rotator | 2.74186 | 0.024496 | one term through 1.98 (633 nm) and 1.95 (1064 nm) |
+| Calcite, n_o | calcite crystal | n² = 1.73358749 + 0.96464345λ²/(λ² − 1.94325203×10⁻²) + 1.82831454λ²/(λ² − 120) | | Ghosh 1999 |
+| Calcite, n_e | calcite crystal | n² = 1.35859695 + 0.82427830λ²/(λ² − 1.06689543×10⁻²) + 0.14429128λ²/(λ² − 120) | | Ghosh 1999 |
 | KTP, n_z (light along its axis) | doubling crystal | n² = 4.59423 + 0.06206/(λ² − 0.04763) + 110.80672/(λ² − 86.12171) | | Kato & Takaoka 2002 |
 | KTP, n_y (across it) | doubling crystal | n² = 3.45018 + 0.04341/(λ² − 0.04597) + 16.98825/(λ² − 39.43799) | | Kato & Takaoka 2002 |
 | Quartz, n_o | wave plates | n² = 1.28604141 + 1.07044083λ²/(λ² − 1.00585997×10⁻²) + 1.10202242λ²/(λ² − 100) | | Ghosh 1999 |
@@ -259,6 +261,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Sugar-water tube | a polarimeter's tube on two posts | 1 or 2 dm long, Ø20 mm inside, 0–80 g of sugar in 100 ml, §17 |
 | Faraday rotator | a TGG crystal in a ring magnet | 45° at 532, 632.8 or 1064 nm, Ø10 mm opening, magnet Ø44 × 40 mm, §17 |
 | Doubling crystal | PPKTP in a small oven | 10 mm long, period 9.02 µm, d = 2/π × 14.9 pm/V, Ø2 mm opening, oven 30 × 30 × 18 mm, §17 |
+| Calcite crystal | a cleaved piece, as beam displacers are | 28 mm from face to face, 25 × 20 mm, axis 44.6° from the faces' normal and level, §17 |
 | Gas lamp | a spectrum tube in a block behind a Ø1" collimator | tube 21 cm high, 92 mm from the block's back to the lens, §17 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
@@ -318,6 +321,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - A rod's laser light has one shape at each of its ends, the one that loses least on its way round; the rod's round edge counts as a square of the same area (§15).
 - Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15). Nd:YAG and the gas treat both alike.
 - The doubling crystal works for one beam at a time: green light made in several passes is added as power, and its green is not counted as a pump for a ruby. Nothing in it absorbs light or heats up (§17).
+- The calcite's optic axis is always level, so its second beam goes left or right, never up or down; its faces are coated and its sides ground (§17).
 - No noise, heating, other nonlinear effects or feedback into a laser (but a laser medium between the table's mirrors is one, §14).
 
 ## 14. The laser media and their pumps: lasers the visitor builds
@@ -734,6 +738,30 @@ Sources: A. Arie and others, *Opt. Commun.* 142, 265 (1997), for the crystal, d 
 ### The setup `green`
 
 Nd:YAG with its 808 nm pump (11 W out, unpolarized), a 100 mm lens, the crystal four holes past it, a dichroic mirror at 45° that sends the infrared into a block, a card. 70 mW of green. The lens is 102 mm long at 1064 nm, so the focus, 66 µm, lies 5 mm past the crystal's middle. One hole farther 25 mW are left, one nearer 13 mW; turned by 5°, 3 mW.
+
+### Two beams out of one (`calcite`)
+
+Calcite breaks along faces whose normal is 44.6° from its optic axis. On our table every beam is at one height, so the axis lies level: the second beam goes to the left or to the right (the card's one choice), never up or down.
+
+- **Upright light** is across the axis: index n_o = 1.658, Snell's law, straight on. The ordinary ray.
+- **Level light** has a wave vector k (in units of ω/c) on the ellipse (k∥axis)²/n_o² + (k⊥axis)²/n_e² = 1. At a face the part of k along the face is kept. The power runs at right angles to the ellipse, farther from the axis than k: tan(ray to axis) = (n_o/n_e)² tan(k to axis). Straight in, that is 6.24° at 590 nm (the textbooks' 6.2°), 3.06 mm after 28 mm. Out of the second face it goes on parallel to the first beam.
+- **Its phase** grows along the ray by k·s a metre (1.557 straight in), and it spreads as over l/n_h across and l/n_v up and down, n_h = 1.609, n_v = 1.418: the second derivatives of the ellipse (`calcite.js`). So images through it come out of the same matrices as everything else.
+- Seen along the light the second beam goes to the same side from either end, and a mirror sends both beams back into one.
+
+| On the table | |
+|---|---|
+| Laser at 45° | two beams, half the light each, upright and level |
+| Two crystals, the same side | 6.1 mm apart |
+| Two crystals, opposite sides | one beam again. The upright light is 2·28 mm·(n_o − 1.564) = 5.1 mm behind (633 nm), so a laser's light comes out polarized by that phase, and behind a polarizer bright or dark; the lamp's light, in step over 1 µm only, comes out without any |
+| Lamp through a polarizer behind one crystal | the two never interfere, though both are polarized alike then: they were never in step in unpolarized light (Fresnel and Arago) |
+
+Simplified: the piece is drawn and traced as an upright box that leans sideways by 19.1°, towards the second beam, as the real rhomb does in this plane; the real one leans the other way, too. Blue walks 0.2 mm farther than red. `light.js` now draws a lamp's colours that are apart by less than a fifth of their radius as one beam, else the second beam looked orange.
+
+Sources: G. Ghosh, *Opt. Commun.* 163, 95 (1999), for the indices (1.6583 and 1.4861 at 589.3 nm; handbooks 1.6584 and 1.4864); Born & Wolf, ch. 15, for the wave vectors and rays; Hecht, *Optics*, ch. 8.
+
+### The setup `calcite`
+
+`lensImage` with the crystal behind the slide and a polarizer behind the lens: two Fs, 6.2 mm apart on the screen. At 90° the upright one is left, at 0° the level one.
 
 ### The setup `sugar`
 

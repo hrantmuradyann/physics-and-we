@@ -275,6 +275,20 @@
       ]
     },
     {
+      // Calcite shows every thing twice: the image of `lensImage` with the
+      // crystal behind the slide. The polarizer at 0° or 90° leaves one F.
+      id: "calcite",
+      chosen: "polarizer",
+      parts: [
+        part("lamp", "lamp", hole(-9), AXIS),
+        part("slide", "slide", hole(-6), AXIS, 0, { size: 0.05 }),
+        part("crystal", "calcite", hole(-4), AXIS),
+        part("lens", "lens", hole(0), AXIS, 0, { focal: 0.1, size: 0.05 }),
+        part("polarizer", "polarizer", hole(4), AXIS, 0, { theta: 45 * DEG, size: 0.05 }),
+        part("card", "screen", hole(12), AXIS)
+      ]
+    },
+    {
       // Young's double slit with one photon at a time: each leaves one dot
       // on the camera, and the dots draw the stripes. The lens right behind
       // the slits spreads the light up and down over the 13.3 mm sensor;

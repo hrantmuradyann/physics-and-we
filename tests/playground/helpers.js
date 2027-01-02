@@ -29,7 +29,7 @@ const ENGINE_FILES = [
   "polar.js",
   "surfaces.js",
   "sources.js",
-  "doubling.js",
+  "doubling.js", "calcite.js",
   "parts.js",
   "trace.js",
   "waves.js",

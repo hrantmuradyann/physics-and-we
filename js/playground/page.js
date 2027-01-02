@@ -175,6 +175,7 @@
     ],
     faraday: [{ key: "design", type: "choice", word: "design", values: [532 * 1e-9, 632.8 * 1e-9, 1064 * 1e-9], unit: "nm" }],
     doubler: [TURN],
+    calcite: [{ key: "side", type: "choice", word: "side", values: ["left", "right"], names: { left: "sideLeft", right: "sideRight" } }],
     lens: [
       { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
       SIZE,                       // never wider than its focal length allows (fitLens)
@@ -247,10 +248,10 @@
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
       "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
       "tunable", "sugarTube", "faraday",
-      "pairSource", "doubler"
+      "pairSource", "doubler", "calcite"
     ],
     setups: [
-      "gases", "brewster", "sugar", "green",
+      "gases", "brewster", "sugar", "green", "calcite",
       "doubleSlit", "photonSlit", "lensImage",
       "entangled", "eraser"
     ],

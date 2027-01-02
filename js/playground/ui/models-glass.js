@@ -204,6 +204,38 @@ export const BUILDERS = {
     return group;
   },
 
+  calcite: function (kit) {
+    // A piece of calcite as it breaks, 28 mm from face to face, 25 mm wide
+    // and 20 mm high, on a round table: seen from above a leaning box. It
+    // leans to the side where the second beam goes.
+    const group = glassTable(kit, 0.026, BEAM_HEIGHT - 0.01);
+    const rhomb = function (way) {
+      const lean = way * 0.0097 / 2;
+      const corners = new THREE.Shape([
+        new THREE.Vector2(-0.014, -lean - 0.0125), new THREE.Vector2(0.014, lean - 0.0125),
+        new THREE.Vector2(0.014, lean + 0.0125), new THREE.Vector2(-0.014, -lean + 0.0125)
+      ]);
+      const geometry = new THREE.ExtrudeGeometry(corners, { depth: 0.02, bevelEnabled: false });
+      geometry.rotateX(-Math.PI / 2);
+      const crystal = mesh(geometry, kit.calcite);
+      crystal.position.y = BEAM_HEIGHT - 0.01;
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), kit.calciteEdge);
+      crystal.add(edges);
+      return crystal;
+    };
+    const sides = { left: rhomb(1), right: rhomb(-1) };
+    group.add(sides.left, sides.right);
+    group.userData.handles = {
+      show: function (s) {
+        sides.left.visible = s.side !== "right";
+        sides.right.visible = s.side === "right";
+        return false;
+      }
+    };
+    group.userData.handles.show({});
+    return group;
+  },
+
   rightPrism: function (kit) {
     // 25 mm legs, 25 mm high, on a round table; a clamp on a square bar
     // outside its right angle holds it down from above.
@@ -397,6 +429,8 @@ export function materials(make) {
     sugarWater: make.glass(FINISHES.sugarWater, 0.45),
     tgg: make.glass(FINISHES.tgg, 0.6),
     ktp: make.glass(FINISHES.ktp, 0.6),
+    calcite: make.glass(FINISHES.calcite, 0.55),
+    calciteEdge: new THREE.LineBasicMaterial({ color: FINISHES.label, transparent: true, opacity: 0.6 }),
     copper: make.standard(FINISHES.copper, 0.8, 0.35)
   };
   // The rainbow, a colour every 10 nm: spectrum400 … spectrum700, each as

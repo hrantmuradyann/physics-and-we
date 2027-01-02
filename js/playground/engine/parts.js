@@ -27,6 +27,9 @@
                centre, −1 if towards it
      type      what it does to light:
        "refract"   AR-coated glass: refracts, reflects nothing
+       "calcite"   a coated face of the calcite crystal: upright light
+                   refracts as in glass, level light in its own way
+                   (calcite.js)
        "bare"      uncoated glass: Fresnel's transmitted beam and its ghost
                    (noLoss: the transmitted beam keeps all its power, for the
                    grating, whose measured efficiency includes that face)
@@ -72,7 +75,8 @@
    "across" bends the light in the table's plane, "up" up and down),
    tunable { on, lam } (m), sugarTube { sugar, length } (g in 100 ml; 0.1
    or 0.2 m), faraday { design } (the wavelength it turns by 45°),
-   doubler { theta } (its crystal's own axis, from h towards v),
+   doubler { theta } (its crystal's own axis, from h towards v), calcite
+   { side } ("left" or "right": where the second beam goes, seen along the light),
    curvedMirror { focal, size } (f = R/2; below 0 it bulges), glassBlock
    { glass } ("nbk7" or "nsf11"), iris { diameter }, slit { shape, width,
    separation, diameter, size } (shape "slit", "double" or "pinhole";
@@ -105,7 +109,7 @@
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
-    "polarizer", "halfWave", "quarterWave", "sugarTube", "faraday", "doubler",
+    "polarizer", "halfWave", "quarterWave", "sugarTube", "faraday", "doubler", "calcite",
     "lens", "cylinderLens", "iris", "slit", "slide", "nd",
     "prism", "rightPrism", "glassBlock", "grating", "colourFilter",
     "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
@@ -132,6 +136,7 @@
     sugarTube: Object.freeze({ sugar: 50, length: 0.2 }),
     faraday: Object.freeze({ design: 632.8 * nm }),
     doubler: Object.freeze({ theta: Math.PI / 2 }),
+    calcite: Object.freeze({ side: "left" }),
     lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
     cylinderLens: Object.freeze({ focal: 0.1, curved: "across", size: INCH }),
     glassBlock: Object.freeze({ glass: "nbk7" }),
@@ -277,6 +282,12 @@
   // round opening of radius `open`, deep in the hole through a small oven.
   // oven, half: half the oven's length and width; hole: its hole's radius.
   var DOUBLER = { open: 1 * mm, hole: 5 * mm, oven: 9 * mm, half: 15 * mm };
+
+  // A piece of calcite as it breaks (calcite.js, doc §17), lying so that its
+  // optic axis is level: seen from above a leaning box, its sides 19.1° from
+  // straight, towards the side where the second beam goes. That keeps both
+  // beams inside. deep: from face to face, half: half a face's width.
+  var CALCITE = { deep: 28 * mm, half: 12.5 * mm, high: 20 * mm, lean: 28 * mm * Math.tan(19.1 * Math.PI / 180) };
 
   // The sources' housings, piece by piece as their 3D models are, each a
   // round piece { from, to, radius } behind the output at u = 0. The first
@@ -679,12 +690,28 @@
     return faces.concat(body({ from: -d.oven, to: d.oven, half: d.half, holeFrom: d.hole, holeTo: d.hole, holeSides: 0 }));
   }
 
+  // Its two polished faces are coated, its sides ground.
+  function calcite(side) {
+    var c = CALCITE;
+    var way = side === "left" ? 1 : -1;
+    function corner(end, edge) { return point(end * c.deep / 2, way * end * c.lean / 2 + edge * c.half); }
+    var faces = [];
+    [-1, 1].forEach(function (one) {
+      faces.push(
+        segment("calcite", corner(one, -1), corner(one, 1), point(one, 0), { clear: c.half, high: c.high / 2 }),
+        segment("stop", corner(-1, one), corner(1, one), point(0, one))
+      );
+    });
+    return faces;
+  }
+
   // What is special about the inside of a part that light goes through, or
   // null (trace.js): moreIndex, added to its glass's index, and how far a
   // metre of it turns the polarization, rad from h towards v: turn(lam)
   // whichever way the light goes, or alongTurn(lam) for light along +u and
   // as far the other way for light that comes back; or doubles: the axis of
-  // a doubling crystal (rad).
+  // a doubling crystal (rad); or optic: the calcite's optic axis, on the far
+  // side of the way straight through from the second beam.
   function fillingOf(kind, s) {
     if (kind === "sugarTube") {
       return {
@@ -696,6 +723,9 @@
       return { moreIndex: 0, alongTurn: function (lam) { return O.polar.verdet(lam) * FARADAY.field; } };
     }
     if (kind === "doubler") return { moreIndex: 0, doubles: s.theta };
+    if (kind === "calcite") {
+      return { moreIndex: 0, optic: point(Math.cos(O.calcite.CUT), (s.side === "left" ? -1 : 1) * Math.sin(O.calcite.CUT)) };
+    }
     return null;
   }
 
@@ -750,6 +780,7 @@
     if (kind === "lens" || kind === "cylinderLens") check.between(where, "focal", Math.abs(settings.focal), 0.02, 1.0);
     if (kind === "curvedMirror") check.between(where, "focal", Math.abs(settings.focal), 0.05, 1.0);
     if (kind === "cylinderLens") oneOf(where, "curved", settings.curved, ["across", "up"]);
+    if (kind === "calcite") oneOf(where, "side", settings.side, ["left", "right"]);
     if (kind === "glassBlock") oneOf(where, "glass", settings.glass, ["nbk7", "nsf11"]);
     if (kind === "lens") {
       if (typeof settings.flip !== "boolean") check.fail(where, "flip must be true or false.");
@@ -858,6 +889,8 @@
         return faraday(s);
       case "doubler":
         return doubler();
+      case "calcite":
+        return calcite(s.side);
       case "lens":
         return lens(s);
       case "cylinderLens":
@@ -1017,6 +1050,7 @@
     if (kind === "screen") return settings.height / 2;
     if (kind === "glassBlock") return BLOCK.high / 2;
     if (kind === "rightPrism") return RIGHT_PRISM.high / 2;
+    if (kind === "calcite") return CALCITE.high / 2;
     return null;
   }
 

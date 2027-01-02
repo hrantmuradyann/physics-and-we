@@ -84,7 +84,7 @@ const power = (hits) => hits.reduce((sum, hit) => sum + hit.power, 0);
 
 test("the crystal's half periods: 9.01 µm in the paper, and the two colours in step at 1064 nm", () => {
   assertClose(D.CRYSTAL.period, 9.01e-6, 2e-3);
-  assertClose(D.mismatch({ lam: LAM, angle: 0 }), 0, 1e-6, 1e-6);
+  assertClose(D.mismatch({ lam: LAM, angle: 0 }), 0, 1e-6, "Δk", 1e-6);
 });
 
 test("how much: 1.28 %/W measured with a 21 µm focus (Arie et al. 1997), at its best temperature", () => {
@@ -99,7 +99,7 @@ test("how much: the sum over the crystal, for a tight focus, a wide beam, anothe
     const given = { lam: lam * nm, angle: angle, power: 1e-3 };
     const start = G.fromWaist({ w0: waist, lam: lam * nm, m2: 1, distance: 0 });
     const q = { re: start.re - LENGTH / 2 / indexZ(lam * nm), im: start.im };
-    assertClose(share(waist, Object.assign(given, { qh: q, qv: q })) / 1e-3, bySum(waist, lam * nm, angle), 3e-3, 1e-9);
+    assertClose(share(waist, Object.assign(given, { qh: q, qv: q })) / 1e-3, bySum(waist, lam * nm, angle), 3e-3, "share", 1e-9);
   }
 });
 
@@ -148,8 +148,8 @@ test("on the table: the green's width, place, polarization, and the power the in
     const wide = (hit) => G.describe({ q: hit.qh, lam: hit.lam, m2: hit.m2.h, n: 1 }).w;
     assertClose(wide(green[0]), wide(red[0]) / Math.SQRT2, 1e-3);
     const J = O.polar.transform(green[0].jones, green[0].J0);
-    assertClose(J[1][1].re / green[0].power, Math.sin(theta * DEG) ** 2, 1e-6, 1e-9);
-    assertClose(J[0][1].re / green[0].power, Math.sin(theta * DEG) * Math.cos(theta * DEG), 1e-6, 1e-9);
+    assertClose(J[1][1].re / green[0].power, Math.sin(theta * DEG) ** 2, 1e-6, "J", 1e-9);
+    assertClose(J[0][1].re / green[0].power, Math.sin(theta * DEG) * Math.cos(theta * DEG), 1e-6, "J", 1e-9);
     // Without the crystal's axis along the light, everything but the green is the same.
     const none = run([part("crystal", "doubler", 0, 0, 0, { theta: (theta + 90) * DEG }), part("card", "screen", 0.3)], { J: polarized(10, theta * DEG), w: 0.3e-3 });
     assert.ok(none.crystals.crystal.made < 1e-9);
