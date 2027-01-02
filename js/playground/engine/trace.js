@@ -863,14 +863,14 @@
     if (room > 2.8 * Math.max(wh, wv)) return null;
     var onPart = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, arrived.shadows);
     var outside = 1 - onPart / arrived.lit;
-    var gaps = parted ? parted.gaps : 0;
-    if (parted) outside = Math.min(outside + gaps, 1 - parted.taken);
+    var inShadow = outside < CLIP;
+    if (parted) outside = Math.min(outside + parted.gaps, 1 - parted.taken);
     if (outside < CLIP) return null;
     record.finish.share = 1 - outside;
     var change = { through: scalar(Math.sqrt(outside)), skip: arrived.skip.concat(place.id) };
-    // Most of it goes through a gap in the part (beside a prism's glass): the
+    // All of it goes through a gap in the part (beside a prism's glass): the
     // part's outline, gap and all, is not its shadow.
-    if (gaps < outside / 2) {
+    if (!inShadow) {
       change.shadows = arrived.shadows.concat({
         centre: outline.centre / wh, middle: outline.middle / wh,
         round: outline.cos * outline.radius / wh, up: outline.radius / wv
