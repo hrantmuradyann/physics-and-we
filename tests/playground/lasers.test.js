@@ -74,6 +74,18 @@ test("no mirror, one mirror, a dark lamp, a weak lamp: no laser, and why", () =>
   assert.equal(rubyOf(plain(), { ruby: 1.01 * weak.threshold }).says, "lases");
 });
 
+test("the light lost in a round between curved mirrors is what the two mirrors let out, 1 − R₁R₂", () => {
+  // Nothing else takes light from a beam far thinner than the rod. Ruby's
+  // level and upright light are then lost nearly alike; once their mean was
+  // given, 2.70 % for 1.99 %.
+  const curved = (x, angle) => part(x < 0 ? "end" : "out", "curvedMirror", x, 0, angle, { focal: 0.5 });
+  const flat = (refl) => part("out", "partMirror", 0.25, 0, 180, { refl });
+  assertClose(rubyOf([curved(-0.25, 0), rod(), curved(0.25, 180)]).loss, 1 - 0.99 * 0.99, 1e-3);
+  [0.99, 0.9, 0.5].forEach((refl) => {
+    assertClose(rubyOf([curved(-0.25, 0), rod(), flat(refl)]).loss, 1 - 0.99 * refl, 1e-3, "R = " + refl);
+  });
+});
+
 // ----- Any arrangement -----
 
 // A path of straight pieces from (x, y) along `angle` (degrees), a mirror at
