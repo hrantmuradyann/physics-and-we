@@ -458,12 +458,12 @@
         var light = start(fromEnd(rod, end, 0, angle, glowBeam(rod, rod.medium.radius, FAN_STEP, C.identity()), 0, rod.kind + "Glow"), { x: 0, angle: angle });
         var found = follow(placed, bounds, [light], { ends: rod.kind });
         found.arrivals.forEach(function (one) {
-          launches.push({ x: one.beam.launch.x, angle: one.beam.launch.angle, path: one.beam.path });
+          launches.push({ x: one.beam.launch.x, angle: one.beam.launch.angle, path: one.beam.path, fan: step });
           // Some of it was stopped on the way: where the middle is in that
           // shadow, light beside it may still get through.
           if (!one.beam.shadows.length) return;
           [-0.75, -0.4, 0.4, 0.75].forEach(function (part) {
-            launches.push({ x: part * rod.medium.radius, angle: one.beam.launch.angle, path: one.beam.path + " " + part });
+            launches.push({ x: part * rod.medium.radius, angle: one.beam.launch.angle, path: one.beam.path + " " + part, fan: step });
           });
         });
         mirror = mirror || found.segments.some(meetsMirror);

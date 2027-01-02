@@ -76,6 +76,7 @@
   var check = root.LaserEngine.check;
 
   var FAINT = 1e-5;                   // a way that keeps less of the light's power than this is no way back
+  var ENOUGH = 10;                    // rays in one direction that find no new way: the rest will not either
   var MOST_LOOPS = 12;                // the best of them are looked at closely
   var ROUNDS = 40;                    // times round a loop, for its rays
   var TURN = 8;                       // rounds of its waves at a time
@@ -143,17 +144,20 @@
         var found = table.search(rod.id, endName(node));
         if (!found.mirror) bare[rod.id] = true;
         var launched = {};
+        var nothingNew = {};            // for each direction of the search: how many in a row
         found.launches.forEach(function (launch) {
           // Light that leaves the rod the same way takes the same ways.
           var start = launch.x + " " + launch.angle;
-          if (launched[start]) return;
+          if (launched[start] || nothingNew[launch.fan] >= ENOUGH) return;
           launched[start] = true;
           if (known[node + launch.path]) return;          // found already, by a ray before this one
+          nothingNew[launch.fan] = (nothingNew[launch.fan] || 0) + 1;
           waysFrom(table, node, launch).forEach(function (way) {
             var name = node + way.path;
             if (known[name]) return;
             known[name] = true;
             ways.push(way);
+            nothingNew[launch.fan] = 0;
           });
         });
       });
