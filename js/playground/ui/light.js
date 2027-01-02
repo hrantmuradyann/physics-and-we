@@ -106,6 +106,7 @@ const SEEN_STRENGTH = 0.15;    // strengthOf: a beam fainter than this is not se
 const PHOTONS_SEEN = 0.1;
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
+const TOGETHER = Object.freeze({ cos: 0.7, apart: 0.025 });   // light of one lamp from one place (sameLight), m
 const HARDLY_APART = 0.2;      // and closer than this share of their radius: the eye sees one white beam
 
 // ----- Colours -----
@@ -228,7 +229,11 @@ function strengthOf(piece, r) {
 // not drawn as a beam, but it counts too where more than one in ten goes.
 export function isSeen(piece, r) {
   if (["photonSource", "pairSource"].indexOf(piece.segment.sourceKind) !== -1) return piece.share > PHOTONS_SEEN;
-  return strengthOf(piece, r) > SEEN_STRENGTH;
+  // A built laser's beam starts faint and grows with its power (LASER), but
+  // however weak, it is seen: only what is left over of it, or spread wide, is
+  // not (the owner, 2027-01-02: no marks behind a calcite that halved it).
+  const grown = piece.full && !isGlow(piece.segment.sourceKind) ? 0.9 / mostOf(piece) : 1;
+  return grown * strengthOf(piece, r) > SEEN_STRENGTH;
 }
 
 // The same as it is drawn: visible light that runs with infrared covers it,
@@ -333,26 +338,42 @@ export function piecesOf(segments, pumps) {
   return shown.sort(function (a, b) { return last(a) - last(b); });
 }
 
-// Where all of a lamp's colours run almost the same way, its shortest
-// wavelength and its longest too: [{ first: the shortest's segment }]. Such as
-// behind the calcite, which moves blue 0.2 mm farther aside than red. Drawn
-// one over the other they would look like the last one, not white. Behind a
-// prism the two are far apart, and every colour stays a beam of its own.
+// Where all of a lamp's colours that are there run almost the same way, the
+// shortest wavelength and the longest too: [{ first: the shortest's segment }].
+// Such as behind the calcite, which moves blue 0.2 mm farther aside than red.
+// Drawn one over the other they would look like the last one, not white, and
+// each alone is too faint for a mark or a click. A filter may have taken some
+// colours out before (the owner, 2027-01-02: red light through the calcite had
+// no marks). Behind a prism the two are far apart, and every colour stays a
+// beam of its own.
 function bundlesOf(segments, samples) {
-  return segments.filter(function (first) {
-    const last = (samples.get(first.source) || 0) - 1;
-    return first.sample === 0 && last > 0 && segments.some(function (other) {
-      return other.sample === last && hardlyApart(other, first);
-    });
+  const lamps = segments.filter(function (one) { return samples.get(one.source) > 1; });
+  return lamps.filter(function (first) {
+    const all = lamps.filter(function (other) { return sameLight(other, first); });
+    let last = first;
+    for (const other of all) {
+      if (other.sample < first.sample) return false;
+      if (other.sample > last.sample) last = other;
+    }
+    return last !== first && all.some(function (other) { return other.sample === last.sample && hardlyApart(other, first); });
   }).map(function (first) { return { first: first, piece: null }; });
+}
+
+// Did two wavelengths of a lamp come out of the same place, after as many
+// surfaces, and go much the same way, be they as far apart as a prism sends them?
+function sameLight(one, other) {
+  return one.source === other.source && one.depth === other.depth && one.medium === other.medium &&
+    one.dir.x * other.dir.x + one.dir.y * other.dir.y > TOGETHER.cos &&
+    Math.hypot(one.start.x - other.start.x, one.start.y - other.start.y) < TOGETHER.apart;
 }
 
 function hardlyApart(one, other) {
   if (one.source !== other.source || one.sample === other.sample || one.medium !== other.medium) return false;
   if (one.finish.partId !== other.finish.partId) return false;
-  const limit = HARDLY_APART * Math.max(radii(other, 0), radii(other, other.length));
-  return Math.hypot(one.start.x - other.start.x, one.start.y - other.start.y) < limit &&
-    Math.hypot(one.end.x - other.end.x, one.end.y - other.end.y) < limit;
+  // At each end against the light's own width there: the calcite's two beams are
+  // apart where they leave it, however wide they get far away.
+  return Math.hypot(one.start.x - other.start.x, one.start.y - other.start.y) < HARDLY_APART * radii(other, 0) &&
+    Math.hypot(one.end.x - other.end.x, one.end.y - other.end.y) < HARDLY_APART * radii(other, other.length);
 }
 
 // Does the other beam run all along this piece?

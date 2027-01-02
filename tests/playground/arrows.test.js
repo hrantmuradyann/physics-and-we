@@ -350,3 +350,39 @@ test("lights off: the beams glow as strongly as they show, and nothing but the l
   const press = page.slice(page.indexOf('closest(click.target, "[data-playground-dark]")'));
   assert.doesNotMatch(press.slice(0, press.indexOf("return;")), /schedule|recompute/, "the table is not traced again");
 });
+
+// The pieces light.js draws for a table, as page.js hands them over.
+function piecesWith(parts, rods, pumps) {
+  const result = O.trace.run({ parts: parts, bounds: O.setups.LIGHT_BOUNDS, rods: rods || [] });
+  return light.piecesOf(O.detect.beams({ segments: result.segments }).map((beam) =>
+    Object.assign({}, result.segments[beam.index], { power: beam.power, J: beam.J })), pumps || {});
+}
+const standing = (id, kind, x, settings, angle) => ({ id: id, kind: kind, x: x, y: 0, angle: angle || 0, settings: settings || {} });
+const markedBehind = (pieces, x) => arrows.placesOf(pieces).filter((one) => one.x > x && Math.abs(one.dir.y) < 1e-3);
+
+test("a weak laser built on the table keeps its marks behind a calcite: one beam level, the other upright", () => {
+  const parts = [
+    standing("end", "mirror", -0.3), standing("tube", "heneTube", 0, { on: true, current: O.media.get("heneTube").discharge.peak }),
+    standing("out", "partMirror", 0.3, { refl: 0.99 }, Math.PI), standing("crystal", "calcite", 0.4)
+  ];
+  const bounds = O.setups.LIGHT_BOUNDS;
+  const rods = O.rods.light({ parts: parts, bounds: bounds, loops: O.lasers.loops({ parts: parts, bounds: bounds }) });
+  assert.equal(rods.rods.tube.says, "lases");
+  const marks = markedBehind(piecesWith(parts, rods.forTrace, { tube: "current" }), 0.42);
+  const ways = marks.map((one) => Math.round(O.polar.stokes(one.J)[1] / O.polar.stokes(one.J)[0]));
+  assert.ok(ways.includes(1) && ways.includes(-1), "level and upright: " + ways);
+});
+
+test("a lamp's light behind a filter and a calcite keeps its colours together; behind a prism they stay apart", () => {
+  const behind = (parts) => piecesWith([standing("lamp", "lamp", -0.3)].concat(parts)).filter((one) =>
+    one.segment.medium === "air" && one.segment.start.x > 0.005 && one.segment.start.x < 0.03 && one.segment.dir.x > 0.5 && one.segment.start.y > -2e-3 && one.power > 1e-6);
+  // Narrowed by an iris, the crystal's two beams are apart.
+  const red = behind([standing("filter", "colourFilter", -0.1, { colour: "red" }), standing("iris", "iris", -0.05, { diameter: 3e-3 }), standing("crystal", "calcite", 0), standing("card", "screen", 0.12)]);
+  assert.equal(red.length, 2, "pieces: " + red.map((one) => one.members.length));
+  assertClose(red[0].power, red[1].power, 0.02);
+  const narrow = [standing("lamp", "lamp", -0.3), standing("filter", "colourFilter", -0.2, { colour: "red" }), standing("slit", "slit", -0.1, { width: 100e-6 })];
+  const spread = piecesWith(narrow.concat([standing("prism", "prism", 0, {}, -35 * DEG)])).filter((one) =>
+    one.segment.finish.kind === "leaves" && one.segment.dir.y < -0.3 && one.segment.dir.x > 0.4);   // not the faces' reflections, 5° beside
+  assert.ok(spread.length > 8, "colours: " + spread.length);
+  spread.forEach((one) => assert.ok(one.members.length < 3, "a colour of its own: " + one.members.length));
+});
