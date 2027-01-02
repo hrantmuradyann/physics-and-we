@@ -2006,6 +2006,7 @@
   // it needs when that is next to nothing.
   function showDoubling(current, part, pieces, list) {
     var light = seen.result.crystals[part.id];
+    if (!light) return;      // just put on the table: the light is traced in the next frame
     var crystal = engine().doubling.CRYSTAL;
     var right = pieces.filter(function (segment) {
       return segment.power > DARK && Math.abs(segment.lam - crystal.design) < NEAR_DESIGN;
