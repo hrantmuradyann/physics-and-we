@@ -636,3 +636,19 @@ test("the spectrometer: its own 10 mm lens decides how much comes in", () => {
   };
   assert.ok(spread("gasLamp") > 0.5, "mostly dark between hydrogen's lines: " + spread("gasLamp"));
 });
+
+test("light focused finer than the picture's points keeps its power there, wherever it falls between them", () => {
+  [0, 0.05e-3, 0.1e-3, 0.125e-3, 0.2e-3].forEach((aside) => {
+    const hits = O.trace.run({
+      parts: [
+        { id: "laser", kind: "hene", x: 0, y: aside, angle: 0, settings: {} },
+        { id: "lens", kind: "lens", x: 0.3, y: aside, angle: 0, settings: { focal: 0.1 } },
+        { id: "screen", kind: "screen", x: 0.4, y: 0, angle: 0, settings: {} }
+      ],
+      bounds: BOUNDS
+    }).hits.filter((hit) => hit.partId === "screen");
+    const grid = { xMin: -5e-3, xMax: 5e-3, zMin: -5e-3, zMax: 5e-3, nx: 40, nz: 40 };
+    const picture = O.detect.image({ hits: hits, grid: grid }).layers[0].irradiance.reduce((sum, value) => sum + value, 0) * Math.pow(0.25e-3, 2);
+    assertClose(picture, hits[0].power, 0.05, aside * 1e3 + " mm aside");
+  });
+});

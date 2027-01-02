@@ -280,6 +280,12 @@
     });
   }
 
+  // A beam narrower than the distance between the points would fall between
+  // them, or shine too strongly on one: it is as wide as that, its power the same.
+  function widthOn(points, w) {
+    return Math.max(w, Math.abs(step(points)));
+  }
+
   // The Gaussian an axis arrives with, behind an unclipped axis of an
   // aperture: q from the aperture through the matrices, with its factor.
   function carried(q1, m, lam, xs) {
@@ -625,8 +631,8 @@
     var sh = shapeOf(hit.qh, hit.lam, hit.m2.h);
     var sv = shapeOf(hit.qv, hit.lam, hit.m2.v);
     return {
-      rows: [{ values: gaussian(across, sh.w, sh.curvature, k, 0), turn: 0 }],
-      column: gaussian(ups, sv.w, sv.curvature, k, 0),
+      rows: [{ values: gaussian(across, widthOn(across, sh.w), sh.curvature, k, 0), turn: 0 }],
+      column: gaussian(ups, widthOn(ups, sv.w), sv.curvature, k, 0),
       phase: C.arg(hit.factor.h) + C.arg(hit.factor.v)
     };
   }
