@@ -359,6 +359,9 @@
   var KEEP_DELAY = 300;           // ms: the table is written to localStorage this long after a change
   var READING_TIME = 70;          // ms a letter: a long one stays longer
   var MESSAGE_TIME = 4000;        // ms a message on the board stays
+  var NOTE_TIME = 6000;           // the same for a note or a hint (showNote), which comes by itself: time to notice it
+  var NOTE_READING_TIME = 100;    // ms a letter
+  var NOTE_FADE = 400;            // ms; css/playground.css [data-leaving]
 
   var started = false;            // the table was set up once (restored or the first setup)
   var setupId = null;             // the setup on the table, null once the visitor places parts
@@ -388,6 +391,7 @@
   var linkRestored = false;       // the table kept from the last visit is a link's, untouched
   var ownTable = null;            // `kept` before that link: the visitor's own
   var keepTimer = 0;
+  var noteTimers = new Map();     // a note on the board: the timer that takes it away (showNote)
   var messageTimer = 0;
   var carry = null;               // a tile being dragged towards the board
   var carriedAt = -Infinity;      // when the last drag of a tile ended (its click is not an add)
@@ -479,9 +483,37 @@
       name.hidden = name.getAttribute("data-playground-eye-name") !== other;
       if (!name.hidden && name.parentNode) name.parentNode.setAttribute("title", name.textContent);
     });
+  }
+
+  // How to move about in this view.
+  function showHint(container) {
     each(container, "[data-playground-hint]", function (hint) {
-      hint.hidden = hint.getAttribute("data-playground-hint") !== chosenView;
+      showNote(hint, hint.getAttribute("data-playground-hint") === chosenView);
     });
+  }
+
+  // A note on the board: once `wanted` it stays long enough to be read, then
+  // it goes (the owner's wish, 2027-01-02). It comes back only after it was
+  // not wanted for a while: the same thing is not said again and again.
+  function showNote(note, wanted) {
+    if (wanted === note.hasAttribute("data-wanted")) return;
+    if (noteTimers.has(note)) global.clearTimeout(noteTimers.get(note));
+    noteTimers.delete(note);
+    note.removeAttribute("data-leaving");
+    note.hidden = !wanted;
+    if (!wanted) {
+      note.removeAttribute("data-wanted");
+      return;
+    }
+    note.setAttribute("data-wanted", "");
+    var time = Math.max(NOTE_TIME, NOTE_READING_TIME * note.textContent.length);
+    noteTimers.set(note, global.setTimeout(function () {
+      note.setAttribute("data-leaving", "");
+      noteTimers.set(note, global.setTimeout(function () {
+        noteTimers.delete(note);
+        note.hidden = true;
+      }, NOTE_FADE));
+    }, time));
   }
 
   function markSwitches(container) {
@@ -491,11 +523,11 @@
     each(container, "[data-playground-polarization]", function (button) {
       button.setAttribute("aria-pressed", showPolarization ? "true" : "false");
     });
-    each(container, "[data-playground-polarization-note]", function (note) { note.hidden = !showPolarization; });
+    each(container, "[data-playground-polarization-note]", function (note) { showNote(note, showPolarization); });
     each(container, "[data-playground-ruler]", function (button) {
       button.setAttribute("aria-pressed", rulerOn ? "true" : "false");
     });
-    each(container, "[data-playground-ruler-note]", function (note) { note.hidden = !rulerOn; });
+    each(container, "[data-playground-ruler-note]", function (note) { showNote(note, rulerOn); });
     each(container, "[data-playground-sound]", function (button) {
       button.setAttribute("aria-pressed", soundOn ? "true" : "false");
     });
@@ -675,7 +707,6 @@
     showSetups(current);
     showChosen(current);
     showTableButtons(current);
-    each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
     schedule();
   }
 
@@ -2184,8 +2215,7 @@
     });
     each(current.container, "[data-playground-board-note]", function (note) {
       var which = note.getAttribute("data-playground-board-note");
-      if (which === "infrared") note.hidden = !infrared;
-      else note.hidden = !(source > 0 && amounts[which] > NOTE_SHARE * source);
+      showNote(note, which === "infrared" ? infrared : source > 0 && amounts[which] > NOTE_SHARE * source);
     });
   }
 
@@ -2751,7 +2781,7 @@
       current.scene.frameTable();
     }
     placed(current, true);
-    each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
+    each(current.container, "[data-playground-board-note]", function (note) { showNote(note, false); });
     schedule();
     // What to try stands under the list, on a low screen below its column's
     // edge. Not on a phone: there the page would scroll.
@@ -2873,6 +2903,7 @@
       current.scene.frameTable();
       showTableButtons(current);
       schedule();
+      showHint(current.container);
       if (shown) startPhotons();
     }).catch(function (error) {
       current.starting = false;
@@ -3049,6 +3080,7 @@
       if (!closest(click.target, "[data-playground-eye]")) return;
       chosenView = chosenView === "top" ? "angled" : "top";
       markButtons(current.container);
+      showHint(current.container);
       if (current.scene) current.scene.setView(chosenView);
     };
     current.onInput = function (change) {

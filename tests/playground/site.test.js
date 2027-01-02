@@ -268,6 +268,20 @@ test("every round optic has a size slider on its card, its range the engine's; a
   assert.match(page, /lensMaxDiameter\(settings\.focal\)/);
 });
 
+test("the notes on the board go by themselves, after enough time to read them (the owner's wish)", () => {
+  const page = read("js/playground/page.js");
+  // Each is shown by showNote, which takes it away again; never by `hidden` alone.
+  for (const name of ["board-note", "polarization-note", "ruler-note", "hint"]) {
+    const uses = page.split("each(").filter((use) => use.includes("\"[data-playground-" + name + "]\""));
+    assert.ok(uses.length > 0, name);
+    for (const use of uses) {
+      assert.ok(use.includes("showNote("), name + " is shown by showNote");
+      assert.ok(!/\.hidden = /.test(use.slice(0, use.indexOf("});"))), name + " is not hidden by hand");
+    }
+  }
+  assert.match(read("css/playground.css"), /\[data-leaving\] \{\s*opacity: 0;/);
+});
+
 test("the buttons among the words under the table can be pressed: those words let clicks through, the buttons do not", () => {
   const html = read("sections/playground.html");
   const css = read("css/playground.css");

@@ -682,6 +682,18 @@ html.playground-open #site-footer {
   display: none;
 }
 
+/* A note that was up long enough to be read (page.js showNote, NOTE_FADE). */
+.playground-view__foot > [data-leaving] {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .playground-view__foot > [data-leaving] {
+    transition: none;
+  }
+}
+
 /* With the ruler out a drag measures: its own words instead. */
 [data-playground-ruler-note]:not([hidden]) ~ .playground-view__hint {
   display: none;
