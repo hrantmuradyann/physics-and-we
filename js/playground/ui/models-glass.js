@@ -220,6 +220,7 @@ export const BUILDERS = {
       const crystal = mesh(geometry, kit.calcite);
       crystal.position.y = BEAM_HEIGHT - 0.01;
       const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry), kit.calciteEdge);
+      edges.raycast = function () {};      // never picked: three.js takes a line for 1 m thick
       crystal.add(edges);
       return crystal;
     };

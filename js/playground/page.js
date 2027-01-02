@@ -385,6 +385,7 @@
   var LINK_KEY = "#table=";
   var linkText = linkInAddress(); // the table of the link this page was opened with, until it is on the table
   var fromLink = null;            // `kept` as the last link put it there
+  var linkRestored = false;       // the table kept from the last visit is a link's, untouched
   var ownTable = null;            // `kept` before that link: the visitor's own
   var keepTimer = 0;
   var messageTimer = 0;
@@ -647,6 +648,7 @@
 
   // One step back, or (forward) the one just undone again.
   function undo(current, forward) {
+    if (!kept) return;             // the table is still loading
     var state = forward ? steps.redo(kept) : steps.undo(kept);
     if (!state) return;
     kept = state;
@@ -684,7 +686,8 @@
       keepTimer = 0;
       try {
         global.localStorage.setItem(STORE_KEY, JSON.stringify({
-          setupId: setupId, table: table, before: ownTable && kept !== ownTable ? { setupId: ownTable.setupId, table: JSON.parse(ownTable.table) } : undefined
+          setupId: setupId, table: table, linked: kept && kept === fromLink ? true : undefined,
+          before: ownTable && kept !== ownTable ? { setupId: ownTable.setupId, table: JSON.parse(ownTable.table) } : undefined
         }));
       } catch (error) { /* private browsing or full: the table is just not kept */ }
     }, KEEP_DELAY);
@@ -713,14 +716,19 @@
     }
     if (!saved || !Array.isArray(saved.table)) return false;
     saved.table.slice().forEach(function (one) {
-      if (one && one.kind === "ruby" && one.settings && typeof one.settings.power === "number") saved.table.push(lampOfOldRuby(one));
+      if (one && one.kind === "ruby" && one.settings && typeof one.settings.power === "number" &&
+          saved.table.length < MAX_PARTS) saved.table.push(lampOfOldRuby(one));
     });
     var found = tables().check(saved);
     if (!found) return false;
     table = found.table;
     setupId = found.setupId;
     var own = saved.before ? tables().check(saved.before) : null;
-    if (own) steps.add({ setupId: own.setupId, table: JSON.stringify(own.table) });
+    if (own) {
+      ownTable = { setupId: own.setupId, table: JSON.stringify(own.table), number: -1 };   // a table of its own, as its number says
+      steps.add(ownTable);
+      linkRestored = saved.linked === true;
+    }
     return true;
   }
 
@@ -1668,8 +1676,9 @@
       var key = togetherKey(pair.source, end.target, partner.target);
       counts.together[key] = (counts.together[key] || 0) + 1;
     }
-    if (!end.target) return false;
-    if (partById(end.target).kind === "photonCamera") {
+    var part = end.target && partById(end.target);      // null: lost, or the detector was just taken off
+    if (!part) return false;
+    if (part.kind === "photonCamera") {
       var dot = addDotAt(end.target, end, partner.target !== null);
       if (dot) soundOf(end.target, spread);
       return dot;
@@ -2833,8 +2842,12 @@
       showPictures(current.container);
       giveBoxes(module);
       current.scene.setTable(table);
-      if (!kept) kept = { setupId: setupId, table: JSON.stringify(table), number: tableNumber };   // the first table, boxes and all
-      else keepNow();
+      if (!kept) {
+        kept = { setupId: setupId, table: JSON.stringify(table), number: tableNumber };   // the first table, boxes and all
+        if (linkRestored) fromLink = kept;
+      } else {
+        keepNow();
+      }
       openLink(current);
       showChosen(current);
       current.scene.frameTable();
