@@ -192,8 +192,8 @@
               "en": "Entangled photon source"
             },
             "text": {
-              "hy": "Ներսի բյուրեղը մեկ ֆոտոնը բաժանում է երկուսի, և դրանք միաժամանակ դուրս են գալիս երկու ծայրերից։ Առանձին վերցրած՝ նրանցից ոչ մեկը որոշակի բևեռացում չունի, բայց եթե երկուսն էլ չափես նույն ձևով, արդյունքները միշտ համընկնում են։",
-              "en": "A crystal inside splits one photon into two, and they leave at the same moment, one out of each end. Neither has a polarization of its own, yet if you measure both the same way, the results always agree."
+              "hy": "Ներսի բյուրեղը մեկ ֆոտոնը բաժանում է երկուսի, և դրանք միաժամանակ դուրս են գալիս երկու ծայրերից։ Առանձին վերցրած՝ նրանցից ոչ մեկը որոշակի բևեռացում չունի, բայց եթե երկուսն էլ չափես նույն ձևով, արդյունքները համընկնում են։",
+              "en": "A crystal inside splits one photon into two, and they leave at the same moment, one out of each end. Neither has a polarization of its own. Yet measure both in the same way, and the results agree."
             }
           }
         ]
@@ -315,8 +315,8 @@
               "en": "Curved mirror"
             },
             "text": {
-              "hy": "Գնդի ներսի պես կորացած հայելի․ լույսը հավաքում է մի կետում, ինչպես ոսպնյակը։ Կա նաև դուրս ցցված տեսակը, որ լույսը ցրում է։",
-              "en": "A mirror curved like the inside of a ball: it brings the light together in a point, as a lens does. There is also one that bulges out and spreads the light."
+              "hy": "Գնդի ներսի պես կորացած հայելի․ լույսը հավաքում է մի կետում, ինչպես ոսպնյակը։ Մինուս նշանով կիզակետային հեռավորության դեպքում դուրս է ցցված և լույսը ցրում է։",
+              "en": "A mirror curved like the inside of a ball: it brings the light together in a point, as a lens does. With a minus focal length it bulges out and spreads the light."
             }
           },
           {
@@ -434,7 +434,7 @@
             },
             "text": {
               "hy": "Շաքարի մոլեկուլները պտտում են լույսի բևեռացումը։ Որքան շատ է շաքարը կամ երկար է խողովակը, այնքան շատ։ Կապույտ լույսը պտտվում է ավելի շատ, քան կարմիրը։ Շաքարի գործարաններում այդպես են չափում շաքարի քանակը։",
-              "en": "Sugar molecules turn the light's polarization: more sugar or a longer tube, more turn. Blue light turns more than red. Sugar factories measure their sugar this way."
+              "en": "Sugar molecules turn the light's polarization. The more sugar and the longer the tube, the more it turns. Blue light turns more than red. Sugar factories measure their sugar this way."
             }
           },
           {
@@ -444,8 +444,8 @@
               "en": "Faraday rotator"
             },
             "text": {
-              "hy": "Բյուրեղ ուժեղ մագնիսի մեջ, որ լույսի բևեռացումը պտտում է 45°-ով։ Եթե հայելին լույսը հետ ուղարկի, այն չի վերադառնա նախկինին, այլ կպտտվի ևս 45°-ով։ Դի՛ր այն երկու բևեռացնողների միջև, որոնց անկյունները 45°-ով տարբերվում են, և լույսը կանցնի միայն մի կողմից։",
-              "en": "A crystal inside a strong magnet that turns the light's polarization by 45°. Send the light back with a mirror and it does not turn back: it turns by another 45°. Put it between two polarizers set 45° apart, and light gets through only one way."
+              "hy": "Բյուրեղ ուժեղ մագնիսի մեջ։ Լույսի բևեռացումը պտտում է 45°-ով։ Եթե հայելին լույսը հետ ուղարկի, այն չի վերադառնա նախկինին, այլ կպտտվի ևս 45°-ով։ Պտտիչը դի՛ր երկու բևեռացնողների միջև, որոնց անկյունները 45°-ով տարբերվում են, և լույսը կանցնի միայն մի կողմից։",
+              "en": "A crystal inside a strong magnet. It turns the light's polarization by 45°. If a mirror sends the light back, it does not turn back: it turns by another 45°. Put the rotator between two polarizers set 45° apart, and light gets through only one way."
             }
           },
           {
@@ -455,8 +455,8 @@
               "en": "Calcite crystal"
             },
             "text": {
-              "hy": "Բնական բյուրեղ, որի միջով ամեն ինչ կրկնակի է երևում։ Ճառագայթը բաժանվում է երկու զուգահեռ ճառագայթի՝ իրարից 3 մմ հեռու. ուղիղ գնացողը բևեռացված է ուղղահայաց, մյուսը՝ հորիզոնական։",
-              "en": "A natural crystal that makes you see everything double. It splits a beam into two parallel beams, 3 mm apart: the straight one is polarized upright, the other one level."
+              "hy": "Բնական բյուրեղ, որի միջով ամեն ինչ կրկնակի է երևում։ Ճառագայթը բաժանվում է երկու զուգահեռ ճառագայթի՝ իրարից 3 մմ հեռու. ուղիղ գնացողը բևեռացված է ուղղաձիգ, մյուսը՝ հորիզոնական։",
+              "en": "A natural crystal that makes you see everything double. It splits a beam into two parallel beams, 3 mm apart. The one that goes straight on is polarized vertically, the other one horizontally."
             }
           }
         ]
@@ -603,8 +603,8 @@
               "en": "Doubling crystal"
             },
             "text": {
-              "hy": "Բյուրեղ, որը երկու ինֆրակարմիր ֆոտոնից ստանում է մեկ կանաչ. այսպես են աշխատում կանաչ լազերային ցուցիչները։ Ընդունում է միայն 1064 նմ լույս՝ բևեռացված իր առանցքի երկայնքով։ Որքան ուժեղ և նեղ է ճառագայթը, այնքան շատ է կանաչը, ուստի լույսը հավաքի՛ր դրա մեջ ոսպնյակով։",
-              "en": "A crystal that makes one green photon out of two infrared ones: this is how green laser pointers work. It takes only 1064 nm light, polarized along its axis. The stronger and narrower the beam, the more green, so focus the light into it with a lens."
+              "hy": "Բյուրեղ, որը երկու ինֆրակարմիր ֆոտոնից ստանում է մեկ կանաչ։ Այսպես են աշխատում կանաչ լազերային ցուցիչները։ Նրան պետք է Nd:YAG լազերի 1064 նմ լույսը՝ բևեռացված բյուրեղի առանցքի երկայնքով։ Որքան ուժեղ և նեղ է ճառագայթը, այնքան շատ է կանաչը, ուստի լույսը հավաքի՛ր դրա մեջ ոսպնյակով։",
+              "en": "A crystal that makes one green photon out of two infrared ones. Green laser pointers work this way. It needs the 1064 nm light of an Nd:YAG laser, polarized along the crystal's axis. The stronger and narrower the beam, the more green, so focus the light into it with a lens."
             }
           }
         ]
@@ -841,8 +841,8 @@
               "en": "Brewster's angle"
             },
             "try": {
-              "hy": "Պտտի՛ր թիթեղը մինչև 45°. լույսի բևեռացումը հորիզոնական է դառնում, և ապակին այն գրեթե չի անդրադարձնում։ Ջրի և ապակու փայլը նույն պատճառով է բևեռացված, և բևեռացնող ակնոցը կարող է այն մարել։",
-              "en": "Turn the plate to 45°: the light is now polarized level, and the glass hardly reflects it. The glare of water and glass is polarized for the same reason, so polarizing sunglasses can take it away."
+              "hy": "Պտտի՛ր կիսաալիքային թիթեղը մինչև 45°. լույսի բևեռացումը հորիզոնական է դառնում, և ապակին այն գրեթե չի անդրադարձնում։ Ջրի և ապակու փայլը նույն պատճառով է բևեռացված, և բևեռացնող ակնոցը կարող է այն մարել։",
+              "en": "Turn the half-wave plate to 45°: the light is now polarized horizontally, and the glass hardly reflects it. Glare from water and windows is polarized for the same reason, so polarizing sunglasses can take it away."
             }
           },
           {
@@ -945,8 +945,8 @@
               "en": "Entangled photons"
             },
             "try": {
-              "hy": "Պտտի՛ր բևեռացուցիչներից մեկը և նորից բացի՛ր աղբյուրի քարտը։ Առանձին՝ ամեն դետեկտոր բռնկվում է նույնքան հաճախ։ Բայց միասին դրանք ամենից հաճախ բռնկվում են, երբ երկու անկյունները հավասար են, և երբեք՝ երբ տարբերությունը 90° է։ Դա երևում է միայն երկու կողմերը համեմատելիս, ուստի այսպես հաղորդագրություն չես ուղարկի։",
-              "en": "Turn one polarizer, then open the source's card again. Alone, each detector flashes just as often as before. But both flash together most often when the two angles are equal, and never when they are 90° apart. You see this only by comparing the two sides, so it cannot send a message."
+              "hy": "Պտտի՛ր բևեռացնողներից մեկը և նորից բացի՛ր աղբյուրի քարտը։ Առանձին՝ ամեն դետեկտոր բռնկվում է նույնքան հաճախ։ Բայց միասին դրանք ամենից հաճախ բռնկվում են, երբ երկու անկյունները հավասար են, և գրեթե երբեք՝ երբ տարբերությունը 90° է։ Դա երևում է միայն երկու կողմերը համեմատելիս, ուստի այսպես հաղորդագրություն չես ուղարկի։",
+              "en": "Turn one polarizer, then open the source's card again. Alone, each detector flashes just as often as before. But both flash together most often when the two angles are equal, and almost never when they are 90° apart. You see this only by comparing the two sides, so it cannot send a message."
             }
           },
           {
@@ -956,8 +956,8 @@
               "en": "Quantum eraser"
             },
             "try": {
-              "hy": "Ամեն զույգի մեկ ֆոտոնը երկու հայելիների ճանապարհով գնում է դեպի տեսախցիկ, և թիթեղը նշում է, թե որ ճանապարհով է այն անցել։ Ուստի շերտեր չկան։ Հիմա տեսախցիկի քարտում թո՛ղ միայն այն կետերը, որոնց զույգը որսվել է․ շերտերը հայտնվում են։ 45°-ի բևեռացուցիչը ջնջում է նշանը։ Պտտի՛ր այն 0°, և շերտերը կանհետանան, 135°՝ և լուսավոր ու մութ շերտերը կփոխվեն տեղերով։",
-              "en": "One photon of each pair goes by way of two mirrors to the camera, and a plate marks which way it took. So there are no stripes. Now, on the camera's card, keep only the dots whose partner was caught: stripes appear. The polarizer at 45° on the partner's side erases the mark. Turn it to 0° and the stripes are gone; at 135° bright and dark ones change places."
+              "hy": "Ամեն զույգի մեկ ֆոտոնը դեպի տեսախցիկ երկու ճանապարհ ունի, և թիթեղը նշում է, թե որով է այն անցել։ Ուստի շերտեր չկան։ Հիմա տեսախցիկի քարտում թո՛ղ միայն այն կետերը, որոնց զույգը որսվել է․ շերտերը հայտնվում են։ Զույգի կողմում 45°-ով դրված բևեռացնողը ջնջել է նշանը։ Պտտի՛ր այն մինչև 0°, և շերտերը կվերանան։ Պտտի՛ր մինչև 135°, և լուսավոր ու մութ շերտերը կփոխվեն տեղերով։",
+              "en": "One photon of each pair has two ways to the camera, and a plate marks the way it took. So there are no stripes. Now, on the camera's card, keep only the dots whose partner was caught: stripes appear. The polarizer on the partner's side, at 45°, erased the mark. Turn it to 0° and the stripes are gone. Turn it to 135° and the bright and dark stripes change places."
             }
           }
         ]
@@ -986,8 +986,8 @@
               "en": "Infrared becomes green"
             },
             "try": {
-              "hy": "Վարդագույնով նկարված է Nd:YAG լազերի անտեսանելի ինֆրակարմիր լույսը։ Ոսպնյակն այն հավաքում է բյուրեղի մեջ, և դուրս է գալիս կանաչ լույս։ Բյուրեղը մի քանի աստիճան շրջի՛ր կամ տեղափոխի՛ր մեկ անցք առաջ, և կանաչը կթուլանա։",
-              "en": "Drawn in pink is the invisible infrared light of an Nd:YAG laser. The lens focuses it into the crystal, and green light comes out. Turn the crystal a few degrees, or move it one hole along the beam, and the green fades."
+              "hy": "Վարդագույն ճառագայթը Nd:YAG լազերի ինֆրակարմիր լույսն է, որն աչքը չի տեսնում։ Ոսպնյակն այն հավաքում է բյուրեղի մեջ, և դուրս է գալիս կանաչ լույս։ Բյուրեղը մի քանի աստիճան շրջի՛ր կամ տեղափոխի՛ր մեկ անցք առաջ, և կանաչը կթուլանա։",
+              "en": "The pink beam is the infrared light of an Nd:YAG laser, which the eye cannot see. The lens focuses it into the crystal, and green light comes out. Turn the crystal a few degrees, or move it one hole along the beam, and the green fades."
             }
           }
         ]
@@ -1032,8 +1032,8 @@
           "en": "Make the laser's light turn a corner. It should reach the power meter at a right angle to the way it left the laser, with at least a third of its power."
         },
         "hint": {
-          "hy": "Ճառագայթի ճանապարհին հայելի՛ դիր և պտտի՛ր 45°-ով՝ լույսի եկած և գնալիք ուղղությունների ճիշտ մեջտեղում։",
-          "en": "Put a mirror in the beam and turn it to 45°, halfway between where the light comes from and where it should go."
+          "hy": "Ճառագայթի ճանապարհին հայելի՛ դիր։ Նրա փայլուն կողմը պետք է նայի լույսի եկած և գնալիք ուղղությունների ճիշտ մեջտեղը։",
+          "en": "Put a mirror in the beam. Its shiny side should face halfway between where the light comes from and where it should go."
         }
       },
       {
@@ -1048,7 +1048,7 @@
         },
         "hint": {
           "hy": "Որոշ մասեր լույսի մի մասը բաց են թողնում, մնացածն ուղարկում են կողք։ Փորձի՛ր խորանարդները կամ կիսաթափանցիկ հայելին։",
-          "en": "Some parts let a share of the light through and send the rest aside. Try the cubes, or a mirror that reflects only partly."
+          "en": "Some parts let a share of the light through and send the rest aside. Try the cubes, or the partly reflecting mirror."
         }
       },
       {
@@ -1092,8 +1092,8 @@
           "en": "Make the laser's light circularly polarized when it reaches the screen. Click the screen to read how its light is polarized."
         },
         "hint": {
-          "hy": "λ/4 թիթեղը դա կանի, եթե լույսը տատանվում է թիթեղի առանցքի նկատմամբ 45° անկյան տակ։",
-          "en": "A λ/4 plate does it, if the light swings at 45° to the plate's axis."
+          "hy": "Քառորդալիքային թիթեղը (λ/4) դա կանի, եթե լույսը տատանվում է թիթեղի առանցքի նկատմամբ 45° անկյան տակ։",
+          "en": "A quarter-wave plate (λ/4) does it, if the light swings at 45° to the plate's axis."
         }
       },
       {
@@ -1107,8 +1107,8 @@
           "en": "Make the laser's beam about three times wider than it leaves the laser, and still parallel: it should neither spread nor shrink on its way to the screen."
         },
         "hint": {
-          "hy": "Երկու ոսպնյակ. առաջինը լայնացնում է լույսը, երկրորդը նորից դարձնում է զուգահեռ։ Երկրորդի կիզակետային հեռավորությունը պետք է երեք անգամ մեծ լինի, իսկ երկուսի կիզակետերը՝ նույն տեղում։",
-          "en": "Two lenses: the first makes the light spread, the second makes it parallel again. Its focal length should be three times longer, and both focal points should meet at one place."
+          "hy": "Վերցրո՛ւ երկու ոսպնյակ։ Առաջինը լայնացնում է լույսը, երկրորդը նորից դարձնում է զուգահեռ։ Երկրորդի կիզակետային հեռավորությունը պետք է երեք անգամ մեծ լինի առաջինից, իսկ երկուսի կիզակետերը՝ նույն տեղում։",
+          "en": "Take two lenses. The first spreads the light, the second makes it parallel again. The second one's focal length should be three times the first one's, and their focal points should lie at the same place."
         }
       },
       {
@@ -1715,7 +1715,7 @@
     },
     "curved": {
       "hy": "Թե որ կողմով է ոսպնյակը կորացած։ Եթե լույսը հավաքվում է կողքերից, էկրանի գիծն ուղղաձիգ է, եթե վերևից և ներքևից՝ հորիզոնական։",
-      "en": "Which way the lens is curved. Light brought together from the sides draws an upright line on a screen; from above and below, a level one."
+      "en": "Which way the lens is curved. Light brought together from the sides draws a vertical line on a screen; from above and below, a horizontal one."
     },
     "glass": {
       "hy": "Խիտ ապակին լույսն ավելի ուժեղ է թեքում և ավելի շատ է անդրադարձնում։",
@@ -1723,7 +1723,7 @@
     },
     "turned-glassBlock": {
       "hy": "Ինչպես է չորսուն կանգնած լույսի ճանապարհին։ Որքան շատ շրջես, այնքան ճառագայթը կտեղաշարժվի։ Սովորական ապակու համար 56,5°-ում հորիզոնական բևեռացված լույսը գրեթե չի անդրադառնում։",
-      "en": "How the block stands in the light. The more you turn it, the further the beam is shifted. With ordinary glass at 56.5°, light polarized level is hardly reflected at all."
+      "en": "How the block stands in the light. The more you turn it, the further the beam is shifted. With ordinary glass at 56.5°, light polarized horizontally is hardly reflected at all."
     },
     "wavelength": {
       "hy": "Թե ինչ գույն ունի լույսը։ Մոտ 400՝ մանուշակագույն, 450՝ կապույտ, 530՝ կանաչ, 580՝ դեղին, 650՝ կարմիր։",
@@ -1738,8 +1738,8 @@
       "en": "How long the tube is. A tube twice as long turns the polarization twice as much."
     },
     "design-faraday": {
-      "hy": "Թե որ գույնն է պտտվում ուղիղ 45°-ով՝ 532՝ կանաչ, 632.8՝ կարմիր, 1064՝ Nd:YAG լազերի անտեսանելի լույսը։ Ավելի կարճ ալիքները պտտվում են ավելի շատ։",
-      "en": "The colour that turns by exactly 45°: 532 is green, 632.8 red, 1064 the invisible light of an Nd:YAG laser. Shorter waves turn more."
+      "hy": "Թե որ գույնն է պտտվում ուղիղ 45°-ով՝ 532՝ կանաչ, 632.8՝ կարմիր, 1064՝ Nd:YAG լազերի անտեսանելի լույսը։ Ավելի կարճ ալիքի երկարությամբ լույսը պտտվում է ավելի շատ։",
+      "en": "The colour that turns by exactly 45°: 532 is green, 632.8 red, 1064 the invisible light of an Nd:YAG laser. Light with a shorter wavelength turns more."
     },
     "turned-faraday": {
       "hy": "Թե ուր է նայում մագնիսի սլաքը։ Շրջի՛ր 180°-ով, և լույսը կպտտվի հակառակ ուղղությամբ։",
@@ -1758,8 +1758,8 @@
       "en": "For entangled pairs. On: the picture keeps only the photons whose partner was caught too. Off: it shows them all."
     },
     "polarAngle-doubler": {
-      "hy": "Բյուրեղի առանցքի ուղղությունը։ 0°-ը հորիզոնական է, 90°-ը՝ ուղղահայաց։ Կանաչ է դառնում միայն այս առանցքով բևեռացված լույսը, և կանաչն էլ նույն կերպ է բևեռացված։",
-      "en": "Which way the crystal's axis points. 0° is level, 90° is upright. Only light polarized along it turns green, and the green is polarized the same way."
+      "hy": "Բյուրեղի առանցքի ուղղությունը։ 0°-ը հորիզոնական է, 90°-ը՝ ուղղաձիգ։ Կանաչ է դառնում միայն այս առանցքով բևեռացված լույսը, և կանաչն էլ նույն կերպ է բևեռացված։",
+      "en": "Which way the crystal's axis points. 0° is horizontal, 90° is vertical. Only light polarized along it turns green, and the green is polarized the same way."
     },
     "turned-doubler": {
       "hy": "Շրջում է բյուրեղը սեղանի վրա։ Լույսը պետք է գա գրեթե ուղիղ. 3° շրջելիս կանաչը կիսով չափ պակասում է։",
@@ -2130,8 +2130,8 @@
       "en": "Two infrared photons become one green one. Twice the light makes four times the green."
     },
     "colour": {
-      "hy": "Սպասում է 1064 նմ լույսի, օրինակ՝ Nd:YAG լազերի։ Մյուս գույներն անցնում են անփոփոխ։",
-      "en": "It waits for 1064 nm light, such as an Nd:YAG laser's. Other colours pass through unchanged."
+      "hy": "Նրան պետք է 1064 նմ լույս, օրինակ՝ Nd:YAG լազերի։ Մյուս գույների լույսը միայն անցնում է միջով։",
+      "en": "It needs 1064 nm light, such as an Nd:YAG laser's. Light of other colours only passes through."
     },
     "turned": {
       "hy": "Լույսը թեք է մտնում, և նոր կանաչ լույսը մարում է հինը։ Բյուրեղը շրջի՛ր ուղիղ դեպի ճառագայթը։",
@@ -2257,8 +2257,8 @@
       "en": "The pink beams are infrared light, which the eye cannot see: they are coloured here so you can follow them."
     },
     "polarization": {
-      "hy": "Սլաք՝ լույսի էլեկտրական դաշտը տատանվում է մեկ գծի երկայնքով։ Շրջան՝ այն պտտվում է։ Աստղ՝ տատանվում է բոլոր ուղղություններով։",
-      "en": "Arrow: the light's electric field swings along one line. Circle: it turns round. Star: it swings every way."
+      "hy": "Սլաք՝ լույսի էլեկտրական դաշտը տատանվում է մեկ գծի երկայնքով։ Շրջան կամ էլիպս՝ այն պտտվում է։ Աստղ՝ տատանվում է բոլոր ուղղություններով։",
+      "en": "Arrow: the light's electric field swings along one line. Circle or ellipse: it turns round. Star: it swings every way."
     }
   }
 }
