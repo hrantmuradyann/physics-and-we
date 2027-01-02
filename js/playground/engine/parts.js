@@ -1165,9 +1165,11 @@
   }
 
   function gratingEfficiency(lam, order) {
-    var x = lam / nm;
-    var first = between(GRATING_FIRST.lam, GRATING_FIRST.eta, x);
-    var k = first / Math.pow(sinc(1 - GRATING.blaze / lam), 2);
+    // Past the maker's measurements K stays as it is at their end (the
+    // first order itself held at 0.66 made light in the infrared).
+    var ends = GRATING_FIRST.lam;
+    var x = Math.min(Math.max(lam / nm, ends[0]), ends[ends.length - 1]);
+    var k = between(ends, GRATING_FIRST.eta, x) / Math.pow(sinc(1 - GRATING.blaze / (x * nm)), 2);
     return k * Math.pow(sinc(order - GRATING.blaze / lam), 2);
   }
 

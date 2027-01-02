@@ -148,6 +148,7 @@
   var MAX_DEPTH = 64;
   var MAX_SEGMENTS = 2000;
   var MIN_SHARE = 1e-6;
+  var BEFORE_FACE = 1e-7;       // how far before a face light is parted (m)
   var CLIP = 1e-3;              // a part cuts a beam with more than this share outside its opening
   var RAYS = 24;                // the rays across a wide beam that find a part's windows
   var WIDE_HOLE = 0.5e-3;       // m: the radius from which a later hole counts as an edge only (cutTo)
@@ -650,7 +651,8 @@
       var length = hit ? hit.distance : toEdge(bounds, beam.origin, beam.dir);
       // A part beside the beam's middle, before that: its light ends there.
       var beside = pencil ? null : partBeside(beam, placed, hit, length);
-      if (beside) length = Math.min(length, beside.drawnTo);
+      // Just before the next face: light that started on it would miss it.
+      if (beside) length = Math.min(Math.max(0, length - BEFORE_FACE), beside.drawnTo);
       var medium = index(beam.medium, beam.lam, beam.came, beam.dir);
       // The calcite's extraordinary ray spreads in its own way on each axis.
       var spaceH = G.space({ length: length, n: medium.h || medium.n });
@@ -861,18 +863,21 @@
     if (room > 2.8 * Math.max(wh, wv)) return null;
     var onPart = G.shareOnTube(outline.radius, outline.middle, outline.cos, outline.centre, wh, wv, arrived.shadows);
     var outside = 1 - onPart / arrived.lit;
-    if (parted) outside = Math.min(outside + parted.gaps, 1 - parted.taken);
+    var gaps = parted ? parted.gaps : 0;
+    if (parted) outside = Math.min(outside + gaps, 1 - parted.taken);
     if (outside < CLIP) return null;
     record.finish.share = 1 - outside;
-    return onward(arrived, {
-      through: scalar(Math.sqrt(outside)),
-      shadows: arrived.shadows.concat({
+    var change = { through: scalar(Math.sqrt(outside)), skip: arrived.skip.concat(place.id) };
+    // Most of it goes through a gap in the part (beside a prism's glass): the
+    // part's outline, gap and all, is not its shadow.
+    if (gaps < outside / 2) {
+      change.shadows = arrived.shadows.concat({
         centre: outline.centre / wh, middle: outline.middle / wh,
         round: outline.cos * outline.radius / wh, up: outline.radius / wv
-      }),
-      lit: arrived.lit - onPart,
-      skip: arrived.skip.concat(place.id)
-    });
+      });
+      change.lit = arrived.lit - onPart;
+    }
+    return onward(arrived, change);
   }
 
   // ----- Light beside its middle -----

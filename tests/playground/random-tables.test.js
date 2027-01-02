@@ -26,6 +26,26 @@ function randomFrom(seed) {
   return next;
 }
 
+// Does one part stand inside another? On the page none can. Their outlines
+// from above are rectangles: they are apart if a line along a side of one of
+// them separates them.
+function overlap(one, other) {
+  const shapes = [one, other].map((part) => {
+    const built = O.parts.build({ kind: part.kind, settings: part.settings });
+    const c = Math.cos(part.angle);
+    const s = Math.sin(part.angle);
+    const corners = [];
+    [built.from, built.to].forEach((u) => [-built.reach, built.reach].forEach((w) => {
+      corners.push({ x: part.x + u * c - w * s, y: part.y + u * s + w * c });
+    }));
+    return { corners: corners, sides: [{ x: c, y: s }, { x: -s, y: c }] };
+  });
+  return shapes[0].sides.concat(shapes[1].sides).every((side) => {
+    const [a, b] = shapes.map((shape) => shape.corners.map((corner) => corner.x * side.x + corner.y * side.y));
+    return Math.max(...a) > Math.min(...b) && Math.max(...b) > Math.min(...a);
+  });
+}
+
 // Half of the tables are parts in a row along one beam, half are scattered.
 function tableOf(number) {
   const random = randomFrom(number * 7919);
@@ -51,7 +71,7 @@ function tableOf(number) {
       part.y = (random() - 0.5) * 0.6;
       part.angle = random() * 360 * DEG;
     }
-    parts.push(part);
+    if (!parts.some((other) => overlap(part, other))) parts.push(part);
   }
   return parts;
 }
@@ -114,4 +134,30 @@ test("the last sliver of a beam, in another part's shadow, is not made stronger 
     { id: "cube", kind: "pbs", x: -0.1007908321734475, y: 0.004286567470657905, angle: 45 * DEG, settings: {} },
     { id: "lens", kind: "cylinderLens", x: 0.13541538303504483, y: 0, angle: 135 * DEG, settings: { focal: 0.1, curved: "across", size: 0.1 } }
   ], "the sliver");
+});
+
+test("light parted by a long part beside it still meets the glass right behind", () => {
+  checkTable([
+    { id: "lamp", kind: "lamp", x: 0.15312922580779026, y: 0, angle: 0, settings: { on: true } },
+    { id: "cube", kind: "pbs", x: 0.2843049826958705, y: -0.009100637102546466, angle: 0, settings: {} },
+    { id: "tube", kind: "heneTube", x: 0.38539849281562416, y: 0.05, angle: 344.3 * DEG, settings: { on: true, current: 0.005 } }
+  ], "the tube beside the cube");
+});
+
+test("light through the gap beside a prism's glass stays a beam with a power", () => {
+  checkTable([
+    { id: "laser", kind: "pumpGreen", x: -0.20342325142744147, y: 0, angle: 0, settings: { on: true, power: 15 } },
+    { id: "mirror", kind: "partMirror", x: -0.09119430355317623, y: 0, angle: Math.PI, settings: { refl: 0.8, size: 0.075 } },
+    { id: "nd", kind: "nd", x: 0.1190883218958454, y: 0, angle: 0, settings: { od: 1, size: 0.0254 } },
+    { id: "prism", kind: "rightPrism", x: 0.19130080080186054, y: 0.014970969781266044, angle: Math.PI, settings: {} },
+    { id: "prism2", kind: "rightPrism", x: 0.3013273189595562, y: -0.00670047419690549, angle: 45 * DEG, settings: {} }
+  ], "the gap");
+});
+
+test("a grating sends on no more light than it gets, in the infrared too", () => {
+  for (let lam = 400e-9; lam < 1400e-9; lam += 20e-9) {
+    let sum = 0;
+    for (let order = -9; order <= 9; order++) sum += O.parts.gratingEfficiency(lam, order);
+    assert.ok(sum < 0.8, lam + " m: " + sum);
+  }
 });

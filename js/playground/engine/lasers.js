@@ -141,7 +141,12 @@
       [2 * i, 2 * i + 1].forEach(function (node) {
         var found = table.search(rod.id, endName(node));
         if (!found.mirror) bare[rod.id] = true;
+        var launched = {};
         found.launches.forEach(function (launch) {
+          // Light that leaves the rod the same way takes the same ways.
+          var start = launch.x + " " + launch.angle;
+          if (launched[start]) return;
+          launched[start] = true;
           if (known[node + launch.path]) return;          // found already, by a ray before this one
           waysFrom(table, node, launch).forEach(function (way) {
             var name = node + way.path;
