@@ -4,7 +4,7 @@
 // first comes on screen, so three.js (vendor/three, found through the import
 // map in index.html) is downloaded only then.
 //
-//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, dark, ruler, rulerText, onPick, onMove, onLetGo, onRemove, onBeam })
+//   createScene({ host, view, reducedMotion, label, powerLabel, shootLabel, area, noteText, polarization, dark, ruler, rulerText, onPick, onMove, onLetGo, onRemove, onStep, onBeam })
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), freeSpotBeside(id), ghost(kind, pointer), showLight(light),
 //         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), setRuler(on), picture(), pin(element, point), destroy(), canvas }
@@ -48,7 +48,8 @@
 //   onMove(id, { part, box }, done) reports the places as it moves and at
 //   the drop (done: true); a drop where it would stand on another piece
 //   (its footprint, measured from its model) puts it back. The arrows and
-//   [ ] do the same from the keyboard; Esc calls onLetGo(). movePart(id,
+//   [ ] do the same from the keyboard; Esc calls onLetGo(), Enter
+//     onStep(1) and Shift + Enter onStep(-1): the next part or the one before. movePart(id,
 //   place) moves a part from the page.
 // - Adding and removing (stage P9): addPart(part) and removePart(id) put
 //   one part (with its box and cable) on the table or take it off;
@@ -201,7 +202,7 @@ export function createScene(options) {
   const canvas = renderer.domElement;
   canvas.setAttribute("data-running", "false");
   if (options.label) {
-    canvas.setAttribute("role", "img");
+    canvas.setAttribute("role", "application");   // a screen reader leaves the keys to it
     canvas.setAttribute("aria-label", options.label);
   }
   host.appendChild(canvas);
@@ -963,6 +964,12 @@ export function createScene(options) {
     if (event.key === "Escape") {
       if (ruler.on) return;                   // page.js puts the ruler away
       if (selected && options.onLetGo) options.onLetGo();
+      return;
+    }
+    // The next part on the table, or with Shift the one before.
+    if (event.key === "Enter" && !drag) {
+      event.preventDefault();
+      if (options.onStep) options.onStep(event.shiftKey ? -1 : 1);
       return;
     }
     if ((event.key === "Delete" || event.key === "Backspace") && selected && !drag) {

@@ -1,13 +1,15 @@
 // click-sound.js — the sound of a photon: a short soft click, like a Geiger
 // counter's, made with WebAudio (no sound files).
 //
-//   createClicks(AudioContextClass) → { click(which, spread), quiet(), close() }
+//   createClicks(AudioContextClass) → { click(which, spread), quiet(), wake(), close() }
 //     click(which, spread)  a click. which: 0, 1, 2, ... the detector, each
 //                           with its own pitch. spread (s, 0 by default):
 //                           somewhere within so long, at random. Photons
 //                           counted together in one tick of the page's clock
 //                           would else tick like that clock.
-//     quiet()               the clicks still to come are dropped
+//     quiet()               the clicks still to come are dropped and the browser's
+//                           sound rests (the visitor is on another page)
+//     wake()                it is ready again
 //     close()               frees the browser's sound
 //   null when the browser has no WebAudio.
 //
@@ -64,6 +66,11 @@ export function createClicks(AudioContextClass) {
   function quiet() {
     coming.forEach((source) => source.stop());
     coming = [];
+    if (context) context.suspend();
+  }
+
+  function wake() {
+    if (context) context.resume();
   }
 
   function close() {
@@ -73,5 +80,5 @@ export function createClicks(AudioContextClass) {
     context = null;
   }
 
-  return { click: click, quiet: quiet, close: close };
+  return { click: click, quiet: quiet, wake: wake, close: close };
 }

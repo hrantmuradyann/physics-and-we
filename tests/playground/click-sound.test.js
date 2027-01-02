@@ -35,6 +35,7 @@ class FakeAudio {
     return source;
   }
   resume() { this.state = "running"; }
+  suspend() { this.state = "suspended"; }
   close() { this.state = "closed"; }
 }
 
@@ -73,6 +74,22 @@ test("two detectors have different pitches", async () => {
   audio.currentTime = 1;
   clicks.click(1);
   assert.notEqual(audio.started[0].playbackRate.value, audio.started[1].playbackRate.value);
+});
+
+test("quiet rests the browser's sound, and after wake it clicks again", async () => {
+  const { createClicks } = await load();
+  const clicks = createClicks(FakeAudio);
+  const audio = FakeAudio.last;
+  clicks.quiet();
+  assert.equal(audio.state, "suspended");
+  clicks.click(0);
+  assert.equal(audio.started.length, 0);
+  clicks.wake();
+  clicks.click(0);
+  assert.equal(audio.started.length, 1);
+  clicks.close();
+  clicks.wake();                               // closed: nothing to wake
+  assert.equal(audio.state, "closed");
 });
 
 test("quiet drops the clicks to come, and after close nothing sounds", async () => {

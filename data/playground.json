@@ -11,6 +11,10 @@
       "hy": "Օպտիկական սեղան՝ M6 անցքերով, վերևից կամ անկյան տակ",
       "en": "An optical table with M6 holes, seen from the top or at an angle"
     },
+    "altKeys": {
+      "hy": "Enter՝ հաջորդ մասը, Shift + Enter՝ նախորդը։ Սլաքները տեղափոխում են այն, [ և ] ստեղները պտտում են, Delete-ը հանում է սեղանից, Esc-ը բաց է թողնում",
+      "en": "Enter chooses the next part, Shift + Enter the one before. The arrows move it, [ and ] turn it, Delete takes it off the table, Esc lets it go"
+    },
     "hint": {
       "hy": "Քաշի՛ր մասը՝ տեղափոխելու, իսկ նրա օղակի բռնակը՝ պտտելու համար։ Քաշի՛ր սեղանը՝ շուրջը նայելու համար։",
       "en": "Drag a part to move it, the knob on its ring to turn it. Drag the table to look around."
@@ -750,6 +754,10 @@
     "_readme": "Each part: 'id' names its 3D model in js/playground/ui/models.js (do not change it), 'name' and 'text' are what the visitor reads."
   },
   "inspector": {
+    "place": {
+      "hy": "{n}-ը {all}-ից",
+      "en": "{n} of {all} on the table"
+    },
     "aim": {
       "hy": "Ուղղել դեպի մաս",
       "en": "Aim at a part"

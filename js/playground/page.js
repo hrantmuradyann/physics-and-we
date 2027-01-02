@@ -1828,6 +1828,7 @@
     if (photonTimer) return;
     photonAt = now();
     photonTimer = global.setInterval(photonTick, PHOTON_TICK);
+    if (clicks) clicks.wake();
   }
 
   function stopPhotons() {
@@ -2635,6 +2636,7 @@
       each(container, "[data-playground-inspect-name]", function (el) { el.textContent = name ? name.textContent : ""; });
       each(container, "[data-playground-inspect-text]", function (el) { el.textContent = text ? text.textContent : ""; });
     }
+    each(container, "[data-playground-inspect-place]", function (line) { line.textContent = ""; });
     showControls(current);
     showReadouts(current);
     if (current.scene) current.scene.select(chosen ? chosen.id : null, chosen ? chosen.piece : null);
@@ -2649,6 +2651,20 @@
     var again = chosen && chosen.id === id && (chosen.piece || "part") === which;
     chosen = !part || again ? null : { kind: part.kind, id: id, piece: which };
     showChosen(current);
+  }
+
+  // From the keyboard: the next part on the table (by 1) or the one before
+  // (by -1). A screen reader says the card's name and then which one it is.
+  function stepTo(current, by) {
+    if (!table.length || aiming !== null) return;
+    var at = chosen ? table.indexOf(partById(chosen.id)) : -1;
+    if (at === -1 && by < 0) at = 0;             // none chosen: Shift + Enter begins at the last
+    at = (at + by + table.length) % table.length;
+    chosen = null;                               // choosePart lets go of a part chosen already (the only one)
+    choosePart(current, table[at].id);
+    each(current.container, "[data-playground-inspect-place]", function (line) {
+      line.textContent = word(current, "inspector.place").replace("{n}", at + 1).replace("{all}", table.length);
+    });
   }
 
   // ----- "Aim at a part" -----
@@ -2793,7 +2809,7 @@
         host: host,
         view: chosenView,
         reducedMotion: reducedMotion(),
-        label: alt ? alt.textContent : "",
+        label: alt ? alt.textContent + ". " + word(current, "view.altKeys") : "",
         powerLabel: turnOn ? turnOn.textContent : "",
         shootLabel: shoot ? shoot.textContent : "",
         noteText: function (page) { return noteText(current, page); },
@@ -2815,6 +2831,9 @@
           if (!chosen || aiming !== null) return;     // a click beside the target: try again
           chosen = null;
           showChosen(current);
+        },
+        onStep: function (by) {
+          if (build === current) stepTo(current, by);
         },
         onRemove: function (id) {
           if (build === current) removePart(current, id);
