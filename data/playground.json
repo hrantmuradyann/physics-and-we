@@ -157,6 +157,17 @@
             }
           },
           {
+            "id": "infrared",
+            "name": {
+              "hy": "Ինֆրակարմիր լազեր, 1064 նմ",
+              "en": "Infrared laser, 1064 nm"
+            },
+            "text": {
+              "hy": "Ուժեղ Nd:YAG լազեր՝ մինչև 2 Վտ, ուղղաձիգ բևեռացված։ Աչքը նրա լույսը չի տեսնում, էկրանը մութ է մնում, բայց հզորաչափը այն չափում է։ Ոսպնյակով հավաքի՛ր այն կրկնապատկող բյուրեղի մեջ, և կստանաս կանաչ լույս։",
+              "en": "A strong Nd:YAG laser, up to 2 W, polarized vertically. The eye cannot see its light and a screen stays dark, but the power meter reads it. Focus it into the doubling crystal with a lens and green light comes out."
+            }
+          },
+          {
             "id": "lamp",
             "name": {
               "hy": "Սպիտակ լամպ",
@@ -1615,6 +1626,10 @@
       "hy": "Որքան ուժեղ է լամպը։ Եթե շատ թույլ է, լազերը չի միանում։ Դրանից հետո որքան ուժեղ է լամպը, այնքան պայծառ է լազերը։",
       "en": "How strong the lamp is. If it is too weak, the laser does not start. After that, a stronger lamp makes a brighter laser."
     },
+    "power-infrared": {
+      "hy": "Որքան ուժեղ է լազերը։ Կրկնապատկող բյուրեղում երկու անգամ ավելի շատ լույսից ստացվում է չորս անգամ ավելի շատ կանաչ։",
+      "en": "How strong the laser is. In the doubling crystal, twice the light makes four times the green."
+    },
     "power": {
       "hy": "Որքան ուժեղ է այս լազերը։ Որքան շատ լույս է այն ուղարկում ձողի մեջ, այնքան շատ էներգիա է ձողը ստանում։ Եթե շատ թույլ է, ձողը լազեր չի դառնում։",
       "en": "How strong this laser is. The more light it sends into the rod, the more energy the rod gets. If it is too weak, the rod does not become a laser."
@@ -1985,6 +2000,10 @@
     "nanometres": {
       "hy": "{lines} նմ",
       "en": "{lines} nm"
+    },
+    "spectrumSteps": {
+      "hy": "Լույսն ըստ գույների․ մի գույնը մյուսից շատ ավելի թույլ է, ուստի ամեն գիծ 100 անգամ ավելի թույլ լույս է, քան իր վերևինը",
+      "en": "The light by colour: one is far weaker than another, so each line across stands for 100 times less light than the one above"
     },
     "spectrumPicture": {
       "hy": "Լույսն ըստ գույների․ ամենաուժեղ գույնը միշտ հասնում է վերև",

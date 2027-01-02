@@ -261,7 +261,8 @@ test("between the mirrors: a laser free to choose takes the polarization that ma
   assert.ok(J[0][1].re < 0);
 });
 
-test("light.js: where the two run together the green is drawn over the infrared, in its own colour", async () => {
+// light.js in Node, with two plain colours; done() takes its window away.
+async function lightModule() {
   const nodeModule = require("node:module");
   const path = require("node:path");
   const { pathToFileURL } = require("node:url");
@@ -272,7 +273,12 @@ test("light.js: where the two run together the green is drawn over the infrared,
   const drawing = await import(here("js/playground/ui/light.js"));
   hooks.deregister();
   const beam = (lam) => lam > 700 * nm ? { color: "#ff00ff", band: "infrared" } : { color: "#00ff00", band: "visible" };
-  globalThis.window = { OpticsEngine: O, LaserUI: { materials: { beam: beam } } };
+  globalThis.window = { OpticsEngine: O, LaserUI: { materials: { beam: beam, PUMP_INFRARED: "#ff88ff" } } };
+  return { drawing, done: () => { delete globalThis.window; } };
+}
+
+test("light.js: where the two run together the green is drawn over the infrared, in its own colour", async () => {
+  const { drawing, done } = await lightModule();
   try {
     const result = run([part("crystal", "doubler", 0), part("end", "block", 0.2)], { w: 0.2e-3 });
     const pieces = drawing.piecesOf(result.segments, {});
@@ -281,7 +287,7 @@ test("light.js: where the two run together the green is drawn over the infrared,
     assert.equal(out[1].colour[0], 0, "no pink in the green");
     assert.equal(out[0].colour[1], 0, "no green in the pink");
   } finally {
-    delete globalThis.window;
+    done();
   }
 });
 
@@ -292,4 +298,63 @@ test("bad inputs are refused, good ones left alone", () => {
   assert.throws(() => D.share(Object.assign({}, good, { lam: NaN })), /doubling\.share/);
   assert.throws(() => D.mismatch({ lam: LAM }), /doubling\.mismatch/);
   assert.ok(Object.isFrozen(D) && Object.isFrozen(D.CRYSTAL));
+});
+
+test("the infrared laser: 1064 nm, set from 0.1 to 2 W, and focused into the crystal twice the light makes four times the green", () => {
+  const part = (id, kind, x, settings) => ({ id, kind, x, y: 0, angle: 0, settings: settings || {} });
+  const laser = (power) => part("laser", "infrared", 0, { on: true, power });
+  const read = (parts) => O.detect.meter({ hits: O.trace.run({ parts, bounds: BOUNDS }).hits.filter((hit) => hit.partId === "meter") }).power;
+  for (const power of [0.1, 1, 2]) assertClose(read([laser(power), part("meter", "meter", 0.3)]), power, 1e-3, power + " W");
+  const [beam] = O.sources.beamsOf("infrared", { power: 2 });
+  assertClose(beam.lam, LAM, 1e-12);
+  const [S0, S1] = O.polar.stokes(beam.J);
+  assert.ok(S1 / S0 < -0.99, "polarized vertically");
+  for (const wrong of [0, 0.05, 2.5]) assert.throws(() => O.parts.build({ kind: "infrared", settings: { on: true, power: wrong } }), /power/);
+
+  const green = (power) => O.trace.run({
+    parts: [laser(power), part("lens", "lens", 0.1, { focal: 0.1 }), part("crystal", "doubler", 0.2)], bounds: BOUNDS
+  }).crystals.crystal.made;
+  assertClose(green(2) / green(1), 4, 0.03, "the square law");
+  // About 1 % of 1 W, as measured with 10 mm of PPKTP (1–2 % per W and cm at the best focus).
+  assert.ok(green(1) > 2e-3 && green(1) < 20e-3, "green from 1 W: " + green(1));
+});
+
+// The owner's table (2027-01-02): the Nd:YAG of "Four lasers", the crystal
+// in front of it with no lens.
+function ownTable(last) {
+  const four = O.setups.byId("lasers").parts.filter((one) => /^(diode|yag)/.test(one.id) && one.id !== "yagMeter");
+  const parts = four.map((one) => Object.assign({}, one, { settings: Object.assign({}, one.settings, one.id === "diode" ? { on: true } : {}) }));
+  const y = four[0].y;
+  parts.push({ id: "crystal", kind: "doubler", x: 0.2125, y, angle: 0, settings: {} }, { id: "last", kind: last, x: 0.3625, y, angle: 0, settings: {} });
+  const rods = O.rods.light({ parts, bounds: BOUNDS }).forTrace;
+  return O.trace.run({ parts, bounds: BOUNDS, rods });
+}
+
+test("the spectrometer shows weak green beside strong infrared, in powers of ten", () => {
+  const spectrum = (result, id) => O.detect.spectrum({ hits: result.hits.filter((hit) => hit.partId === id) });
+  const found = spectrum(ownTable("spectrometer"), "last");
+  assert.deepEqual(Array.from(found.lines, (line) => Math.round(line.lam / nm)), [532, 1064]);
+  assert.ok(found.lines[0].height < 1e-3, "far too low to see on an even scale");
+  assert.equal(found.decades, O.detect.SPECTROMETER.decades);
+  // One laser, two alike, or one gas with weak lines: an even scale, as before.
+  const lit = (sources) => spectrum(O.trace.run({
+    parts: sources.concat([{ id: "s", kind: "spectrometer", x: 0.3, y: 0, angle: 0, settings: {} }]), bounds: BOUNDS
+  }), "s");
+  const at = (kind, settings) => ({ id: kind, kind, x: 0, y: 0, angle: 0, settings });
+  assert.equal(lit([at("hene", { on: true })]).decades, null);
+  for (const gas of ["hydrogen", "helium", "neon", "sodium", "mercury"]) assert.equal(lit([at("gasLamp", { on: true, gas })]).decades, null, gas);
+});
+
+test("light.js: green that runs with infrared is drawn green, the pink under it faded", async () => {
+  const { drawing, done } = await lightModule();
+  try {
+    const pieces = drawing.piecesOf(ownTable("screen").segments, {}).filter((piece) => piece.segment.finish.partId === "last");
+    const green = pieces.find((piece) => piece.segment.sourceKind === "doubler");
+    const pink = pieces.find((piece) => piece.segment.lam > 1000 * nm);
+    const r = drawing.radii(green.segment, green.segment.length / 2);
+    assert.ok(drawing.drawnStrength(green, r) > 0.7, "green: " + drawing.drawnStrength(green, r));
+    assert.ok(drawing.drawnStrength(pink, r) < 0.3, "pink: " + drawing.drawnStrength(pink, r));
+  } finally {
+    done();
+  }
 });

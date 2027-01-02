@@ -120,6 +120,14 @@
       angle: 90 * DEG, ratio: 500,
       spectrum: ONE_COLOUR
     }),
+    // A continuous Nd:YAG laser, as on many lab tables: one like it gives up to
+    // 2 W in one clean beam. Its beam's width is an assumption.
+    infrared: Object.freeze({
+      lam: 1064 * nm, power: 1, min: 0.1, max: 2,
+      w0h: 0.5 * mm, w0v: 0.5 * mm,
+      angle: 90 * DEG, ratio: 300,
+      spectrum: ONE_COLOUR
+    }),
     // The pump lasers. 808 nm is the strongest colour Nd:YAG absorbs; 20 W
     // from one such module, and 18 W from a green laser, can be bought.
     pumpDiode: Object.freeze({
@@ -228,7 +236,7 @@
     return GASES[gas].map(function (line) { return lampBeam(lamp, line.lam, lamp.power * line.strength / total); });
   }
 
-  // settings (optional): { power }, W, for a pump laser; { gas } for the gas
+  // settings (optional): { power }, W, for a pump laser and the infrared one; { gas } for the gas
   // lamp; { lam }, m, for the laser of any colour.
   function beamsOf(kind, settings) {
     if (KINDS.indexOf(kind) === -1) {
@@ -239,7 +247,7 @@
     if (kind === "lamp") return lampBeams(source);
     if (kind === "gasLamp") return gasBeams(source, settings && settings.gas !== undefined ? settings.gas : "hydrogen");
     var power = source.power;
-    if (PUMPS.indexOf(kind) !== -1 && settings && settings.power !== undefined) {
+    if (source.max !== undefined && settings && settings.power !== undefined) {
       power = check.between("OpticsEngine.sources.beamsOf", "power", settings.power, source.min, source.max);
     }
     var lam = source.lam;

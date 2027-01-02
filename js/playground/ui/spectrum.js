@@ -6,7 +6,9 @@
 //
 // Along the bottom a rainbow with its wavelengths in nm; above it a bright
 // curve, as high as there is light of each colour and filled with that
-// colour. The strongest colour reaches the top. Each sharp line has its
+// colour. The strongest colour reaches the top. Where one light is far weaker
+// than another (spectrum.decades), the height goes in powers of ten, with a
+// line across at each hundredth of the one above. Each sharp line has its
 // wavelength written over it, the strongest first. Where a number would
 // cover another one or the curve, it goes up a little; where that does not
 // help, it is left out (the card lists the strongest in words).
@@ -42,6 +44,12 @@ export function paintSpectrum(canvas, spectrum) {
   function inside(x, half) { return Math.min(right - half, Math.max(left + half, x)); }
   function lamAt(x) { return from + (to - from) * (x - left) / (right - left); }
 
+  // How high a value of the curve (0 to 1) stands, 0 to 1.
+  function heightOf(value) {
+    if (!spectrum.decades) return value;
+    return value > 0 ? Math.max(0, 1 + Math.log10(value) / spectrum.decades) : 0;
+  }
+
   c.fillStyle = FINISHES.spectrumDark;
   c.fillRect(0, 0, width, height);
   c.font = "600 " + letters + "px 'Noto Sans', sans-serif";
@@ -67,6 +75,21 @@ export function paintSpectrum(canvas, spectrum) {
   c.fillText("nm", right, height - 0.25 * letters);
   c.textAlign = "center";
   if (spectrum.dark) return;
+  const placed = [];                               // the numbers already written
+  if (spectrum.decades) {
+    c.textAlign = "left";
+    for (let down = 2; down < spectrum.decades; down += 2) {
+      const y = ground - (1 - down / spectrum.decades) * (ground - top);
+      c.fillStyle = FINISHES.spectrumGrid;
+      c.fillRect(left, y - 1, right - left, 2);
+      c.fillStyle = FINISHES.spectrumText;
+      const text = "1/" + String(Math.pow(10, down)).replace("0000", "0 000");
+      const half = 0.5 * c.measureText(text).width;
+      c.fillText(text, left, y - 0.25 * letters);
+      placed.push({ x: left + half, y: y - 0.25 * letters, half: half });
+    }
+    c.textAlign = "center";
+  }
 
   // The curve: in each column of the canvas its highest value there.
   const values = [];
@@ -74,7 +97,7 @@ export function paintSpectrum(canvas, spectrum) {
     const first = Math.floor((lamAt(x) - from) / spectrum.step);
     const last = Math.ceil((lamAt(x + 1) - from) / spectrum.step);
     let most = 0;
-    for (let i = Math.max(0, first); i <= Math.min(curve.length - 1, last); i += 1) most = Math.max(most, curve[i]);
+    for (let i = Math.max(0, first); i <= Math.min(curve.length - 1, last); i += 1) most = Math.max(most, heightOf(curve[i]));
     values.push({ x: x, y: ground - most * (ground - top), lit: most });
   }
   // Each colour's glow, then its column. A thin line is seen from across
@@ -101,7 +124,6 @@ export function paintSpectrum(canvas, spectrum) {
   writeLines();
 
   function writeLines() {
-    const placed = [];
     // Is another number, or the curve, where this one would stand?
     function isTaken(x, y, half) {
       return placed.some(function (other) {
@@ -110,14 +132,14 @@ export function paintSpectrum(canvas, spectrum) {
         return Math.abs(one.x - x) < half && one.y < y;
       });
     }
-    spectrum.lines.filter(function (line) { return line.height > LEAST; })
+    spectrum.lines.filter(function (line) { return heightOf(line.height) > LEAST; })
       .sort(function (a, b) { return b.height - a.height; })
       .forEach(function (line) {
         const text = String(Math.round(line.lam / NM));
         const half = 0.5 * c.measureText(text).width + 0.15 * letters;
         const x = inside(xOf(line.lam), half);
-        const lowest = ground - line.height * (ground - top) - 0.35 * letters;
-        const highest = Math.max(letters, lowest - MOST_UP * letters);
+        const lowest = ground - heightOf(line.height) * (ground - top) - 0.35 * letters;
+        const highest = Math.max(letters, lowest - (spectrum.decades ? 2 : 1) * MOST_UP * letters);
         let y = lowest;
         while (y >= highest && isTaken(x, y, half)) y -= 0.25 * letters;
         if (y < highest) return;

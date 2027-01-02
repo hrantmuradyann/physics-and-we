@@ -28,7 +28,9 @@
 //   light is white until a prism or a grating parts it. The light of two
 //   sources that runs the same way adds up too (colourTogether), but not
 //   infrared with visible light: its pink is no colour to mix, so the
-//   visible beam is drawn over it in its own. How strongly a beam
+//   visible beam is drawn over it in its own, and the infrared under it fades:
+//   the eye sees only the green there (coverOf; the owner, 2027-01-02: seen
+//   through each other they looked brown). How strongly a beam
 //   shows goes, on a log scale, with its power over its width: haze seen
 //   from the side glows with the light it scatters across the beam, so a
 //   beam spread wide by a lens is fainter than a thin one, a focus bright,
@@ -79,6 +81,7 @@ const GLOW = 0.13;
 // way: the eye sees only the green where a green pump laser's leftover light
 // runs with a ruby's glow (the owner, 2026-12-31: the red drawn over the green
 // looked olive, and went on alone past a mirror that weakened both alike).
+const COVERS = 4;              // where it runs with infrared, visible light shows this many times as strongly
 const OUTSHINES = 100;
 const SAME_WAY = 3e-3;         // m: beams closer than this run together
 // The lasers the visitor builds go from a milliwatt (the gas tube) to tens of
@@ -188,6 +191,20 @@ export function isSeen(piece, r) {
   return strengthOf(piece, r) > SEEN_STRENGTH;
 }
 
+// The same as it is drawn: visible light that runs with infrared covers it,
+// the infrared fading as the visible light gets stronger.
+export function drawnStrength(piece, r) {
+  const own = strengthOf(piece, r);
+  if (piece.over) return coverOf(piece, r);
+  return piece.under.reduce(function (left, other) {
+    return left * (1 - coverOf(other, radii(other.segment, other.segment.length / 2)));
+  }, own);
+}
+
+function coverOf(piece, r) {
+  return Math.min(1, COVERS * strengthOf(piece, r));
+}
+
 // From 0 at `none` to 1 at `full`, on a log scale.
 function rise(value, none, full) {
   const k = Math.log10(value / none) / Math.log10(full / none);
@@ -268,6 +285,10 @@ export function piecesOf(segments, pumps) {
   });
   const together = shown.map(function (piece) { return colourTogether(piece, shown); });
   shown.forEach(function (piece, i) { piece.colour = together[i]; });
+  shown.forEach(function (piece) {
+    piece.over = eyeSees(piece) && shown.some(function (other) { return !eyeSees(other) && runsAlong(other, piece); });
+    piece.under = eyeSees(piece) ? [] : shown.filter(function (other) { return eyeSees(other) && runsAlong(other, piece); });
+  });
   return shown.sort(function (a, b) { return last(a) - last(b); });
 }
 
@@ -419,7 +440,7 @@ function buildGeometry(pieces) {
       const z = length * k / SAMPLES;
       const centre = start.clone().addScaledVector(axis, z);
       const r = radii(segment, z);
-      const alpha = strengthOf(piece, r);
+      const alpha = drawnStrength(piece, r);
       for (let s = 0; s < sides; s += 1) {
         const angle = 2 * Math.PI * s / sides;
         vertex(centre, side, Math.cos(angle), Math.sin(angle), r, seen, colour, alpha, z, from, to);
@@ -438,7 +459,7 @@ function buildGeometry(pieces) {
       const width = radii(segment, length);
       const spot = spotOf(width * Math.min(SPOT_PIXELS, seen), segment.finish.outline);
       const r = spot.r;
-      const alpha = strengthOf(piece, width);
+      const alpha = drawnStrength(piece, width);
       const spotAt = place({
         x: segment.end.x - spot.centre * segment.dir.y,
         y: segment.end.y + spot.centre * segment.dir.x

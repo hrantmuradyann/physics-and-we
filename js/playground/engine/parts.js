@@ -73,7 +73,7 @@
    oneWayMirror { theta, size }, lens { focal, flip, size } (the size at most
    lensMaxDiameter(focal)), cylinderLens { focal, curved, size } (curved:
    "across" bends the light in the table's plane, "up" up and down),
-   tunable { on, lam } (m), sugarTube { sugar, length } (g in 100 ml; 0.1
+   tunable { on, lam } (m), infrared { on, power } (W), sugarTube { sugar, length } (g in 100 ml; 0.1
    or 0.2 m), faraday { design } (the wavelength it turns by 45°),
    doubler { theta } (its crystal's own axis, from h towards v), calcite
    { side } ("left" or "right": where the second beam goes, seen along the light),
@@ -105,7 +105,7 @@
   var INCH = 25.4 * mm;
 
   var KINDS = Object.freeze([
-    "hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource", "pairSource",
+    "hene", "green", "violet", "tunable", "infrared", "lamp", "gasLamp", "photonSource", "pairSource",
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
@@ -120,6 +120,7 @@
     green: Object.freeze({ on: true }),
     violet: Object.freeze({ on: true }),
     tunable: Object.freeze({ on: true, lam: O.sources.SOURCES.tunable.lam }),
+    infrared: Object.freeze({ on: true, power: O.sources.SOURCES.infrared.power }),
     lamp: Object.freeze({ on: true }),
     gasLamp: Object.freeze({ on: true, gas: "hydrogen" }),
     photonSource: Object.freeze({ on: true }),
@@ -301,6 +302,7 @@
     violet: diodeModule(40 * mm),
     tunable: [{ from: -50 * mm, to: 0, radius: 8 * mm }].concat(HOLDER,
       { from: -60 * mm, to: -50 * mm, radius: 3.5 * mm }, { from: -68 * mm, to: -60 * mm, radius: 2.5 * mm }),
+    infrared: [{ from: -140 * mm, to: 0, radius: 20 * mm }, { from: -155 * mm, to: -140 * mm, radius: 5 * mm }],
     pumpDiode: [{ from: -100 * mm, to: 0, radius: 16 * mm }, { from: -115 * mm, to: -100 * mm, radius: 5 * mm }],
     pumpGreen: [{ from: -160 * mm, to: 0, radius: 18 * mm }, { from: -175 * mm, to: -160 * mm, radius: 5 * mm }],
     lamp: [{ from: -97.6 * mm, to: 0, radius: 15.3 * mm }, { from: -105.6 * mm, to: -97.6 * mm, radius: 4.5 * mm }],
@@ -839,6 +841,7 @@
       case "green":
       case "violet":
       case "tunable":
+      case "infrared":
       case "pumpDiode":
       case "pumpGreen":
       case "lamp":

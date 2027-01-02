@@ -173,6 +173,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
 | HeNe laser | HNL050LB | 632.8 nm | 5.0 mW | waist w₀ = 0.405 mm at the output (Ø0.81 mm, 1.0 mrad full: 2λ/(πw₀) = 0.995 mrad) | vertical, 500:1 | one perfect colour: in step at any distance |
 | Green laser | CPS532 (DPSS) | 532 nm | 4.5 mW | Ø3.5 mm round, M² = 1 | vertical, 100:1 (assumed) | one perfect colour |
 | Violet laser | CPS405 (diode) | 405 nm | 4.5 mW | 3.8 (v) × 1.8 (h) mm, M² = 1 | along the short axis, h, 100:1 (assumed) | one perfect colour |
+| Infrared laser (`infrared`) | a continuous Nd:YAG laser | 1064 nm | 0.1–2 W, 1 to begin with | w₀ = 0.5 mm (assumed), M² = 1 | vertical, 300:1 | one perfect colour |
 | Pump laser, 808 nm | an ideal beam; real modules are fibre-coupled diodes | 808 nm | 1–30 W, 20 to begin with | w₀ = 0.5 mm, M² = 1 | vertical, 100:1 | one perfect colour |
 | Pump laser, 532 nm | a strong DPSS laser | 532 nm | 1–18 W, 15 to begin with | w₀ = 0.2 mm, M² = 1 | vertical, 100:1 | one perfect colour |
 | Laser of any colour (`tunable`) | a supercontinuum (white) laser with a filter that picks one colour, at the end of a fibre | 400–700 nm, set by the visitor | 3 mW at every colour (assumed) | w₀ = 0.5 mm, M² = 1 | vertical, 500:1 | one perfect colour (a real one's line is some nm wide) |
@@ -430,11 +431,13 @@ No real rod of this size could take a lamp that stays on: about 12 kW of a 100 k
 |---|---|---|---|
 | Beam out of each end | 0.31 mW | 0.40 mW | 2.3 nW |
 
-**Infrared.** 808 nm and 1064 nm are invisible. The board draws them in two false pinks and says so; a screen stays dark under them, as it does for the eye; the power meter and the camera see them (the camera's silicon only 1 % of 1064 nm).
+**A laser from outside** at the rod's own colour (the infrared laser through an Nd:YAG rod, a helium-neon beam through the tube) grows e^g times on its way, and takes its energy from the lifted ions: added light = R·hν·(1 − g/g₀), g₀ the gain without it. `rods.js` (`drained`) traces the table and lowers g until the two agree, so no light comes from nowhere. 2 W of 1064 nm through a 75 mm rod with the lamp at 20 kW come out as 14.6 W. Not in it: such light does not choose a laser's direction or colour (no injection locking).
+
+**Infrared.** 808 nm and 1064 nm are invisible. Where visible light runs with them, as behind the doubling crystal, it is drawn strongly and their pink fades under it: the eye would see only the green. The board draws them in two false pinks and says so; a screen stays dark under them, as it does for the eye; the power meter and the camera see them (the camera's silicon only 1 % of 1064 nm).
 
 **The dichroic mirror** has one coating made for 694.3 nm or for 1064 nm: it reflects 99 % of everything from 620 nm (ruby's) or 900 nm (Nd:YAG's) up, and lets all shorter waves through. So a pump goes in through it and the laser's light does not come out. The other kind (`passes: "laser"`, the owner's wish, 2026-12-31: "let red light go out, and keep the green pump light inside") does the opposite at the same edge: 99 % of the pump goes back and all of the laser's light comes through. It reflects none of the laser's light, so it cannot be the laser's own output mirror; it stands after it. The edge is smooth (2027-01-02, for the laser of any colour): the share of the light the coating acts on is 1/(1 + e^(−(λ − λ_edge)/4 nm)), half at 620 nm, and all or nothing once within 10⁻⁴ of it, 37 nm away. The width is an assumption; before, one nanometre turned a mirror into a window.
 
-Simplified: no heat, so no thermal lens and no crack; no scattering in the crystals; a separate laser at the rod's line is made stronger on its way through, but does not use up the rod's ions; both polarizations see the ordinary index.
+Simplified: no heat, so no thermal lens and no crack; no scattering in the crystals; both polarizations see the ordinary index.
 
 Sources: W. Cutler, J. Donaghue, H. Kumarakuru, D. Heiman, *Absorption and Fluorescence of Ruby Crystal* (ASEE, peer.asee.org/55148), Fig. 6; I. H. Malitson, M. J. Dodge, *J. Opt. Soc. Am.* 62, 1405 (1972); Nd:YAG at 808 nm: J. Dong's group, Xiamen University (jdong-lab.xmu.edu.cn), about 7 cm⁻¹; continuous ruby lasers pumped by lasers: arXiv:2305.19489, and Luhs and Wellegehausen (doaj.org/article/9de21627e0b24d2eb414d9d5dbcc93c1); a helium-neon tube's gain, 15.5 % a metre: web.stanford.edu/~edwin98/HeNe.pdf; the rest from the laser doc's sources.
 
@@ -637,7 +640,8 @@ T counts the two faces' reflections head on. The front face also sends its 4 % b
 `detect.spectrum({ hits })`. The light inside the Ø10 mm lens is counted beam by beam, interference included, as the power meter does. Each sample becomes a peak of the instrument's own width, 1.5 nm (FWHM), and a white lamp's slice is first spread over its own band, so white light is one smooth curve.
 
 - **Axis:** 380–720 nm, and 380–1100 nm as soon as more than 0.1 % of the light is infrared. Always 1100 would squeeze the colours into a third of the picture.
-- **Height:** linear, and the strongest colour always reaches the top, as with a real one's automatic scale. The heights compare the colours in the light; how much light there is, the card says in W.
+- **Height:** linear as a rule, and the strongest colour always reaches the top, as with a real one's automatic scale. The heights compare the colours in the light; how much light there is, the card says in W.
+- **Powers of ten** when one source's highest peak is under 2 % (and over 10⁻⁶) of the strongest: then the height spans six powers of ten, with a line at each hundredth, as on a real one's logarithmic scale. Without it 1.3 mW of green beside 11 W of infrared could not be seen. A gas's own weak lines do not change the scale.
 - It is equally sensitive to every colour (a real one is calibrated to read so). Under 1 nW it shows nothing.
 - White light ends at 700 nm here only because the lamp is traced no further.
 

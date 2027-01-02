@@ -107,10 +107,13 @@
   // The spectrometer: its Ø10 mm lens, what it shows (400 to 700 nm and a
   // little more, or on to 1100 nm, where silicon stops, when more than the
   // share `shows` of the light is infrared), and the weakest light it sees.
+  // A source whose highest peak is under `low` of the strongest would be lost
+  // on an even scale: then the picture's height goes in powers of ten,
+  // `decades` of them.
   var SPECTROMETER = Object.freeze({
     radius: 5e-3, resolution: 1.5 * nm, step: 0.25 * nm,
     from: 380 * nm, visibleTo: 720 * nm, to: 1100 * nm,
-    min: 1e-9, shows: 0.001
+    min: 1e-9, shows: 0.001, low: 0.02, decades: 6
   });
   // The photon camera: the square sensor of a real one (1024 × 1024 pixels of
   // 13 µm, 13.3 mm), the cells its light is worked out on, across and up,
@@ -1194,7 +1197,7 @@
   // ----- The spectrometer -----
   //
   // How much of each colour comes into its lens, as the instrument shows
-  // it: { from, step, curve, lines, power, dark }. curve[i] is the light
+  // it: { from, step, curve, lines, power, dark, infrared, decades }. curve[i] is the light
   // per nanometre at from + i·step (m), as a share of the highest place: the
   // strongest colour always fills the picture's height (linear, so two
   // lasers' peaks are as high as their powers). A laser or a gas's line is
@@ -1203,6 +1206,10 @@
   // sharp ones among them, [{ lam, power, height }], those closer than the
   // resolution as one (sodium's two). The curve goes on into the infrared
   // (`infrared` true) only when some arrives; dark: under `min` W, no light.
+  // decades: null for an even scale; else how many powers of ten the
+  // picture's height is, because one source's light is far weaker than
+  // another's (the green of a doubling crystal beside its infrared; the
+  // owner, 2027-01-02). The numbers in curve stay even ones.
   // Assumed: it is calibrated, so its sensor sees every colour alike.
   function spectrum(params) {
     var where = "OpticsEngine.detect.spectrum";
@@ -1231,6 +1238,9 @@
       });
     }
     var highest = curve.reduce(function (most, value) { return Math.max(most, value); }, 0);
+    var hidden = !dark && peaksOf(groups).some(function (peak) {
+      return peak < SPECTROMETER.low * highest && peak > Math.pow(10, -SPECTROMETER.decades) * highest;
+    });
     if (highest > 0) curve = curve.map(function (value) { return value / highest; });
     return {
       from: SPECTROMETER.from, step: SPECTROMETER.step, curve: curve,
@@ -1238,8 +1248,19 @@
         var at = Math.round((line.lam - SPECTROMETER.from) / SPECTROMETER.step);
         return { lam: line.lam, power: line.power, height: at >= 0 && at < curve.length ? curve[at] : 0 };
       }),
-      power: power, dark: dark, infrared: infrared
+      power: power, dark: dark, infrared: infrared, decades: hidden ? SPECTROMETER.decades : null
     };
+  }
+
+  // The highest place of each source's own curve, W/m.
+  function peaksOf(groups) {
+    var peaks = {};
+    groups.forEach(function (one) {
+      var width = Math.hypot(sliceOf(one.group.kind), SPECTROMETER.resolution);
+      var peak = one.power / width * Math.sqrt(4 * Math.LN2 / Math.PI);
+      peaks[one.group.source] = Math.max(peaks[one.group.source] || 0, peak);
+    });
+    return Object.keys(peaks).map(function (source) { return peaks[source]; });
   }
 
   // How wide one sample of this source's light is (m): 0 for an ideal laser.

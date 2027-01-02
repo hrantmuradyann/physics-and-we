@@ -38,7 +38,7 @@ function fromAll(name) {
 }
 
 export const PART_IDS = Object.freeze([
-  "hene", "green", "violet", "lamp", "photonSource",
+  "hene", "green", "violet", "infrared", "lamp", "photonSource",
   "ruby", "ndYag", "heneTube",
   "flashlamp", "pumpDiode", "pumpGreen",
   "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "bsPlate", "bsCube", "pbs",
@@ -108,6 +108,7 @@ export function createKit() {
     grating: glass(FINISHES.grating, 0.55),
     ruby: glass(FINISHES.ruby, 0.72),
     ndYag: glass(FINISHES.ndYag, 0.6),
+    lilac: standard(FINISHES.ndYag, 0.1, 0.5),              // paint in the same colour
     dichroic: glass(FINISHES.dichroic, 0.6),
     dichroicLaser: glass(FINISHES.dichroicLaser, 0.6),
     pumpBody: standard(FINISHES.pumpBody, 0.45, 0.45),
@@ -339,6 +340,13 @@ const BUILDERS = {
     lit.visible = false;
     group.add(lit);
     group.userData.handles = { glows: [lit] };
+    return group;
+  },
+
+  // A laser like the pumps, with a lilac band: its crystal's colour.
+  infrared: function (kit) {
+    const group = pumpLaser(kit, 0.14, 0.02, kit.anodized);
+    group.add(cylinderX(0.0204, 0.012, kit.lilac, -0.06, BEAM_HEIGHT, 0));
     return group;
   },
 
@@ -962,6 +970,11 @@ export const SATELLITES = Object.freeze(Object.assign({
     offset: { x: 0, y: 0.15, angle: 0 },
     part: { at: [-0.0655, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: STRONG_SOCKET, top: 0.06,
     length: 0.7, radius: 0.003, jacket: "rubber", build: strongSupply
+  }),
+  infrared: Object.freeze({
+    offset: { x: -0.11, y: -0.15, angle: 0 },
+    part: { at: [-0.155, BEAM_HEIGHT, 0], dir: [-1, 0, 0] }, box: STRONG_SOCKET, top: 0.06,
+    length: 0.8, radius: 0.003, jacket: "rubber", build: strongSupply
   }),
   pumpDiode: Object.freeze({
     offset: { x: -0.1, y: -0.15, angle: 0 },

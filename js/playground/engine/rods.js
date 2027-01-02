@@ -19,6 +19,10 @@
    worked out with a loss in the crystal, the table traced to see what share
    the crystal then really takes, and again, until both agree.
 
+   LIGHT FROM OUTSIDE at a rod's own colour (the infrared laser through an
+   Nd:YAG rod) is made stronger too, but only by the energy the pump gives
+   the rod: strong light uses up the ions and the gain falls (`drained`).
+
    loops: OpticsEngine.lasers.loops's answer for this table, if it is known
    (it takes the longest, and turning a pump up or down does not change it).
 
@@ -169,6 +173,50 @@
     return lit;
   }
 
+  // Light of other sources at a rod's own colour: as it goes into its ends,
+  // W, each way polarized. segments: the whole table's.
+  function fromOutside(part, segments) {
+    var medium = O.media.get(part.kind);
+    var into = { h: 0, v: 0 };
+    segments.forEach(function (segment) {
+      if (segment.medium !== medium.glass || segment.finish.partId !== part.id) return;
+      if (O.sources.KINDS.indexOf(segment.sourceKind) === -1) return;
+      var near = O.media.onLine(medium, segment.lam);
+      var J = O.polar.transform(segment.jones, segment.J0);
+      into.h += near * J[0][0].re;
+      into.v += near * J[1][1].re;
+    });
+    return into;
+  }
+
+  // Such light takes its energy from the ions: the more it takes, the lower
+  // the gain (pumping.js holds), which changes the light in turn. Followed
+  // until the two agree. A rod that lases holds its gain low already.
+  function drained(table, media, pumped, lit) {
+    for (var round = 0; round < MOST_ROUNDS; round++) {
+      var segments = O.trace.run({ parts: table.parts, bounds: table.bounds, rods: lit.forTrace }).segments;
+      var change = 0;
+      media.forEach(function (part) {
+        var laser = lit.rods[part.id];
+        var into = fromOutside(part, segments);
+        if (laser.undrained === undefined) laser.undrained = laser.gain;
+        var held = into.h + into.v > 0 ? pumped[part.id].holds(into) : laser.undrained;
+        // Only ever nearer to 0 than without that light.
+        if (Math.abs(held) > Math.abs(laser.undrained)) held = laser.undrained;
+        var gain = round === 0 ? held : (held + laser.gain) / 2;
+        change = Math.max(change, Math.abs(gain - laser.gain));
+        laser.gain = gain;
+        laser.glow = pumped[part.id].glow(gain);
+      });
+      lit.forTrace = lit.forTrace.map(function (one) {
+        return Object.assign({}, one, { gain: lit.rods[one.id].gain, glow: lit.rods[one.id].glow });
+      });
+      if (change < 1e-3) break;
+    }
+    media.forEach(function (part) { delete lit.rods[part.id].undrained; });
+    return lit;
+  }
+
   function light(params) {
     var where = "OpticsEngine.rods.light";
     check.params(where, params, ["parts", "bounds", "loops"]);
@@ -185,6 +233,11 @@
     var loops = params.loops || O.lasers.loops(table);
     var inside = crystalsIn(loops, params.parts);
     var lit = inside.length ? withDoubling(table, loops, pumped, inside) : O.lasers.light({ loops: loops, pumped: pumped });
+    var lightFromOutside = media.some(function (part) {
+      var into = fromOutside(part, dark);
+      return into.h + into.v > 0;
+    });
+    if (lightFromOutside) lit = drained(table, media, pumped, lit);
     var rods = {};
     media.forEach(function (part) {
       var one = found[part.id];

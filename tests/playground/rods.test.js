@@ -380,3 +380,23 @@ test("something pushed into a laser's light from the side: the laser loses more 
   // On the other side of the rod it is the same.
   assertClose(with_("block", 1 * mm, -0.15).loss, with_("block", 1 * mm).loss, 0.02);
 });
+
+test("a laser from outside grows in a pumped rod only by what the pump puts in", () => {
+  // The infrared laser through an Nd:YAG rod with a lamp beside it. By hand:
+  // P2/P1 = e^g, and the ions lifted beyond those that hold g give P2 − P1.
+  for (const power of [1e3, 20e3]) {
+    for (const sent of [0.1, 2]) {
+      const { rod, result } = traced([
+        part("laser", "infrared", -0.3, { on: true, power: sent }), part("rod", "ndYag", 0, {}), lamp(power), part("meter", "meter", 0.3, {})
+      ]);
+      const out = readOn(result, "meter");
+      assertClose(out / sent, Math.exp(rod.gain), 0.02, power + " W, " + sent + " W in");
+      const most = rod.light * 0.9 * 808 / 1064;             // every lifted ion gives a photon
+      const added = most * (1 - rod.gain / rod.unloaded);
+      assert.ok(Math.abs(added - (out - sent)) < 0.05 * (out - sent) + 1e-6 * most, "the ions' energy: " + added + " W, the light's " + (out - sent));
+    }
+  }
+  // Strong light lowers the gain, weak light leaves it.
+  const gain = (sent) => light([part("laser", "infrared", -0.3, { on: true, power: sent }), part("rod", "ndYag", 0, {}), lamp(20e3)]).rods.rod;
+  assert.ok(gain(2).gain < gain(0.1).gain && gain(0.1).gain <= gain(0.1).unloaded);
+});

@@ -139,6 +139,9 @@
     tunable: SWITCH_ON.concat([
       { key: "lam", type: "range", word: "wavelength", min: 400e-9, max: 700e-9, steps: 300, unit: "nm", digits: 3 }
     ]),
+    infrared: SWITCH_ON.concat([
+      { key: "power", type: "range", word: "power", min: 0.1, max: 2, steps: 19, unit: "W", digits: 3 }
+    ]),
     lamp: SWITCH_ON,
     gasLamp: SWITCH_ON.concat([{
       key: "gas", type: "choice", word: "gas", values: ["hydrogen", "helium", "neon", "sodium", "mercury"],
@@ -248,7 +251,7 @@
     parts: [
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
       "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
-      "tunable", "sugarTube", "faraday", "doubleSlit",
+      "tunable", "infrared", "sugarTube", "faraday", "doubleSlit",
       "pairSource", "doubler", "calcite"
     ],
     setups: [
@@ -280,7 +283,7 @@
   // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
   var HELP_GROUPS = {
-    source: ["hene", "green", "violet", "tunable", "lamp", "gasLamp", "photonSource", "pairSource", "pumpDiode", "pumpGreen"],
+    source: ["hene", "green", "violet", "tunable", "infrared", "lamp", "gasLamp", "photonSource", "pairSource", "pumpDiode", "pumpGreen"],
     mirror: ["mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate"],
     medium: ["ruby", "ndYag", "heneTube"],
     note: ["note", "notePage", "noteTape", "noteArrow"]
@@ -2030,7 +2033,7 @@
     if (spectrum && figure && picture && current.module) {
       paintSpectrum(current, picture, spectrum, SPECTRUM_ON_CARD);
       picture.setAttribute("data-kind", "spectrum");
-      if (caption) caption.textContent = says("spectrumPicture");
+      if (caption) caption.textContent = says(spectrum.decades ? "spectrumSteps" : "spectrumPicture");
       figure.hidden = false;
     }
     if (part.kind === "photonCamera" && seen.counters[part.id]) {
