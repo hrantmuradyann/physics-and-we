@@ -2499,28 +2499,46 @@
 
   // ----- Searching the parts -----
 
-  // Shows the tiles whose name, text or group has every word typed (in any
-  // order, any case), hides the groups left empty, and says when nothing
-  // is found.
+  // Shows the tiles that have every word typed (in any order, any case),
+  // hides the groups left empty, and says when nothing is found. The names
+  // come first: only when no name fits are the groups' titles looked at,
+  // then the parts' descriptions (many of them speak of mirrors; a search
+  // for "mirror" must not show a ruby rod: the owner, 2027-01-02).
   function filterParts(current) {
     var words = searchText.toLowerCase().split(/\s+/).filter(function (one) { return one; });
-    var found = 0;
+    var tiles = [];
     each(current.container, ".playground-parts__group", function (group) {
       var title = group.querySelector(".playground-parts__group-title");
+      each(group, "[data-playground-part]", function (tile) {
+        var name = tile.querySelector(".playground-part__name");
+        tiles.push({
+          tile: tile,
+          texts: [
+            name ? name.textContent : "",
+            title ? title.textContent : "",
+            tile.textContent + " " + (tile.getAttribute("data-id") || "")
+          ].map(function (text) { return text.toLowerCase().replace(/\u00ad/g, ""); })   // a soft hyphen: where a long word may break
+        });
+      });
+    });
+    var found = [];
+    for (var look = 1; look <= 3 && found.length === 0; look += 1) {
+      found = tiles.filter(function (one) {
+        var text = one.texts.slice(0, look).join(" ");
+        return words.every(function (word) { return text.indexOf(word) !== -1; });
+      }).map(function (one) { return one.tile; });
+    }
+    each(current.container, ".playground-parts__group", function (group) {
       var inGroup = 0;
       each(group, "[data-playground-part]", function (tile) {
-        var text = ((title ? title.textContent : "") + " " + tile.textContent + " " + (tile.getAttribute("data-id") || "")).toLowerCase()
-          .replace(/\u00ad/g, "");            // a soft hyphen: where a long word may break
-        var match = words.every(function (one) { return text.indexOf(one) !== -1; });
-        var item = closest(tile, ".playground-parts__item") || tile;
-        item.hidden = !match;
+        var match = found.indexOf(tile) !== -1;
+        (closest(tile, ".playground-parts__item") || tile).hidden = !match;
         if (match) inGroup += 1;
       });
       group.hidden = inGroup === 0;
-      found += inGroup;
     });
     var none = current.container.querySelector("[data-playground-search-none]");
-    if (none) none.hidden = found > 0;
+    if (none) none.hidden = found.length > 0;
   }
 
   function setUpSearch(current) {
