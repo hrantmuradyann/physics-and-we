@@ -1641,7 +1641,7 @@ export function createScene(options) {
     const line = document.createElement("div");
     line.className = "playground-ruler__line";
     const text = document.createElement("span");
-    text.className = "playground-ruler__text playground-new";
+    text.className = "playground-ruler__text";
     element.appendChild(line);
     element.appendChild(text);
     host.appendChild(element);

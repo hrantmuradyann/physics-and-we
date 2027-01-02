@@ -62,7 +62,7 @@
             </template>
           </div>
           <!-- The newer setups (MORE_SETUPS in page.js) show after this. -->
-          <button class="playground-setups__more playground-new" type="button" data-playground-more aria-expanded="false">
+          <button class="playground-setups__more" type="button" data-playground-more aria-expanded="false">
             <span data-text="setups.more"></span>
             <span data-text="setups.fewer" hidden></span>
           </button>
@@ -75,7 +75,7 @@
              put away, so the parts stay near), shows the tick
              (data-playground-challenge-tick) of those done and how many
              (data-playground-challenge-count). -->
-        <details class="playground-challenges playground-new">
+        <details class="playground-challenges">
           <summary class="playground-challenges__head">
             <span class="playground-challenges__title" data-text="challenges.title"></span>
             <span class="playground-challenges__count" data-playground-challenge-count></span>
@@ -185,7 +185,7 @@
             <!-- Turns the mirror so its light goes to the part clicked next
                  (page.js, only for the parts of OpticsEngine.aim.KINDS). -->
             <div class="playground-note__actions" data-playground-aim-row hidden>
-              <button class="playground-note__remove playground-new" type="button" data-playground-aim data-text="inspector.aim"></button>
+              <button class="playground-note__remove" type="button" data-playground-aim data-text="inspector.aim"></button>
             </div>
             <figure class="playground-note__figure" data-playground-figure hidden>
               <canvas class="playground-note__picture" data-playground-figure-canvas></canvas>
@@ -197,12 +197,12 @@
             <dl class="playground-note__readouts" data-playground-readouts aria-live="polite" hidden></dl>
             <div class="playground-note__actions">
               <button class="playground-note__remove" type="button" data-playground-remove data-text="inspector.remove"></button>
-              <button class="playground-note__remove playground-new" type="button" data-playground-duplicate data-text="inspector.duplicate"></button>
+              <button class="playground-note__remove" type="button" data-playground-duplicate data-text="inspector.duplicate"></button>
             </div>
           </div>
           <!-- A beam clicked on the table: what its light is there (page.js
                fills it, scene.js keeps it at its place). -->
-          <div class="playground-beam playground-new" data-playground-beam aria-live="polite" hidden></div>
+          <div class="playground-beam" data-playground-beam aria-live="polite" hidden></div>
           <!-- Under the table: a short message (the table full, a place
                taken; page.js fills it and hides it again), the note on an
                empty table, notes on the light (page.js shows one while
@@ -211,7 +211,7 @@
           <div class="playground-view__foot">
             <!-- Copy link, where the browser does not let the page copy: the
                  link in a field (page.js showLink). -->
-            <div class="playground-link playground-new" data-playground-link-box hidden>
+            <div class="playground-link" data-playground-link-box hidden>
               <label class="playground-link__name" for="playground-link" data-text="notes.linkByHand"></label>
               <input class="playground-link__field" id="playground-link" type="text" readonly data-playground-link-field>
               <button class="playground-tool" type="button" data-playground-link-close data-text="inspector.close"></button>
@@ -222,13 +222,13 @@
             <p class="playground-view__note" data-playground-board-note="intoLaser" data-text="notes.intoLaser" hidden></p>
             <p class="playground-view__note" data-playground-board-note="mirrorBack" data-text="notes.mirrorBack" hidden></p>
             <p class="playground-view__note" data-playground-board-note="infrared" data-text="notes.infrared" hidden></p>
-            <p class="playground-view__note playground-new" data-playground-polarization-note data-text="notes.polarization" hidden></p>
-            <div class="playground-view__note playground-aim playground-new" data-playground-aim-note hidden>
+            <p class="playground-view__note" data-playground-polarization-note data-text="notes.polarization" hidden></p>
+            <div class="playground-view__note playground-aim" data-playground-aim-note hidden>
               <p data-text="notes.aim"></p>
               <button class="playground-tool" type="button" data-playground-aim-cancel data-text="inspector.aimCancel"></button>
             </div>
-            <p class="playground-view__note playground-new" data-playground-ruler-note data-text="notes.ruler" hidden></p>
-            <p class="playground-view__note playground-view__keys playground-new" data-playground-ruler-note data-text="notes.rulerKeys" hidden></p>
+            <p class="playground-view__note" data-playground-ruler-note data-text="notes.ruler" hidden></p>
+            <p class="playground-view__note playground-view__keys" data-playground-ruler-note data-text="notes.rulerKeys" hidden></p>
             <p class="playground-view__hint" data-playground-hint="angled" data-text="view.hint" hidden></p>
             <p class="playground-view__hint" data-playground-hint="top" data-text="view.hintTop" hidden></p>
           </div>
@@ -260,7 +260,7 @@
                 <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9 h10 a5.5 5.5 0 0 1 0 11 H8 M8 4.5 L3.5 9 L8 13.5"/></svg>
                 <span data-text="view.undo"></span>
               </button>
-              <button class="playground-tool playground-new" type="button" data-playground-redo disabled>
+              <button class="playground-tool" type="button" data-playground-redo disabled>
                 <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 9 h-10 a5.5 5.5 0 0 0 0 11 H16 M16 4.5 L20.5 9 L16 13.5"/></svg>
                 <span data-text="view.redo"></span>
               </button>
@@ -271,36 +271,36 @@
             </button>
           </div>
           <div class="playground-tools__group">
-            <button class="playground-tool playground-new" type="button" data-playground-ruler aria-pressed="false">
+            <button class="playground-tool" type="button" data-playground-ruler aria-pressed="false">
               <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 16.5 L16.5 3 L21 7.5 L7.5 21 Z M6.5 13 l2 2 M9.5 10 l3 3 M12.5 7 l2 2"/></svg>
               <span data-text="view.ruler"></span>
             </button>
-            <button class="playground-tool playground-new" type="button" data-playground-polarization aria-pressed="false">
+            <button class="playground-tool" type="button" data-playground-polarization aria-pressed="false">
               <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5 v19 M8.5 6 L12 2.5 L15.5 6 M8.5 18 L12 21.5 L15.5 18 M2 12 h5 M17 12 h5"/></svg>
               <span data-text="view.polarization"></span>
             </button>
-            <button class="playground-tool playground-new" type="button" data-playground-dark aria-pressed="false">
+            <button class="playground-tool" type="button" data-playground-dark aria-pressed="false">
               <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 14.5 A8.3 8.3 0 1 1 9.5 4.5 A6.6 6.6 0 0 0 19.5 14.5 Z"/></svg>
               <span data-text="view.dark"></span>
             </button>
             <!-- Only while a photon detector or photon camera is on the table. -->
-            <button class="playground-tool playground-new" type="button" data-playground-sound aria-pressed="false" hidden>
+            <button class="playground-tool" type="button" data-playground-sound aria-pressed="false" hidden>
               <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9.5 h4 L12 5 v14 L7 14.5 H3 Z M15.5 9 a4.2 4.2 0 0 1 0 6 M18.3 6.2 a8.2 8.2 0 0 1 0 11.6"/></svg>
               <span data-text="view.sound"></span>
             </button>
           </div>
           <div class="playground-tools__group">
-            <button class="playground-tool playground-new" type="button" data-playground-save>
+            <button class="playground-tool" type="button" data-playground-save>
               <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7.5 h4 l1.8 -2.5 h6.4 L17 7.5 h4 V19.5 H3 Z M12 9.7 a3.6 3.6 0 1 0 0.01 0 Z"/></svg>
               <span data-text="view.save"></span>
             </button>
-            <button class="playground-tool playground-new" type="button" data-playground-link>
+            <button class="playground-tool" type="button" data-playground-link>
               <svg class="playground-tool__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 14 a4 4 0 0 0 5.7 0 l3.6 -3.6 a4 4 0 0 0 -5.7 -5.7 l-1.3 1.3 M14 10 a4 4 0 0 0 -5.7 0 l-3.6 3.6 a4 4 0 0 0 5.7 5.7 l1.3 -1.3"/></svg>
               <span data-text="view.link"></span>
             </button>
           </div>
           <div class="playground-tools__group playground-tools__group--keys">
-            <button class="playground-tool playground-new" type="button" data-playground-keys aria-expanded="false" aria-controls="playground-keys">
+            <button class="playground-tool" type="button" data-playground-keys aria-expanded="false" aria-controls="playground-keys">
               <span data-text="view.keys.title"></span>
             </button>
           </div>

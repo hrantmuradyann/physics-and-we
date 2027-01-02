@@ -542,6 +542,7 @@ html.playground-open #site-footer {
   padding: 0.15rem 0.5rem;
   border: 1px solid var(--line);
   border-radius: 4px;
+  background-color: var(--card-bg);
   font-size: 0.9rem;
   font-weight: 600;
   white-space: nowrap;
@@ -559,6 +560,7 @@ html.playground-open #site-footer {
   padding: 0.4rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 4px;
+  background-color: var(--card-bg);
   font-size: 0.84rem;
   color: var(--text);
   pointer-events: auto;
@@ -589,6 +591,7 @@ html.playground-open #site-footer {
   padding: 0.45rem 0.65rem;
   border: 1px solid var(--line);
   border-radius: 4px;
+  background-color: var(--card-bg);
   font-size: 0.84rem;
   line-height: 1.35;
   color: var(--text);
@@ -1290,8 +1293,6 @@ html.playground-open #site-footer {
 
 .playground-challenges {
   margin-bottom: 1.1rem;
-  padding: 0.5rem 0.6rem;
-  border-radius: 4px;
 }
 
 .playground-challenges summary {
@@ -1518,14 +1519,4 @@ html.playground-open #site-footer {
   .playground-control__text {
     font-size: 1rem;
   }
-}
-
-/* ----- New since 2027-01-02: a green background -----
-   Everything added that night, so the owner sees it at a glance (the
-   owner's wish). Parts, setups and settings get the class from page.js's
-   list NEW; new buttons and boxes have it in the HTML. To turn everything
-   to normal, delete this rule, NEW in page.js and --color-new in
-   css/style.css. */
-.playground .playground-new {
-  background-color: var(--color-new);
 }

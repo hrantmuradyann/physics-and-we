@@ -88,7 +88,7 @@ Each stage follows `docs/laser-plan.md` §3 (scope card, doc audit, tests first,
 | P8 ✅ | moving and turning: drag a part or a box (snapped to the holes; Shift free), its cable following and pulling the box along when stretched; a knob on the red ring turns it (5° steps); a part may not stand on another; the light follows the drag live (the detectors' pictures at the drop when slow); the keyboard moves and turns the chosen part | any setup rearranged by hand |
 | P9 ✅ | adding, removing, keeping: a tile adds a part (dragged onto the board, or a click puts it at the free hole nearest the view's middle; a new source starts off); Remove in the card and Delete; Undo (30 steps); Clear the table; the table kept in localStorage; at most 40 parts | an empty table filled from the parts list |
 | P10 ✅ | single photons: a single-photon source (its box and a yellow single-mode fibre) and a photon detector with a lamp that flashes at each click; the photons fly as dots along the light's path; the clicks counted on the card; a ready setup for BB84 (a sender and a receiver, no names) | BB84: the plates set alike, one lamp flashes; set unlike, either, half and half |
-| 2027-01-02 ✅ | fifteen new parts, ten setups, eight challenges, handy tools (Status, "The night of 2 January 2027") | everything new is on green |
+| 2027-01-02 ✅ | fifteen new parts, ten setups, eight challenges, handy tools (Status, "The night of 2 January 2027") | everything new was on a green background until the owner had looked at it all and asked for "normal" (the same day) |
 | later | see the end of "The night of 2 January 2027" | |
 
 ## Status
@@ -97,7 +97,7 @@ P0–P10 done (2026-12-30). Below: what came after, the newest first.
 
 ### The night of 2 January 2027
 
-Everything new is painted green on the page until the owner asks for "normal" (`NEW` in page.js). The physics is in `docs/playground-physics.md` §16 (slits, slides, photons) and §17 (glass, colours, polarization). All Armenian words are drafts, for the owner to check.
+The physics is in `docs/playground-physics.md` §16 (slits, slides, photons) and §17 (glass, colours, polarization). All Armenian words are drafts, for the owner to check.
 
 | No. | What | Simplified |
 |---|---|---|

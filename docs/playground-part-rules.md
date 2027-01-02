@@ -297,24 +297,23 @@ Before any code, write down what a textbook or a data sheet says the part must d
 
 **The page**
 8. Its settings in `CONTROLS` in page.js, `SIZE` among them for a round optic. A source, mirror or laser medium also in `HELP_GROUPS`, so it shares their "?" words.
-9. Its id in `NEW` in page.js, which paints it green, as long as the owner wants to see what is new. A new setting of an old part goes there as `"slit.separation"`.
 
 **The words** (data/playground.json, Armenian and English)
-10. Its name and its text, in the group where a visitor would look for it.
-11. Every setting on its card has a "?" with words that say very simply what changing it does (the owner's wish, 2026-12-31): `help`, for this part alone where the general words do not fit (`diameter-lens`). A setting's name says what it is ("Polarization angle", not "Angle"). `site.test.js` fails for a setting without words.
+9. Its name and its text, in the group where a visitor would look for it.
+10. Every setting on its card has a "?" with words that say very simply what changing it does (the owner's wish, 2026-12-31): `help`, for this part alone where the general words do not fit (`diameter-lens`). A setting's name says what it is ("Polarization angle", not "Angle"). `site.test.js` fails for a setting without words.
 
 **The checks**
-12. Each setting that changes its shape or its light in `settingsOf` in part-checks.js. The part checks, `beside`, `laser` and the random tables all take their settings from there, and what is not in it is not checked. If the part is used at an angle other than head on or 45°, add that to `worksProblems`.
-13. `node tests/playground/part-checks.js <part>` says "All right." Then look at the part in the browser for what the code cannot see ("The check" above).
-14. Tests of what it does to the light, against the numbers from the start, in `trace.test.js` or a file of its own. Also:
+11. Each setting that changes its shape or its light in `settingsOf` in part-checks.js. The part checks, `beside`, `laser` and the random tables all take their settings from there, and what is not in it is not checked. If the part is used at an angle other than head on or 45°, add that to `worksProblems`.
+12. `node tests/playground/part-checks.js <part>` says "All right." Then look at the part in the browser for what the code cannot see ("The check" above).
+13. Tests of what it does to the light, against the numbers from the start, in `trace.test.js` or a file of its own. Also:
    - a beam wider than the part: the beam that goes past runs straight on with 1 − the share inside its reach, and the middle is cut to the share inside its opening (tilted too, if the part can be turned);
    - a beam that fits: one beam on, uncut;
    - if sized: a size past its maximum is refused.
-15. `node --test` passes. The tests that run for every part by themselves:
+14. `node --test` passes. The tests that run for every part by themselves:
    - `part-checks.test.js` and `laser-checks.test.js`: the checks above;
    - `trace.test.js`: a reach, `clear` on every optic face light can meet from the air, 1 inch to begin with, and a wide beam that goes on past the part, turned six ways;
    - `random-tables.test.js`, `table.test.js` (a shared link keeps the part and its settings), `site.test.js` (words, help, sizes);
    - `setups.test.js`: the ready setups (rule 10).
 
 **The docs**
-16. The physics doc: §11, a part of §16 or §17 with what is simplified, and its worked numbers in §12. The table above. `CLAUDE.md`.
+15. The physics doc: §11, a part of §16 or §17 with what is simplified, and its worked numbers in §12. The table above. `CLAUDE.md`.

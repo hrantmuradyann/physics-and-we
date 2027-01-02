@@ -299,10 +299,10 @@ test("where beams overlap the strongest is read, the others counted; white light
   assertClose(way.power / O.sources.SOURCES.photonSource.power, 1, 0.02, "nearly every photon goes this way");
 });
 
-test("the page: the switch and the label, green, and a word for every colour", () => {
+test("the page: the switch and the label, and a word for every colour", () => {
   const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
   const html = read("sections/playground.html");
-  assert.match(html, /<button class="playground-tool playground-new" type="button" data-playground-polarization [^>]*aria-pressed="false">/);
+  assert.match(html, /<button class="playground-tool" type="button" data-playground-polarization [^>]*aria-pressed="false">/);
   const page = read("js/playground/page.js");
   assert.match(page, /var showPolarization = false;/, "off at first");
   assert.match(page, /function schedule\(quick\) \{\s*if \(build\) hideBeam\(build\);/, "a change of the table takes the label away");

@@ -248,25 +248,6 @@
   var MORE_SETUPS = ["doubleSlit", "poisson", "brewster", "lensImage", "eraser", "meeting", "green"];   // shown after "Show more"
   var moreSetups = false;         // is the longer list open?
 
-  // What was added from 2027-01-02 on, shown on a green background (the
-  // owner's wish, to see it all at a glance): parts by kind, ready setups by
-  // id, and new settings of older parts as "kind.key". To turn everything to
-  // normal: css/playground.css, "New since".
-  var NEW = {
-    parts: [
-      "gasLamp", "colourFilter", "spectrometer", "photonCamera",
-      "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
-      "tunable", "infrared", "sugarTube", "faraday", "doubleSlit",
-      "pairSource", "doubler", "calcite", "ball"
-    ],
-    setups: [
-      "brewster", "green", "doubleSlit", "lensImage", "eraser", "meeting",
-      "poisson"
-    ],
-    settings: [
-      "photonSource.rate"
-    ]
-  };
   // Three tiles are one part, the engine's "slit", with one opening each (the
   // owner's wish, 2027-01-02: a part of its own for each): a tile's id and
   // its shape. Every other tile's id is its part's kind.
@@ -2477,7 +2458,6 @@
     controls.forEach(function (control) {
       var id = "playground-setting-" + control.key;
       var row = make("div", "playground-control");
-      if (NEW.settings.indexOf(part.kind + "." + control.key) !== -1) row.className += " playground-new";
       if (control.type === "button") {
         var press = make("button", "playground-control__button", word(current, "controls." + control.word));
         press.type = "button";
@@ -2797,16 +2777,6 @@
       if (tile.getAttribute("data-id") === tileIdOf(part)) found = tile;
     });
     return found;
-  }
-
-  // The green background of what is new (NEW).
-  function markNew(container) {
-    each(container, "[data-playground-part]", function (tile) {
-      if (NEW.parts.indexOf(tile.getAttribute("data-id")) !== -1) tile.classList.add("playground-new");
-    });
-    each(container, "[data-playground-setup]", function (button) {
-      if (NEW.setups.indexOf(button.getAttribute("data-id")) !== -1) button.classList.add("playground-new");
-    });
   }
 
   function showPictures(container) {
@@ -3325,7 +3295,6 @@
     build = current;
     markButtons(current.container);
     markSwitches(current.container);
-    markNew(current.container);
     showChallenges(current);
     showPictures(current.container);
     showSetups(current);
