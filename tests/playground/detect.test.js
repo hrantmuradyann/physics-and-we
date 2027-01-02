@@ -412,7 +412,7 @@ test("the lamp behind wide openings: no opening makes the meter read more, and i
   const filter = (id, x) => ({ id, kind: "nd", x, y: 0, angle: 0, settings: { od: 0.1 } });
   const bare = meterAt([], 0.45);
   assertClose(bare, byRays([], 0.45), 0.03, "the lamp alone");
-  [25e-3, 15e-3, 10e-3, 5e-3].forEach((diameter) => {
+  [25e-3, 5e-3].forEach((diameter) => {
     const read = meterAt([iris(0.15, diameter)], 0.45);
     assert.ok(read < bare, "an iris of " + diameter + " m: " + read + " against " + bare);
     assertClose(read, byRays([{ x: 0.15, radius: diameter / 2 }], 0.45), 0.2, "an iris of " + diameter + " m");

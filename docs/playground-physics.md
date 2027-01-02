@@ -128,7 +128,7 @@ The n at 587.6 nm matches Schott's catalogue n_d (1.51680, 1.78472, 1.71736).
   - a plate has air on one side and glass on the other: s = 1 from the air (half a wave lost, like a mirror), s = −1 from the glass (nothing lost). At equal optical paths a Michelson's screen is dark and the light goes back to the laser.
 
   With R + T = 1 both are unitary for each axis, so a Michelson's two outputs add up to its input. A real coating of many layers can lie between the two cases; these are the textbook ones.
-- **Partly reflecting mirror:** the plate splitter's form with R_h = R_v = R, set on its card from 10 to 90 % (80 % at first), T = 1 − R. Two of them facing each other are a resonator: T is 1 in step and ((1 − R)/(1 + R))² out of step for a plane wave. Above 90 % light would go to and fro more often than the tracer's 64 interactions.
+- **Partly reflecting mirror:** the plate splitter's form with R_h = R_v = R, set on its card from 10 to 99 % (80 % at first), T = 1 − R. Two of them facing each other are a resonator: T is 1 in step and ((1 − R)/(1 + R))² out of step for a plane wave. Up to 80 % the engine follows Airy's formula within 0.03. Above, light goes to and fro more often than the tracer's 64 interactions (31 rounds) and the sum is broken off: the peak is about (1 − R³¹)², so 0.91 at 90 %, 0.62 at 95 %, 0.21 at 98 % and 0.07 at 99 % instead of 1, and the light that comes out of both sides together can be up to 14 % too much (at 95 %).
 - **One-way mirror** (an ideal optical isolator, for every colour and angle): light polarized along its axis θ goes through from the back (matrix e e†) and is reflected from the front with its polarization turned by 90° (e⊥ e†); light polarized across the axis is absorbed.
   - Why not a mirror that does it for all light: light passing from the back and light reflected from the front leave by the same way. With the same polarization they would add as waves, up to twice the power that came in. At right angles they cannot, so one polarization can be served, no more.
   - What does it in a lab: the Faraday effect. A crystal in a magnet turns light the same way round whichever way it goes, so between polarizers light gets through one way only. Real isolators are a tube a few centimetres long, made for one colour; ours is a thin plate. The "one-way" windows of police stations are something else: a partly reflecting mirror between a bright room and a dark one.
@@ -313,6 +313,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - Lasers are ideal: one perfect colour, in step at any distance (§6).
 - Coated faces reflect nothing; mirrors have no s–p phase.
 - The one-way mirror is thin, lossless along its axis, and works for every colour and angle.
+- Light between two good mirrors is followed for 31 rounds only, so a resonator of two partly reflecting mirrors over about 90 % lets through too little at its peak (§4). A laser's own cavity is worked out another way (§15) and is not affected.
 - The grating's efficiencies are scalar and polarization-free.
 - The lamp is traced only in 400–700 nm.
 - The gas lamp gives only its gas's strong lines in 400–700 nm, all equally wide, their strengths rough (§17).
@@ -598,7 +599,7 @@ Atoms of a thin gas give light only at their own wavelengths, the steps between 
 | sodium | 589.00 (1000), 589.59 (500) |
 | mercury | 404.66 (400), 435.83 (1000), 546.07 (500), 576.96 (50), 579.07 (60) |
 
-Source: NIST, *Handbook of Basic Atomic Spectroscopic Data* (Sansonetti and Martin), the strong-lines tables. Lines less than 0.05 nm apart (a level's fine structure) are added into one. NIST says itself that its strengths are rough: they depend on the lamp. Two of neon's were lowered by hand, 540.06 (200 to 20) and 692.95 (1000 to 100), because both are weak in a real glowing tube. Left out: everything under 400 and over 700 nm (the white lamp is traced in the same band), and sodium's weak lines.
+Source: NIST, *Handbook of Basic Atomic Spectroscopic Data* (Sansonetti and Martin), the strong-lines tables. Lines less than 0.05 nm apart (a level's fine structure) are added into one. NIST says itself that its strengths are rough: they depend on the lamp. Two of neon's were lowered by hand, 540.06 (200 to 20) and 692.95 (1000 to 100), because both are weak in a real glowing tube. Left out: everything under 400 and over 700 nm (the white lamp is traced in the same band; helium's 706.5 and neon's 703.2 nm are strong), and weak lines: sodium's, helium's 412, 414, 439, 444 and 505 nm, mercury's pair at 434 and 435 nm (next to the strong 435.83) and about 25 of neon's, the strongest 534.1 nm.
 
 - **Power:** 2 mW of visible light in the beam, whatever the gas; each line gets its strength's share. The 2 mW is an assumption.
 - **In space** it is the white lamp: a big glowing thing behind a lens, M² ≫ 1, so its light is not diffracted at a slit but drawn as its sharp shadow or image.
