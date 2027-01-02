@@ -399,12 +399,12 @@ test("a 2 mm iris 5 cm before the screen casts its sharp shadow (too near for th
 });
 
 test("the lamp behind wide openings: no opening makes the meter read more, and it reads what single rays give", () => {
-  // The lamp's light ray by ray: places Ø24 mm and directions ±2° (1/e²),
+  // The lamp's light ray by ray: places ±7 mm and directions ±2° (1/e²),
   // each chosen by itself, and straight lines through every opening.
   let seed = 7;
   const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
   const spread = (w) => w / 2 * Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
-  const rays = Array.from({ length: 4e4 }, () => [spread(12e-3), spread(12e-3), spread(2 * Math.PI / 180), spread(2 * Math.PI / 180)]);
+  const rays = Array.from({ length: 4e4 }, () => [spread(7e-3), spread(7e-3), spread(2 * Math.PI / 180), spread(2 * Math.PI / 180)]);
   const through = (ray, x, radius) => Math.hypot(ray[0] + ray[2] * x, ray[1] + ray[3] * x) < radius;
   const byRays = (openings, x) => rays.filter((ray) => openings.every((one) => through(ray, one.x, one.radius)) && through(ray, x, 4.75e-3)).length / rays.length;
   const meterAt = (parts, x) => D.meter({ hits: on(run([laser("lamp")].concat(parts, { id: "meter", kind: "meter", x, y: 0, angle: 0 })), "meter") }).power / 4.3e-3;
@@ -430,8 +430,8 @@ test("the meter: all of a small beam, part of the wide lamp; its range", () => {
 
   const lamp = run([laser("lamp"), { id: "meter", kind: "meter", x: 0.01, y: 0, angle: 0 }]);
   const seen = D.meter({ hits: on(lamp, "meter") }).power;
-  const w = 12e-3;
-  assertClose(seen, 4.3e-3 * (1 - Math.exp(-2 * 4.75e-3 ** 2 / w ** 2)), 0.02, "the Ø9.5 mm disc in the Ø24 mm beam");
+  const w = 7e-3;
+  assertClose(seen, 4.3e-3 * (1 - Math.exp(-2 * 4.75e-3 ** 2 / w ** 2)), 0.02, "the Ø9.5 mm disc in the lamp's beam");
 
   const dim = run([laser(),
     { id: "nd1", kind: "nd", x: 0.1, y: 0, angle: 0, settings: { od: 4 } },
@@ -616,10 +616,10 @@ test("the spectrometer: white light is one smooth curve rising to the red, a gas
 });
 
 test("the spectrometer: its own 10 mm lens decides how much comes in", () => {
-  // The white lamp's beam, w ≈ 12 mm wide where the head stands right in front.
+  // The white lamp's beam, w ≈ 7 mm wide where the head stands right in front.
   const near = run([laser("lamp"), { id: "spec", kind: "spectrometer", x: 0.01, y: 0, angle: 0 }]);
   const seen = D.spectrum({ hits: on(near, "spec") });
-  assertClose(seen.power, 4.3e-3 * (1 - Math.exp(-2 * (5 / 12) ** 2)), 0.02);
+  assertClose(seen.power, 4.3e-3 * (1 - Math.exp(-2 * (5 / 7) ** 2)), 0.02);
   // Sharp lines on a screen are not smeared over the gaps, as white light's samples are.
   const spread = (kind) => {
     const result = run([

@@ -683,7 +683,7 @@ test("a laser's housing in a wide beam: a disc from the front, a long shadow fro
 test("light past a part leaves its shadow: a lens right behind another gets nothing round the first", () => {
   const lens = (id, x, size) => ({ id: id, kind: "lens", x: x, y: 0, angle: 0, settings: { focal: 0.2, size: size } });
   const lamp = { id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 };
-  const result = O.trace.run({ parts: [lamp, lens("small", 0.1, 0.0254), lens("behind", 0.13, 0.0254)], bounds: O.setups.LIGHT_BOUNDS });
+  const result = O.trace.run({ parts: [lamp, lens("small", 0.3, 0.0254), lens("behind", 0.33, 0.0254)], bounds: O.setups.LIGHT_BOUNDS });
   const past = result.segments.filter((segment) => segment.shadows.length > 0 && segment.sample === 0);
   assert.ok(past.length > 0, "light goes on past the small lens");
   past.filter((segment) => segment.finish.partId === "behind").forEach((segment) => {

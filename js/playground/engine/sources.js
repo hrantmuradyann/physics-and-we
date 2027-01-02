@@ -137,7 +137,10 @@
     lamp: Object.freeze({
       lamFrom: 400 * nm, lamTo: 700 * nm, samples: 31,
       temperature: 2796, power: 4.3e-3,                  // 7.2 % of 60 mW falls in 400–700 nm
-      w0: 12 * mm, divergence: 2.0 * DEG,                // Ø24 mm, 2° half angle: M² = θπW/λ
+      // Its light fills the collimator's lens, Ø24 mm, and no more: to the eye
+      // a Gaussian ends at 1.7 of its 1/e² radius (light.js SEEN), and 99.7 % of
+      // it is inside the lens. 2° half angle: M² = θπw0/λ.
+      w0: 7 * mm, divergence: 2.0 * DEG,
       spectrum: Object.freeze({ kind: "band", slice: 10 * nm })
     }),
     // A discharge tube behind the same collimating lens. Its power is an
@@ -145,7 +148,7 @@
     // 0.01 nm wide, hydrogen's at 656 nm when the gas is warm; the heavier
     // gases' are a few times narrower.
     gasLamp: Object.freeze({
-      power: 2e-3, w0: 12 * mm, divergence: 2.0 * DEG,
+      power: 2e-3, w0: 7 * mm, divergence: 2.0 * DEG,
       spectrum: Object.freeze({ kind: "lines", slice: 0.01 * nm })
     }),
     // An ideal single-photon source behind a fibre collimator: one photon

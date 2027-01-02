@@ -171,8 +171,8 @@
       // turned so every colour gets out, spreads the images into a spectrum.
       // The screen stands where the 550 nm image is sharp, moved 9 mm along
       // itself so the spectrum is in its middle. The slit is in a 2-inch
-      // mount: the lamp's beam is about 14 mm wide there, and some of it
-      // went round a 1-inch one and washed over the spectrum.
+      // mount: the lamp's light reaches past a 1-inch one, and some of it
+      // went round that and washed over the spectrum.
       id: "prismSpectrum",
       chosen: "slit",
       parts: [

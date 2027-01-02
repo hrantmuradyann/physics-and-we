@@ -15,7 +15,10 @@
 //   Unpolarized light: a star, the same in every direction. Partly polarized
 //   light: both, each as long as its share of the light makes its field.
 // - A vertical arrow seen from straight above is a dot, and a circle a
-//   line: the figures are real ones in space, not signs facing the viewer.
+//   line: the figures stand in space, not as signs facing the viewer. But an
+//   arrow is drawn flat, turned about its own line towards the viewer, and its
+//   heads get smaller as it points at the viewer: solid cones ran into each
+//   other then and looked like a dart (the owner, 2027-01-02).
 // - Beams too faint to see get none; the way single photons go does, though
 //   no beam is drawn there (light.js isSeen).
 // - Every mark is drawn to the same size whatever the beam's power.
@@ -37,11 +40,14 @@ const CLOSE = 0.02;            // m: marks of different beams keep this far apar
 const FADES = 0.75;            // m: none on the end of a beam that fades out at the table's edge
 // Of a mark's own half length:
 const SHAFT = 0.08;            // a stroke's radius
-const HEAD = Object.freeze({ length: 0.42, radius: 0.2 });
+const HEAD = Object.freeze({ length: 0.42, radius: 0.22 });
 const STAR = 0.6;              // a star's arrows are this much thinner, or they would run together
 const OUTLINE = 0.04;          // the dark edge round every stroke
 const TURN_POINTS = 32;        // points along an ellipse
-const SIDES = 6;               // a stroke's sides
+const SIDES = 6;               // a turning stroke's sides
+const DOT = 0.15;              // the radius of the dot an arrow becomes, seen from its end
+const DOT_SIDES = 16;
+const SMALLEST = 0.4;          // a head's size, seen from its end
 
 // ----- One mark -----
 
@@ -179,18 +185,46 @@ function showsTheSame(a, b) {
 
 // ----- Drawing -----
 
-// Every vertex is the mark's middle on its beam (position), its offset from
-// there in units of SIZE, and which way the outline grows from it (swell).
+// Every vertex is the mark's middle on its beam (position) and its offset from
+// there in units of SIZE. A turning mark's stroke is a round tube: swell is
+// which way its outline grows. Arrows and heads are flat: axis is the way the
+// head points, flat the vertex's place on the picture from there (along the
+// axis as it is seen, across it), flatSwell its outline's, and kind what it
+// belongs to (see VERTEX).
+const TUBE = 0;
+const ON_CURVE = 1;            // a head on a turning mark
+const ON_ARROW = 2;            // an arrow's head, or the end of its shaft
+const AS_DOT = 3;              // the dot
+
 function buildGeometry(places) {
   const position = [];
   const offset = [];
   const swell = [];
+  const axes = [];
+  const flat = [];
+  const flatSwell = [];
+  const kind = [];
   const index = [];
 
   function vertex(centre, at, out) {
     position.push(centre.x, centre.y, centre.z);
     offset.push(at.x, at.y, at.z);
     swell.push(out.x, out.y, out.z);
+    axes.push(0, 0, 0);
+    flat.push(0, 0);
+    flatSwell.push(0, 0);
+    kind.push(TUBE, 1);
+    return position.length / 3 - 1;
+  }
+
+  function flatVertex(centre, at, axis, place, grows, what, thin) {
+    position.push(centre.x, centre.y, centre.z);
+    offset.push(at.x, at.y, at.z);
+    swell.push(0, 0, 0);
+    axes.push(axis.x, axis.y, axis.z);
+    flat.push(place[0] * thin, place[1] * thin);
+    flatSwell.push(grows[0], grows[1]);
+    kind.push(what, thin);
     return position.length / 3 - 1;
   }
 
@@ -216,11 +250,43 @@ function buildGeometry(places) {
     }
   }
 
+  // A flat head with its point at `tip`. The outline's corners are where the
+  // edges meet once each is moved out by 1. Gives back where a shaft joins it.
+  function flatHead(centre, tip, axis, what, thin) {
+    const long = HEAD.length;
+    const wide = HEAD.radius;
+    const slant = Math.hypot(long, wide);
+    const corner = (slant + wide) / long;
+    index.push(
+      flatVertex(centre, tip, axis, [0, 0], [slant / wide, 0], what, thin),
+      flatVertex(centre, tip, axis, [-long, wide], [-1, corner], what, thin),
+      flatVertex(centre, tip, axis, [-long, -wide], [-1, -corner], what, thin)
+    );
+    return [
+      flatVertex(centre, tip, axis, [-long, SHAFT], [-1, 1], what, thin),
+      flatVertex(centre, tip, axis, [-long, -SHAFT], [-1, -1], what, thin)
+    ];
+  }
+
+  function dot(centre, axis, thin) {
+    const middle = new THREE.Vector3();
+    const first = flatVertex(centre, middle, axis, [0, 0], [0, 0], AS_DOT, thin);
+    for (let s = 0; s < DOT_SIDES; s += 1) {
+      const angle = 2 * Math.PI * s / DOT_SIDES;
+      const out = [Math.cos(angle), Math.sin(angle)];
+      flatVertex(centre, middle, axis, [DOT * out[0], DOT * out[1]], out, AS_DOT, thin);
+      index.push(first, first + 1 + s, first + 1 + (s + 1) % DOT_SIDES);
+    }
+  }
+
   places.forEach(function (place) {
     const centre = inScene([place.x, place.y, BEAM_HEIGHT]);
     figureOf(place.J, place.dir).forEach(function (stroke) {
-      const points = stroke.points.map(inScene);
+      const heads = stroke.heads.map(function (head) {
+        return flatHead(centre, inScene(head.at), inScene(head.along).normalize(), stroke.closed ? ON_CURVE : ON_ARROW, stroke.thin);
+      });
       if (stroke.closed) {
+        const points = stroke.points.map(inScene);
         const rings = points.map(function (point, i) {
           const before = points[(i + points.length - 1) % points.length];
           const after = points[(i + 1) % points.length];
@@ -228,25 +294,13 @@ function buildGeometry(places) {
         });
         rings.forEach(function (first, i) { tube(first, rings[(i + 1) % rings.length]); });
       } else {
-        // The shaft ends inside its heads, not at their points.
-        const axis = points[1].clone().sub(points[0]);
-        const half = axis.length() / 2;
-        axis.normalize();
-        const reach = Math.max(0, half - stroke.thin * HEAD.length / 2);
-        tube(ring(centre, axis.clone().multiplyScalar(-reach), axis, SHAFT * stroke.thin), ring(centre, axis.clone().multiplyScalar(reach), axis, SHAFT * stroke.thin));
+        // The shaft, from head to head. The other head looks the other way,
+        // so its left is this one's right.
+        const one = heads[0];
+        const other = heads[1];
+        index.push(one[0], one[1], other[0], one[0], other[0], other[1]);
+        dot(centre, inScene(stroke.heads[0].along).normalize(), stroke.thin);
       }
-      stroke.heads.forEach(function (head) {
-        const tip = inScene(head.at);
-        const axis = inScene(head.along).normalize();
-        const base = tip.clone().addScaledVector(axis, -HEAD.length * stroke.thin);
-        const first = ring(centre, base, axis, HEAD.radius * stroke.thin);
-        const point = vertex(centre, tip, axis.clone().multiplyScalar(2));
-        const back = vertex(centre, base, axis.clone().negate());
-        for (let s = 0; s < SIDES; s += 1) {
-          const next = (s + 1) % SIDES;
-          index.push(first + s, first + next, point, first + next, first + s, back);
-        }
-      });
     });
   });
 
@@ -254,6 +308,10 @@ function buildGeometry(places) {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("offset", new THREE.Float32BufferAttribute(offset, 3));
   geometry.setAttribute("swell", new THREE.Float32BufferAttribute(swell, 3));
+  geometry.setAttribute("axis", new THREE.Float32BufferAttribute(axes, 3));
+  geometry.setAttribute("flatPlace", new THREE.Float32BufferAttribute(flat, 2));
+  geometry.setAttribute("flatSwell", new THREE.Float32BufferAttribute(flatSwell, 2));
+  geometry.setAttribute("kind", new THREE.Float32BufferAttribute(kind, 2));
   geometry.setIndex(index);
   return geometry;
 }
@@ -263,20 +321,51 @@ function inScene(point) {
   return new THREE.Vector3(point[0], point[2], -point[1]);
 }
 
-// As light.js: a mark is at least minPixels pixels long each way.
+// As light.js: a mark is at least minPixels pixels long each way. `seen` is
+// the axis as the picture shows it, its length 1 from the side and 0 from its
+// end. The outline lies a little behind every mark, so it only shows round them.
 const VERTEX = [
   "attribute vec3 offset;",
   "attribute vec3 swell;",
+  "attribute vec3 axis;",
+  "attribute vec2 flatPlace;",
+  "attribute vec2 flatSwell;",
+  "attribute vec2 kind;",                // what it is, and how thin
   "uniform float viewHeight;",
   "uniform float size;",
   "uniform float minPixels;",
   "uniform float outline;",
   "void main() {",
+  "  bool perspective = projectionMatrix[2][3] == -1.0;",
   "  vec4 centre = modelViewMatrix * vec4(position, 1.0);",
   "  float perPixel = 2.0 / (projectionMatrix[1][1] * viewHeight);",
-  "  if (projectionMatrix[2][3] == -1.0) perPixel *= -centre.z;",
+  "  if (perspective) perPixel *= -centre.z;",
   "  float big = max(size, minPixels * perPixel);",
-  "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + (offset + swell * outline) * big, 1.0);",
+  "  vec4 at = modelViewMatrix * vec4(position + (offset + swell * outline) * big, 1.0);",
+  "  if (kind.x > 0.5) {",
+  "    vec3 points = mat3(modelViewMatrix) * axis;",
+  "    vec2 seen = points.xy;",
+  "    if (perspective) seen -= points.z * at.xy / at.z;",
+  "    float side = length(seen);",
+  "    vec2 along = side > 0.001 ? seen / side : vec2(0.0, axis.y < 0.0 ? -1.0 : 1.0);",
+  "    vec2 place = flatPlace * clamp(1.5 * side, " + SMALLEST.toFixed(2) + ", 1.0);",
+  "    vec2 edge = flatSwell * outline;",
+  "    if (kind.x > 2.5) {",              // the dot goes as the arrow turns to the side
+  "      float round = clamp(1.5 - 4.0 * side, 0.0, 1.0);",
+  "      place = flatPlace * round;",
+  "      edge *= round;",
+  "    } else if (kind.x > 1.5) {",       // the two heads never run into each other
+  "      place.x += max(0.0, " + (SMALLEST * HEAD.length).toFixed(3) + " * kind.y - side * length(offset));",
+  "    }",
+  "    place = (place + edge) * big;",
+  "    at.xy += along * place.x + vec2(-along.y, along.x) * place.y;",
+  "  }",
+  "  if (outline > 0.0) {",
+  "    float behind = at.z - 0.3 * big;",
+  "    if (perspective) at.xy *= behind / at.z;",
+  "    at.z = behind;",
+  "  }",
+  "  gl_Position = projectionMatrix * at;",
   "}"
 ].join("\n");
 
@@ -292,7 +381,7 @@ function asShown(colour) {
   return new THREE.Color().setStyle(colour, THREE.LinearSRGBColorSpace);
 }
 
-function material(colour, outline, side, viewHeight) {
+function material(colour, outline, viewHeight) {
   return new THREE.ShaderMaterial({
     uniforms: {
       viewHeight: viewHeight,
@@ -304,18 +393,17 @@ function material(colour, outline, side, viewHeight) {
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
     transparent: true,           // only to be drawn after the beams (renderOrder)
-    side: side
+    side: THREE.DoubleSide
   });
 }
 
 export function createArrows() {
   const group = new THREE.Group();
   const viewHeight = { value: 600 };
-  // The outline is the same shape a little bigger, seen from inside: it shows
-  // only round the edges.
+  // The outline is the same shape a little bigger, and behind it.
   const looks = [
-    material(FINISHES.fieldEdge, OUTLINE, THREE.BackSide, viewHeight),
-    material(FINISHES.field, 0, THREE.FrontSide, viewHeight)
+    material(FINISHES.fieldEdge, OUTLINE, viewHeight),
+    material(FINISHES.field, 0, viewHeight)
   ];
   let meshes = [];
 

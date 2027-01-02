@@ -222,7 +222,9 @@ test("light.js: the lamp's colours, moved aside by a little more or less, are dr
     const pieces = onCard(O.setups.byId("calcite").parts);
     assert.equal(pieces.length, 2, "one white beam for each F");
     for (const piece of pieces) assert.equal(piece.members.length, 31);
-    assert.equal(onCard(O.setups.byId("prismSpectrum").parts).length, 31, "a prism's colours stay apart");
+    // Its weak ghosts, from light reflected inside the prism, are below 3 × 10⁻⁵.
+    const spectrum = onCard(O.setups.byId("prismSpectrum").parts).filter((piece) => piece.share > 3e-5);
+    assert.equal(spectrum.length, 31, "a prism's colours stay apart");
   } finally {
     delete globalThis.window;
   }

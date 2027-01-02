@@ -144,7 +144,7 @@ What a new part needs, so that this stays right:
 
 When a rule changes what a ready setup shows, fix the setup the way a lab would, not the rule.
 
-For example, the lamp's beam is about 14 mm wide at the slit in the prism setup. Some of it went round a 1-inch slit mount and washed white light over the spectrum. The fix was to give the slit a 2-inch mount (`size: 50.8e-3` in setups.js).
+For example, the lamp's beam was about 14 mm wide at the slit in the prism setup. Some of it went round a 1-inch slit mount and washed white light over the spectrum. The fix was to give the slit a 2-inch mount (`size: 50.8e-3` in setups.js).
 
 In the Michelson, half of the light comes back to the laser through the spreading lens. With the lens 15 cm away, that light was 5 cm in radius at the laser and most of it went round it. The fix was to put the laser 2 cm behind the lens, where the light still falls on the laser's front.
 
