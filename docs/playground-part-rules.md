@@ -13,7 +13,7 @@ It also runs in `node --test` for every part in the engine's list, so a wrong pa
 
 The notes to write on (sticky note, notebook page, lab tape, arrow) are the only things on the table that are not parts in this sense: they lie flat, 10 cm under the beams, so light never meets them. The engine does not know them (`optics` in page.js keeps them out of every trace), and these rules do not touch them.
 
-The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The code is in `js/playground/engine/trace.js` (`interact`, `outlineOf`, `pastPart`, `throughWindows`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `extentOf`, `SIZES`).
+The physics behind the rules is in `docs/playground-physics.md` §4 and §7. The numbers of each part are in its §11, §16 and §17. The code is in `js/playground/engine/trace.js` (`interact`, `outlineOf`, `pastPart`, `throughWindows`, `cutTo`) and `js/playground/engine/parts.js` (`build`, `extentOf`, `SIZES`).
 
 ## 1. Light outside a part goes on past it
 
@@ -23,10 +23,10 @@ The owner's words, first about a lens: "part of it should go through the lens, a
 
 How it works (`pastPart` in trace.js):
 - Every part, light sources too, has a **reach**, how far its faces go across its axis. `build()` in parts.js works it out from the faces (`extentOf`).
-- Seen along the beam, the part counts as a round tube as wide as its walls are from there: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). The screen's card is a rectangle from every side, as wide and as high as it is set (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
+- Seen along the beam, the part counts as a round tube as wide as its walls are from there: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). A part with flat sides and a height of its own is a rectangle from every side: the screen's card, as wide and as high as it is set, the glass block, the right-angle prism and the calcite (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
 - The share of the beam outside that outline is 1 − `shareOnTube(reach, middle, cos θ, offset, wh, wv)`; for a disc this is `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
 - Nothing is added when less than 10⁻³ of the beam is outside the disc (`CLIP`).
-- The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part does not interfere with the light through it. Every share of a beam must be taken with its shadows: pass `arrived.shadows` to `shareInHole`, `shareInBox` or `shareOnTube` and divide by `arrived.lit`.
+- The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them; none when all of the light went through a gap inside the part's outline, as beside a prism's glass): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part does not interfere with the light through it. Every share of a beam must be taken with its shadows: pass `arrived.shadows` to `shareInHole`, `shareInBox` or `shareOnTube` and divide by `arrived.lit`.
 
 For a new part, there is nothing extra to write, as long as its faces are its real size: the optic's faces and its metal outline (`body()`, rule 4). The reach comes from them.
 
@@ -56,8 +56,8 @@ How it works (`throughWindows` in trace.js):
 
 For a new part:
 - Give `clear` to every face where light can enter the optic from the air. That includes faces the light usually meets from inside, if it can also reach them from outside: the plate splitter's back face, or the flat face of a lens that is turned round.
-- Glass that stands free, with no mount round it (the glass block, the right-angle prism), has rectangular sides: give each face `high`, half its height, and `clear`, half its width; `build()` gives the part a `halfHeight`. The light is then cut to a rectangle.
-- Apertures (iris, slit, pinhole) and detectors get **no** `clear`. They work out the light they take themselves (`aperture()` in trace.js, and `detect.js`). Only rule 1 applies to them.
+- Glass that stands free, with no mount round it (the glass block, the right-angle prism, the calcite), has rectangular sides: give each face `high`, half its height, and `clear`, half its width; `build()` gives the part a `halfHeight`. The light is then cut to a rectangle.
+- Apertures (iris, slit, two slits, pinhole, slide) and detectors get **no** `clear`. They work out the light they take themselves (`aperture()` in trace.js, and `detect.js`). Only rule 1 applies to them.
 
 ## 3. Only light that comes from somewhere else is cut
 
@@ -86,20 +86,21 @@ Every round optic has a **Diameter** slider on its card, in cm, and starts at 1 
 | Part | Size range | Why it stops there |
 |---|---|---|
 | lens, cylindrical lens | 10–100 mm | also no wider than `lensMaxDiameter(focal)` = 0.99·2R_s, since its curved face is part of a sphere of radius R_s = \|f\|(n − 1) |
-| mirror, curved mirror, ND filter, colour filter, slit/pinhole mount | 10–75 mm | a bigger mount would no longer stand on a post above the table |
-| plate splitter, partly reflecting mirror, one-way mirror | 15–75 mm | the same; under 15 mm a plate's ring would cut light that crosses its 5 mm of glass at 45° |
+| mirror, curved mirror, ND filter, colour filter, slit/pinhole mount, slide | 10–75 mm | a bigger mount would no longer stand on a post above the table |
+| plate splitter, partly reflecting mirror, dichroic mirror, one-way mirror | 15–75 mm | the same; under 15 mm a plate's ring would cut light that crosses its 5 mm of glass at 45° |
 | polarizer, half-wave plate, quarter-wave plate | 10–50 mm | a rotation mount is the widest mount for its optic |
 
 What a new round optic needs:
-- **Engine:** a `size` in `DEFAULTS` (INCH) and a range in `SIZES`; `readSettings` then checks it. `facesOf` scales the optic and its mount by k = size / INCH. The lens is different: its glass radius is size/2, its ring is 3.8 mm round the glass, and the glass stays centred where it was, so no focus moves.
+- **Engine:** a `size` in `DEFAULTS` (INCH) and a range in `SIZES`; `readSettings` then checks it. `facesOf` scales the optic and its mount by k = size / INCH. The two lenses are different: the glass radius is size/2, its ring is 3.8 mm round the glass, and the glass stays centred where it was, so no focus moves.
 - **Page:** put `SIZE` in the kind's `CONTROLS` in page.js. `controlsFor` fills in the minimum, maximum and steps from the engine's `SIZES`.
-- **3D model:** add the kind to `GROWS` in models.js. Its head (everything but the post) is then scaled about the beam's height and stands on a new post. If the optic gets wider but no thicker, as the plate splitter does, set `sameDepth` on its group. A model that has to change shape with its size is made from the size instead (as `lensAssembly` is), and `updatePart` returns true so the scene measures the part again.
-- **Tests:** `site.test.js` checks that every kind in `SIZES` has the `SIZE` row and is in `GROWS` (or is the lens).
+- **3D model:** add the kind to `GROWS` in the file its model is in (models.js, models-light.js or models-glass.js). Its head (everything but the post) is then scaled about the beam's height and stands on a new post. If the optic gets wider but no thicker, as the plate splitter does, set `sameDepth` on its group. A model that has to change shape with its size is made from the size instead (as `lensAssembly` is), and `updatePart` returns true so the scene measures the part again.
+- **Tests:** `site.test.js` checks that every kind in `SIZES` has the `SIZE` row and is in `GROWS` (or is one of the two lenses).
 
 Not sized, on purpose:
 - the mirror on the moving stage (the stage would have to grow too);
 - the iris (it has its own opening slider, up to 25 mm);
 - the cubes and the prism (in cages);
+- the glass block, the right-angle prism, the calcite, the doubling crystal, the sugar-water tube and the Faraday rotator (one size each; a wide beam goes past them);
 - the grating, the detectors and the light sources. The screen isn't round: it has a **Width** (4–50 cm) and a **Height** (4–16 cm) of its own (`SCREEN_SIZES` in parts.js; the owner's wish, 2026-12-31). The beam is 10 cm above the table and the card's middle is at the beam, so a higher one would reach the table.
 
 ## 6. Narrow beams in wide holes
@@ -134,7 +135,8 @@ What a new part needs, so that this stays right:
 - Its beams come from `onward()` or `reflected()` in trace.js, which carry the phase path, the group delay, the Jones matrix and the beam's width. A part that delays the light must add to both paths. A mirror face uses `reflected()`, which also swaps the beam's left and right.
 - Its Jones matrices keep the phases between its outputs. A lossless splitter's matrix must be unitary (§5 of the physics doc): otherwise light is made or lost where two beams meet. What is on each side of its coating sets the phase of a reflection (`polar.splitter`): the same glass on both sides, a quarter wave from either side; air and glass, half a wave from the air and none from the glass.
 - Two ways in must not share one way out unless the light in them is at right angles. A mirror that passed all light from one side and reflected all light from the other would send both out together, up to twice what came in. The one-way mirror (`polar.oneWay`) is an optical isolator instead: it works for light polarized along its axis, turns what it reflects by 90°, and absorbs the rest.
-- A new laser has the spectrum `ONE_COLOUR` in `SOURCES`; only a lamp has a band.
+- A new laser has the spectrum `ONE_COLOUR` in `SOURCES`; only a lamp has a band (`"band"`) or lines (`"lines"`).
+- A medium that turns the polarization on the way through it says so in `build().filling`: `turn(lam)` when it turns the same whichever way the light runs (sugar), `alongTurn(lam)` when light coming back turns the opposite way in its own frame (the magnet). Never take the transpose of the way there for the way back: it is wrong for the magnet.
 - A face that reflects some of the light must let that much less through. The grating's flat face did not until 2026-12-31: it reflected 4 % and still passed all of it.
 - **Test:** the check puts it in one arm of an interferometer (a splitter: as its splitter) and adds up the outputs.
 
@@ -151,13 +153,13 @@ In the Michelson, half of the light comes back to the laser through the spreadin
 The owner (2026-12-31): "I need the physics, the fundamental to be right, then it doesn't matter how I construct things. If in a real lab there will be a laser, I need it to be here as well. Don't focus on things to work only if the setup is 'right'."
 
 - The engine knows no right setup. It follows the light out of a rod's ends through whatever stands there and asks whether it comes back and grows (`js/playground/engine/lasers.js`, physics doc §15). Never write a condition such as "a mirror on each side".
-- A new part needs nothing extra for this, as long as its faces and Jones matrices are right: the laser finds its way through the part with the same tracer as every other light.
+- A new part needs nothing extra for this, as long as its faces and Jones matrices are right: the laser finds its way through the part with the same tracer as every other light. The one exception is a part whose loss grows with the light: `rods.js` works the laser and the doubling crystal out together.
 - A new kind of face must also be known to `wayThrough` in trace.js, which follows one ray through a part, or a wide beam on it is cut wrongly. The check `beside` finds that.
 - **Test:** the checks `beside` and `laser` put the part anywhere in a wide beam and anywhere between a laser's mirrors, turned any way.
 
 ## The parts now
 
-The reach comes from `build()`, the opening from the faces' `clear`, both in mm at the default size. A sized part's numbers grow by k = size / 25.4 mm. For the lens, the opening is size/2 and the reach is size/2 + 3.8 mm.
+The reach comes from `build()`, the opening from the faces' `clear`, both in mm at the default size. A sized part's numbers grow by k = size / 25.4 mm. For the two lenses, the opening is size/2 and the reach is size/2 + 3.8 mm.
 
 | Part | Reach | Opening (`clear`) | Size |
 |---|---|---|---|
@@ -218,7 +220,7 @@ The numbers that decide it all:
 - For rule 1 a part counts as one round tube round all of it. A square cage seen from the front counts as a disc of half its side, and light that would pass close beside a small laser's thin tube, inside its holder's radius, counts as stopped.
 - A wide beam that gets through a part in several stretches goes on as that many Gaussian beams, each with the power, the middle and the width of its stretch. A stretch with under 10⁻³ of the beam is dropped (`CLIP`).
 - A beam that is cut goes on as a fitted Gaussian, not with its true cut profile. A detector behind it still shows the diffraction from the hole, as it does behind an iris.
-- Everything is in one horizontal plane. The part's reach is also how far it goes up and down, but for the screen, which has a height of its own.
+- Everything is in one horizontal plane. The part's reach is also how far it goes up and down, but for the parts with a height of their own (the screen, the glass block, the right-angle prism, the calcite).
 
 ## The check
 
@@ -247,6 +249,8 @@ Two things the `laser` check allows for (2027-01-02): a part that bends light on
 
 For more tables than the tests use: `node tests/playground/laser-checks.js bsCube 50`.
 
+**All parts together** (2027-01-02): `random-tables.test.js` puts random parts from the engine's whole list, with random settings, on 60 tables, always the same ones. Nothing may throw, no light may come from nowhere, and every answer must be a number. A new part takes part by itself. For other tables: `node tests/playground/random-tables.test.js 500`.
+
 It allows 1.5 mm where light begins and ends in a surface, and leaves out slivers under 0.6 mm. A model piece that needs more says so: `userData.spread` (the iris's tilted blades) or `userData.hasOpening` (the slit's foil, whose slit is too fine to cut; the light line that stands for the slit has `userData.opening` and must show on both sides).
 
 **What the code cannot see**, so a person looks at it in the browser, in the angled and the top view:
@@ -259,16 +263,39 @@ It allows 1.5 mm where light begins and ends in a surface, and leaves out sliver
 
 ## Checklist for a new part
 
-0. **`node tests/playground/part-checks.js <part>` says "All right."** Then look at it in the browser for what the code cannot see ("The check" above).
-1. Its faces are its real size, and its `body()` matches its 3D model (rules 4 and 1).
-2. Every optic face light can reach from the air has `clear`; a window in a cage side also has `cage: true` (rule 2).
-3. If it is a round optic: a `size` in `DEFAULTS`, a range in `SIZES`, the faces scaled by k, `SIZE` in its `CONTROLS`, and the kind in `GROWS` (rule 5).
-4. Tests in `tests/playground/trace.test.js`:
+Before any code, write down what a textbook or a data sheet says the part must do, as numbers. They become its tests. Never copy a test's number from what the code prints.
+
+**The engine**
+1. Its kind in `KINDS` and `DEFAULTS` in parts.js. Its faces are its real size, and its `body()` matches its 3D model (rules 4 and 1).
+2. Every optic face light can reach from the air has `clear`; a window in a cage side also has `cage: true`; a side of free-standing glass also has `high` (rule 2).
+3. A round optic: a `size` in `DEFAULTS`, a range in `SIZES`, the faces scaled by k (rule 5).
+4. A new kind of face: what it does in trace.js, and `wayThrough` there too (rule 11).
+5. A light source: its numbers in `SOURCES` in sources.js. The page adds every part with an `on` setting turned off.
+6. A mirror-like part, with one reflecting face towards its front: its kind in `KINDS` in aim.js, so "Aim at a part" works on it, and in `SETTINGS` in aim.test.js. A test fails if only one of the two has it.
+
+**The model**
+7. Its builder in `BUILDERS` in models-light.js or models-glass.js (the older parts are in models.js). Its box on the table, if it has one, in `BOXES`. A round optic in `GROWS`.
+
+**The page**
+8. Its settings in `CONTROLS` in page.js, `SIZE` among them for a round optic. A source, mirror or laser medium also in `HELP_GROUPS`, so it shares their "?" words.
+9. Its id in `NEW` in page.js, which paints it green, as long as the owner wants to see what is new. A new setting of an old part goes there as `"slit.separation"`.
+
+**The words** (data/playground.json, Armenian and English)
+10. Its name and its text, in the group where a visitor would look for it.
+11. Every setting on its card has a "?" with words that say very simply what changing it does (the owner's wish, 2026-12-31): `help`, for this part alone where the general words do not fit (`diameter-lens`). A setting's name says what it is ("Polarization angle", not "Angle"). `site.test.js` fails for a setting without words.
+
+**The checks**
+12. Each setting that changes its shape or its light in `settingsOf` in part-checks.js. The part checks, `beside`, `laser` and the random tables all take their settings from there, and what is not in it is not checked. If the part is used at an angle other than head on or 45°, add that to `worksProblems`.
+13. `node tests/playground/part-checks.js <part>` says "All right." Then look at the part in the browser for what the code cannot see ("The check" above).
+14. Tests of what it does to the light, against the numbers from the start, in `trace.test.js` or a file of its own. Also:
    - a beam wider than the part: the beam that goes past runs straight on with 1 − the share inside its reach, and the middle is cut to the share inside its opening (tilted too, if the part can be turned);
    - a beam that fits: one beam on, uncut;
-   - if sized: a size past its maximum is refused;
-   - what it does to the light, against a number from a textbook or the maker.
-5. `node --test` passes. This includes "the part rules hold for every part" in `trace.test.js`, which checks every part on its own: a reach, `clear` on every optic face light can meet from the air, and a 1-inch default size. "A wide beam goes on past every part, from every side" sends a wide beam at every part, turned six ways. It also includes the ready setups in `setups.test.js` (rule 10).
-6. If it is used at an angle other than head on or 45°, or has a setting that changes its shape, add that to `settingsOf` or `worksProblems` in part-checks.js.
-7. Every setting on its card has a "?" with words that say very simply what changing it does (the owner's wish, 2026-12-31): `help` in data/playground.json, hy and en, for this part alone where the general words do not fit (`diameter-lens`). A setting's name says what it is ("Polarization angle", not "Angle"). `site.test.js` fails for a setting without words.
-8. Update physics doc §11, `CLAUDE.md` and the table above.
+   - if sized: a size past its maximum is refused.
+15. `node --test` passes. The tests that run for every part by themselves:
+   - `part-checks.test.js` and `laser-checks.test.js`: the checks above;
+   - `trace.test.js`: a reach, `clear` on every optic face light can meet from the air, 1 inch to begin with, and a wide beam that goes on past the part, turned six ways;
+   - `random-tables.test.js`, `table.test.js` (a shared link keeps the part and its settings), `site.test.js` (words, help, sizes);
+   - `setups.test.js`: the ready setups (rule 10).
+
+**The docs**
+16. The physics doc: §11, a part of §16 or §17 with what is simplified, and its worked numbers in §12. The table above. `CLAUDE.md`.

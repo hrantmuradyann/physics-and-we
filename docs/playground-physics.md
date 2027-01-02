@@ -1,6 +1,6 @@
 # Optics playground: the physics
 
-The physics spec for the second lab, the optics playground (hidden route `?view=playground`). 30 Dec 2026.
+The physics spec for the second lab, the optics playground (hidden route `?view=playground`). 30 Dec 2026; §16 and §17 came on 2 Jan 2027.
 Architecture and stages: `docs/playground-plan.md`.
 
 Sources: Born & Wolf, *Principles of Optics*; Hecht, *Optics*; Saleh & Teich, *Fundamentals of Photonics*; Siegman, *Lasers*, ch. 15–17, 20; Kogelnik & Li, Appl. Opt. 5, 1550 (1966); Collins, JOSA 60, 1168 (1970); Schott glass data (via the refractiveindex.info database); Malitson, JOSA 55, 1205 (1965); Ghosh, Opt. Commun. 163, 95 (1999); Thorlabs product pages (read 2026-12-30). Thorlabs part numbers appear only in `docs/` as sources: the site itself uses generic names.
@@ -16,11 +16,15 @@ Visitors put real-looking parts on an optical table. Light is traced from each s
 | Beam | an astigmatic Gaussian beam about the central ray (q_h, q_v) | 3 |
 | Surfaces | Fresnel, coatings, splitters, gratings, apertures | 4 |
 | Polarization | Jones matrices and the source's coherency matrix | 5 |
-| Sources | the four light sources | 6 |
+| Sources | the lasers, the lamps, the photon sources | 6 |
 | Tracing | the beam tree and its limits | 7 |
 | Interference | fields added on detectors, coherence from the spectrum | 8 |
 | Diffraction | the Collins integral after hard apertures | 9 |
-| Detectors | screen, camera, power meter, beam block | 10 |
+| Detectors | screen, camera, power meter, spectrometer, photon detector and camera, beam block | 10 |
+| Parts | the numbers of every part; worked values; what is simplified | 11, 12, 13 |
+| Laser media | rods, tube and pumps; does the table make a laser | 14, 15 |
+| Light's fine detail | two slits, the slide's letter, single and entangled photons | 16 |
+| Glass and colours | gas lines, filters, bare glass, curved mirrors, turned polarization, green light, calcite | 17 |
 
 ### Conventions (fixed once; every engine file follows them)
 
@@ -268,7 +272,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Ruby rod, Nd:YAG rod | small laser rods, each in two rings on posts | Ø6 mm, 5–75 mm long, ends AR-coated, §14 |
 | Helium-neon tube | a tube with a window at each end, no mirrors | 30 cm long, a Ø2.4 mm bore, §14 |
 | Flashlamp | a xenon tube in an open holder | 75 mm long, 1–200 kW, always on (a real one flashes), §14 |
-| Detectors | screen, CS165MU, S120C, beam block, a fibre spectrometer (head Ø22 mm, 25 mm deep) | §10; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
+| Detectors | screen, CS165MU, S120C, beam block, a fibre spectrometer (head Ø22 mm, 25 mm deep) | §10, §17; the screen's card 60 × 75 mm, set from 40 to 500 mm wide and from 40 to 160 mm high |
 
 ## 12. Test values
 
@@ -304,6 +308,11 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Right-angle prism | (1 − 0.0419)² = 91.8 % turned by 90°, or sent back parallel; the long face leaks from 5.60° of turning on, one way |
 | Curved mirror, turned by θ | 1/(f cos θ) across, cos θ/f up and down |
 | Cylindrical lens, f = 50 mm, the HeNe | a line 25.0 µm by 0.405 mm (1/e² radii), 46.8 mm behind its flat face |
+| Sugar, 50 g in 100 ml, 2 dm | turns 589 nm by 66.5°, 700 nm by 46°, 400 nm by 156°, clockwise (§17) |
+| Faraday rotator at its own colour | 45°; with a mirror behind it 90° (§17) |
+| Doubling, 1 W at 1064.13 nm along the axis, a 21 µm focus | 1.34 % green (measured 1.28 %); half of the best at 2.96° of turning (§17) |
+| Calcite, 28 mm, 590 nm | the second beam 6.24° aside inside, 3.06 mm at the far face (§17) |
+| Entangled photons, two polarizers | both pass: ½cos²(θ₁ − θ₂) of the pairs, times the polarizers' own loss; CHSH S = 2√2 (§16) |
 | `gases` setup, hydrogen on the screen | 656 and 410 nm 64 mm apart, each line 1.7–2.1 mm wide |
 
 ## 13. Stated approximations
@@ -323,6 +332,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15). Nd:YAG and the gas treat both alike.
 - The doubling crystal works for one beam at a time: green light made in several passes is added as power, and its green is not counted as a pump for a ruby. Nothing in it absorbs light or heats up (§17).
 - The calcite's optic axis is always level, so its second beam goes left or right, never up or down; its faces are coated and its sides ground (§17).
+- A beam behind two slits or the slide is drawn, and met by the next part, as one Gaussian; every photon is found by a perfect detector; pairs of photons come one at a time (§16).
 - No noise, heating, other nonlinear effects or feedback into a laser (but a laser medium between the table's mirrors is one, §14).
 
 ## 14. The laser media and their pumps: lasers the visitor builds
@@ -658,6 +668,10 @@ A beam of radius w becomes a line λf/(πw) thin and as long as the beam is high
 
 With `"up"` the glass is taken to be as thick everywhere as in its middle, where the light is.
 
+### The setup `brewster`
+
+HeNe, a polarizer at 90°, a λ/2 plate, the block at 56.5°. With the plate at 0° the light is upright and each face sends 15.45 % of what reaches it to the side card; at 45° it is level and both spots go out. The polarizer is there because the HeNe's light is polarized 500:1 only: without it the last 1/500 still made two spots on the card. A beam block takes the 1.7 % that leaves through the block's end.
+
 ### Light turned by what it goes through (`sugarTube`, `faraday`)
 
 **In the beam's own frame.** Jones vectors are written in (h, v), h = z × k, v = z. Someone looking into the beam has h to the right and v up, and angles run from h to v, counterclockwise for them. A medium that turns the polarization by φ multiplies the vector by R(φ) = [[cos φ, −sin φ], [sin φ, cos φ]]. Light that comes back has −k, so its h points the other way, and the same turn in space has the opposite sign in its frame.
@@ -708,6 +722,10 @@ The field is 1 T all through the crystal, along the white arrow on the magnet, a
 | The same with a polarizer too | the light comes back turned by 72° at 694.3 nm, cos² = 9 % gets through: a loss of 95 % a round |
 | Ruby in a ring of four mirrors, a polarizer, a λ/2 plate | both ways round, alike |
 | The same with the rotator | one way round only; the plate at 108° instead of 72°, or the rotator turned round, makes it the other way |
+
+### The setup `sugar`
+
+White lamp, polarizer at 90°, 2 dm tube with 50 g in 100 ml, polarizer, card. The tube turns 700 nm by 46° and 400 nm by 156°. With the second polarizer at 120° red and orange are stopped and the light is sky blue; at 30° it is yellow to orange; at about 100° pink. Without sugar every angle gives the same white, brighter or weaker.
 
 ### Infrared becomes green (`doubler`)
 
@@ -764,14 +782,6 @@ Sources: G. Ghosh, *Opt. Commun.* 163, 95 (1999), for the indices (1.6583 and 1.
 
 `lensImage` with the crystal behind the slide and a polarizer behind the lens: two Fs, 6.2 mm apart on the screen. At 90° the upright one is left, at 0° the level one.
 
-### The setup `sugar`
-
-White lamp, polarizer at 90°, 2 dm tube with 50 g in 100 ml, polarizer, card. The tube turns 700 nm by 46° and 400 nm by 156°. With the second polarizer at 120° red and orange are stopped and the light is sky blue; at 30° it is yellow to orange; at about 100° pink. Without sugar every angle gives the same white, brighter or weaker.
-
 ### The laser search with bare glass in it
 
-A block of bare glass sends faint light round and round inside it, and each such way may come back to a rod. `lasers.js` stops after 400 loops, and once the faint ones came first, so the strong straight one was missed: a block between the mirrors could end a laser that should run. The ways are now tried strongest first. The search is slow with such glass on a laser's table, 0.1 to 2 s, so while a part is dragged there the light may wait until it is let go (`SLOW_LASERS` in `page.js`).
-
-### The setup `brewster`
-
-HeNe, a polarizer at 90°, a λ/2 plate, the block at 56.5°. With the plate at 0° the light is upright and each face sends 15.45 % of what reaches it to the side card; at 45° it is level and both spots go out. The polarizer is there because the HeNe's light is polarized 500:1 only: without it the last 1/500 still made two spots on the card. A beam block takes the 1.7 % that leaves through the block's end.
+A block of bare glass sends faint light round and round inside it, and each such way may come back to a rod. `lasers.js` stops after 400 loops, and once the faint ones came first, so the strong straight one was missed: a block between the mirrors could end a laser that should run. The ways are now tried strongest first. The search is slow with such glass on a laser's table, about 0.1 to 0.5 s with one block, so while a part is dragged there the light may wait until it is let go (`SLOW_LASERS` in `page.js`).
