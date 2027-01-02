@@ -423,6 +423,35 @@ test("bad tables are refused, naming the part", () => {
   assert.throws(() => run([hene({ x: NaN })]), /parts\[0\]\): x must be/);
 });
 
+// The share of a Gaussian beam's light that falls on a part, its post and its
+// clamps, added up place by place. The beam runs along +x through the part's
+// own middle
+// (or part.y beside it); onFront(x, y): is the place on the part itself?
+const shareOnAll = (segment, part, onFront, places) => {
+  const wh = width(segment.qEnd.h, segment.lam, segment.m2.h);
+  const wv = width(segment.qEnd.v, segment.lam, segment.m2.v);
+  const { body, rest } = O.parts.build({ kind: part.kind, settings: part.settings || {} }).solids;
+  const solids = (body || []).concat(rest).map((solid) => O.outlines.seen({ solid, angle: -part.angle }));
+  const isOn = (one, x, y) => Math.abs(y - one.rise) < one.up &&
+    Math.abs(x - one.centre - (part.y || 0)) < one.middle + one.round * Math.sqrt(1 - ((y - one.rise) / one.up) ** 2);
+  const steps = places || 1000;
+  const size = 8 / steps;
+  let on = 0;
+  let all = 0;
+  for (let i = 0; i < steps; i++) {
+    for (let j = 0; j < steps; j++) {
+      const a = -4 + (i + 0.5) * size;
+      const b = -4 + (j + 0.5) * size;
+      const light = Math.exp(-2 * (a * a + b * b));
+      const x = a * wh;
+      const y = b * wv;
+      all += light;
+      if (onFront(x, y) || solids.some((one) => isOn(one, x, y))) on += light;
+    }
+  }
+  return on / all;
+};
+
 // The owner's case (2026-12-31): a −25 mm lens spreads the HeNe, and 1.4 m
 // on the beam is wider than a second lens. Its middle goes through that
 // lens, the light outside the mount goes on past it, the ring between stops.
@@ -443,9 +472,9 @@ test("a beam wider than a lens: the middle through it, the outside past it uncha
   assert.equal(glass.length, 1, "the middle into the glass");
   assert.equal(past.length, 1, "and one beam past the lens");
   const shareIn = G.shareInHole(12.7e-3, 0, w, width(arriving.qEnd.v, arriving.lam));
-  const shareOut = 1 - G.shareInHole(16.5e-3, 0, w, width(arriving.qEnd.v, arriving.lam));
+  const shareOut = 1 - shareOnAll(arriving, parts[2], (x, y) => Math.hypot(x, y) < 16.5e-3);
   assertClose(glass[0].power, arriving.power * shareIn, 1e-6, "through the glass: the share inside its radius");
-  assertClose(past[0].power, arriving.power * shareOut, 1e-6, "past it: the share outside the mount");
+  assertClose(past[0].power, arriving.power * shareOut, 0, "past it: the share outside the mount and its post", 1.5e-3 * arriving.power);
   assert.ok(glass[0].power + past[0].power < 0.99 * arriving.power, "the mount's ring stops the rest");
   // Past the lens: the same direction and the same beam, as if nothing were there.
   assertClose(past[0].dir.x, arriving.dir.x, 1e-12, "dir x", 1e-12);
@@ -524,8 +553,11 @@ test("a beam wider than any part: a 45° mirror reflects the middle and the rest
   assertClose(past.dir.x, 1, 1e-12, "the rest straight on");
   // The mount, 38 mm wide and 19.5 mm deep (0.5 mm in front of the mirror),
   // is a rectangle seen from above; at 45° its middle is a little aside.
-  const onMount = G.shareOnTube(19e-3, 9.75e-3 * Math.SQRT1_2, Math.SQRT1_2, 9.25e-3 * Math.SQRT1_2, wh, wv);
-  assertClose(past.power, small.arriving.power * (1 - onMount), 0, "outside the mount", 1.5e-3 * small.arriving.power);
+  // And it is square from the front: 38 mm high at every place across it.
+  const middle = 9.25e-3 * Math.SQRT1_2;
+  const half = (19e-3 + 9.75e-3) * Math.SQRT1_2;
+  const onMount = shareOnAll(small.arriving, mirror(25.4e-3), (x, y) => Math.abs(x + middle) < half && Math.abs(y) < 19e-3);
+  assertClose(past.power, small.arriving.power * (1 - onMount), 0, "outside the mount", 2e-3 * small.arriving.power);
   assert.equal(past.finish.kind, "leaves");
   const big = onto(mirror(75e-3));
   assert.equal(big.children.length, 1, "a 75 mm mirror reflects it all");
@@ -534,10 +566,11 @@ test("a beam wider than any part: a 45° mirror reflects the middle and the rest
 });
 
 test("a beam wider than a polarizer or a screen: the polarizer's window cuts the middle, the light outside both goes past", () => {
+  const polarizer = { id: "pol", kind: "polarizer", x: 0.6, y: 0, angle: 0, settings: { theta: 90 * DEG } };
   const result = run([
     hene({ x: -0.9 }),
     { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.025 } },
-    { id: "pol", kind: "polarizer", x: 0.6, y: 0, angle: 0, settings: { theta: 90 * DEG } },
+    polarizer,
     { id: "card", kind: "screen", x: 0.95, y: 0, angle: 0 }
   ]);
   const into = result.segments.findIndex((s) => s.finish.partId === "pol");
@@ -549,7 +582,8 @@ test("a beam wider than a polarizer or a screen: the polarizer's window cuts the
   assert.equal(children.length, 2, "through the window, and past the mount");
   assert.ok(children[0].power < arriving.power * G.shareInHole(11e-3, 0, wh, wv), "at most the 22 mm window's share");
   assert.ok(width(children[0].qStart.h, children[0].lam) < 11e-3, "narrowed to it");
-  assertClose(children[1].power, arriving.power * (1 - G.shareInHole(27e-3, 0, wh, wv)), 1e-6, "outside the 54 mm mount");
+  assertClose(children[1].power, arriving.power * (1 - shareOnAll(arriving, polarizer, (x, y) => Math.hypot(x, y) < 27e-3)), 0,
+    "outside the 54 mm mount and its post", 1.5e-3 * arriving.power);
   // Both reach the screen; the light past the polarizer is wider than the
   // 60 mm card, so some of it goes on past the screen too.
   const onCard = hitOn(result, "card");
@@ -614,20 +648,22 @@ test("the screen's card is as wide and as high as it is set: a rectangle, and on
       { id: "spread", kind: "lens", x: -0.8, y: 0, angle: 0, settings: { focal: -0.02, size: 12e-3 } },
       { id: "card", kind: "screen", x: 0.6, y: 0, angle: (angle || 0) * DEG, settings: settings }
     ]);
-    return result.segments.find((s) => s.finish.partId === "card");
+    return Object.assign({ card: settings }, result.segments.find((s) => s.finish.partId === "card"));
   };
-  const inside = (seen, w, h) => G.shareInSlit(w / 2, 0, width(seen.qEnd.h, seen.lam)) * G.shareInSlit(h / 2, 0, width(seen.qEnd.v, seen.lam));
+  // On the card, its clamp and its post.
+  const inside = (seen, w, h, angle) => shareOnAll(seen, { kind: "screen", angle: (angle || 0) * DEG, settings: seen.card },
+    (x, y) => Math.abs(x) < w / 2 && Math.abs(y) < h / 2);
   const small = onto({ width: 40e-3, height: 40e-3 });
   const wide = onto({ width: 200e-3, height: 40e-3 });
   const high = onto({ width: 40e-3, height: 160e-3 });
-  assertClose(small.finish.share, inside(small, 40e-3, 40e-3), 2e-3, "40 × 40 mm");
-  assertClose(wide.finish.share, inside(wide, 200e-3, 40e-3), 2e-3, "200 × 40 mm");
-  assertClose(high.finish.share, inside(high, 40e-3, 160e-3), 2e-3, "40 × 160 mm");
+  assertClose(small.finish.share, inside(small, 40e-3, 40e-3), 4e-3, "40 × 40 mm");
+  assertClose(wide.finish.share, inside(wide, 200e-3, 40e-3), 4e-3, "200 × 40 mm");
+  assertClose(high.finish.share, inside(high, 40e-3, 160e-3), 4e-3, "40 × 160 mm");
   assert.ok(wide.finish.share > small.finish.share + 0.1 && high.finish.share > small.finish.share + 0.1);
-  assertClose(onto(undefined).finish.share, inside(small, 60e-3, 75e-3), 2e-3, "60 × 75 mm by default");
+  assertClose(onto(undefined).finish.share, inside(onto(undefined), 60e-3, 75e-3), 4e-3, "60 × 75 mm by default");
   // Turned by 60° it looks half as wide (and its 1.5 mm of thickness shows).
   const turned = onto({ width: 100e-3, height: 160e-3 }, 60);
-  assertClose(turned.finish.share, inside(turned, 100e-3 * 0.5 + 1.5e-3 * Math.sin(60 * DEG), 160e-3), 2e-3, "turned by 60°");
+  assertClose(turned.finish.share, inside(turned, 100e-3 * 0.5 + 1.5e-3 * Math.sin(60 * DEG), 160e-3, 60), 4e-3, "turned by 60°");
   // A beam 20 cm beside the middle lands on a 50 cm card and misses the first one.
   const beside = (settings) => hitOn(run([hene({ y: 0.2 }), { id: "card", kind: "screen", x: 0.5, y: 0, angle: 0, settings: settings }]), "card");
   assertClose(beside({ width: 0.5, height: 75e-3 })[0].offset, 0.2, 1e-9);
@@ -660,19 +696,17 @@ test("a laser's housing in a wide beam: a disc from the front, a long shadow fro
     return { result, arriving: result.segments[into] };
   };
   const front = onto(180);
-  const wh = width(front.arriving.qEnd.h, front.arriving.lam);
-  const wv = width(front.arriving.qEnd.v, front.arriving.lam);
   assert.equal(front.arriving.finish.kind, "into-laser");
-  assertClose(front.arriving.finish.share, G.shareInHole(22.2e-3, 0, wh, wv), 1e-9, "a 44.4 mm disc");
+  assertClose(front.arriving.finish.share, shareOnAll(front.arriving, { kind: "hene", angle: 180 * DEG }, (x, y) => Math.hypot(x, y) < 22.2e-3), 3e-3,
+    "a 44.4 mm disc, its clamps and its posts");
   assert.equal(hitOn(front.result, "card").length, 1, "the rest lands on the screen behind the laser");
   // From the side, the beam on the middle of the housing (0.30 m, and 15 mm
   // for its cable's end): only the light above and below it goes past.
   const side = onto(90, 0.1575);
-  const sideH = width(side.arriving.qEnd.h, side.arriving.lam);
-  const sideV = width(side.arriving.qEnd.v, side.arriving.lam);
   assert.equal(side.arriving.finish.kind, "stopped");
   assertClose(side.arriving.finish.outline.across, 0.1575, 1e-9);
-  assertClose(side.arriving.finish.share, G.shareInSlit(0.1575, 0, sideH) * G.shareInSlit(22.2e-3, 0, sideV), 1e-3, "a 315 × 44.4 mm shadow");
+  assertClose(side.arriving.finish.share, shareOnAll(side.arriving, { kind: "hene", y: 0.1575, angle: 90 * DEG }, (x, y) => Math.abs(y) < 22.2e-3), 3e-3,
+    "a 315 × 44.4 mm shadow, and the clamps' and posts' under it");
   // The laser's own narrow beam coming back is all on its front.
   const back = run([hene(), { id: "m", kind: "mirror", x: 0.3, y: 0, angle: 180 * DEG }]);
   assert.equal(JSON.stringify(back.flags.intoLaser), '["laser"]');
@@ -921,20 +955,17 @@ test("two cylindrical lenses, −50 and +100 mm, round off the violet laser's ov
 });
 
 test("a wide beam on free-standing glass: what misses the prism goes past it, as much as its square front leaves", () => {
-  // The prism seen from its leg is 25 × 25 mm: of a Gaussian beam of radius w
-  // it takes erf(√2·12.5 mm/w)² of the light; its clamp's bar, 15.5 to
-  // 20.5 mm beside the middle, takes a little more.
+  // The prism seen from its leg is 25 × 25 mm; its clamp's bar stands 15.5 to
+  // 20.5 mm beside the middle, and under it are its plate and its post.
   const wide = { id: "lamp", kind: "lamp", x: 0, y: 0, angle: 0 };
   const result = run([wide, { id: "prism", kind: "rightPrism", x: 0.3, y: 0, angle: 0 }]);
   const first = result.segments.filter((s) => s.parent === -1);
-  const erf = (x) => { let sum = 0; for (let i = 0; i < 20000; i++) sum += Math.exp(-(((i + 0.5) * x / 20000) ** 2)) * x / 20000; return 2 / Math.sqrt(Math.PI) * sum; };
   first.forEach((s) => {
-    const w = (q, m2) => width(q, s.lam, m2);
-    const inside = (half) => erf(Math.SQRT2 * half / w(s.qEnd.h, s.m2.h));
-    const expected = (inside(12.5e-3) + (inside(20.5e-3) - inside(15.5e-3)) / 2) * erf(Math.SQRT2 * 12.5e-3 / w(s.qEnd.v, s.m2.v));
+    const expected = shareOnAll(s, { kind: "rightPrism", angle: 0 }, (x, y) => Math.abs(y) < 12.5e-3 && (Math.abs(x) < 12.5e-3 || (x > 15.5e-3 && x < 20.5e-3)), 400);
     const index = result.segments.indexOf(s);
     const past = result.segments.filter((one) => one.parent === index && one.medium === "air" && one.dir.x > 0.999).reduce((sum, one) => sum + one.power, 0);
-    // Where the light finds its way past is looked for in steps across the beam: to half a percent of it.
-    assertClose(past / s.power, 1 - expected, 0, "past it", 5e-3);
+    // Where the light finds its way past is looked for in steps across the beam: to half a percent of it, and what falls on a clamp is counted only
+    // from a thousandth on.
+    assertClose(past / s.power, 1 - expected, 0, "past it", 8e-3);
   });
 });

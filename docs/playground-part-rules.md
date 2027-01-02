@@ -26,14 +26,22 @@ How it works (`pastPart` in trace.js):
 - Seen along the beam, the part counts as a round tube as wide as its walls are from there: a disc from the front, a rectangle from the side, both at an angle (`outlineOf` in trace.js). A part with flat sides and a height of its own is a rectangle from every side: the screen's card, as wide and as high as it is set, the glass block, the right-angle prism and the calcite (`halfHeight` from `build()`, null for every other part). Until 2026-12-31 only the sources did, and every other part was a flat disc from all sides: a thin beam on the corner of a mirror's mount went on as if the mount were not there. The check found it.
 - The share of the beam outside that outline is 1 − `shareOnTube(reach, middle, cos θ, offset, wh, wv)`; for a disc this is `shareInHole(reach, offset, wh, wv)`. That share goes on as a new beam with the same direction, width and wavefront. The new beam skips this part's faces (`skip`).
 - Nothing is added when less than 10⁻³ of the beam is outside the disc (`CLIP`).
+- A part small in a very wide beam takes less than 10⁻³ of it. It still gets its light and leaves its shadow wherever the light is bright enough to be drawn (`tooLittle`).
 - The light that went past keeps the part's **shadow** (`shadows` on the beam, `lit` its share outside them; none when all of the light went through a gap inside the part's outline, as beside a prism's glass): it is dark where the part stood, in units of the beam's own width, so the shadow grows and shrinks with the beam. A second part right behind the first gets no light in that shadow, and the light round a part meets the light through it only at the shadow's edge. The shadow's edge is not sharp (2027-01-02, `shadow.js`, physics doc §9): a laser's light makes fringes there and a bright dot in the middle behind something round, a lamp's shadow is blurred. Every share of a beam must be taken with its shadows: use `onTube` or `inBox` in trace.js and divide by `arrived.lit`.
 
-For a new part, there is nothing extra to write, as long as its faces are its real size: the optic's faces and its metal outline (`body()`, rule 4). The reach comes from them.
+**Behind a part it is dark** (the owner, 2027-01-02: "there should be solid foundation - if there is some part, light doesnt go through it"). Until then the light past a part was drawn as if it had no shadow in it, and only the head of a part counted, not its clamps, post and foot. Now every part is made of **solids** (boxes, tubes and standing discs at their real size, `outlines.js`), and the light that goes past loses what falls on each of them, in the place where that piece stands. The page draws the shadows too (rule 8).
+
+Three things follow:
+- Light that goes through a gap in a part (between a cage's windows, in the 2 mm slot of a mirror's mount) is a beam of its own, as wide as the gap. It is not the whole beam.
+- The pieces a part cuts a beam into (through its opening, past it, through a gap) never have light in the same place, near or far. Each remembers which piece it is (`parted`, `pieceOf` in trace.js), and `detect.beams` never takes two of them for one beam. Without that, an iris opened to 25 mm lost the light round its mount.
+- A part that is moved or turned a little changes the light behind it a little. A jump means a fault.
+
+For a new part: its faces at their real size, the optic's and the metal outline's (`body()`, rule 4), give the reach. Then its solids in `outlines.js`: where its posts stand (`POSTS`), its clamps and whatever else can stand in a wide beam (`CLAMPS`, or `CLAMPS_SET` when a setting changes them), and `BODIES` if its body is more than one simple solid. The `shade` check says what is missing.
 
 At first light sources were left out of this rule, and a laser stopped a whole wide beam on its front (the owner found it the same day: "why light isnt passing? fix this sort of things"). No part is left out now.
 
 Two things use the same outline (`finish.outline` and `finish.share` on the segment):
-- The spot where light stops is drawn no bigger than the part (`spotOf` in light.js).
+- The spot where light stops is drawn no bigger than the part, or than the face it lands on (`finish.spot`, `spotOf` in light.js).
 - The board's notes ("Some light goes back into the laser") count only the light that fell on the part.
 
 ## 2. An optic acts only on the light that falls on its opening
@@ -240,6 +248,15 @@ The numbers that decide it all:
 
 All the mistakes in the last column but the first and the last were really on the table until 2026-12-31. `part-checks.test.js` makes some of them again on purpose, to see that the check still catches them.
 
+Two more put the part in light as wide as it is or wider: a lamp's, a red laser's and a violet laser's spread by a lens (`tests/playground/shade-checks.js`, 2027-01-02):
+
+| Check | What it finds | A mistake it would have caught |
+|---|---|---|
+| `shade` | from 12 sides, in the middle of the light and beside it: behind the model's metal, clamps and post it is dark, and nowhere else. Every triangle of the 3D model is thrown along the light's rays onto the plane behind | white light that went on behind a mirror, a Faraday rotator and a beam block as if they were not there |
+| `jumps` | moved across the light in steps of 1.25 mm and turned in steps of 3°, the part lets more or less light past it little by little | a mirror that lost its shadow when the light's middle was right in the slot of its mount |
+
+It allows 2.5 mm along the edges, 0.8 % of the light behind metal and 2.5 % in shadow with nothing in front: the solids are boxes and tubes round the real shapes, each taken flat where it stands.
+
 Two more need no model. They put the part on tables thrown together at random, the same ones each time (`tests/playground/laser-checks.js`; `part-checks.js <part>` reports them too):
 
 | Check | What it finds | A mistake it would have caught |
@@ -268,7 +285,7 @@ It allows 1.5 mm where light begins and ends in a surface, and leaves out sliver
 Before any code, write down what a textbook or a data sheet says the part must do, as numbers. They become its tests. Never copy a test's number from what the code prints.
 
 **The engine**
-1. Its kind in `KINDS` and `DEFAULTS` in parts.js. Its faces are its real size, and its `body()` matches its 3D model (rules 4 and 1).
+1. Its kind in `KINDS` and `DEFAULTS` in parts.js. Its faces are its real size, and its `body()` matches its 3D model (rules 4 and 1). Its post, clamps and other solids in `outlines.js`, so it is dark behind all of it (rule 1).
 2. Every optic face light can reach from the air has `clear`; a window in a cage side also has `cage: true`; a side of free-standing glass also has `high` (rule 2).
 3. A round optic: a `size` in `DEFAULTS`, a range in `SIZES`, the faces scaled by k (rule 5).
 4. A new kind of face: what it does in trace.js, and `wayThrough` there too (rule 11).

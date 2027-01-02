@@ -143,6 +143,7 @@
   var FEW_ROUNDS = 24;               // no more than this many are added two by two
   var FULL = 0.9999;                 // a hole passing more than this is not diffracted
   var EDGE = 3;                      // the light within 3 w counts
+  var ALIKE = 0.1;               // less of their light in the same places than this: two beams (litAlike)
   var ROOM_ROUND = 1.4;              // a small shadow's close-up is this many times as wide
   var CLOSE_UPS = [400, 300, 200, 150, 100, 60, 40, 30, 20, 15, 10, 7, 5, 3, 2].map(function (size) { return size * 1e-3; });   // m wide
 
@@ -731,9 +732,12 @@
   // (shadow.js), or null without any.
   function behindShadows(hit, across, ups, cell, wh, wv) {
     if (!hit.shadows.length) return null;
+    // A beam drawn wider than it is (widthOn) has its shadows wider too.
+    var narrower = { h: wh / widthOn(across, wh), v: wv / widthOn(ups, wv) };
     return O.shadow.behind({
       shadows: hit.shadows, w: { h: wh, v: wv }, waves: inStep(hit.sourceKind, Math.max(hit.m2.h, hit.m2.v)),
-      across: across, ups: ups, cell: cell
+      across: across.map(function (x) { return x * narrower.h; }), ups: ups.map(function (z) { return z * narrower.v; }),
+      cell: { across: cell.across * narrower.h, up: cell.up * narrower.v }
     });
   }
 
@@ -1061,7 +1065,46 @@
   function sameShadows(a, b) {
     if (a.shadows.length !== b.shadows.length) return false;
     return a.shadows.every(function (one, i) {
-      return ["centre", "middle", "round", "up"].every(function (key) { return Math.abs(one[key] - b.shadows[i][key]) < 1e-3; });
+      return ["centre", "middle", "round", "up", "rise"].every(function (key) { return Math.abs((one[key] || 0) - (b.shadows[i][key] || 0)) < 1e-3; });
+    });
+  }
+
+  // What is left of two beams' overlap where parts have left shadows in them:
+  // they meet only where both are lit. 1 without shadows or with the same ones
+  // (each beam's power is what is left of it), 0 for the light through a hole
+  // and the light round it: whatever their shapes say, a part cut them from one
+  // beam, and two pieces without a place in common have no light in common
+  // farther on either (the owner's iris, 2027-01-02: open to 25 mm, the light
+  // round its mount was taken for the light through it, and not drawn).
+  function litByBoth(a, b) {
+    if (cutApart(a, b)) return 0;
+    if (sameShadows(a, b)) return 1;
+    var wa = { h: shapeOf(a.qh, a.lam, a.m2.h).w, v: shapeOf(a.qv, a.lam, a.m2.v).w };
+    var wb = { h: shapeOf(b.qh, b.lam, b.m2.h).w, v: shapeOf(b.qv, b.lam, b.m2.v).w };
+    // The product of two Gaussians is one too.
+    var wh = Math.SQRT2 * wa.h * wb.h / Math.hypot(wa.h, wb.h);
+    var wv = Math.SQRT2 * wa.v * wb.v / Math.hypot(wa.v, wb.v);
+    var before = [];
+    var dark = 0;
+    [{ hit: a, w: wa }, { hit: b, w: wb }].forEach(function (one) {
+      one.hit.shadows.forEach(function (shadow) {
+        // In units of that product. Of each shadow only what is outside the others.
+        var now = {
+          centre: shadow.centre * one.w.h / wh, middle: shadow.middle * one.w.h / wh,
+          round: shadow.round * one.w.h / wh, up: shadow.up * one.w.v / wv, rise: (shadow.rise || 0) * one.w.v / wv
+        };
+        dark += G.shareInShadow(now, wh, wv, before);
+        before.push(now);
+      });
+    });
+    return Math.min(1, Math.max(0, 1 - dark) / Math.sqrt(a.lit * b.lit));
+  }
+
+  // Are they two different pieces of a beam that one part has cut (trace.js, pieceOf)?
+  function cutApart(a, b) {
+    return a.parted.some(function (one) {
+      var where = one.split(":")[0] + ":";
+      return b.parted.some(function (other) { return other !== one && other.indexOf(where) === 0; });
     });
   }
 
@@ -1414,7 +1457,7 @@
       var wv = shapeOf(hit.qv, hit.lam, hit.m2.v).w;
       hit.shadows.forEach(function (shadow) {
         var half = ROOM_ROUND * Math.max((shadow.middle + shadow.round) * wh / Math.abs(c), shadow.up * wv);
-        if (half < halfOfLight / 2) found = { x: hit.offset + shadow.centre * wh / c, half: half };
+        if (!shadow.rise && half < halfOfLight / 2) found = { x: hit.offset + shadow.centre * wh / c, half: half };
       });
     });
     return found;
@@ -1432,7 +1475,7 @@
       along: h, dir: segment.dir, offset: dot(from, h), lam: segment.lam,
       qh: segment.qStart.h, qv: segment.qStart.v, m2: segment.m2, factor: segment.factor,
       opl: segment.opl - segment.n * ahead, group: segment.group - segment.n * ahead,
-      jones: segment.jones, J0: segment.J0, swaps: segment.swaps, shadows: segment.shadows
+      jones: segment.jones, J0: segment.J0, swaps: segment.swaps, shadows: segment.shadows || [], lit: segment.lit || 1, parted: segment.parted || []
     };
   }
 
@@ -1450,6 +1493,12 @@
     return alike(a.from, b.from) && alike(a.to, b.to) &&
       near(a.segment.start, b.segment.start, a.from, b.from) &&
       near(a.segment.end, b.segment.end, a.to, b.to);
+  }
+
+  // Are they, where they run together, mostly lit in the same places? The
+  // light through a hole and the light round it are two beams, not one.
+  function litAlike(a, b) {
+    return litByBoth(asHit(a.segment, a.segment), asHit(b.segment, a.segment)) > ALIKE;
   }
 
   function beams(params) {
@@ -1471,7 +1520,7 @@
       byKey[key].forEach(function (way) {
         // With any of them, not only the first: between two half-mirrors each
         // round trip's beam is a little wider than the last.
-        if (!found && way.some(function (other) { return runTogether(other, one); })) found = way;
+        if (!found && way.some(function (other) { return runTogether(other, one) && litAlike(other, one); })) found = way;
       });
       if (found) {
         found.push(one);
@@ -1497,8 +1546,7 @@
       for (var a = 0; a < hits.length; a++) {
         for (var b = a + 1; b < hits.length; b++) {
           var both = crossMatrix(hits[a], hits[b], way[a].segment.sourceKind);
-          if (!sameShadows(hits[a], hits[b])) continue;
-          var shared = C.matScale(both, overlap(shapes[a], shapes[b]));
+          var shared = C.matScale(both, C.scale(overlap(shapes[a], shapes[b]), litByBoth(hits[a], hits[b])));
           J = plus(plus(J, shared), C.dagger(shared));
         }
       }

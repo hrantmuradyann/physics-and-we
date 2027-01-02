@@ -6,9 +6,10 @@
 // js/playground/page.js (the pictures).
 //
 //   const light = createLight();        // add light.group to the scene
-//   light.show(segments, pumps);        // the trace's segments, those that run together added
+//   light.show(segments, pumps, screens); // the trace's segments, those that run together added
 //                                       // up as waves (OpticsEngine.detect.beams; page.js);
 //                                       // pumps: { a rod's id: "lamp", "laser" or "current" };
+//                                       // screens: { a screen's id: true };
 //                                       // gives back the pieces drawn (piecesOf), for beam-pick.js
 //                                       // and arrows.js
 //   light.setViewHeight(px);            // the canvas's height in CSS pixels
@@ -44,7 +45,18 @@
 //   laser's housing), is too thin to see, and a spreading beam fades out as
 //   it widens, while each colour behind a prism still shows.
 // - Light that lands on something it cannot pass makes a spot there, no
-//   bigger than the part (the light outside it goes on past).
+//   bigger than the part (the light outside it goes on past). On a screen
+//   there is none: its picture is its light.
+// - A beam is as wide and as high as its light is, so behind a cylindrical or
+//   a turned lens its tube is an ellipse (the owner, 2027-01-02).
+// - Light that went on past a part is drawn with that part's shadow in it:
+//   where the line of sight goes through nothing but the shadow there is no
+//   light to see, where it goes through some, as much less (LIT in the
+//   shader; until 2027-01-02 a whole beam started behind a mirror's mount, as
+//   if the light had gone through it). Far behind a part its shadow fills
+//   with light (shadow.js darkness). And of a beam that was nearly all stopped
+//   the last of its edge does not show (PAST).
+// - The light through a hole and the light round it are two beams.
 // - Light leaving the table fades out over its last FADE metres.
 // - With the room's lights off (setDark) a third mesh is drawn under those
 //   two: a soft glow round each beam and where it lands, added to the dark
@@ -63,6 +75,7 @@ const CORE = Object.freeze({ minPixels: 1.1, strength: 1 });
 const HALO = Object.freeze({ minPixels: 3.2, strength: 0.22 });   // a glow round a thin beam only
 const GLOW_ROUND = Object.freeze({ minPixels: 9, wider: 1.5, strength: 0.5 });   // in the dark: the glow's least radius, and it over the beam's own
 const HOLE_FIT = 0.892;        // trace.js: the Gaussian that fits a round hole, over its radius
+const SLIT_FIT = 1.01;         // the same for a slit, over half its width
 const SEEN = 1.7;              // 1/e² radii: a Gaussian looks dark past this (paintScreen's cube root)
 const SIDES = Object.freeze({ thin: 12, wide: 48 });   // a tube's sides: a wide beam seen end on must look round
 const WIDE = 0.5e-3;           // m: from this radius anywhere along it a beam is wide
@@ -104,6 +117,12 @@ const PUMPS_UNDER = 900e-9;    // m: infrared light of a shorter wavelength is a
 const VEIL = 0.25;             // how much darker the unlit part of a white card looks beside white light
 const SEEN_STRENGTH = 0.15;    // strengthOf: a beam fainter than this is not seen on the steel
 const PHOTONS_SEEN = 0.1;
+const PAST = Object.freeze({ none: 1e-2, full: 1e-1 });    // the share of a beam that went on past the parts in it
+const MOST_LEAN = 3;           // a beam that grazes a face is not cut more slanting than this
+const IN_FRONT = 2e-4;         // m: a spot before the face it is on
+const SHADOWS = 5;             // the biggest shadows of a beam that are drawn
+const DARKNESS_EVERY = 4;      // of the SAMPLES along a beam, how often its shadows' darkness is worked out
+const HARDLY_LIT = 0.02;       // less of a beam's width beside its shadows than this: nothing to see
 const SPOT_KINDS = ["stopped", "mirror-back", "absorbed", "into-laser", "detected"];
 const SAME_PLACE = 1e-4;       // m: the lamp's wavelengths closer than this run together
 const TOGETHER = Object.freeze({ cos: 0.7, apart: 0.025 });   // light of one lamp from one place (sameLight), m
@@ -218,10 +237,78 @@ function mostOf(piece) {
 // How strongly a piece (piecesOf) shows where its 1/e² radius is r.
 function strengthOf(piece, r) {
   const width = 2 * Math.max(r, 1e-6);
+  // Light that went on past a part is as bright as it was before it: there is
+  // less of it, but only because the rest is in the part's shadow.
+  const whole = piece.beside > 0 && piece.segment.lit > 0 ? 1 / piece.segment.lit : 1;
   // A built laser's strength is mostOf's alone, and so is a glow's.
-  const haze = isOwnLight(piece.segment.sourceKind) ? 1 : rise(piece.power / width, FAINT, BRIGHT);
-  return mostOf(piece) * haze * rise(piece.share, LEFT_OVER.none, LEFT_OVER.full) *
-    rise(piece.ownShare / width, SPREAD.none, SPREAD.full);
+  const haze = isOwnLight(piece.segment.sourceKind) ? 1 : rise(whole * piece.power / width, FAINT, BRIGHT);
+  return mostOf(piece) * haze * rise(whole * piece.share, LEFT_OVER.none, LEFT_OVER.full) *
+    rise(whole * piece.ownShare / width, SPREAD.none, SPREAD.full) * piece.beside;
+}
+
+// The gap in a part that light came through (the slot in a mirror's mount),
+// if it has met nothing since but gone on past other parts: { first: the
+// segment that begins in the gap, uncut: the beam the gap cut it from, before:
+// how far from the gap this segment starts }, or null. byNumber: the segments
+// by their number in the trace, which `parent` is; the page's list has fewer,
+// as light that runs together is one beam there.
+function gapOf(segment, byNumber) {
+  const isPiece = function (one, name) {
+    return (one.parted || []).some(function (cut) { return cut.indexOf(one.parent + ":" + name) === 0; });
+  };
+  let first = segment;
+  let before = 0;
+  while (isPiece(first, "past")) {
+    first = byNumber.get(first.parent);
+    if (!first) return null;
+    before += first.length;
+  }
+  const uncut = isPiece(first, "gap") ? byNumber.get(first.parent) : null;
+  return uncut ? { first: first, uncut: uncut, before: before } : null;
+}
+
+// How bright that light is at z along its segment, as a share of the light
+// that would be there without the part. A lamp's light spreads behind a narrow
+// gap and grows faint; a laser's stays a bright sheet for longer.
+export function throughGap(piece, z) {
+  if (!piece.gap) return 1;
+  const size = function (segment, at) { const r = radiiOf(segment, at); return r.h * r.v; };
+  const way = piece.gap.before + z;
+  const uncut = piece.gap.uncut;
+  const spread = size(piece.gap.first, way) / size(piece.gap.first, 0);
+  return Math.min(1, size(uncut, uncut.length + way) / size(uncut, uncut.length) / spread);
+}
+
+// How much of a beam that went on past parts there is to see, from 0 to 1.
+function besideShadows(segment) {
+  if (!segment.shadows || !segment.shadows.length) return 1;
+  if (openShare(segment) < HARDLY_LIT) return 0;
+  return rise(segment.lit, PAST.none, PAST.full);
+}
+
+// The share of a beam's round (or oval) cross-section that is beside the
+// shadows in it.
+function openShare(segment) {
+  const edge = edgeOf(segment);
+  const steps = 24;
+  let all = 0;
+  let open = 0;
+  for (let i = 0; i < steps; i += 1) {
+    for (let j = 0; j < steps; j += 1) {
+      const x = (2 * i + 1) / steps - 1;
+      const y = (2 * j + 1) / steps - 1;
+      if (x * x + y * y > 1) continue;
+      all += 1;
+      if (!segment.shadows.some(function (shadow) { return isInShadow(shadow, x * edge.h, y * edge.v); })) open += 1;
+    }
+  }
+  return open / all;
+}
+
+// Is a place (in the beam's radii) in a part's shadow (gauss.js)?
+function isInShadow(shadow, x, y) {
+  const up = (y - shadow.rise) / shadow.up;
+  return Math.abs(up) < 1 && Math.abs(x - shadow.centre) < shadow.middle + shadow.round * Math.sqrt(1 - up * up);
 }
 
 // Is a piece worth a mark on it (arrows.js) or a click (beam-pick.js) where
@@ -284,6 +371,8 @@ export function piecesOf(segments, pumps) {
     samples.set(segment.source, Math.max(samples.get(segment.source) || 0, segment.sample + 1));
   });
   const bundles = bundlesOf(segments, samples);
+  const byNumber = new Map();
+  segments.forEach(function (segment, i) { byNumber.set(segment.index === undefined ? i : segment.index, segment); });
   segments.forEach(function (segment) {
     if (!(segment.length > 0) || !(segment.power > 0)) return;
     const from = round(segment.start.x) + ":" + round(segment.start.y);
@@ -292,7 +381,8 @@ export function piecesOf(segments, pumps) {
     if (isOwnLight(segment.sourceKind)) {
       way = [from, to].sort().join(":");      // the same for light going back
     }
-    const key = segment.source + ":" + way;
+    // Light that went round a part is not the light that went through its hole.
+    const key = segment.source + ":" + way + ":" + (segment.shadows || []).length;
     const colour = colourOf(segment.lam);
     const weight = segment.power * weightOf(segment.sourceKind, segment.lam);
     let piece = byPlace.get(key);
@@ -320,6 +410,8 @@ export function piecesOf(segments, pumps) {
     piece.full = (FULL[pumps[piece.segment.source]] || {})[piece.segment.sourceKind] || 0;
     if (piece.segment.sourceKind === "doubler") piece.full = FULL_GREEN;
     piece.ownShare = piece.sentOut > 0 ? piece.power / piece.sentOut : 1;
+    piece.beside = besideShadows(piece.segment);
+    piece.gap = gapOf(piece.segment, byNumber);
   });
   // A rod's own light after the pump's that runs along the same way, and
   // light the eye sees after infrared.
@@ -370,6 +462,7 @@ function sameLight(one, other) {
 function hardlyApart(one, other) {
   if (one.source !== other.source || one.sample === other.sample || one.medium !== other.medium) return false;
   if (one.finish.partId !== other.finish.partId) return false;
+  if ((one.shadows || []).length !== (other.shadows || []).length) return false;
   // At each end against the light's own width there: the calcite's two beams are
   // apart where they leave it, however wide they get far away.
   return Math.hypot(one.start.x - other.start.x, one.start.y - other.start.y) < HARDLY_APART * radii(other, 0) &&
@@ -413,6 +506,51 @@ function colourTogether(piece, pieces) {
   return sum;
 }
 
+// Each of a lamp's pieces with the others that left the same place with it,
+// its other colours: [piece] for each.
+function sistersOf(pieces) {
+  const lamps = pieces.filter(function (piece) { return piece.samples > 1; });
+  return pieces.map(function (piece) {
+    if (piece.samples < 2) return [];
+    return lamps.filter(function (other) {
+      return other !== piece && sameLight(other.segment, piece.segment) &&
+        (other.segment.shadows || []).length === (piece.segment.shadows || []).length;
+    });
+  });
+}
+
+// A piece's colour and strength at z along it, with the lamp's other colours
+// that are still in the same place there: behind a prism a wide beam is white
+// at first and its colours come apart on the way (the owner's tables with
+// white light, 2027-01-02: drawn one over the other they were all red).
+function withSisters(piece, sisters, z) {
+  const segment = piece.segment;
+  const r = radii(segment, z);
+  const bright = throughGap(piece, z);
+  if (!sisters.length) return { colour: mixed(piece.colour), alpha: bright * drawnStrength(piece, r) };
+  const x = segment.start.x + z * segment.dir.x;
+  const y = segment.start.y + z * segment.dir.y;
+  const colour = piece.colour.slice();
+  let power = piece.power;
+  let count = 1;
+  sisters.forEach(function (other) {
+    const way = other.segment;
+    const dx = x - way.start.x;
+    const dy = y - way.start.y;
+    const along = dx * way.dir.x + dy * way.dir.y;
+    const wide = radii(way, Math.min(way.length, Math.max(0, along)));
+    const apart = dx * way.dir.y - dy * way.dir.x;
+    const share = Math.exp(-2 * apart * apart / (r * r + wide * wide));
+    power += share * other.power;
+    count += share;
+    for (let i = 0; i < 3; i += 1) colour[i] += share * other.colour[i];
+  });
+  // So many tubes lie over each other there: together as strong as one beam
+  // with all their light.
+  const all = Object.assign({}, piece, { power: power, share: piece.share * power / piece.power });
+  return { colour: mixed(colour), alpha: bright * (1 - Math.pow(1 - Math.min(0.999, drawnStrength(all, r)), 1 / count)) };
+}
+
 // How far a point is from the nearest place on a segment (m).
 function distanceTo(segment, point) {
   const x = point.x - segment.start.x;
@@ -429,84 +567,168 @@ function radiusAt(segment, q, m2, z) {
   return describe({ q: { re: q.re + z / n, im: q.im }, lam: segment.lam, m2: m2, n: n }).w;
 }
 
-// The spot where a segment lands: { centre, r }, the biggest disc that is
-// both in the beam (radius `beam`, round its middle) and on the part as the
-// beam sees it (finish.outline); centre along h, across the beam (m).
+// The spot where a segment lands: { centre, h, v }, the biggest oval that is
+// both in the beam (as wide and as high as `beam`, { h, v }, round its middle)
+// and on the part as the beam sees it (finish.outline); centre, h: across the
+// beam, v: up (m).
 export function spotOf(beam, outline) {
-  if (!outline) return { centre: 0, r: beam };
-  const low = Math.max(-beam, outline.centre - outline.across);
-  const high = Math.min(beam, outline.centre + outline.across);
-  if (high <= low) return { centre: 0, r: 0 };
-  return { centre: (low + high) / 2, r: Math.min((high - low) / 2, outline.up) };
+  if (!outline) return { centre: 0, h: beam.h, v: beam.v };
+  const low = Math.max(-beam.h, outline.centre - outline.across);
+  const high = Math.min(beam.h, outline.centre + outline.across);
+  if (high <= low) return { centre: 0, h: 0, v: 0 };
+  return { centre: (low + high) / 2, h: (high - low) / 2, v: Math.min(beam.v, outline.up) };
 }
 
-// The tube is round: the mean of the two axes.
+// The beam's 1/e² radii there, across and up: { h, v } (m).
+export function radiiOf(segment, z) {
+  return {
+    h: radiusAt(segment, segment.qStart.h, segment.m2.h, z),
+    v: radiusAt(segment, segment.qStart.v, segment.m2.v, z)
+  };
+}
+
+// The mean of the two.
 export function radii(segment, z) {
-  const h = radiusAt(segment, segment.qStart.h, segment.m2.h, z);
-  const v = radiusAt(segment, segment.qStart.v, segment.m2.v, z);
-  return 0.5 * (h + v);
+  const both = radiiOf(segment, z);
+  return 0.5 * (both.h + both.v);
 }
 
-// Where a segment's visible light ends, in units of its 1/e² radius: SEEN,
-// or the edge of the last round hole or lens it came through, if that cut
+// Where a segment's visible light ends, in units of its 1/e² radii, { h, v }:
+// SEEN, or the edge of the last hole or lens it came through, if that cut
 // it closer. So the drawn cone is as wide as its picture on a screen.
 export function edgeOf(segment) {
   const hole = segment.aperture;
-  if (!hole) return SEEN;
-  if (!(hole.radius > 0)) return 1;          // a slit: its light is not round
-  // The beam's radius just behind the hole, fitted as trace.js does (cutTo).
-  const fit = HOLE_FIT * hole.radius;
-  const w = 1 / Math.sqrt(1 / (hole.wh * hole.wh) + 1 / (fit * fit));
-  return Math.min(SEEN, Math.max(1, hole.radius / w));
+  if (!hole) return { h: SEEN, v: SEEN };
+  if (hole.radius > 0) {
+    const edge = edgeBehind(hole.radius, HOLE_FIT, hole.wh);
+    return { h: edge, v: edge };
+  }
+  // One slit, as wide as it is open and as high as it is long. Two, or the
+  // slide's letter, are in one beam round them all.
+  if (!hole.open || hole.open.length > 1) return { h: 1, v: 1 };
+  return {
+    h: edgeBehind((hole.open[0][1] - hole.open[0][0]) / 2, SLIT_FIT, hole.wh),
+    v: edgeBehind(hole.length / 2, SLIT_FIT, hole.wv)
+  };
 }
 
-function buildGeometry(pieces) {
+// The edge of an opening, half as wide as `half`, in radii of the beam that
+// fits its light just behind it (trace.js cutTo); w: the arriving beam's radius.
+function edgeBehind(half, share, w) {
+  const fit = share * half;
+  const fitted = 1 / Math.sqrt(1 / (w * w) + 1 / (fit * fit));
+  return Math.min(SEEN, Math.max(1, half / fitted));
+}
+
+// How far along the beam a face is for each metre to the beam's left: its
+// tube starts and ends on the faces, not straight across (the owner,
+// 2027-01-02: light poked out through a card it met at a slant).
+function leanOf(segment, face) {
+  if (!face) return 0;
+  const d = segment.dir;
+  const facing = d.x * face.x + d.y * face.y;
+  const lean = (d.y * face.x - d.x * face.y) / (Math.abs(facing) > 1e-6 ? facing : 1e-6);
+  return Math.min(MOST_LEAN, Math.max(-MOST_LEAN, lean));
+}
+
+// The shadows in a segment's light, at every one of the places along it where
+// its tube has a ring of points: a list of [centre, middle, round, up, dark, rise]
+// for each, in units of the tube's own radii, the biggest first.
+function shadowsOf(piece, edge) {
+  const segment = piece.segment;
+  if (!segment.shadows || !segment.shadows.length || !(piece.beside > 0)) return null;
+  const E = window.OpticsEngine;
+  const waves = E.shadow.inStep(segment.sourceKind, Math.max(segment.m2.h, segment.m2.v));
+  const size = function (shadow) {
+    return Math.min(2 * SEEN, shadow.middle + shadow.round) * Math.min(SEEN, shadow.up);
+  };
+  const biggest = segment.shadows.map(function (shadow, i) { return i; })
+    .sort(function (a, b) { return size(segment.shadows[b]) - size(segment.shadows[a]); }).slice(0, SHADOWS);
+  const places = [];
+  for (let k = 0; k <= SAMPLES; k += 1) {
+    const z = segment.length * k / SAMPLES;
+    const here = E.trace.shadowsAlong({ segment: segment, z: z });
+    places.push(biggest.map(function (i) {
+      const shadow = here[i];
+      const dark = k % DARKNESS_EVERY ? null :
+        E.shadow.darkness({ shadow: shadow, w: radiiOf(segment, z), waves: waves, edge: SEEN });
+      return [shadow.centre / edge.h, shadow.middle / edge.h, shadow.round / edge.h, shadow.up / edge.v, dark, shadow.rise / edge.v];
+    }));
+  }
+  // Between two places where it was worked out, along a straight line.
+  places.forEach(function (place, k) {
+    const past = k % DARKNESS_EVERY;
+    if (!past) return;
+    place.forEach(function (one, i) {
+      one[4] = places[k - past][i][4] * (1 - past / DARKNESS_EVERY) + places[k - past + DARKNESS_EVERY][i][4] * past / DARKNESS_EVERY;
+    });
+  });
+  return places;
+}
+
+// screens: { a screen's part id: true }, which show the light that lands on
+// them by themselves.
+function buildGeometry(pieces, screens) {
   const position = [];
   const across = [];
-  const around = [];
-  const radius = [];
+  const ring = [];
   const tint = [];
-  const fade = [];
-  const spots = [];            // what glows in the dark: 0 a beam's tube, 1 a spot's disc, 2 a detector's (nothing:
+  const ends = [];             // its last number: what glows in the dark: 0 a beam's tube, 1 a spot's disc, 2 a detector's (nothing:
                                // a screen's picture is its light, and the glow would cover it)
   const index = [];
+  const shadow = [];                 // each of the SHADOWS: centre, middle, round, up, in the tube's own radii
+  const more = [];                   // and how high it is, how dark
+  for (let i = 0; i < SHADOWS; i += 1) {
+    shadow.push([]);
+    more.push([]);
+  }
   const up = new THREE.Vector3(0, 1, 0);
 
-  function vertex(centre, side, a, b, r, seen, colour, alpha, axial, from, to) {
+  // size: { h, v }, half as wide and as high as the tube is there (m);
+  // shadows: shadowsOf's list for this place, or null.
+  function vertex(centre, side, a, b, size, colour, alpha, axial, from, to, glows, shadows) {
     position.push(centre.x, centre.y, centre.z);
     across.push(side.x, side.y, side.z);
-    around.push(a, b);
-    radius.push(r * seen);
+    ring.push(a, b, size.h, size.v);
     tint.push(colour[0], colour[1], colour[2], alpha);
-    fade.push(axial, from, to);
+    ends.push(axial, from, to, glows);
+    for (let i = 0; i < SHADOWS; i += 1) {
+      const one = shadows && shadows[i] || [0, 0, 1, 1, 0, 0];
+      shadow[i].push(one[0], one[1], one[2], one[3]);
+      more[i].push(one[5], one[4]);
+    }
   }
 
-  pieces.forEach(function (piece) {
+  const sisters = sistersOf(pieces);
+  pieces.forEach(function (piece, number) {
     const segment = piece.segment;
     const start = place(segment.start);
     const end = place(segment.end);
     const axis = new THREE.Vector3().subVectors(end, start);
     const length = axis.length();
     axis.normalize();
-    const side = new THREE.Vector3().crossVectors(axis, up).normalize();
-    const colour = mixed(piece.colour);
+    const side = new THREE.Vector3().crossVectors(up, axis).normalize();       // to its left, as the engine counts
     const leaves = segment.finish.kind === "leaves";
     const from = leaves ? Math.max(0, length - FADE) : 1e9;
     const to = leaves ? length : 2e9;
     const first = position.length / 3;
     // Free light has one narrowest place, so it is widest at one of its ends.
     const widest = Math.max(radii(segment, 0), radii(segment, length));
-    const seen = edgeOf(segment);
+    const edge = edgeOf(segment);
+    const shadows = shadowsOf(piece, edge);
+    const leans = { start: leanOf(segment, segment.face), end: leanOf(segment, segment.finish.face) };
     const sides = widest > WIDE ? SIDES.wide : SIDES.thin;
     for (let k = 0; k <= SAMPLES; k += 1) {
       const z = length * k / SAMPLES;
       const centre = start.clone().addScaledVector(axis, z);
-      const r = radii(segment, z);
-      const alpha = drawnStrength(piece, r);
+      const both = radiiOf(segment, z);
+      const size = { h: both.h * edge.h, v: both.v * edge.v };
+      const look = withSisters(piece, sisters[number], z);
+      const lean = leans.start * (1 - k / SAMPLES) + leans.end * k / SAMPLES;
       for (let s = 0; s < sides; s += 1) {
         const angle = 2 * Math.PI * s / sides;
-        vertex(centre, side, Math.cos(angle), Math.sin(angle), r, seen, colour, alpha, z, from, to);
-        spots.push(0);
+        const at = centre.clone().addScaledVector(axis, lean * size.h * Math.cos(angle));
+        vertex(at, side, Math.cos(angle), Math.sin(angle), size, look.colour, look.alpha, z, from, to, 0, shadows && shadows[k]);
       }
     }
     for (let k = 0; k < SAMPLES; k += 1) {
@@ -516,24 +738,28 @@ function buildGeometry(pieces) {
         index.push(a, a + sides, b, b, a + sides, b + sides);
       }
     }
-    // A spot where it lands: a disc across the beam, at its width there.
-    if (SPOT_KINDS.indexOf(segment.finish.kind) !== -1) {
-      const width = radii(segment, length);
-      const spot = spotOf(width * Math.min(SPOT_PIXELS, seen), segment.finish.outline);
-      const r = spot.r;
-      const alpha = drawnStrength(piece, width);
+    // A spot where it lands: an oval across the beam, at its width there.
+    if (SPOT_KINDS.indexOf(segment.finish.kind) !== -1 && !screens[segment.finish.partId]) {
+      const both = radiiOf(segment, length);
+      const wide = { h: both.h * edge.h, v: both.v * edge.v };
+      const spot = spotOf(wide, segment.finish.spot || segment.finish.outline);
+      const look = withSisters(piece, sisters[number], length);
       const spotAt = place({
         x: segment.end.x - spot.centre * segment.dir.y,
         y: segment.end.y + spot.centre * segment.dir.x
       });
+      // The shadows in the spot's own measure.
+      const inSpot = shadows && spot.h > 0 && shadows[SAMPLES].map(function (one) {
+        return [(one[0] * wide.h - spot.centre) / spot.h, one[1] * wide.h / spot.h, one[2] * wide.h / spot.h, one[3] * wide.v / spot.v, one[4], one[5] * wide.v / spot.v];
+      });
       const middle = position.length / 3;
       const glows = segment.finish.kind === "detected" ? 2 : 1;
-      vertex(spotAt, side, 0, 0, r, 1, colour, alpha, 0, 1e9, 2e9);
-      spots.push(glows);
+      // On the face it lands on, a hair in front of it.
+      const onFace = function (x) { return spotAt.clone().addScaledVector(axis, leans.end * (spot.centre + x) - IN_FRONT); };
+      vertex(onFace(0), side, 0, 0, spot, look.colour, look.alpha, 0, 1e9, 2e9, glows, inSpot);
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         const angle = 2 * Math.PI * s / SPOT_SIDES;
-        vertex(spotAt, side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, r, 1, colour, alpha, 0, 1e9, 2e9);
-        spots.push(glows);
+        vertex(onFace(spot.h * Math.cos(angle)), side, Math.cos(angle) * SPOT_PIXELS, Math.sin(angle) * SPOT_PIXELS, spot, look.colour, look.alpha, 0, 1e9, 2e9, glows, inSpot);
       }
       for (let s = 0; s < SPOT_SIDES; s += 1) {
         index.push(middle, middle + 1 + s, middle + 1 + (s + 1) % SPOT_SIDES);
@@ -544,16 +770,153 @@ function buildGeometry(pieces) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("across", new THREE.Float32BufferAttribute(across, 3));
-  geometry.setAttribute("around", new THREE.Float32BufferAttribute(around, 2));
-  geometry.setAttribute("radius", new THREE.Float32BufferAttribute(radius, 1));
+  geometry.setAttribute("ring", new THREE.Float32BufferAttribute(ring, 4));
   geometry.setAttribute("tint", new THREE.Float32BufferAttribute(tint, 4));
-  geometry.setAttribute("fade", new THREE.Float32BufferAttribute(fade, 3));
-  geometry.setAttribute("spot", new THREE.Float32BufferAttribute(spots, 1));
+  geometry.setAttribute("ends", new THREE.Float32BufferAttribute(ends, 4));
+  shadow.forEach(function (values, i) {
+    geometry.setAttribute("shadow" + i, new THREE.Float32BufferAttribute(values, 4));
+  });
+  // The others two by two: a mesh may have only 16 of these lists.
+  for (let i = 0; i < SHADOWS; i += 2) {
+    const both = [];
+    for (let n = 0; n < more[i].length; n += 2) {
+      const next = more[i + 1] || [];
+      both.push(more[i][n], more[i][n + 1], next[n] || 0, next[n + 1] || 0);
+    }
+    geometry.setAttribute("more" + i / 2, new THREE.Float32BufferAttribute(both, 4));
+  }
   geometry.setIndex(index);
   return geometry;
 }
 
 // ----- The beams' material -----
+
+// A mesh may have only 16 lists of numbers for its points, so two go in one:
+// ring: where a point is round the beam (around) and the tube's half width and
+// height there (radius); ends: how far along the beam it is and where the beam
+// fades out (fade), and what it belongs to (spot, the last number of `ends`).
+
+// Both shaders (the beam's and its glow's): how much of the line of sight
+// through the tube is in the light and not in a shadow. Across the beam, in
+// the tube's own radii, the tube is the circle of radius 1 and a shadow stays
+// the same all along: a box with a half oval on each side (gauss.js), so a
+// line crosses each in one stretch. vAt: the place on the tube's wall, vLook:
+// the way to the eye, both in those measures.
+const PACKED = [
+  "#define around ring.xy",
+  "#define radius ring.zw",
+  "#define fade ends.xyz",
+  "#define spot ends.w"
+].join("\n");
+
+const LIT_VERTEX = [
+  "attribute vec4 shadow0;",
+  "attribute vec4 shadow1;",
+  "attribute vec4 shadow2;",
+  "attribute vec4 shadow3;",
+  "attribute vec4 shadow4;",
+  "attribute vec4 more0;",
+  "attribute vec4 more1;",
+  "attribute vec4 more2;",
+  "varying vec4 vShadow[5];",
+  "varying vec2 vMore[5];",
+  "varying vec2 vAt;",
+  "varying vec2 vLook;",
+  "void setShadows(vec4 centre, bool perspective) {",
+  "  vShadow[0] = shadow0;",
+  "  vShadow[1] = shadow1;",
+  "  vShadow[2] = shadow2;",
+  "  vShadow[3] = shadow3;",
+  "  vShadow[4] = shadow4;",
+  "  vMore[0] = more0.xy;",
+  "  vMore[1] = more0.zw;",
+  "  vMore[2] = more1.xy;",
+  "  vMore[3] = more1.zw;",
+  "  vMore[4] = more2.xy;",
+  "  vAt = length(around) > 0.0 ? normalize(around) : vec2(0.0);",
+  "  vec3 toEye = perspective ? normalize(-centre.xyz) : vec3(0.0, 0.0, 1.0);",
+  "  vec3 h = normalize(mat3(modelViewMatrix) * across);",
+  "  vec3 v = normalize(mat3(modelViewMatrix) * vec3(0.0, 1.0, 0.0));",
+  "  vec2 look = vec2(dot(toEye, h) / max(radius.x, 1e-7), dot(toEye, v) / max(radius.y, 1e-7));",
+  "  vLook = look / max(length(look), 1e-9);",
+  "}"
+].join("\n");
+
+const LIT_FRAGMENT = [
+  "varying vec4 vShadow[5];",
+  "varying vec2 vMore[5];",
+  "varying vec2 vAt;",
+  "varying vec2 vLook;",
+  "const vec2 NONE = vec2(1.0, -1.0);",
+  "const int PIECES = 12;",
+  // The stretch of the line p + t·d in an oval of half axes a and b round (c, 0).
+  "vec2 inOval(vec2 p, vec2 d, float c, float a, float b) {",
+  "  vec2 q = vec2((p.x - c) / a, p.y / b);",
+  "  vec2 e = vec2(d.x / a, d.y / b);",
+  "  float ee = dot(e, e);",
+  "  float qe = dot(q, e);",
+  "  float beside = q.x * e.y - q.y * e.x;",        // not qe² − ee(qq − 1): the rounding of two big numbers showed as dots
+  "  float root = ee - beside * beside;",
+  "  if (root <= 0.0) return NONE;",
+  "  return (vec2(-1.0, 1.0) * sqrt(root) - qe) / ee;",
+  "}",
+  "vec2 inBox(vec2 p, vec2 d, float c, float a, float b) {",
+  "  vec2 one = (vec2(c - a, -b) - p) / d;",
+  "  vec2 two = (vec2(c + a, b) - p) / d;",
+  "  vec2 near = min(one, two);",
+  "  vec2 far = max(one, two);",
+  "  vec2 found = vec2(max(near.x, near.y), min(far.x, far.y));",
+  "  return found.y > found.x ? found : NONE;",
+  "}",
+  // Two stretches of one shadow that touch or overlap, as one.
+  "vec2 joined(vec2 a, vec2 b) {",
+  "  if (a.y < a.x) return b;",
+  "  if (b.y < b.x) return a;",
+  "  return vec2(min(a.x, b.x), max(a.y, b.y));",
+  "}",
+  "vec2 inShadow(vec2 p, vec2 d, vec4 s, float rise) {",
+  "  vec2 q = vec2(p.x, p.y - rise);",
+  "  vec2 found = s.y > 0.0 ? inBox(q, d, s.x, s.y, s.w) : NONE;",
+  "  if (s.z < 1e-3) return found;",                  // a box without round ends
+  "  found = joined(found, inOval(q, d, s.x - s.y, s.z, s.w));",
+  "  return joined(found, inOval(q, d, s.x + s.y, s.z, s.w));",
+  "}",
+  // The light at one place (where the beam lands).
+  "float litAt(vec2 p) {",
+  "  float lit = 1.0;",
+  "  for (int i = 0; i < 5; i++) {",
+  "    vec4 s = vShadow[i];",
+  "    float up = (p.y - vMore[i].x) / s.w;",
+  "    if (abs(up) < 1.0 && abs(p.x - s.x) < s.y + s.z * sqrt(1.0 - up * up)) lit *= 1.0 - vMore[i].y;",
+  "  }",
+  "  return lit;",
+  "}",
+  // And along the line of sight, piece by piece: shadows that lie over one
+  // another are not counted twice.
+  "float litAlong() {",
+  "  if (vMore[0].y + vMore[1].y + vMore[2].y + vMore[3].y + vMore[4].y <= 0.0) return 1.0;",
+  "  vec2 p = vAt * min(1.0, 0.9999 / max(length(vAt), 1e-6));",
+  "  vec2 d = vLook + vec2(1e-5, 1.3e-5);",
+  "  vec2 all = inOval(p, d, 0.0, 1.0, 1.0);",
+  "  if (all.y - all.x < 1e-4) return litAt(p);",
+  "  float left[PIECES];",
+  "  for (int n = 0; n < PIECES; n++) left[n] = 1.0;",
+  "  float size = (all.y - all.x) / float(PIECES);",
+  "  for (int i = 0; i < 5; i++) {",
+  "    if (vMore[i].y <= 0.0) continue;",
+  "    vec2 dark = inShadow(p, d, vShadow[i], vMore[i].x);",
+  "    if (dark.y <= dark.x) continue;",
+  "    for (int n = 0; n < PIECES; n++) {",
+  "      float from = all.x + float(n) * size;",
+  "      float covered = clamp((min(dark.y, from + size) - max(dark.x, from)) / size, 0.0, 1.0);",
+  "      left[n] *= 1.0 - vMore[i].y * covered;",
+  "    }",
+  "  }",
+  "  float lit = 0.0;",
+  "  for (int n = 0; n < PIECES; n++) lit += left[n];",
+  "  return lit / float(PIECES);",
+  "}"
+].join("\n");
 
 // The vertex is the beam's centre (position), pushed out across it by its
 // radius, but at least minPixels pixels: a pixel is 2/(P₁₁·height) of the
@@ -561,31 +924,38 @@ function buildGeometry(pieces) {
 // that much of the view for an orthographic one.
 const VERTEX = [
   "attribute vec3 across;",
-  "attribute vec2 around;",
-  "attribute float radius;",
+  "attribute vec4 ring;",
   "attribute vec4 tint;",
-  "attribute vec3 fade;",
+  "attribute vec4 ends;",
   "uniform float viewHeight;",
   "uniform float minPixels;",
   "uniform float strength;",
   "varying vec4 vTint;",
+  "varying float vSpot;",
+  PACKED,
+  LIT_VERTEX,
   "void main() {",
   "  vec4 centre = modelViewMatrix * vec4(position, 1.0);",
+  "  bool perspective = projectionMatrix[2][3] == -1.0;",
   "  float perPixel = 2.0 / (projectionMatrix[1][1] * viewHeight);",
-  "  if (projectionMatrix[2][3] == -1.0) perPixel *= -centre.z;",
-  "  float r = max(radius, minPixels * perPixel * length(around));",
+  "  if (perspective) perPixel *= -centre.z;",
+  "  vec2 r = max(radius, vec2(minPixels * perPixel * length(around)));",
   "  vec2 unit = length(around) > 0.0 ? normalize(around) : vec2(0.0);",
-  "  vec3 offset = (across * unit.x + vec3(0.0, 1.0, 0.0) * unit.y) * r;",
+  "  vec3 offset = across * unit.x * r.x + vec3(0.0, 1.0, 0.0) * unit.y * r.y;",
   "  gl_Position = projectionMatrix * modelViewMatrix * vec4(position + offset, 1.0);",
   "  float fading = 1.0 - smoothstep(fade.y, fade.z, fade.x);",
   "  vTint = vec4(tint.rgb, tint.a * strength * fading);",
+  "  vSpot = spot;",
+  "  setShadows(modelViewMatrix * vec4(position + offset, 1.0), perspective);",
   "}"
 ].join("\n");
 
 const FRAGMENT = [
   "varying vec4 vTint;",
+  "varying float vSpot;",
+  LIT_FRAGMENT,
   "void main() {",
-  "  gl_FragColor = vTint;",
+  "  gl_FragColor = vec4(vTint.rgb, vTint.a * (vSpot > 0.5 ? litAt(vAt) : litAlong()));",
   "}"
 ].join("\n");
 
@@ -595,11 +965,9 @@ const FRAGMENT = [
 // sides, the near and the far one, gives half.
 const GLOW_VERTEX = [
   "attribute vec3 across;",
-  "attribute vec2 around;",
-  "attribute float radius;",
+  "attribute vec4 ring;",
   "attribute vec4 tint;",
-  "attribute vec3 fade;",
-  "attribute float spot;",
+  "attribute vec4 ends;",
   "uniform float viewHeight;",
   "uniform float minPixels;",
   "uniform float wider;",
@@ -608,23 +976,28 @@ const GLOW_VERTEX = [
   "varying float vFacing;",
   "varying float vOut;",
   "varying float vSpot;",
+  PACKED,
+  LIT_VERTEX,
   "void main() {",
   "  vec4 centre = modelViewMatrix * vec4(position, 1.0);",
   "  bool perspective = projectionMatrix[2][3] == -1.0;",
   "  float perPixel = 2.0 / (projectionMatrix[1][1] * viewHeight);",
   "  if (perspective) perPixel *= -centre.z;",
-  "  float r = max(radius * (spot > 0.5 ? 1.0 : wider), minPixels * perPixel);",
+  "  vec2 r = max(radius * (spot > 0.5 ? 1.0 : wider), vec2(minPixels * perPixel));",
   "  vec3 up = vec3(0.0, 1.0, 0.0);",
-  "  vec3 out3 = normalize(mat3(modelViewMatrix) * (across * around.x + up * around.y + vec3(1e-9)));",
+  "  vec3 out3 = mat3(modelViewMatrix) * (across * around.x * r.x + up * around.y * r.y);",
+  // The wall's own direction there (an oval's is not the way from its middle).
+  "  vec3 wall = normalize(mat3(modelViewMatrix) * (across * around.x * r.y + up * around.y * r.x + vec3(1e-9)));",
+  "  setShadows(centre, perspective);",
   "  vec3 axis = normalize(mat3(modelViewMatrix) * cross(across, up));",
   "  vec3 toEye = perspective ? normalize(-centre.xyz) : vec3(0.0, 0.0, 1.0);",
   // How squarely the tube's wall faces the eye: 1 in its middle, 0 at its edge.
   "  float most = length(toEye - dot(toEye, axis) * axis);",
-  "  vFacing = dot(out3, toEye) / max(most, 0.05);",
+  "  vFacing = dot(wall, toEye) / max(most, 0.05);",
   "  vOut = length(around) / " + SPOT_PIXELS.toFixed(2) + ";",
   "  vSpot = spot;",
-  "  if (spot > 0.5) centre.xyz += vec3(around / " + SPOT_PIXELS.toFixed(2) + ", 0.0) * 1.6 * r + toEye * r;",
-  "  else centre.xyz += out3 * r;",
+  "  if (spot > 0.5) centre.xyz += vec3(around / " + SPOT_PIXELS.toFixed(2) + ", 0.0) * 1.6 * max(r.x, r.y) + toEye * max(r.x, r.y);",
+  "  else centre.xyz += out3;",
   "  gl_Position = projectionMatrix * centre;",
   "  float fading = 1.0 - smoothstep(fade.y, fade.z, fade.x);",
   "  vTint = vec4(tint.rgb, spot > 1.5 ? 0.0 : tint.a * strength * fading);",
@@ -636,10 +1009,12 @@ const GLOW_FRAGMENT = [
   "varying float vFacing;",
   "varying float vOut;",
   "varying float vSpot;",
+  LIT_FRAGMENT,
   "void main() {",
   "  float middle = vSpot > 0.5 ? max(0.0, 1.0 - vOut * vOut) : clamp(vFacing * vFacing, 0.0, 1.0);",
   "  float side = vSpot > 0.5 ? 1.0 : 0.5;",
-  "  gl_FragColor = vec4(vTint.rgb, vTint.a * side * middle * middle);",
+  "  float lit = vSpot > 0.5 ? 1.0 : litAlong();",
+  "  gl_FragColor = vec4(vTint.rgb, vTint.a * side * middle * middle * lit);",
   "}"
 ].join("\n");
 
@@ -697,11 +1072,11 @@ export function createLight() {
     meshes = [];
   }
 
-  function show(segments, pumps) {
+  function show(segments, pumps, screens) {
     clear();
     const pieces = piecesOf(segments || [], pumps || {});
     if (!pieces.length) return pieces;
-    const geometry = buildGeometry(pieces);
+    const geometry = buildGeometry(pieces, screens || {});
     [glow, halo, core].forEach(function (look, i) {
       const mesh = new THREE.Mesh(geometry, look);
       mesh.frustumCulled = false;        // the shader moves the vertices

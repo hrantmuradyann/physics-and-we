@@ -32,6 +32,15 @@
                  A splitter or a one-way mirror also gets light from both
                  sides at once
 
+   in light as wide as the part or wider, a lamp's and two lasers', from every
+   side (shade-checks.js, shade-checks.test.js), `checkShade(tools, kind)`:
+
+     jumps       moved and turned in small steps, the light past it changes
+                 little by little (`jumpProblems`)
+     shade       behind the part's metal, its clamps and its post it is dark,
+                 and nowhere else (the owner, 2027-01-02: "this is fundamental
+                 law")
+
    and, without the model, on tables thrown together at random
    (laser-checks.js, laser-checks.test.js), `checkInLight(O, kind)`:
 
@@ -52,6 +61,7 @@ const { pathToFileURL } = require("node:url");
 const laser = require("../laser/helpers.js");
 const { loadEngine, DEG } = require("./helpers.js");
 const { laserProblems, besideProblems } = require("./laser-checks.js");
+const { shadeProblems, jumpProblems } = require("./shade-checks.js");
 
 // vendor/ is read from the real repo: the mutation check does not copy it.
 const THREE_FILE = path.join(__dirname, "..", "..", "vendor", "three", "three.module.js");
@@ -293,7 +303,7 @@ function lightAgainstModel(tools, kind, settings, model) {
 
   function look(result, where) {
     const sent = result.segments[0].power;
-    result.segments.forEach(function (segment) {
+    result.segments.forEach(function (segment, index) {
       if (segment.power < SHOWN * sent) return;
       const piece = nearPart(segment, near);
       if (!piece) return;
@@ -309,6 +319,10 @@ function lightAgainstModel(tools, kind, settings, model) {
       if (segment.finish.partId !== "part") return;
       // Light goes through an iris's or a slit's opening: nothing is there.
       if (hasHole && segment.finish.kind === "optic") return;
+      // Nor is it in a slot between two pieces of the part, where most of a
+      // thin beam goes on and only its edge is cut.
+      const slot = index + ":gap";
+      if (result.segments.some(function (next) { return next.parted.some(function (cut) { return cut.indexOf(slot) === 0; }); })) return;
       // A beam whose middle passes beside the part leaves the light of its
       // edge there: the part is that far to the side.
       const seen = segment.finish.outline;
@@ -547,6 +561,28 @@ function check(tools, kind, build) {
   ];
 }
 
+// Is it dark behind the part in wide light? With each of its settings, or
+// with these only; turns: from how many sides; build: another model.
+function checkShade(tools, kind, options) {
+  const problems = [];
+  const turns = options && options.turns;
+  const build = options && options.build || tools.models.buildPart;
+  (options && options.settings || settingsOf(tools.O, kind)).forEach(function (settings) {
+    const group = build(kind, tools.kit);
+    tools.models.updatePart(group, kind, Object.assign({}, tools.O.parts.DEFAULTS[kind], settings));
+    problems.push(...shadeProblems(tools, kind, settings, group, turns).map(function (text) { return nameOf(settings) + ", " + text; }));
+    tools.models.disposePart(group);
+  });
+  return [{ id: "shade", says: "behind its metal it is dark, whatever the light, and nowhere else", problems: problems }];
+}
+
+// Moved and turned in small steps, does it let light past it all of a sudden?
+function checkJumps(O, kind) {
+  const problems = [];
+  settingsOf(O, kind).forEach(function (settings) { problems.push(...jumpProblems(O, kind, settings)); });
+  return [{ id: "jumps", says: "moved and turned in small steps, it never lets light past all of a sudden", problems: problems }];
+}
+
 // The part on tables thrown together at random: the same kind of list.
 function checkInLight(O, kind) {
   const beside = [];
@@ -562,7 +598,7 @@ function checkInLight(O, kind) {
   ];
 }
 
-module.exports = { load: load, check: check, checkInLight: checkInLight, settingsOf: settingsOf };
+module.exports = { load: load, check: check, checkShade: checkShade, checkInLight: checkInLight, settingsOf: settingsOf };
 
 // ----- Run by hand: a report -----
 
@@ -573,7 +609,7 @@ async function report(kinds) {
   wanted.forEach(function (kind) {
     console.log("\n" + kind);
     const known = tools.O.parts.KINDS.includes(kind);
-    check(tools, kind).concat(known ? checkInLight(tools.O, kind) : []).forEach(function (one) {
+    check(tools, kind).concat(known ? checkShade(tools, kind).concat(checkJumps(tools.O, kind)) : [], known ? checkInLight(tools.O, kind) : []).forEach(function (one) {
       console.log((one.problems.length ? "  ✗ " : "  ✓ ") + one.says);
       one.problems.slice(0, 5).forEach(function (text) { console.log("      " + text); });
       if (one.problems.length > 5) console.log("      and " + (one.problems.length - 5) + " more");

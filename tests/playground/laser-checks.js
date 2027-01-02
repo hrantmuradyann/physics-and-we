@@ -273,7 +273,12 @@ function sharesOf(segments) {
       for (let one = segment; one.parent >= 0; one = segments[one.parent]) {
         const before = segments[one.parent];
         // Light that only went past keeps its direction and its shadow.
-        if (before.finish.partId === "part" && one.shadows.length <= before.shadows.length) touched = true;
+        // Through a gap in the part it goes straight on too, a piece that
+        // starts beside the place where the light's middle met the part.
+        const x = one.start.x - before.end.x;
+        const y = one.start.y - before.end.y;
+        const slipped = Math.hypot(x, y) > 1e-6 && Math.abs(x * before.dir.x + y * before.dir.y) < 1e-9;
+        if (before.finish.partId === "part" && one.shadows.length <= before.shadows.length && !slipped) touched = true;
       }
       shares[touched ? "through" : "past"] += segment.power;
     }

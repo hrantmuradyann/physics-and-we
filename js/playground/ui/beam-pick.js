@@ -15,15 +15,15 @@
 //     the same line, say)
 
 import { BEAM_HEIGHT } from "./models.js";
-import { radii, isSeen, edgeOf } from "./light.js";
+import { radii, radiiOf, isSeen, edgeOf } from "./light.js";
 
 const SAME_DISTANCE = 3;       // pixels: of beams this close to the pointer alike, the strongest counts
 const HERE = 3e-3;             // m: other beams this close run at the same place
 const COUNTS = 0.1;            // a wavelength with less than this share of the strongest's power is left out
 const EVEN = 0.5;              // white: no wavelength weakened to less than this share of the one that came best
 
-// The place on a beam nearest to the line of sight: { z, off }, z along the
-// beam from its start, off how far the line passes from there (m).
+// The place on a beam nearest to the line of sight: { z, gap }, z along the
+// beam from its start (m), gap from the line to there, [x, y, z up] (m).
 function nearest(segment, origin, toward) {
   const beam = [segment.dir.x, segment.dir.y, 0];
   const from = [segment.start.x - origin[0], segment.start.y - origin[1], BEAM_HEIGHT - origin[2]];
@@ -35,11 +35,27 @@ function nearest(segment, origin, toward) {
   z = Math.min(segment.length, Math.max(0, z));
   const t = Math.max(0, dot(from, toward) + z * c);
   const gap = [0, 1, 2].map(function (i) { return from[i] + z * beam[i] - t * toward[i]; });
-  return { z: z, off: Math.sqrt(dot(gap, gap)) };
+  return { z: z, gap: gap };
 }
 
 function pointOn(segment, z) {
   return { x: segment.start.x + segment.dir.x * z, y: segment.start.y + segment.dir.y * z };
+}
+
+// How far the line of sight passes beside the beam's light, 0 through it (m).
+// The light may be wider than it is high.
+function besideLight(segment, spot) {
+  const both = radiiOf(segment, spot.z);
+  const edge = edgeOf(segment);
+  const dir = segment.dir;
+  const along = spot.gap[0] * dir.x + spot.gap[1] * dir.y;       // past the beam's end
+  const across = spot.gap[1] * dir.x - spot.gap[0] * dir.y;
+  const up = spot.gap[2];
+  const off = Math.hypot(across, up);
+  // The point is at `places` times the distance of the light's edge.
+  const places = Math.hypot(across / (both.h * edge.h), up / (both.v * edge.v));
+  const beside = places > 1 ? off * (1 - 1 / places) : 0;
+  return Math.hypot(along, beside);
 }
 
 export function beamAt(params) {
@@ -50,7 +66,7 @@ export function beamAt(params) {
     const width = radii(segment, spot.z);
     if (!isSeen(piece, width)) return;
     const point = pointOn(segment, spot.z);
-    const pixels = Math.max(0, spot.off - width * edgeOf(segment)) / params.perPixel(point.x, point.y);
+    const pixels = besideLight(segment, spot) / params.perPixel(point.x, point.y);
     if (pixels <= params.slack) near.push({ piece: piece, z: spot.z, point: point, pixels: pixels });
   });
   if (!near.length) return null;

@@ -1073,7 +1073,17 @@
     return extent;
   }
 
-  function halfHeightOf(kind, settings) {
+  // Parts whose metal is square, seen from the front: the mirrors' mounts, the
+  // cage cubes, the grating's plate, the cameras. (Taken as round until
+  // 2027-01-02, they let light through at their corners.)
+  var SQUARE = ["mirror", "stageMirror", "curvedMirror", "bsCube", "pbs", "prism", "grating", "camera", "photonCamera"];
+  var BLOCK_HIGH = 0.05;         // m: the beam block's plate, which is 40 mm wide
+  var DOUBLER_HIGH = 0.038;      // the doubling crystal's oven, 30 mm wide
+
+  function halfHeightOf(kind, settings, reach) {
+    if (SQUARE.indexOf(kind) !== -1) return reach;
+    if (kind === "block") return BLOCK_HIGH / 2;
+    if (kind === "doubler") return DOUBLER_HIGH / 2;
     if (kind === "screen") return settings.height / 2;
     if (kind === "glassBlock") return BLOCK.high / 2;
     if (kind === "rightPrism") return RIGHT_PRISM.high / 2;
@@ -1091,6 +1101,7 @@
     var isSource = O.sources.KINDS.indexOf(params.kind) !== -1;
     var faces = facesOf(params.kind, settings);
     var extent = extentOf(faces);
+    var halfHeight = halfHeightOf(params.kind, settings, extent.reach);
     return {
       kind: params.kind,
       settings: settings,
@@ -1108,10 +1119,15 @@
       // meets it at an angle sees its depth too, and a laser is long.
       from: extent.from,
       to: extent.to,
-      // How far up and down it goes, for a rectangle (the screen's card, a
-      // block or a prism on its own); null for a round part, which goes up
-      // as far as it reaches across.
-      halfHeight: halfHeightOf(params.kind, settings),
+      // How far up and down it goes, for a rectangle (a square mount, the
+      // screen's card, a block or a prism on its own); null for a round part,
+      // which goes up as far as it reaches across.
+      halfHeight: halfHeight,
+      // How far up and down light gets through where it meets none of the
+      // faces: a cage's round windows, or all of it beside a prism's glass.
+      gapHeight: faces.some(function (face) { return face.cage; }) ? 0.9 * CAGE.hole : halfHeight || extent.reach,
+      // What of it stands in a wide beam, its post too (outlines.js).
+      solids: O.outlines.solidsOf({ kind: params.kind, settings: settings, up: halfHeight === null ? extent.reach : halfHeight }),
       // A ball looks the same from every side.
       ball: params.kind === "ball"
     };

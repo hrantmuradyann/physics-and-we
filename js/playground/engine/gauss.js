@@ -218,7 +218,7 @@
     if (!shadows || !shadows.length) return all;
     var dark = [];
     shadows.forEach(function (shadow) {
-      var t = y / (shadow.up * wv);
+      var t = (y / wv - (shadow.rise || 0)) / shadow.up;
       if (Math.abs(t) >= 1) return;
       var half = (shadow.middle + shadow.round * Math.sqrt(1 - t * t)) * wh;
       var from = Math.max(lo, shadow.centre * wh - half);
@@ -243,7 +243,10 @@
   function rowsPast(low, high, wv, shadows) {
     var ends = [low, high];
     shadows.forEach(function (shadow) {
-      [-shadow.up * wv, shadow.up * wv].forEach(function (y) { if (y > low && y < high) ends.push(y); });
+      [-shadow.up, shadow.up].forEach(function (edge) {
+        var y = ((shadow.rise || 0) + edge) * wv;
+        if (y > low && y < high) ends.push(y);
+      });
     });
     ends.sort(function (a, b) { return a - b; });
     var steps = 32;
@@ -263,7 +266,7 @@
   // Is the point (x across, y up) of a beam in one of its shadows?
   function inShadow(x, y, wh, wv, shadows) {
     for (var i = 0; i < shadows.length; i++) {
-      var t = y / (shadows[i].up * wv);
+      var t = (y / wv - (shadows[i].rise || 0)) / shadows[i].up;
       if (Math.abs(t) >= 1) continue;
       if (Math.abs(x / wh - shadows[i].centre) < shadows[i].middle + shadows[i].round * Math.sqrt(1 - t * t)) return true;
     }
@@ -332,6 +335,15 @@
     return Math.min(1, total);
   }
 
+  // The share of the light that is in one shadow and in none of `others`. Only
+  // a rectangle (a post, a clamp) stands higher or lower than the beam's middle.
+  function shareInShadow(shadow, wh, wv, others) {
+    if (shadow.rise) {
+      return shareInBox((shadow.middle + shadow.round) * wh, shadow.up * wv, shadow.centre * wh, wh, wv, others, shadow.rise * wv);
+    }
+    return shareOnTube(shadow.up * wv, shadow.middle * wh, shadow.round * wh / (shadow.up * wv), shadow.centre * wh, wh, wv, others);
+  }
+
   O.gauss = Object.freeze({
     fromWaist: fromWaist,
     describe: describe,
@@ -347,6 +359,7 @@
     shareInSlit: shareInSlit,
     shareInHole: shareInHole,
     shareOnTube: shareOnTube,
+    shareInShadow: shareInShadow,
     shareInBox: shareInBox,
     inShadow: inShadow
   });

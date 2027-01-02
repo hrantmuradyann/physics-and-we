@@ -1577,7 +1577,9 @@ export function createScene(options) {
 
   function showLight(seen) {
     if (destroyed) return;
-    pieces = light.show(seen.segments || [], seen.pumps);
+    const screens = {};
+    Object.keys(table.byId).forEach(function (id) { if (table.byId[id].userData.kind === "screen") screens[id] = true; });
+    pieces = light.show(seen.segments || [], seen.pumps, screens);
     arrows.show(polarization ? pieces : []);
     (seen.screens || []).forEach(function (one) {
       const group = table.byId[one.id];
