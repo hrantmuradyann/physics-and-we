@@ -12,7 +12,7 @@
                                                      zMin: -0.01, zMax: 0.01, nz: 200 } })
        → { xs, zs, layers: [{ source, sample, lam, share, irradiance }], brightest }
      OpticsEngine.detect.meter({ hits: hits }) → { power, underRange }
-     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], pairs, light, lit }
+     OpticsEngine.detect.counter({ hits: hits }) → { chances: [{ source, chance }], pairs, meets, light, lit }
      OpticsEngine.detect.photonCamera({ hits: hits }) → the same, each chance with its places
      (pairs: of the entangled pairs' photons, pairs.js)
      OpticsEngine.detect.landing({ places: one of them, random: [r1, r2, r3] }) → { x, z }
@@ -154,13 +154,20 @@
   // the gas lamp's that of one line, as wide as its slice.
   function envelope(kind, delay, lam) {
     var spectrum = O.sources.spectrumOf(kind);
-    if (spectrum.kind === "line") return C.of(1);
+    if (spectrum.kind === "line" && !spectrum.slice) return C.of(1);
     return C.of(dyingAway(LIGHT * spectrum.slice / (lam * lam), delay));
   }
 
   // The same for a path difference (m), as a plain number (rounds.js).
   function stepAfter(kind, path, lam) {
     return envelope(kind, path / LIGHT, lam).re;
+  }
+
+  // The same for a source's own colour (pairs.js).
+  function inStepAfter(params) {
+    var where = "OpticsEngine.detect.inStepAfter";
+    check.params(where, params, ["kind", "path"]);
+    return stepAfter(params.kind, check.finite(where, "path", params.path), O.sources.SOURCES[params.kind].lam);
   }
 
   // A Gaussian slice of light `width` wide (its full width at half height, Hz).
@@ -176,7 +183,7 @@
       check.fail(where, "kind must be one of " + O.sources.KINDS.join(", ") + ", got " + check.describe(params.kind) + ".");
     }
     var delay = check.finite(where, "delay", params.delay);
-    if (O.sources.spectrumOf(params.kind).kind === "line") return envelope(params.kind, delay);
+    if (O.sources.spectrumOf(params.kind).kind === "line") return envelope(params.kind, delay, O.sources.SOURCES[params.kind].lam);
     // All of a lamp's samples together, each turning at its own colour's
     // rate (counted from the middle one's).
     var beams = O.sources.beamsOf(params.kind);
@@ -1572,7 +1579,10 @@
       if (source && source.photons) chances.push({ source: group.source, chance: Math.min(1, power / source.power) });
       else light += power;
     });
-    return { chances: chances, pairs: pairs, light: light, lit: light > COUNTER.lightFloor };
+    return {
+      chances: chances, pairs: pairs, meets: meetsOf(apart.photons, COUNTER.radius),
+      light: light, lit: light > COUNTER.lightFloor
+    };
   }
 
   // ----- The photons of entangled pairs (doc §16) -----
@@ -1583,6 +1593,7 @@
   // with the Stokes vector [1, s1, s2, s3] makes it click with the chance
   // e0 + e1·s1 + e2·s2 + e3·s3. They are found by asking: how much light is
   // there if the source's is unpolarized, level, at 45°, circular?
+  var MOST_WAYS = 5;             // of one photon to one detector (meetsOf)
   var ASKED = [[1, 0, 0, 0], [1, 1, 0, 0], [1, 0, 1, 0], [1, 0, 0, 1]];
 
   // The hits of pair sources, photon by photon, and all the others.
@@ -1626,6 +1637,63 @@
   function answerTo(photon, measure) {
     var seen = ASKED.map(function (stokes) { return measure(asIf(photon.hits, stokes, photon.sent)) / photon.sent; });
     return seen.map(function (value, i) { return i === 0 ? value : value - seen[0]; });
+  }
+
+  // Where both photons of a pair can reach one detector, nobody can tell
+  // which of them clicked it, and the two possibilities add as waves (doc
+  // §16; pairs.js ends). For that pairs.js needs each photon's ways to the
+  // detector and what every two of them have in common there:
+  // [{ source, ways: [{ photon, path }], shared }], path the group path (m),
+  // shared[a][b][k][l] = ∫ E_a E_b* over the window for light sent polarized
+  // along k (way a) and l (way b), 0 for h and 1 for v, per photon sent.
+  function meetsOf(photons, radius) {
+    var bySource = {};
+    photons.forEach(function (one) {
+      (bySource[one.source] = bySource[one.source] || []).push(one);
+    });
+    return Object.keys(bySource).filter(function (id) { return bySource[id].length === 2; }).map(function (id) {
+      var ways = [];
+      bySource[id].forEach(function (photon) {
+        var strongest = photon.hits.slice().sort(function (a, b) { return b.power - a.power; }).slice(0, MOST_WAYS);
+        strongest.forEach(function (hit) { ways.push({ photon: photon.photon, hit: hit, shape: axisOf(hit) }); });
+      });
+      return {
+        source: id,
+        ways: ways.map(function (way) { return { photon: way.photon, path: way.hit.group }; }),
+        shared: ways.map(function (a) {
+          return ways.map(function (b) { return sharedBy(a, b, radius); });
+        }),
+        // Light between two mirrors stands for many rounds (rounds.js).
+        rounds: ways.some(function (way) { return way.hit.rounds; })
+      };
+    }).filter(function (one) { return !one.rounds; });
+  }
+
+  // ∫ E_a E_b* for the four pairs of polarizations.
+  function sharedBy(a, b, radius) {
+    var across = C.of(0);
+    var sameSide = dot(a.hit.dir, normalOf(a.hit)) * dot(b.hit.dir, normalOf(b.hit)) > 0;
+    if (a === b) {
+      across = C.of(powerInDisc({ kind: a.hit.sourceKind, lam: a.hit.lam, hits: [a.hit] }, radius) / a.hit.power);
+    } else if (sameSide) {
+      // fringesInDisc gives 2 Re(factor·∫): asked with 1 and with −i.
+      across = C.of(
+        fringesInDisc(a.hit, b.hit, a.shape, b.shape, C.of(1), radius) / 2,
+        fringesInDisc(a.hit, b.hit, a.shape, b.shape, C.of(0, -1), radius) / 2
+      );
+    }
+    var turned = dot(a.hit.dir, b.hit.dir);
+    return [0, 1].map(function (k) {
+      return [0, 1].map(function (l) {
+        var h = C.scale(C.mul(a.hit.jones[0][k], C.conj(b.hit.jones[0][l])), turned);
+        var v = C.mul(a.hit.jones[1][k], C.conj(b.hit.jones[1][l]));
+        return C.mul(C.add(h, v), across);
+      });
+    });
+  }
+
+  function normalOf(hit) {
+    return { x: -hit.along.y, y: hit.along.x };
   }
 
   // The answer of every place on the photon camera: places.sums[k][n] is
@@ -1683,7 +1751,10 @@
       // In a disc as big as the square sensor.
       light += Math.max(0, powerInDisc(group, PHOTON_CAMERA.size / Math.sqrt(Math.PI)));
     });
-    return { chances: chances, pairs: pairs, light: light, lit: light > PHOTON_CAMERA.lightFloor };
+    return {
+      chances: chances, pairs: pairs, meets: meetsOf(apart.photons, PHOTON_CAMERA.size / Math.sqrt(Math.PI)),
+      light: light, lit: light > PHOTON_CAMERA.lightFloor
+    };
   }
 
   // The light of one source on the sensor: a grid over the part of it the
@@ -1789,6 +1860,7 @@
   O.detect = Object.freeze({
     METER: METER,
     COUNTER: COUNTER,
+    inStepAfter: inStepAfter,
     counter: counter,
     PHOTON_CAMERA: PHOTON_CAMERA,
     photonCamera: photonCamera,

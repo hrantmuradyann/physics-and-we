@@ -598,7 +598,17 @@ P(D₁) has nothing of the other side in it: turning a part there never changes 
 
 **In the engine.** `detect.counter` and `detect.photonCamera` give `pairs: [{ source, photon (0 from the front end, 1 from the back), answer, places }]`; `pairs.js` has the state, `together`, `partnerOf` and `draw` (from eight random numbers; the page draws them).
 
-**Simplified.** One pair at a time, never two; no photon is lost in the source; the light is one perfect colour (real pairs have a coherence length of about a tenth of a millimetre, so a real interferometer needs equal arms to that). Each photon interferes only with itself. Where mirrors bring both photons of a pair onto one splitter they are worked out one by one, as if they came at slightly different times: that real ones then leave together (Hong–Ou–Mandel) is not shown.
+**Two photons that meet (2027-01-02).** When both photons can reach the same detector, nobody can tell which of them clicked it. "Photon 1 to A, photon 2 to B" and "photon 2 to A, photon 1 to B" then add as waves:
+
+  P(A and B) = ∬ |Σᵢ cᵢ [E₁ᵢ(A) E₂ᵢ(B) + E₂ᵢ(A) E₁ᵢ(B)]|²,  c = (−1, 1)/√2, i = h, v
+
+with E₁ᵢ(A) the field photon 1 makes at A when it is sent polarized along i. P(both on A) is half of the same with B = A. A half-and-half splitter gives i for each reflection, so for equal photons the two terms cancel: both leave by the same side (Hong, Ou, Mandel 1987). Of the four Bell states only the singlet (|hv⟩ − |vh⟩)/√2, in space, always splits up. Two λ/2 plates, at 45° in one arm and 0° in the other, make it.
+
+The photons must arrive together. Each is 4 nm wide (coherence length about 0.1 mm), and any two possibilities are in step by the envelope g of (t_A − t_B) − (t_A′ − t_B′), as the two colours always add up to the pump's. So moving one arm by δ gives P = ½(1 − g(2δ)), the HOM dip; its bottom is half as wide as a single photon's fringes. After a second splitter the pair's fringes come twice for one wavelength (two photons, λ/2), while each photon alone has the usual ones.
+
+In the engine: `detect.counter` and `detect.photonCamera` give `meets` (what every two ways to the detector have in common), and `pairs.ends` the chances; `draw` uses them by itself. Checked by hand in `tests/playground/two-photons.test.js`.
+
+**Simplified.** One pair at a time, never two; no photon is lost in the source. On a photon camera that both photons reach, each dot's place follows its own photon's light: that the two places depend on each other is not shown. Photons that go round between two partly reflecting mirrors (`rounds.js`) are drawn one by one.
 
 ## 17. Glass, colours and polarization (2027-01-02)
 

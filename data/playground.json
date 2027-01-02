@@ -1055,6 +1055,17 @@
               "hy": "Ամեն զույգի մեկ ֆոտոնը դեպի տեսախցիկ երկու ճանապարհ ունի, և թիթեղը նշում է, թե որով է այն անցել։ Ուստի շերտեր չկան։ Հիմա տեսախցիկի քարտում թո՛ղ միայն այն կետերը, որոնց զույգը որսվել է․ շերտերը հայտնվում են։ Զույգի կողմում 45°-ով դրված բևեռացնողը ջնջել է նշանը։ Պտտի՛ր այն մինչև 0°, և շերտերը կվերանան։ Պտտի՛ր մինչև 135°, և լուսավոր ու մութ շերտերը կփոխվեն տեղերով։",
               "en": "One photon of each pair has two ways to the camera, and a plate marks the way it took. So there are no stripes. Now, on the camera's card, keep only the dots whose partner was caught: stripes appear. The polarizer on the partner's side, at 45°, erased the mark. Turn it to 0° and the stripes are gone. Turn it to 135° and the bright and dark stripes change places."
             }
+          },
+          {
+            "id": "meeting",
+            "name": {
+              "hy": "Երկու ֆոտոնի հանդիպում",
+              "en": "Two photons meet"
+            },
+            "try": {
+              "hy": "Զույգի երկու ֆոտոնները միաժամանակ հասնում են կիսաթափանցիկ խորանարդին և միշտ դուրս են գալիս նույն կողմից. երկու դետեկտորները երբեք միասին չեն գրանցում (Հոնգ–Օու–Մանդելի երևույթ)։ Մի փոքր տեղաշարժիր շարժական հայելին. ֆոտոններից մեկը կուշանա, և դետեկտորները կսկսեն գրանցել միասին։",
+              "en": "Both photons of a pair reach the splitter at the same moment and always leave it by the same side, so the two detectors never click together (the Hong–Ou–Mandel effect). Move the mirror on the stage a little: one photon comes late, and the detectors start to click together."
+            }
           }
         ]
       },

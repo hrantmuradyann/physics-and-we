@@ -30,10 +30,21 @@
    (where on a camera, m; else null), stokes }, …], the photon from the
    front end first; stokes: the polarization its chances were drawn with.
 
-   Each photon interferes only with itself: two that meet on one splitter
-   are still drawn one by one (doc §16, Simplified).
+   TWO THAT MEET. When both photons can reach one detector (two mirrors send
+   them onto one splitter), nobody can tell which of them clicked it: "the
+   first here, the second there" and the other way round add as waves, not as
+   chances. Equal photons that arrive together then leave a half-and-half
+   splitter by the same side always (Hong, Ou and Mandel). The detectors'
+   `meets` (detect.js) say what the ways have in common:
 
-   Tests: tests/playground/pairs.test.js
+     A.ends({ counters, source })    → null where no detector gets both, else
+       { once: { id: photons expected on it, of 2 },
+         both: [{ ids: [id, id], chance }]   both click,
+         same: { id: the chance that both photons end on this one } }
+
+   A detector on which both end clicks once. draw uses this by itself.
+
+   Tests: tests/playground/pairs.test.js, two-photons.test.js
    ========================================================================== */
 (function (root) {
   "use strict";
@@ -109,11 +120,120 @@
     };
   }
 
+  // ----- Two that meet (the header) -----
+
+  // The state's parts |hh⟩ and |vv⟩ in the beams' own bases.
+  var STATE = [-Math.SQRT1_2, Math.SQRT1_2];
+
+  function meetAt(counter, source) {
+    return (counter.meets || []).filter(function (one) { return one.source === source; })[0] || null;
+  }
+
+  // The chance that one photon ends on each of two detectors, or, for one
+  // detector given twice, 2 × the chance that both end there. A possibility:
+  // one way to the first and one to the second, of different photons; any two
+  // of them add as waves as far as their photons are in step.
+  function chanceOfBoth(one, other) {
+    var cases = [];
+    one.ways.forEach(function (x, a) {
+      other.ways.forEach(function (y, b) {
+        if (x.photon !== y.photon) cases.push({ a: a, b: b, path: x.path - y.path });
+      });
+    });
+    var sum = 0;
+    cases.forEach(function (m) {
+      cases.forEach(function (n) {
+        var step = O.detect.inStepAfter({ kind: "pairSource", path: m.path - n.path });
+        if (!(step > 1e-9)) return;
+        var first = one.shared[m.a][n.a];
+        var second = other.shared[m.b][n.b];
+        for (var k = 0; k < 2; k++) {
+          for (var l = 0; l < 2; l++) {
+            sum += step * STATE[k] * STATE[l] * (first[k][l].re * second[k][l].re - first[k][l].im * second[k][l].im);
+          }
+        }
+      });
+    });
+    return Math.max(0, sum);
+  }
+
+  function ends(params) {
+    check.params("OpticsEngine.pairs.ends", params, ["counters", "source"]);
+    var source = params.source;
+    var seen = Object.keys(params.counters).map(function (id) {
+      var answers = [null, null];
+      params.counters[id].pairs.forEach(function (one) {
+        if (one.source === source && one.answer[0] > 0) answers[one.photon] = one.answer;
+      });
+      return { id: id, answers: answers, meets: meetAt(params.counters[id], source) };
+    }).filter(function (one) { return one.answers[0] || one.answers[1]; });
+    if (!seen.some(function (one) { return one.meets; })) return null;
+    var found = { once: {}, both: [], same: {} };
+    seen.forEach(function (one, i) {
+      found.once[one.id] = (one.answers[0] ? one.answers[0][0] : 0) + (one.answers[1] ? one.answers[1][0] : 0);
+      if (one.meets) found.same[one.id] = chanceOfBoth(one.meets, one.meets) / 2;
+      else found.same[one.id] = one.answers[0] && one.answers[1] ? together({ one: one.answers[0], other: one.answers[1] }) : 0;
+      seen.slice(i + 1).forEach(function (other) {
+        var chanceHere = 0;
+        if (one.meets && other.meets) {
+          chanceHere = chanceOfBoth(one.meets, other.meets);
+        } else {
+          if (one.answers[0] && other.answers[1]) chanceHere += together({ one: one.answers[0], other: other.answers[1] });
+          if (one.answers[1] && other.answers[0]) chanceHere += together({ one: one.answers[1], other: other.answers[0] });
+        }
+        found.both.push({ ids: [one.id, other.id], chance: chanceHere });
+      });
+    });
+    return found;
+  }
+
+  // One pair's two ends, where its photons may meet. Which photon is called
+  // the first has no meaning then: it is drawn by what each could do alone.
+  function drawMet(found, counters, source, random) {
+    var left = random[0];
+    var ids = null;
+    var alone = Object.assign({}, found.once);     // one of the two on it, the other lost
+    var outcomes = found.both.slice();
+    Object.keys(found.same).forEach(function (id) { outcomes.push({ ids: [id, id], chance: found.same[id] }); });
+    outcomes.forEach(function (one) {
+      one.ids.forEach(function (id) { alone[id] -= one.chance; });
+    });
+    Object.keys(alone).forEach(function (id) { outcomes.push({ ids: [id, null], chance: Math.max(0, alone[id]) }); });
+    for (var i = 0; i < outcomes.length && !ids; i++) {
+      left -= outcomes[i].chance;
+      if (left < 0) ids = outcomes[i].ids;
+    }
+    ids = ids || [null, null];
+    var straight = reach(counters, source, ids[0], 0) * reach(counters, source, ids[1], 1);
+    var crossed = reach(counters, source, ids[1], 0) * reach(counters, source, ids[0], 1);
+    if (random[4] * (straight + crossed) >= straight) ids = [ids[1], ids[0]];
+    return ids.map(function (id, photon) {
+      var end = { target: id, x: null, z: null, stokes: UNPOLARIZED.slice() };
+      var entry = id === null ? null : counters[id].pairs.filter(function (one) { return one.source === source && one.photon === photon; })[0];
+      if (entry && entry.places) {
+        var place = placeOn(entry.places, UNPOLARIZED, random.slice(4 * photon, 4 * photon + 4));
+        end.x = place.x;
+        end.z = place.z;
+      }
+      return end;
+    });
+  }
+
+  // How likely this photon alone ends on the detector (null: nowhere).
+  function reach(counters, source, id, photon) {
+    if (id === null) return 1;
+    return counters[id].pairs.reduce(function (sum, one) {
+      return sum + (one.source === source && one.photon === photon ? one.answer[0] : 0);
+    }, 0);
+  }
+
   function draw(params) {
     var where = "OpticsEngine.pairs.draw";
     check.params(where, params, ["counters", "source", "random"]);
     check.finiteArray(where, "random", params.random);
     for (var i = 0; i < 8; i++) check.between(where, "random[" + i + "]", params.random[i], 0, 1);
+    var found = ends({ counters: params.counters, source: params.source });
+    if (found) return drawMet(found, params.counters, params.source, params.random);
     var entries = [[], []];
     Object.keys(params.counters).forEach(function (id) {
       params.counters[id].pairs.forEach(function (one) {
@@ -134,6 +254,7 @@
     chance: chance,
     together: together,
     partnerOf: partnerOf,
+    ends: ends,
     draw: draw
   });
 })(this);

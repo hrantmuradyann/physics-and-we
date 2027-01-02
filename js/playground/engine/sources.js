@@ -63,6 +63,10 @@
   var LIGHT = 299792458;                // m/s, exact (SI)
   var PHOTONS_A_SECOND = 2;             // to begin with: the visitor may change it (page.js), the chances stay
   var ONE_COLOUR = Object.freeze({ kind: "line" });
+  // A photon of a pair is a short wave, in step with itself over about a
+  // tenth of a millimetre (4 nm wide, a usual value behind a filter). Two that
+  // are to meet on a splitter must arrive together to that (pairs.js).
+  var PAIR_COLOUR = Object.freeze({ kind: "line", slice: 4 * nm });
 
   // ----- The gas lamp's gases (doc §17) -----
   // The strong visible lines of each gas, 400 to 700 nm: [wavelength in air
@@ -177,7 +181,7 @@
       power: PHOTONS_A_SECOND * PLANCK * LIGHT / (632.8 * nm),
       w0h: 0.5 * mm, w0v: 0.5 * mm,
       angle: 0, ratio: 1,
-      spectrum: ONE_COLOUR
+      spectrum: PAIR_COLOUR
     })
   });
 

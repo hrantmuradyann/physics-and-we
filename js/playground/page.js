@@ -243,7 +243,7 @@
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
-  var MORE_SETUPS = ["doubleSlit", "brewster", "lensImage", "eraser", "green"];   // shown after "Show more"
+  var MORE_SETUPS = ["doubleSlit", "brewster", "lensImage", "eraser", "meeting", "green"];   // shown after "Show more"
   var moreSetups = false;         // is the longer list open?
 
   // What was added from 2027-01-02 on, shown on a green background (the
@@ -258,7 +258,7 @@
       "pairSource", "doubler", "calcite"
     ],
     setups: [
-      "brewster", "green", "doubleSlit", "lensImage", "eraser"
+      "brewster", "green", "doubleSlit", "lensImage", "eraser", "meeting"
     ],
     settings: [
       "photonSource.rate"
@@ -1525,7 +1525,16 @@
       return id + ":" + counters[id].chances.map(function (one) {
         return one.source + "=" + one.chance.toFixed(6);
       }).join(",") + pairsText(counters[id]);
-    }).join(";");
+    }).join(";") + meetText(counters);
+  }
+
+  // Where a pair's photons meet, their chances can change with nothing else
+  // changing (one of them comes a little later).
+  function meetText(counters) {
+    return table.filter(function (part) { return part.kind === "pairSource"; }).map(function (part) {
+      var found = engine().pairs.ends({ counters: counters, source: part.id });
+      return found ? "~" + found.both.map(function (one) { return one.chance.toFixed(6); }).join(",") : "";
+    }).join("");
   }
 
   function pairsText(counter) {
@@ -1753,7 +1762,9 @@
     var end = pair.ends[photon];
     var partner = pair.ends[1 - photon];
     pair.flying -= 1;
-    if (pair.flying === 0 && end.target && partner.target) {
+    // Both on one detector: it clicks once.
+    if (end.target && end.target === partner.target && pair.flying === 1 && partById(end.target) && partById(end.target).kind === "photonDetector") return false;
+    if (pair.flying === 0 && end.target && partner.target && end.target !== partner.target) {
       var key = togetherKey(pair.source, end.target, partner.target);
       counts.together[key] = (counts.together[key] || 0) + 1;
     }
@@ -1775,6 +1786,8 @@
   // Every two detectors that can click for one pair of this source, with
   // the chance that they do: [{ ids: [id, id], chance }], the likeliest first.
   function togetherOf(sourceId) {
+    var met = engine().pairs.ends({ counters: seen.counters, source: sourceId });
+    if (met) return met.both.sort(function (a, b) { return b.chance - a.chance; });
     var ends = [[], []];
     table.forEach(function (part) {
       (seen.counters[part.id] ? seen.counters[part.id].pairs : []).forEach(function (one) {
@@ -2155,6 +2168,11 @@
     var chance = 0;
     counter.chances.forEach(function (one) { chance += one.chance; });
     counter.pairs.forEach(function (one) { chance += one.answer[0]; });
+    // A pair whose photons both end here clicks it once.
+    table.forEach(function (part) {
+      var met = part.kind === "pairSource" ? engine().pairs.ends({ counters: seen.counters, source: part.id }) : null;
+      if (met && partById(id) && partById(id).kind === "photonDetector") chance -= met.same[id] || 0;
+    });
     return chance;
   }
 

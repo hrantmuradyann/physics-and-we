@@ -242,7 +242,9 @@
       // The quantum eraser. To the right, one photon of each pair goes
       // through a Michelson interferometer with equal arms onto the photon
       // camera; one mirror is turned by 0.055° and a lens spreads the light,
-      // which makes stripes about 3.2 mm apart. The λ/4 plate, passed twice, turns the polarization of that
+      // which makes stripes about 3.2 mm apart. The other mirror stands 13.7 µm
+      // nearer, so that both ways take as long: a pair's photon is in step
+      // with itself over about 0.1 mm only. The λ/4 plate, passed twice, turns the polarization of that
       // arm's light over (h to v), so the way taken could be read from it: no
       // stripes, whatever is done to the partner. A polarizer at 45° before
       // the partner's detector makes that impossible to read for the pairs it
@@ -254,13 +256,31 @@
         part("cube", "bsCube", hole(9), AXIS),
         part("plate", "quarterWave", hole(12), AXIS, 0, { theta: 45 * DEG }),
         part("mirror1", "mirror", hole(15), AXIS, 180 * DEG),
-        part("mirror2", "mirror", hole(9), hole(6), -89.945 * DEG),
+        part("mirror2", "mirror", hole(9), hole(6) - 13.7e-6, -89.945 * DEG),
         part("lens", "lens", hole(9), hole(-2), -90 * DEG, { focal: -0.03 }),
         part("camera", "photonCamera", hole(9), hole(-12), -90 * DEG),
         part("polarizer", "polarizer", hole(-4), AXIS, 0, { theta: 45 * DEG }),
         part("detector", "photonDetector", hole(-9), AXIS, 180 * DEG)
       ],
       pages: { source: { rate: 300 } }
+    },
+    {
+      // Hong, Ou and Mandel (doc §16): two mirrors send both photons of each
+      // pair onto one splitter, where they meet at a right angle after equal
+      // ways. They always leave it by the same side, so the two detectors
+      // never click together; with one mirror moved by 0.05 mm one photon
+      // comes late, and they do for 43 % of the pairs.
+      id: "meeting",
+      chosen: "source",
+      parts: [
+        part("source", "pairSource", 0, hole(-6)),
+        part("mirror1", "stageMirror", 0.25, hole(-6), 157.5 * DEG),
+        part("mirror2", "mirror", -0.25, hole(-6), 22.5 * DEG),
+        part("cube", "bsCube", 0, hole(-6) + 0.25, 45 * DEG),
+        part("detector1", "photonDetector", 0.11, hole(-6) + 0.36, 45 * DEG),
+        part("detector2", "photonDetector", -0.11, hole(-6) + 0.36, 135 * DEG)
+      ],
+      pages: { source: { rate: 2 } }
     },
     {
       // Four lasers built from their parts, side by side, from the back of
