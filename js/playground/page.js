@@ -205,7 +205,8 @@
     ]),
     iris: [{ key: "diameter", type: "range", word: "diameter", min: 1.4 * MM, max: 25 * MM, unit: "m", digits: 3 }],
     slit: [
-      { key: "shape", type: "choice", word: "shape", values: ["slit", "double", "pinhole"] },
+      // Which of its three tiles it came from (SHAPES): not on the card.
+      { key: "shape", type: "choice", values: ["slit", "double", "pinhole"], byTile: true },
       // The double slit's two, middle to middle, in steps of 0.01 mm (the
       // engine's range, parts.js SLITS); their width stays below it (fitSlits).
       { key: "separation", type: "range", word: "separation", min: 100e-6, max: 1 * MM, steps: 90, unit: "m", digits: 3, only: { key: "shape", is: "double" } },
@@ -247,7 +248,7 @@
     parts: [
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
       "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
-      "tunable", "sugarTube", "faraday",
+      "tunable", "sugarTube", "faraday", "doubleSlit",
       "pairSource", "doubler", "calcite"
     ],
     setups: [
@@ -256,9 +257,25 @@
       "entangled", "eraser"
     ],
     settings: [
-      "slit.shape", "slit.separation", "photonSource.rate"
+      "photonSource.rate"
     ]
   };
+  // Three tiles are one part, the engine's "slit", with one opening each (the
+  // owner's wish, 2027-01-02: a part of its own for each): a tile's id and
+  // its shape. Every other tile's id is its part's kind.
+  var SHAPES = { slit: "slit", doubleSlit: "double", pinhole: "pinhole" };
+
+  function kindOfTile(id) {
+    return SHAPES[id] ? "slit" : id;
+  }
+
+  // The tile of a part on the table.
+  function tileIdOf(part) {
+    if (part.kind !== "slit") return part.kind;
+    var shape = part.settings.shape || "slit";
+    return Object.keys(SHAPES).filter(function (id) { return SHAPES[id] === shape; })[0];
+  }
+
   // Each setting has a "?" that says what it does (the owner's wish,
   // 2026-12-31), its words in data/playground.json's help: "diameter-lens"
   // for one kind, "turned-mirror" for a group of kinds, else "diameter".
@@ -989,11 +1006,12 @@
 
   // ----- Adding and removing parts -----
 
-  // A new part of this kind: at `spot` ({ x, y, angle, box }, from the
+  // A new part of this tile: at `spot` ({ x, y, angle, box }, from the
   // scene), or at the free hole nearest the view's middle. Chosen at once;
   // a source starts off (its button turns it on).
-  function addKind(current, kind, spot) {
+  function addKind(current, tileId, spot) {
     if (!current.scene) return;
+    var kind = kindOfTile(tileId);
     if (table.length >= MAX_PARTS) {
       say(current, "full");
       return;
@@ -1004,6 +1022,7 @@
       return;
     }
     var settings = Object.assign({}, engine().parts.DEFAULTS[kind] || {});
+    if (SHAPES[tileId]) settings.shape = SHAPES[tileId];
     if (hasSwitch(kind)) settings.on = false;
     var ids = table.map(function (part) { return part.id; });
     var part = {
@@ -1080,7 +1099,7 @@
     if (event.pointerType === "touch" || event.button !== 0 || !current.scene) return;
     var tile = closest(event.target, "[data-playground-part]");
     if (!tile) return;
-    carry = { current: current, kind: tile.getAttribute("data-id"), x: event.clientX, y: event.clientY, pointerId: event.pointerId, moving: false, spot: null };
+    carry = { current: current, tile: tile.getAttribute("data-id"), x: event.clientX, y: event.clientY, pointerId: event.pointerId, moving: false, spot: null };
     global.addEventListener("pointermove", onCarryMove);
     global.addEventListener("pointerup", onCarryUp);
     global.addEventListener("pointercancel", onCarryCancel);
@@ -1093,7 +1112,7 @@
       carry.moving = true;
       carry.current.container.classList.add("playground--carrying");
     }
-    carry.spot = carry.current.scene ? carry.current.scene.ghost(carry.kind, event) : null;
+    carry.spot = carry.current.scene ? carry.current.scene.ghost(kindOfTile(carry.tile), event) : null;
   }
 
   function endCarry(drop) {
@@ -1107,7 +1126,7 @@
     was.current.container.classList.remove("playground--carrying");
     if (was.current.scene) was.current.scene.ghost(null);
     if (!drop || build !== was.current || !was.spot) return;
-    if (was.spot.free) addKind(was.current, was.kind, was.spot.place);
+    if (was.spot.free) addKind(was.current, was.tile, was.spot.place);
     else say(was.current, "taken");
   }
 
@@ -2223,6 +2242,7 @@
 
   function controlsFor(part) {
     return (CONTROLS[part.kind] || []).filter(function (control) {
+      if (control.byTile) return false;
       if (control.withPairs && !hasPairs()) return false;
       if (!control.only) return true;
       var holder = control.only.key in part.page ? part.page : part.settings;
@@ -2296,7 +2316,6 @@
     if (control.unit === "od") return value.toFixed(1);
     if (control.unit === "") return String(value);
     if (control.unit === "%") return String(Math.round(value * 100)) + " %";
-    if (control.key === "shape") return word(current, "controls." + value);
     return si(value, control.unit, control.digits || 3);
   }
 
@@ -2594,7 +2613,7 @@
     }
     // A setting that shows, hides or limits others: the rows made again,
     // the one just used kept in focus for the keyboard.
-    if (key === "shape" || key === "auto" || key === "on" || ((part.kind === "lens" || part.kind === "cylinderLens") && key === "focal")) {
+    if (key === "auto" || key === "on" || ((part.kind === "lens" || part.kind === "cylinderLens") && key === "focal")) {
       showControls(current);
       var again = current.container.querySelector("#" + input.id);
       if (again) again.focus({ preventScroll: true });
@@ -2622,10 +2641,10 @@
 
   // ----- Choosing -----
 
-  function tileFor(container, kind) {
+  function tileFor(container, part) {
     var found = null;
     each(container, "[data-playground-part]", function (tile) {
-      if (tile.getAttribute("data-id") === kind) found = tile;
+      if (tile.getAttribute("data-id") === tileIdOf(part)) found = tile;
     });
     return found;
   }
@@ -2654,8 +2673,9 @@
   // Fill the board's card from the chosen part (or hide it).
   function showChosen(current) {
     var container = current.container;
-    var tile = chosen ? tileFor(container, chosen.kind) : null;
-    if (!tile || !partById(chosen.id)) chosen = null;
+    var part = chosen ? partById(chosen.id) : null;
+    var tile = part ? tileFor(container, part) : null;
+    if (!tile) chosen = null;
     if (!chosen || chosen.id !== aiming) aiming = null;
     // While a mirror is aimed its card makes room for the parts behind it.
     each(container, "[data-playground-inspect]", function (box) { box.hidden = !chosen || aiming !== null; });
@@ -2729,13 +2749,13 @@
     var key = { aimed: "aimAimed", back: "aimBack", through: "aimThrough", noLight: "aimNoLight", misses: "aimMisses", behind: "aimBehind" }[found.says];
     if (found.stopsAt !== null) key = "aimStops";
     var named = partById(found.stopsAt !== null ? found.stopsAt : targetId);
-    var text = word(current, "notes." + key).replace("{part}", nameOf(current, named.kind));
+    var text = word(current, "notes." + key).replace("{part}", nameOf(current, named));
     showMessage(current, found.several ? text + " " + word(current, "notes.aimSeveral") : text);
   }
 
   // A part's name, as on its tile.
-  function nameOf(current, kind) {
-    var tile = tileFor(current.container, kind);
+  function nameOf(current, part) {
+    var tile = tileFor(current.container, part);
     return tile ? tile.querySelector(".playground-part__name").textContent : "";
   }
 
@@ -2879,12 +2899,13 @@
       });
       status(current.container, "none");
       if (!pictures) {
-        var ids = [];
+        var tiles = [];
         each(current.container, "[data-playground-part]", function (tile) {
-          ids.push(tile.getAttribute("data-id"));
+          var id = tile.getAttribute("data-id");
+          tiles.push({ id: id, kind: kindOfTile(id), settings: SHAPES[id] ? { shape: SHAPES[id] } : null });
         });
         try {
-          pictures = module.makePictures(ids, PICTURE_SIZE);
+          pictures = module.makePictures(tiles, PICTURE_SIZE);
         } catch (error) {
           if (global.console) global.console.error(error);   // the names stay
         }

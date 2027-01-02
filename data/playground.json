@@ -507,12 +507,34 @@
           {
             "id": "slit",
             "name": {
-              "hy": "Ճեղքեր և անցք",
-              "en": "Slits and pinhole"
+              "hy": "Ճեղք",
+              "en": "Slit"
             },
             "text": {
-              "hy": "Մեկ կամ երկու շատ նեղ ճեղք կամ փոքրիկ անցք․ նրանից հետո լույսը տարածվում է շերտերով կամ օղակներով։",
-              "en": "One very narrow slit, two of them, or a tiny hole: the light spreads out behind it in stripes or rings."
+              "hy": "Մեկ շատ նեղ ճեղք․ որքան նեղ է այն, այնքան շատ է լույսը տարածվում նրանից հետո։",
+              "en": "One very narrow slit: the narrower it is, the more the light spreads out behind it."
+            }
+          },
+          {
+            "id": "doubleSlit",
+            "name": {
+              "hy": "Երկու ճեղք",
+              "en": "Double slit"
+            },
+            "text": {
+              "hy": "Երկու շատ նեղ ճեղք իրար կողքի․ դրանց լույսը հանդիպում է և կազմում լուսավոր ու մութ շերտեր։",
+              "en": "Two very narrow slits side by side: their light meets and makes bright and dark stripes."
+            }
+          },
+          {
+            "id": "pinhole",
+            "name": {
+              "hy": "Փոքր անցք",
+              "en": "Pinhole"
+            },
+            "text": {
+              "hy": "Փոքրիկ կլոր անցք․ նրանից հետո լույսը տարածվում է օղակներով։",
+              "en": "A tiny round hole: the light spreads out behind it into rings."
             }
           },
           {
@@ -1302,25 +1324,9 @@
       "hy": "Անդրադարձնում է",
       "en": "Reflects"
     },
-    "shape": {
-      "hy": "Բացվածք",
-      "en": "Opening"
-    },
-    "slit": {
-      "hy": "Ճեղք",
-      "en": "Slit"
-    },
-    "double": {
-      "hy": "Երկու ճեղք",
-      "en": "Two slits"
-    },
     "separation": {
       "hy": "Ճեղքերի հեռավորությունը",
       "en": "Distance between the slits"
-    },
-    "pinhole": {
-      "hy": "Փոքր անցք",
-      "en": "Pinhole"
     },
     "width": {
       "hy": "Ճեղքի լայնություն",
@@ -1612,10 +1618,6 @@
     "power": {
       "hy": "Որքան ուժեղ է այս լազերը։ Որքան շատ լույս է այն ուղարկում ձողի մեջ, այնքան շատ էներգիա է ձողը ստանում։ Եթե շատ թույլ է, ձողը լազեր չի դառնում։",
       "en": "How strong this laser is. The more light it sends into the rod, the more energy the rod gets. If it is too weak, the rod does not become a laser."
-    },
-    "shape": {
-      "hy": "Թե ինչի միջով է անցնում լույսը։ Ճեղքը երկար ու նեղ է և լույսը լայնորեն տարածում է։ Երկու ճեղքի լույսը հանդիպում է և կազմում լուսավոր ու մութ շերտեր։ Փոքր անցքը կլոր է և լույսը տարածում է օղակներով։",
-      "en": "What the light goes through. A slit is long and narrow and spreads the light out wide. The light of two slits meets and makes bright and dark stripes. A pinhole is a tiny round hole and spreads the light into rings."
     },
     "separation": {
       "hy": "Որքան հեռու են երկու ճեղքերն իրարից՝ մեջտեղից մեջտեղ։ Որքան մոտ են դրանք, այնքան հեռու են իրարից շերտերը։",

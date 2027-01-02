@@ -8,7 +8,8 @@
 //     → { setView(name), setTable(parts), addPart(part), removePart(id), updatePart(id, settings, page),
 //         movePart(id, place), freeSpot(kind), freeSpotBeside(id), ghost(kind, pointer), showLight(light),
 //         sendPhoton(photon), flash(id), select(id, piece), setPolarization(on), setDark(on), setRuler(on), picture(), pin(element, point), destroy(), canvas }
-//   makePictures(ids, size) → { id: data URL }, one picture of each part (the drawer's)
+//   makePictures([{ id, kind, settings }], size) → { id: data URL }, one picture for each
+//     of the drawer's tiles
 //   paintScreen, paintCamera (light.js), paintSpectrum (spectrum.js): for
 //   page.js's pictures; newPicture, addDot, paintPicture (photon-picture.js)
 //   nextId(kind, ids) (place.js): a new part's id, for page.js
@@ -1899,7 +1900,7 @@ function sampleNote(group, kind) {
   return { dispose: function () { texture.dispose(); look.dispose(); } };
 }
 
-export function makePictures(ids, size) {
+export function makePictures(tiles, size) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1);
   renderer.setSize(size, size, false);
@@ -1920,10 +1921,11 @@ export function makePictures(ids, size) {
   const kit = createKit();
   const pictures = {};
   try {
-    ids.forEach(function (id) {
-      const part = buildPart(id, kit);
+    tiles.forEach(function (tile) {
+      const part = buildPart(tile.kind, kit);
+      if (tile.settings) showSettings(part, tile.kind, tile.settings);
       const flat = !!part.userData.flat;           // a note: seen from above, with a word on it
-      const writing = flat ? sampleNote(part, id) : null;
+      const writing = flat ? sampleNote(part, tile.kind) : null;
       // fromFront: seen as the light meets it, so that its letter can be read.
       part.rotation.y = flat ? FLAT_TURN : PICTURE_TURN + (part.userData.fromFront ? Math.PI : 0);
       scene.add(part);
@@ -1938,7 +1940,7 @@ export function makePictures(ids, size) {
       camera.position.copy(middle).add(new THREE.Vector3(0.15, flat ? 1.3 : 0.25, 1).normalize().multiplyScalar(distance));
       camera.lookAt(middle);
       renderer.render(scene, camera);
-      pictures[id] = renderer.domElement.toDataURL("image/png");
+      pictures[tile.id] = renderer.domElement.toDataURL("image/png");
       scene.remove(part);
       disposePart(part);
       if (writing) writing.dispose();

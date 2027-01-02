@@ -152,10 +152,13 @@ test("data/playground.json: every part has an id that js/playground/ui/models.js
       for (const key of ["name", "text"]) {
         assert.ok(item[key] && item[key].hy && item[key].en, item.id + " has its " + key + " in hy and en");
       }
-      assert.ok(new RegExp("\\n  " + item.id + ": function").test(models + more), item.id + " has a builder");
+      // Three tiles are one part, with one opening each (page.js SHAPES).
+      const kind = item.id === "doubleSlit" || item.id === "pinhole" ? "slit" : item.id;
+      assert.ok(new RegExp("\\n  " + kind + ": function").test(models + more), item.id + " has a builder");
     }
   }
-  assert.deepEqual([...ids].sort(), [...listed].sort());
+  assert.deepEqual([...ids].sort(), [...listed, "doubleSlit", "pinhole"].sort());
+  assert.match(read("js/playground/page.js"), /var SHAPES = \{ slit: "slit", doubleSlit: "double", pinhole: "pinhole" \};/);
   assert.equal(new Set(ids).size, ids.length, "no id twice");
 });
 
@@ -181,7 +184,7 @@ test("the screen has a width and a height slider, their ranges the engine's; the
   // The double slit's distance: the engine's range, and its choices.
   assert.deepEqual([parts.SLITS.separation.min, parts.SLITS.separation.max], [100e-6, 1e-3]);
   assert.match(page, /key: "separation", type: "range", word: "separation", min: 100e-6, max: 1 \* MM/);
-  assert.match(page, /word: "shape", values: \["slit", "double", "pinhole"\]/);
+  assert.match(page, /key: "shape", type: "choice", values: \["slit", "double", "pinhole"\], byTile: true/);
 });
 
 test("the photon source shoots by itself, so many a second, or once for a click on the card or on the table", () => {
@@ -227,7 +230,7 @@ test("every setting of every part has a ? that says what it does, in both langua
   };
   for (const kind of kinds) {
     for (const control of (CONTROLS[kind] || []).concat([TURNED])) {
-      if (control.type !== "button") check(kind, control, false);   // a button says itself what it does
+      if (control.type !== "button" && !control.byTile) check(kind, control, false);   // a button says itself what it does
     }
     check(kind, TURNED, true);
   }
