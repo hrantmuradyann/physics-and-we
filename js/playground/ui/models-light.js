@@ -63,7 +63,7 @@ export const BUILDERS = {
     const group = new THREE.Group();
     const y = BEAM_HEIGHT;
     for (const side of [-1, 1]) {
-      group.add(cylinderX(0.0135, 0.024, kit.anodized, side * 0.0225, y, 0));
+      group.add(cylinderX(0.0135, 0.023, kit.anodized, side * 0.022, y, 0));
       group.add(cylinderX(0.014, 0.004, kit.silver, side * 0.0325, y, 0));
       group.add(cylinderX(0.014, 0.003, kit.anodizedEdge, side * 0.012, y, 0));
       group.add(cylinderX(0.006, 0.001, kit.glass, side * 0.0347, y, 0, 24));          // a window
@@ -94,7 +94,7 @@ export const BUILDERS = {
     group.add(box(0.012, 2 * half, 2 * half, kit.anodized, 0.006, y, 0));                       // the front plate
     group.add(box(0.056, 2 * half - 0.006, 2 * half, kit.coolBody, 0.04, y, 0));
     group.add(box(length - 0.068, 2 * half - 0.006, 2 * half - 0.006, kit.coolBody, 0.109, y, 0));
-    group.add(box(0.074, 2 * half - 0.014, 2 * half - 0.0024, kit.anodized, 0.106, y, 0));      // dark between the fins
+    group.add(box(0.074, 2 * half - 0.0164, 2 * half - 0.0024, kit.anodized, 0.106, y, 0));      // dark between the fins
     group.add(box(0.006, 2 * half - 0.006, 2 * half, kit.coolBody, length - 0.003, y, 0));
     for (let i = 0; i < 9; i += 1) {
       group.add(box(0.004, 2 * half - 0.014, 2 * half, kit.coolBody, 0.072 + i * 0.008, y, 0));

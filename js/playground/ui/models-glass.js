@@ -29,7 +29,7 @@ export const BUILDERS = {
     // lens like the white lamp's (the engine's parts.js HOUSINGS).
     const group = new THREE.Group();
     const y = BEAM_HEIGHT;
-    group.add(cylinderX(0.0153, 0.06, kit.anodized, -0.03, y, 0));
+    group.add(cylinderX(0.0153, 0.0595, kit.anodized, -0.03025, y, 0));
     group.add(cylinderX(0.0158, 0.01, kit.anodizedEdge, -0.005, y, 0));
     group.add(cylinderX(0.012, 0.002, kit.glass, 0.0005, y, 0));                        // the lens
     group.add(box(0.032, 0.036, 0.032, kit.anodizedEdge, LAMP_TUBE, y, 0));             // the block
@@ -300,7 +300,7 @@ function sugarTubeOf(kit, length) {
   const y = BEAM_HEIGHT;
   const end = length / 2;
   group.add(cylinderX(0.012, length, kit.glass, 0, y, 0));
-  group.add(cylinderX(0.01, length, kit.sugarWater, 0, y, 0));
+  group.add(cylinderX(0.01, length - 0.0004, kit.sugarWater, 0, y, 0));
   for (const side of [-1, 1]) {
     group.add(ringX(0.015, 0.01, 0.0125, kit.silver, side * (end - 0.00575), y));
     const at = side * (end - 0.006);

@@ -214,7 +214,9 @@ const BUILDERS = {
     const group = new THREE.Group();
     const r = 0.0222;
     const length = 0.30;
-    group.add(cylinderX(r, length, kit.laserBody, -length / 2, BEAM_HEIGHT, 0));       // the black tube
+    // The black tube, its flat ends just inside the end rings' own: two flat
+    // faces at one depth flicker (model-faces.test.js).
+    group.add(cylinderX(r, length - 0.001, kit.laserBody, -length / 2, BEAM_HEIGHT, 0));
     group.add(bandX(r + 0.0002, 0.045, -0.2, 1.9, kit.warningLabel, -0.065, BEAM_HEIGHT)); // its warning label
     group.add(bandX(r + 0.0002, 0.025, -0.1, 1.5, kit.label, -0.255, BEAM_HEIGHT));     // and a small white one
     group.add(cylinderX(r + 0.0008, 0.012, kit.anodizedEdge, -0.006, BEAM_HEIGHT, 0));  // the front end
@@ -268,7 +270,7 @@ const BUILDERS = {
     const group = new THREE.Group();
     // The collimator tube on its post, the fibre's connector at its back
     // (the lamp's housing is its box on the table: SATELLITES).
-    group.add(cylinderX(0.0153, 0.0976, kit.anodized, -0.0488, BEAM_HEIGHT, 0));
+    group.add(cylinderX(0.0153, 0.0971, kit.anodized, -0.04905, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.0158, 0.01, kit.anodizedEdge, -0.005, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.012, 0.002, kit.glass, 0.0005, BEAM_HEIGHT, 0));
     group.add(cylinderX(0.0045, 0.008, kit.silver, -0.1016, BEAM_HEIGHT, 0, 16));
@@ -618,7 +620,7 @@ const BUILDERS = {
     // A black block with grooves across its face (towards the light), to trap it.
     group.add(box(0.012, 0.05, 0.04, kit.anodized, 0.006, BEAM_HEIGHT, 0));
     for (let i = 0; i < 7; i += 1) {
-      group.add(box(0.002, 0.003, 0.04, kit.aperture, 0.0006, BEAM_HEIGHT - 0.018 + i * 0.006, 0));
+      group.add(box(0.002, 0.003, 0.0396, kit.aperture, 0.0006, BEAM_HEIGHT - 0.018 + i * 0.006, 0));
     }
     group.add(postAssembly(kit, BEAM_HEIGHT - 0.025));
     return group;
