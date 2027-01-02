@@ -180,6 +180,7 @@
   function spectrumOf(kind) {
     if (O.media.KINDS.indexOf(kind) !== -1) return ONE_COLOUR;
     if (GLOWS[kind]) return GLOWS[kind];
+    if (kind === "doubler") return ONE_COLOUR;      // the green of a laser (trace.js)
     return SOURCES[kind].spectrum;
   }
 

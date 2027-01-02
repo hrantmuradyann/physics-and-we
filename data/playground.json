@@ -584,6 +584,17 @@
               "hy": "Կարմիր, կանաչ կամ կապույտ ապակի․ բաց է թողնում իր գույնի լույսը, մյուսները կլանում է։ Կարմիրը բաց է թողնում նաև ինֆրակարմիր լույսը։",
               "en": "Red, green or blue glass: it lets its own colour through and absorbs the others. The red one lets infrared light through too."
             }
+          },
+          {
+            "id": "doubler",
+            "name": {
+              "hy": "Հաճախությունը կրկնապատկող բյուրեղ",
+              "en": "Doubling crystal"
+            },
+            "text": {
+              "hy": "Բյուրեղ, որը երկու ինֆրակարմիր ֆոտոնից ստանում է մեկ կանաչ. այսպես են աշխատում կանաչ լազերային ցուցիչները։ Ընդունում է միայն 1064 նմ լույս՝ բևեռացված իր առանցքի երկայնքով։ Որքան ուժեղ և նեղ է ճառագայթը, այնքան շատ է կանաչը, ուստի լույսը հավաքի՛ր դրա մեջ ոսպնյակով։",
+              "en": "A crystal that makes one green photon out of two infrared ones: this is how green laser pointers work. It takes only 1064 nm light, polarized along its axis. The stronger and narrower the beam, the more green, so focus the light into it with a lens."
+            }
           }
         ]
       },
@@ -944,6 +955,17 @@
             "try": {
               "hy": "Հետևից առաջ՝ ռուբին լամպով, ռուբին կանաչ լազերով, հելիում-նեոն և Nd:YAG։ Միացրո՛ւ դրանք մեկ առ մեկ։ Հետո մի փոքր շրջի՛ր հայելիներից մեկը, և այդ ճառագայթը կմարի։",
               "en": "From the back to the front: ruby with a flashlamp, ruby with a green laser, helium-neon and Nd:YAG. Turn them on one by one. Then turn one of the mirrors a little, and its beam goes out."
+            }
+          },
+          {
+            "id": "green",
+            "name": {
+              "hy": "Ինֆրակարմիրը դառնում է կանաչ",
+              "en": "Infrared becomes green"
+            },
+            "try": {
+              "hy": "Վարդագույնով նկարված է Nd:YAG լազերի անտեսանելի ինֆրակարմիր լույսը։ Ոսպնյակն այն հավաքում է բյուրեղի մեջ, և դուրս է գալիս կանաչ լույս։ Բյուրեղը մի քանի աստիճան շրջի՛ր կամ տեղափոխի՛ր մեկ անցք առաջ, և կանաչը կթուլանա։",
+              "en": "Drawn in pink is the invisible infrared light of an Nd:YAG laser. The lens focuses it into the crystal, and green light comes out. Turn the crystal a few degrees, or move it one hole along the beam, and the green fades."
             }
           }
         ]
@@ -1700,6 +1722,14 @@
     "together": {
       "hy": "Խճճված զույգերի համար։ Միացված՝ նկարում մնում են միայն այն ֆոտոնները, որոնց զույգընկերը նույնպես որսվել է։ Անջատված՝ երևում են բոլորը։",
       "en": "For entangled pairs. On: the picture keeps only the photons whose partner was caught too. Off: it shows them all."
+    },
+    "polarAngle-doubler": {
+      "hy": "Բյուրեղի առանցքի ուղղությունը։ 0°-ը հորիզոնական է, 90°-ը՝ ուղղահայաց։ Կանաչ է դառնում միայն այս առանցքով բևեռացված լույսը, և կանաչն էլ նույն կերպ է բևեռացված։",
+      "en": "Which way the crystal's axis points. 0° is level, 90° is upright. Only light polarized along it turns green, and the green is polarized the same way."
+    },
+    "turned-doubler": {
+      "hy": "Շրջում է բյուրեղը սեղանի վրա։ Լույսը պետք է գա գրեթե ուղիղ. 3° շրջելիս կանաչը կիսով չափ պակասում է։",
+      "en": "Turns the crystal on the table. The light must come in almost straight: turned by 3°, it makes only half as much green."
     }
   },
   "readouts": {
@@ -1955,6 +1985,10 @@
     "dotChancePair": {
       "hy": "Մեկ զույգից կետ ստանալու հավանականությունը",
       "en": "Chance of a dot, per pair"
+    },
+    "greenMade": {
+      "hy": "Ստացված կանաչ լույս",
+      "en": "Green light made"
     }
   },
   "meeting": {
@@ -2049,6 +2083,29 @@
     "lampAlone": {
       "hy": "Այս լամպի կողքին ձող չկա։ Դի՛ր այն ձողի կողքին՝ մոտ և զուգահեռ։",
       "en": "No rod stands close enough beside this lamp. Stand it right beside a rod, parallel to it."
+    }
+  },
+  "doubling": {
+    "_readme": "One sentence on the doubling crystal's card: whether it makes green light, or what is missing.",
+    "makes": {
+      "hy": "Երկու ինֆրակարմիր ֆոտոնից ստացվում է մեկ կանաչ։ Երկու անգամ ուժեղ լույսը տալիս է չորս անգամ շատ կանաչ։",
+      "en": "Two infrared photons become one green one. Twice the light makes four times the green."
+    },
+    "colour": {
+      "hy": "Սպասում է 1064 նմ լույսի, օրինակ՝ Nd:YAG լազերի։ Մյուս գույներն անցնում են անփոփոխ։",
+      "en": "It waits for 1064 nm light, such as an Nd:YAG laser's. Other colours pass through unchanged."
+    },
+    "turned": {
+      "hy": "Լույսը թեք է մտնում, և նոր կանաչ լույսը մարում է հինը։ Բյուրեղը շրջի՛ր ուղիղ դեպի ճառագայթը։",
+      "en": "The light comes in at an angle, so new green light cancels the old. Turn the crystal to face the beam."
+    },
+    "polarization": {
+      "hy": "Լույսը բևեռացված է առանցքին ուղղահայաց։ Բյուրեղի առանցքը պտտի՛ր 90°-ով։",
+      "en": "The light is polarized across the crystal's axis. Turn the axis by 90°."
+    },
+    "weak": {
+      "hy": "Լույսը շատ լայն է կամ թույլ, և կանաչը գրեթե չի ստացվում։ Հավաքի՛ր այն ոսպնյակով բյուրեղի մեջ։",
+      "en": "The light is too wide or too weak to make much green. Focus it into the crystal with a lens."
     }
   },
   "notes": {

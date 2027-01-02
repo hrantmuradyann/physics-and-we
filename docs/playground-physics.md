@@ -77,6 +77,8 @@ Sellmeier: n² − 1 = Σ B_i λ²/(λ² − C_i), λ in µm.
 | YAG | laser rod | 2.28200, 3.27644 | 0.01185, 282.734 | Zelmon, Small, Page 1998 |
 | Water, 20 °C | sugar-water tube | 0.5684027565, 0.1726177391, 0.02086189578, 0.1130748688 | 0.005101829712, 0.01821153936, 0.02620722293, 10.69792721 | Daimon & Masumura 2007 |
 | TGG | Faraday rotator | 2.74186 | 0.024496 | one term through 1.98 (633 nm) and 1.95 (1064 nm) |
+| KTP, n_z (light along its axis) | doubling crystal | n² = 4.59423 + 0.06206/(λ² − 0.04763) + 110.80672/(λ² − 86.12171) | | Kato & Takaoka 2002 |
+| KTP, n_y (across it) | doubling crystal | n² = 3.45018 + 0.04341/(λ² − 0.04597) + 16.98825/(λ² − 39.43799) | | Kato & Takaoka 2002 |
 | Quartz, n_o | wave plates | n² = 1.28604141 + 1.07044083λ²/(λ² − 1.00585997×10⁻²) + 1.10202242λ²/(λ² − 100) | | Ghosh 1999 |
 | Quartz, n_e | wave plates | n² = 1.28851804 + 1.09509924λ²/(λ² − 1.02101864×10⁻²) + 1.15662475λ²/(λ² − 100) | | Ghosh 1999 |
 
@@ -256,6 +258,7 @@ The single-photon source is traced like a laser: its beam's power is its photons
 | Colour filters | the red, green and blue glass or coated filters of a colour set | Ø1", 3.5 mm thick, §17 |
 | Sugar-water tube | a polarimeter's tube on two posts | 1 or 2 dm long, Ø20 mm inside, 0–80 g of sugar in 100 ml, §17 |
 | Faraday rotator | a TGG crystal in a ring magnet | 45° at 532, 632.8 or 1064 nm, Ø10 mm opening, magnet Ø44 × 40 mm, §17 |
+| Doubling crystal | PPKTP in a small oven | 10 mm long, period 9.02 µm, d = 2/π × 14.9 pm/V, Ø2 mm opening, oven 30 × 30 × 18 mm, §17 |
 | Gas lamp | a spectrum tube in a block behind a Ø1" collimator | tube 21 cm high, 92 mm from the block's back to the lens, §17 |
 | Prism | PS853 | equilateral N-SF11, 25 mm, uncoated |
 | Grating | GT25-03 | 300 /mm, 17.5°, B270, §4 |
@@ -314,7 +317,8 @@ The single-photon source is traced like a laser: its beam's power is its photons
 - The spectrometer is equally sensitive to every colour; the green and blue filters stop infrared (§17).
 - A rod's laser light has one shape at each of its ends, the one that loses least on its way round; the rod's round edge counts as a square of the same area (§15).
 - Ruby makes level light a tenth as much stronger as upright light. The tenth is an assumption (§15). Nd:YAG and the gas treat both alike.
-- No noise, heating, nonlinear effects or feedback into a laser (but a laser medium between the table's mirrors is one, §14).
+- The doubling crystal works for one beam at a time: green light made in several passes is added as power, and its green is not counted as a pump for a ruby. Nothing in it absorbs light or heats up (§17).
+- No noise, heating, other nonlinear effects or feedback into a laser (but a laser medium between the table's mirrors is one, §14).
 
 ## 14. The laser media and their pumps: lasers the visitor builds
 
@@ -699,6 +703,37 @@ The field is 1 T all through the crystal, along the white arrow on the magnet, a
 | The same with a polarizer too | the light comes back turned by 72° at 694.3 nm, cos² = 9 % gets through: a loss of 95 % a round |
 | Ruby in a ring of four mirrors, a polarizer, a λ/2 plate | both ways round, alike |
 | The same with the rotator | one way round only; the plate at 108° instead of 72°, or the rotator turned round, makes it the other way |
+
+### Infrared becomes green (`doubler`)
+
+The crystal is periodically poled KTP (PPKTP), 10 mm long, light along its x axis. Infrared light polarized along its z axis, "the crystal's axis" on the card, makes green light of half the wavelength polarized the same way; light polarized across it makes none. Nothing walks off sideways, so the focused-beam sum below is exact.
+
+- **In step.** The green runs more slowly than the infrared (n_z = 1.8887 at 532 nm, 1.8297 at 1064 nm), so the crystal is turned over every half period, Λ/2. Λ = λ/(2(n(λ/2) − n(λ))) = 9.02 µm; Arie et al. had 9.01 µm. For another colour or an angle θ inside the crystal, Δk = (4π/λ)(n(λ/2) − n(λ)) − (2π/Λ) cos θ.
+- **How much**, for weak light (Boyd and Kleinman 1968): P₂/P = 8πd²P·|S|²/(n₁²n₂ε₀cλ²w_h w_v), where S is the sum over the crystal of the squared field on the axis with e^(−iΔk z), and d = (2/π)·14.9 pm/V = 9.5 pm/V. For strong light the share is tanh² of its square root, exact for an even beam, so it never passes 1 and the infrared loses what the green gains.
+- **The green beam** has the infrared's q̂, so the same focus and w/√2 of its width, and begins where the infrared comes in.
+- **The infrared** goes through as through a thick wave plate (n_z − n_y = 0.084), its part along the axis weaker by what turned green.
+
+| Focus (1/e² radius), 1 cm | Green of 1 W along the axis | |
+|---|---|---|
+| 21 µm, best colour (1064.13 nm) | 1.34 % | measured at the best temperature: 1.28 % (Arie et al. 1997) |
+| 21 µm, 1064 nm | 0.78 % | |
+| 62 µm (a 100 mm lens) | 0.30 % | |
+| 1 mm | 0.0012 % | 2ω²d²L²/(n₁²n₂ε₀c³πw²) |
+
+Half the green at 1.62° inside the crystal, 2.96° outside: sinc² = ½ at ΔkL/2 = 1.392. 808 nm and every visible colour make none (light under 700 nm is left out at once: its harmonic would be absorbed in KTP).
+
+- **Unpolarized light,** as from our Nd:YAG, counts only with the half of it along the axis: a quarter of the green of a polarized beam.
+- **The oven** keeps the temperature where a parallel beam is in step. For a tight focus another temperature would give up to 1.8 times more; the visitor cannot set it.
+- **Real crystals give less at high power.** ALPS's 20 mm PPKTP gave 0.8 W of 35 W at a 135 µm focus, where these formulas give 3 W: heat and absorption, which are not modelled.
+- **Several beams:** each beam counts by itself. Light there and back makes green twice, added as power (in a lab the two can strengthen or weaken each other, as the air between them has its own dispersion).
+
+**Between a laser's mirrors** the light is ten times stronger and more, which is how real green lasers work. There the crystal is a loss that grows with the light. `rods.js` works the laser out with a share lost in the crystal, traces the table to find the share the crystal really takes, and repeats until both agree within 1 %. Nd:YAG with a polarizing cube inside and 99 % mirrors: about 0.2 W of green, out of both ends and the cube; the same laser's light sent once through the crystal outside gives a few milliwatts. Without a polarizer there is none: an Nd:YAG laser is free to choose its polarization, and takes the one the crystal leaves alone. Whether a laser starts is judged without this loss, as there is no light yet.
+
+Sources: A. Arie and others, *Opt. Commun.* 142, 265 (1997), for the crystal, d and the measured 1.28 %; G. D. Boyd, D. A. Kleinman, *J. Appl. Phys.* 39, 3597 (1968); K. Kato, E. Takaoka, *Appl. Opt.* 41, 5040 (2002), for the indices at 20 °C; arXiv:0905.4159 (ALPS).
+
+### The setup `green`
+
+Nd:YAG with its 808 nm pump (11 W out, unpolarized), a 100 mm lens, the crystal four holes past it, a dichroic mirror at 45° that sends the infrared into a block, a card. 70 mW of green. The lens is 102 mm long at 1064 nm, so the focus, 66 µm, lies 5 mm past the crystal's middle. One hole farther 25 mW are left, one nearer 13 mW; turned by 5°, 3 mW.
 
 ### The setup `sugar`
 

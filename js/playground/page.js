@@ -116,6 +116,8 @@
   var TURN = { key: "theta", type: "angle", word: "polarAngle", step: 0.5, marks: 45 };
   var TURN_PLATE = { key: "theta", type: "angle", word: "plateAngle", step: 0.5, marks: 22.5 };
   var SNAP = 2;                   // degrees
+  var NEAR_DESIGN = 2e-9;         // m: the doubling crystal takes light this near its own colour
+  var STRAIGHT_IN = 3 * DEG;      // and this near its axis: half as much green at 3°
   // Every part's last row: which way it points on the table (part.angle,
   // stage P8), not one of its settings.
   var TURNED = { key: "angle", type: "angle", word: "turned", table: true, marks: 45 };
@@ -172,6 +174,7 @@
       { key: "length", type: "choice", word: "length", values: [0.1, 0.2], unit: "cm" }
     ],
     faraday: [{ key: "design", type: "choice", word: "design", values: [532 * 1e-9, 632.8 * 1e-9, 1064 * 1e-9], unit: "nm" }],
+    doubler: [TURN],
     lens: [
       { key: "focal", type: "choice", word: "focal", values: FOCAL_CHOICES, unit: "cm" },
       SIZE,                       // never wider than its focal length allows (fitLens)
@@ -244,10 +247,10 @@
       "gasLamp", "colourFilter", "spectrometer", "photonCamera",
       "glassBlock", "rightPrism", "curvedMirror", "cylinderLens", "slide",
       "tunable", "sugarTube", "faraday",
-      "pairSource"
+      "pairSource", "doubler"
     ],
     setups: [
-      "gases", "brewster", "sugar",
+      "gases", "brewster", "sugar", "green",
       "doubleSlit", "photonSlit", "lensImage",
       "entangled", "eraser"
     ],
@@ -1313,13 +1316,20 @@
       if (rod.pump === "laser" && rod.takes < WRONG_COLOUR) return "wrongColour";
       if (rod.pump === "laser" && rod.gain < 0) return "absorbs";
     }
-    if (rod.says === "lases" && seen && laserPower(part) < LEAST_OUT * rod.made) return "closed";
+    if (rod.says === "lases" && seen && laserPower(part) + greenPower() < LEAST_OUT * rod.made) return "closed";
     return rod.says;
   }
 
   // Its laser light that leaves the mirrors, W.
   function laserPower(part) {
     return engine().trace.lightOut({ segments: seen.result.segments, id: part.id });
+  }
+
+  // The green light that doubling crystals make of laser light, W: it gets out
+  // of mirrors that keep the infrared in.
+  function greenPower() {
+    var crystals = seen.result.crystals;
+    return Object.keys(crystals).reduce(function (sum, id) { return sum + crystals[id].made; }, 0);
   }
 
   // A phone's board, where the card covers half of it (css/playground.css).
@@ -1928,6 +1938,7 @@
     if (part.kind === "tunable" && strongest) {
       addRow(list, says("colour"), colourText(current, { from: strongest.lam, to: strongest.lam }));
     }
+    if (part.kind === "doubler") showDoubling(current, part, pieces, list);
     if (part.kind === "sugarTube" || part.kind === "faraday") showTurn(current, part, pieces, list);
     showMeeting(current, part, list);
     var spectrum = seen.spectra[part.id];
@@ -1966,6 +1977,30 @@
       }
       figure.hidden = false;
     }
+  }
+
+  // How much green light the doubling crystal makes, and in a sentence what
+  // it needs when that is next to nothing.
+  function showDoubling(current, part, pieces, list) {
+    var light = seen.result.crystals[part.id];
+    var crystal = engine().doubling.CRYSTAL;
+    var right = pieces.filter(function (segment) {
+      return segment.power > DARK && Math.abs(segment.lam - crystal.design) < NEAR_DESIGN;
+    });
+    addRow(list, word(current, "readouts.greenMade"), light.made > 0 ? si(light.made, "W") : word(current, "readouts.none"));
+    var arriving = 0;
+    var straight = false;
+    right.forEach(function (segment) {
+      arriving += segment.power;
+      var along = Math.cos(part.angle) * segment.dir.x + Math.sin(part.angle) * segment.dir.y;
+      if (Math.acos(Math.min(1, Math.abs(along))) < STRAIGHT_IN) straight = true;
+    });
+    var verdict = "makes";
+    if (!right.length) verdict = "colour";
+    else if (!straight) verdict = "turned";
+    else if (light.along < 0.05 * arriving) verdict = "polarization";
+    else if (light.made < 1e-3 * light.along) verdict = "weak";
+    sayOnCard(current, word(current, "doubling." + verdict));
   }
 
   // How far the sugar water or the magnet's crystal turns the light that

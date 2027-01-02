@@ -46,6 +46,10 @@
      front, back  the beam out of that end, null without one:
                 { power, x, angle, wh, wv, bendH, bendV, J, lam }
 
+     OpticsEngine.lasers.withCrystals({ loops, shares })
+                                 the loops with doubling crystals in them that
+                                 take these shares of the light (rods.js)
+
    An unpumped ruby in the light's way absorbs it, and lets more through as
    the light lifts its ions: that comes out of the same balance.
 
@@ -112,8 +116,8 @@
   // numbers of the rod it comes to.
   function endName(node) { return node % 2 ? "back" : "front"; }
 
-  function waysFrom(table, node, launch) {
-    return table.pencil(table.rods[node >> 1].id, endName(node), launch).map(function (one) {
+  function waysFrom(table, node, launch, shares) {
+    return table.pencil(table.rods[node >> 1].id, endName(node), launch, shares).map(function (one) {
       var to = table.rods.map(function (rod) { return rod.id; }).indexOf(one.id);
       return {
         from: node, to: 2 * to + (one.end === "front" ? 1 : 0), rod: table.rods[to],
@@ -511,7 +515,7 @@
     var links = ways.map(function (way) { return linkOf(way, nodes); })
       .filter(function (link) { return link && C.abs2(link.wave) * strongest(link.jones) > FAINT; });
     return {
-      rods: table.rods, bare: found.bare, inLoop: inLoop, links: links,
+      rods: table.rods, pencil: table.pencil, bare: found.bare, inLoop: inLoop, links: links,
       nodes: Array.from({ length: count }, function (_, i) {
         return nodes[i] ? { shape: shapeOf(nodes[i]), passes: nodes[i].passes, spot: nodes[i].rod.medium.spot } : null;
       })
@@ -561,7 +565,7 @@
       waveWay(way, 0, 0, true).follow(v);
       wave = C.mul(W.overlap(there.h, h), W.overlap(there.v, v));
     }
-    return { from: way.from, to: way.to, wave: wave, jones: way.jones, opl: way.opl };
+    return { from: way.from, to: way.to, wave: wave, jones: way.jones, opl: way.opl, launch: way.launch, path: way.path };
   }
 
   // The Gaussian beam that is drawn and traced for a wave.
@@ -573,6 +577,20 @@
       x: h.middle, angle: node.ray.angle + h.angle,
       wh: h.w, wv: v.w, bendH: h.bend, bendV: v.bend
     };
+  }
+
+  // The same loops with doubling crystals in the light's way, each turning
+  // this share of the light along its axis green: a loss for the laser.
+  function withCrystals(params) {
+    var where = "OpticsEngine.lasers.withCrystals";
+    check.params(where, params, ["loops", "shares"]);
+    var table = params.loops;
+    return Object.assign({}, table, {
+      links: table.links.map(function (link) {
+        var way = waysFrom(table, link.from, link.launch, params.shares).filter(function (one) { return one.path === link.path; })[0];
+        return way ? Object.assign({}, link, { jones: way.jones }) : link;
+      })
+    });
   }
 
   // ----- 2. How strong the light gets -----
@@ -964,5 +982,5 @@
     }, shape);
   }
 
-  O.lasers = Object.freeze({ loops: loops, light: light });
+  O.lasers = Object.freeze({ loops: loops, withCrystals: withCrystals, light: light });
 })(this);

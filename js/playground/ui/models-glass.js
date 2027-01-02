@@ -139,6 +139,29 @@ export const BUILDERS = {
     return group;
   },
 
+  doubler: function (kit) {
+    // A small oven, a black block with a hole right through; deep in it a
+    // copper disc holds the crystal. The white line on the disc is the
+    // crystal's own axis.
+    const group = new THREE.Group();
+    const y = BEAM_HEIGHT;
+    group.add(ringX(0.015, 0.005, 0.018, kit.anodized, 0, y, true));
+    for (const side of [-1, 1]) group.add(ringX(0.0125, 0.005, 0.0008, kit.anodizedEdge, side * 0.0091, y));
+    const turning = new THREE.Group();
+    turning.position.y = y;
+    turning.add(ringX(0.005, 0.001, 0.01, kit.copper, 0, 0));
+    turning.add(box(0.0099, 0.002, 0.002, kit.ktp, 0, 0, 0));
+    for (const end of [-1, 1]) {
+      for (const side of [-1, 1]) turning.add(box(0.0002, 0.0005, 0.0026, kit.mark, end * 0.00505, 0, side * 0.003));
+    }
+    group.add(turning);
+    group.add(cylinderY(0.002, 0.004, kit.rubber, 0.004, y + 0.015, 0, 16));               // its heater's cable comes out here
+    group.add(box(0.014, 0.006, 0.02, kit.anodizedEdge, 0, y - 0.018, 0));
+    group.add(postAssembly(kit, y - 0.021));
+    group.userData.handles = { turning: turning };
+    return group;
+  },
+
   colourFilter: function (kit) {
     // A disc of coloured glass in a ring mount, like the ND filter.
     const group = ringMount(kit, BEAM_HEIGHT);
@@ -372,7 +395,9 @@ export function materials(make) {
   const made = {
     thickGlass: make.glass(FINISHES.thickGlass, 0.5),     // the block's and the right-angle prism's
     sugarWater: make.glass(FINISHES.sugarWater, 0.45),
-    tgg: make.glass(FINISHES.tgg, 0.6)
+    tgg: make.glass(FINISHES.tgg, 0.6),
+    ktp: make.glass(FINISHES.ktp, 0.6),
+    copper: make.standard(FINISHES.copper, 0.8, 0.35)
   };
   // The rainbow, a colour every 10 nm: spectrum400 … spectrum700, each as
   // the light of that wavelength looks (js/laser/ui/materials.js).

@@ -98,6 +98,23 @@
     ];
   }
 
+  // An Nd:YAG laser whose infrared light a lens brings to a focus in a
+  // doubling crystal (doc §17). The dichroic mirror behind it sends the
+  // infrared aside into the block and lets the green through.
+  function greenLaser() {
+    return [
+      part("diode", "pumpDiode", hole(-15), AXIS, 0, { on: true }),
+      part("yagMirror", "dichroic", hole(-8), AXIS, 0, { line: 1064e-9 }),
+      part("yag", "ndYag", hole(-4), AXIS, 0, { length: 0.03 }),
+      part("yagOutput", "partMirror", hole(0), AXIS, 180 * DEG, { refl: 0.9 }),
+      part("lens", "lens", hole(4), AXIS, 0, { focal: 0.1 }),
+      part("crystal", "doubler", hole(8), AXIS),
+      part("apart", "dichroic", hole(12), AXIS, 135 * DEG, { line: 1064e-9 }),
+      part("block", "block", hole(12), hole(5), 90 * DEG),
+      part("card", "screen", hole(18), AXIS)
+    ];
+  }
+
   // Sticky notes that say what stands where: flat on the table, so light
   // never meets them, and no parts for the tracer. The page puts them there
   // (page.js) with the words of the same id in data/playground.json's
@@ -327,6 +344,13 @@
         note("heliumNeon", 0.49, hole(-3), 2, "large", "blue"),
         note("neodymium", 0.24, -0.41, -3, "large", "green")
       ]
+    },
+    {
+      // Infrared becomes green: about 70 mW of 11 W. A hole nearer or
+      // farther the crystal is out of the focus, and far less is made.
+      id: "green",
+      chosen: "crystal",
+      parts: greenLaser()
     }
   ];
 

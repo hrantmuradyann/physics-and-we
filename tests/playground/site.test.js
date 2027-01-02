@@ -66,6 +66,9 @@ test("sections/playground.html: every word it asks for is in data/playground.jso
   const meetings = Array.from(page.matchAll(/says = "([a-zA-Z]+)"/g), (m) => m[1]);
   assert.ok(meetings.length >= 7);
   for (const key of meetings.concat("path", "contrast")) assert.ok(data.meeting[key], "meeting." + key);
+  const verdicts = Array.from(page.matchAll(/verdict = "([a-zA-Z]+)"/g), (m) => m[1]);
+  assert.ok(verdicts.length >= 5);
+  for (const key of verdicts) for (const lang of ["hy", "en"]) assert.ok(data.doubling[key] && data.doubling[key][lang].trim(), "doubling." + key + "." + lang);
   assert.ok(data.readouts.screenPicture.hy.includes("{width}") && data.readouts.screenPicture.en.includes("{width}"));
   // The board's messages (stage P9).
   const messages = Array.from(page.matchAll(/say\([a-zA-Z.]+, "([a-zA-Z]+)"\)/g), (m) => m[1]);

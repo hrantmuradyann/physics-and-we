@@ -14,6 +14,8 @@
    rod: sapphire's ordinary index), yag (the Nd:YAG rod), gas (the helium-neon
    tube's, n = 1), water (20 °C), tgg (terbium gallium garnet, the Faraday
    rotator's crystal: one term through 1.98 at 633 nm and 1.95 at 1064 nm),
+   ktpZ, ktpY (the doubling crystal, for light polarized along its z and y
+   axes: Kato and Takaoka 2002, from 430 nm up),
    b270 (the grating's substrate: only a table is published, so it is a
    Cauchy fit n = A + B/λ² to it).
 
@@ -37,8 +39,19 @@
     yag: { a: 1, terms: [[2.28200, 0.01185], [3.27644, 282.734]] },
     gas: { a: 1, terms: [] },
     water: { a: 1, terms: [[0.5684027565, 5.101829712e-3], [0.1726177391, 1.821153936e-2], [2.086189578e-2, 2.620722293e-2], [0.1130748688, 10.69792721]] },
-    tgg: { a: 1, terms: [[2.74186, 0.024496]] }
+    tgg: { a: 1, terms: [[2.74186, 0.024496]] },
+    ktpZ: published(4.59423, [[0.06206, 0.04763], [110.80672, 86.12171]]),
+    ktpY: published(3.45018, [[0.04341, 0.04597], [16.98825, 39.43799]])
   };
+
+  // KTP's were published as n² = a + Σ B/(λ² − C), and B/(λ² − C) is
+  // (B/C)·(λ²/(λ² − C) − 1).
+  function published(a, terms) {
+    return {
+      a: terms.reduce(function (sum, term) { return sum - term[0] / term[1]; }, a),
+      terms: terms.map(function (term) { return [term[0] / term[1], term[1]]; })
+    };
+  }
 
   // B270: the maker's table, fitted by least squares with n = A + B/λ².
   var B270_TABLE = [[0.4358, 1.5341], [0.5461, 1.5251], [0.5876, 1.5230], [0.6438, 1.5207]];

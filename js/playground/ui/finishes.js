@@ -49,6 +49,8 @@ export const FINISHES = Object.freeze({
   // The gas lamp's tube, by its gas, and the colour filters' glass.
   gases: Object.freeze({ hydrogen: "#ff5f9e", helium: "#ffb98a", neon: "#ff5420", sodium: "#ffb300", mercury: "#a9d0ff" }),
   sugarWater: "#f3dfae",     // sugar dissolved in water, as clear syrup: a little golden
+  ktp: "#dfe9ee",            // the doubling crystal, clear as glass
+  copper: "#b87346",         // what holds and warms it
   tgg: "#e9d9b4",            // the Faraday rotator's crystal, nearly clear
   filters: Object.freeze({ red: "#c8101c", green: "#0e8f3c", blue: "#1536b8" }),
   spectrumDark: "#08090c",   // the spectrometer's display

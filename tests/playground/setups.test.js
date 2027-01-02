@@ -95,8 +95,8 @@ test("every setup: real parts with ids of their own, its chosen part on the tabl
     assert.equal(new Set(ids).size, ids.length, setup.id + ": no id twice");
     for (const part of setup.parts) assert.ok(O.parts.KINDS.includes(part.kind), part.kind);
     if (setup.chosen) assert.ok(ids.includes(setup.chosen), setup.id + " chooses one of its parts");
-    // The four lasers are dark until their pumps are turned on: here with their light.
-    const result = setup.id === "lasers" ? lit(setup).result : traced(setup);
+    // Lasers need their light, which the page works out first; the four are dark until turned on.
+    const result = ["lasers", "green"].includes(setup.id) ? lit(setup).result : traced(setup);
     assert.equal(result.flags.truncated, false, setup.id);
     assert.ok(result.hits.length > 0, setup.id + " lights a detector");
     // Nothing but weak ghosts leaves the table.

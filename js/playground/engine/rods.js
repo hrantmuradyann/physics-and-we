@@ -14,6 +14,11 @@
    is its pump (doc §14). So a mirror or a lens in the pump's way counts as
    it is. A gas tube is pumped by its own current.
 
+   A DOUBLING CRYSTAL BETWEEN A LASER'S MIRRORS (doc §17) takes light out of
+   the laser, and the more, the stronger the light there. So the laser is
+   worked out with a loss in the crystal, the table traced to see what share
+   the crystal then really takes, and again, until both agree.
+
    loops: OpticsEngine.lasers.loops's answer for this table, if it is known
    (it takes the longest, and turning a pump up or down does not change it).
 
@@ -40,6 +45,9 @@
   var LEAST_LAMP = 0.02;
   // W: a weaker beam through a rod (a 5 mW laser's) pumps nothing to speak of.
   var LEAST_BEAM = 0.05;
+
+  var LEAST_SHARE = 1e-6;
+  var MOST_ROUNDS = 20;
 
   function settingsOf(part) {
     return Object.assign({}, O.parts.DEFAULTS[part.kind], part.settings);
@@ -101,6 +109,9 @@
     segments.forEach(function (segment) {
       if (segment.medium !== medium.glass || segment.finish.partId !== part.id || segment.power < LEAST_BEAM) return;
       var source = parts.filter(function (one) { return one.id === segment.source; })[0];
+      // The green of a doubling crystal is not counted as a pump: the laser
+      // it is made of is not known yet.
+      if (source.kind === "doubler") return;
       var axis = segment.dir.x * Math.cos(part.angle) + segment.dir.y * Math.sin(part.angle);
       beams.push({ lam: segment.lam, power: segment.power, radius: radiusOf(segment), back: axis > 0 });
       var light = segment.power * -Math.expm1(-O.media.absorption({ kind: part.kind, lam: segment.lam }) * length);
@@ -122,6 +133,42 @@
     };
   }
 
+  // The crystals that light on its way from rod to rod goes through.
+  function crystalsIn(loops, parts) {
+    return parts.filter(function (part) {
+      return part.kind === "doubler" && loops.links.some(function (link) { return link.path.indexOf("/" + part.id + ".") !== -1; });
+    }).map(function (part) { return part.id; });
+  }
+
+  // The lasers with what such crystals take from them. Even next to nothing
+  // (LEAST_SHARE) tells the two polarizations apart: a laser that may choose
+  // takes the one that the crystal leaves alone.
+  function withDoubling(table, loops, pumped, ids) {
+    var shares = {};
+    ids.forEach(function (id) { shares[id] = LEAST_SHARE; });
+    var first = null;
+    var lit;
+    for (var round = 0; round < MOST_ROUNDS; round++) {
+      lit = O.lasers.light({ loops: O.lasers.withCrystals({ loops: loops, shares: shares }), pumped: pumped });
+      first = first || lit;
+      var found = O.trace.run({ parts: table.parts, bounds: table.bounds, rods: lit.forTrace }).crystals;
+      var change = 0;
+      ids.forEach(function (id) {
+        var one = found[id];
+        var real = Math.max(LEAST_SHARE, one.along > 0 ? one.made / one.along : 0);
+        change = Math.max(change, Math.abs(Math.log(real / shares[id])));
+        // Half way each time but the first, or it would only go to and fro.
+        shares[id] = round === 0 ? real : Math.sqrt(real * shares[id]);
+      });
+      if (change < 0.01) break;
+    }
+    // Whether it starts does not depend on light that is not there yet.
+    Object.keys(lit.rods).forEach(function (id) {
+      ["says", "needs", "loss"].forEach(function (name) { lit.rods[id][name] = first.rods[id][name]; });
+    });
+    return lit;
+  }
+
   function light(params) {
     var where = "OpticsEngine.rods.light";
     check.params(where, params, ["parts", "bounds", "loops"]);
@@ -135,7 +182,9 @@
       found[part.id] = pumpedOf(part, params.parts, dark);
       pumped[part.id] = found[part.id].pumped;
     });
-    var lit = O.lasers.light({ loops: params.loops || O.lasers.loops(table), pumped: pumped });
+    var loops = params.loops || O.lasers.loops(table);
+    var inside = crystalsIn(loops, params.parts);
+    var lit = inside.length ? withDoubling(table, loops, pumped, inside) : O.lasers.light({ loops: loops, pumped: pumped });
     var rods = {};
     media.forEach(function (part) {
       var one = found[part.id];

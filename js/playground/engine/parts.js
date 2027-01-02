@@ -72,6 +72,7 @@
    "across" bends the light in the table's plane, "up" up and down),
    tunable { on, lam } (m), sugarTube { sugar, length } (g in 100 ml; 0.1
    or 0.2 m), faraday { design } (the wavelength it turns by 45°),
+   doubler { theta } (its crystal's own axis, from h towards v),
    curvedMirror { focal, size } (f = R/2; below 0 it bulges), glassBlock
    { glass } ("nbk7" or "nsf11"), iris { diameter }, slit { shape, width,
    separation, diameter, size } (shape "slit", "double" or "pinhole";
@@ -104,7 +105,7 @@
     "ruby", "ndYag", "heneTube",
     "flashlamp", "pumpDiode", "pumpGreen",
     "mirror", "stageMirror", "partMirror", "dichroic", "oneWayMirror", "curvedMirror", "bsPlate", "bsCube", "pbs",
-    "polarizer", "halfWave", "quarterWave", "sugarTube", "faraday",
+    "polarizer", "halfWave", "quarterWave", "sugarTube", "faraday", "doubler",
     "lens", "cylinderLens", "iris", "slit", "slide", "nd",
     "prism", "rightPrism", "glassBlock", "grating", "colourFilter",
     "screen", "meter", "camera", "spectrometer", "photonDetector", "photonCamera", "block"
@@ -130,6 +131,7 @@
     quarterWave: Object.freeze({ theta: 0, design: 632.8 * nm, size: INCH }),
     sugarTube: Object.freeze({ sugar: 50, length: 0.2 }),
     faraday: Object.freeze({ design: 632.8 * nm }),
+    doubler: Object.freeze({ theta: Math.PI / 2 }),
     lens: Object.freeze({ focal: 0.1, flip: false, size: INCH }),
     cylinderLens: Object.freeze({ focal: 0.1, curved: "across", size: INCH }),
     glassBlock: Object.freeze({ glass: "nbk7" }),
@@ -270,6 +272,11 @@
   var FARADAY = { field: 1.0, turn: Math.PI / 4, open: 5 * mm, half: 20 * mm, outer: 22 * mm };
 
   var PAIR_HALF = 35 * mm;      // the pair source, from its crystal to each end
+
+  // The doubling crystal (doubling.js, doc §17): PPKTP, 2 × 2 mm, behind a
+  // round opening of radius `open`, deep in the hole through a small oven.
+  // oven, half: half the oven's length and width; hole: its hole's radius.
+  var DOUBLER = { open: 1 * mm, hole: 5 * mm, oven: 9 * mm, half: 15 * mm };
 
   // The sources' housings, piece by piece as their 3D models are, each a
   // round piece { from, to, radius } behind the output at u = 0. The first
@@ -654,11 +661,30 @@
     }));
   }
 
+  // The doubling crystal: coated ends, in a holder that closes the hole
+  // round it. Its sides are ground.
+  function doubler() {
+    var d = DOUBLER;
+    var end = O.doubling.CRYSTAL.length / 2;
+    var crystal = { inside: "ktpZ", outside: "air", clear: d.open };
+    var faces = [];
+    [-1, 1].forEach(function (side) {
+      faces.push(
+        segment("refract", point(side * end, -d.open), point(side * end, d.open), point(side, 0), crystal),
+        segment("stop", point(side * end, d.open), point(side * end, d.hole), point(side, 0)),
+        segment("stop", point(side * end, -d.open), point(side * end, -d.hole), point(side, 0)),
+        segment("stop", point(-end, side * d.open), point(end, side * d.open), point(0, side))
+      );
+    });
+    return faces.concat(body({ from: -d.oven, to: d.oven, half: d.half, holeFrom: d.hole, holeTo: d.hole, holeSides: 0 }));
+  }
+
   // What is special about the inside of a part that light goes through, or
   // null (trace.js): moreIndex, added to its glass's index, and how far a
   // metre of it turns the polarization, rad from h towards v: turn(lam)
   // whichever way the light goes, or alongTurn(lam) for light along +u and
-  // as far the other way for light that comes back.
+  // as far the other way for light that comes back; or doubles: the axis of
+  // a doubling crystal (rad).
   function fillingOf(kind, s) {
     if (kind === "sugarTube") {
       return {
@@ -669,6 +695,7 @@
     if (kind === "faraday") {
       return { moreIndex: 0, alongTurn: function (lam) { return O.polar.verdet(lam) * FARADAY.field; } };
     }
+    if (kind === "doubler") return { moreIndex: 0, doubles: s.theta };
     return null;
   }
 
@@ -829,6 +856,8 @@
         return sugarTube(s);
       case "faraday":
         return faraday(s);
+      case "doubler":
+        return doubler();
       case "lens":
         return lens(s);
       case "cylinderLens":

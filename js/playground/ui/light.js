@@ -26,7 +26,9 @@
 //   strength grows with the log of its power. The lamp's 31 wavelengths
 //   that run together are drawn as one beam of their mixed colour, so its
 //   light is white until a prism or a grating parts it. The light of two
-//   sources that runs the same way adds up too (colourTogether). How strongly a beam
+//   sources that runs the same way adds up too (colourTogether), but not
+//   infrared with visible light: its pink is no colour to mix, so the
+//   visible beam is drawn over it in its own. How strongly a beam
 //   shows goes, on a log scale, with its power over its width: haze seen
 //   from the side glows with the light it scatters across the beam, so a
 //   beam spread wide by a lens is fainter than a thin one, a focus bright,
@@ -93,6 +95,7 @@ const FULL = Object.freeze({
   laser: Object.freeze({ ruby: 200, ndYag: 600 }),
   current: Object.freeze({ heneTube: 0.04 })
 });
+const FULL_GREEN = 0.1;        // W: the same for the green light of a doubling crystal, which must be seen to fade
 const SPREAD = Object.freeze({ none: 0.1, full: 1 });      // 1/m: the share of its own colour's power, over the width
 const PUMPS_UNDER = 900e-9;    // m: infrared light of a shorter wavelength is a pump's
 const SEEN_STRENGTH = 0.03;    // strengthOf: a beam fainter than this is not seen on the steel
@@ -154,8 +157,9 @@ function isOwnLight(kind) {
   return window.OpticsEngine.media.KINDS.indexOf(kind.replace(/Glow$/, "")) !== -1;
 }
 
-// The strongest a piece may show. A built laser's beam grows smoothly with
-// its power, from as faint as the rod's glow (LASER).
+// The strongest a piece may show. A built laser's beam, and the green light of
+// a doubling crystal, grow smoothly with their power, from as faint as the
+// rod's glow (LASER).
 function mostOf(piece) {
   if (isGlow(piece.segment.sourceKind)) return GLOW;
   if (!piece.full) return 0.9;
@@ -243,10 +247,14 @@ export function piecesOf(segments, pumps) {
     const total = sourcePower.get(piece.segment.source);
     piece.share = total > 0 ? piece.power / total : 1;
     piece.full = (FULL[pumps[piece.segment.source]] || {})[piece.segment.sourceKind] || 0;
+    if (piece.segment.sourceKind === "doubler") piece.full = FULL_GREEN;
     piece.ownShare = piece.sentOut > 0 ? piece.power / piece.sentOut : 1;
   });
-  // A rod's own light last, over the pump's that runs along the same way.
-  const last = function (piece) { return isOwnLight(piece.segment.sourceKind) ? 1 : 0; };
+  // A rod's own light after the pump's that runs along the same way, and
+  // light the eye sees after infrared.
+  const last = function (piece) {
+    return (isOwnLight(piece.segment.sourceKind) ? 1 : 0) + (eyeSees(piece) ? 2 : 0);
+  };
   const shown = pieces.filter(function (piece) {
     return !isGlow(piece.segment.sourceKind) || !outshone(piece, pieces);
   });
@@ -268,6 +276,12 @@ function outshone(glow, pieces) {
   });
 }
 
+// Visible light, drawn in its true colour (infrared is drawn in pink).
+function eyeSees(piece) {
+  const materials = window.LaserUI && window.LaserUI.materials;
+  return !materials || materials.beam(piece.segment.lam).band === "visible";
+}
+
 // The piece's colour with the light of other sources that runs along it:
 // light adds up, so a red laser and the green left of its pump make one
 // orange beam. Drawn one over the other they were a dark olive.
@@ -276,6 +290,7 @@ function colourTogether(piece, pieces) {
   const r = radii(piece.segment, piece.segment.length / 2);
   pieces.forEach(function (other) {
     if (other.segment.source === piece.segment.source || !runsAlong(other, piece)) return;
+    if (eyeSees(other) !== eyeSees(piece)) return;
     const wide = radii(other.segment, other.segment.length / 2);
     // Of a wider beam only its middle is in this one; a much thinner one
     // runs down the middle and leaves the rest as it is.

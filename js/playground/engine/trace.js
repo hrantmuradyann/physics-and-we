@@ -9,7 +9,7 @@
                { id: "card", kind: "screen", x: 0.5, y: 0, angle: 0 }],
        bounds: { xMin: -0.6, xMax: 0.6, yMin: -0.45, yMax: 0.45 }
      })
-     → { segments, hits, flags }
+     → { segments, hits, flags, crystals }
 
    A rod or tube with a laser medium (media.js) is a laser only if the table
    sends its light back into it. lasers.js works that out; its answer goes in
@@ -34,13 +34,15 @@
    a part's angle (rad) turns its own u axis (parts.js) from x towards y.
 
    Each SEGMENT is one straight piece of light, from start to end:
-     { source (the part's id), sample (the lamp's wavelength number, 0 for
-       a laser; 0 or 1 for the two photons of a pair), lam, start, end, dir, length, medium ("air" or a glass), n,
+     { source (the part's id, for light made in a doubling crystal the
+       crystal's), sample (the lamp's wavelength number, 0 for a laser; 0 or
+       1 for the two photons of a pair), lam, start, end, dir, length,
+       medium ("air" or a glass), n,
        power (W), qStart and qEnd { h, v } (the reduced beam parameters,
        gauss.js), m2 { h, v }, factor { h, v } (the amplitude factors so far,
        with the Gouy phase), jones (the path's Jones matrix so far), opl and
        group (the phase and group paths so far, m), parent (the segment it
-       came from, −1 for a source), depth, aperture (the last hard aperture
+       came from, −1 for light that begins there), depth, aperture (the last hard aperture
        it passed, or null), sourceKind, J0 (the light its source sent out),
        swaps, shadows, lit (below), finish { kind, partId, share, outline } }
    finish.kind: "optic" (the light goes on as new segments), "stopped" (on
@@ -61,6 +63,15 @@
    radii (gauss.js), and lit the share of the whole Gaussian outside them
    (1 without any). What a hole, a lens or a detector in the shadow gets is
    counted without that light, so a part right behind another is dark.
+
+   DOUBLING. In a doubling crystal (doubling.js) a laser beam leaves some of
+   its power as a new beam of half the wavelength, which begins where the
+   beam comes in (sourceKind "doubler", parent −1) and ends with it. How much
+   depends on the beam's own power, so each beam counts by itself: two beams
+   of one laser that meet in the crystal do not help each other, and the
+   green of two beams, or of light there and back, is added as power, not as
+   waves. The answer's crystals: { id: { along, made } }, the light polarized
+   along each crystal's axis that went through it and the green made of it, W.
 
    Each HIT is light arriving on a detector or the block, as it arrives:
      { partId, detector, segment, point, offset (from the face's middle, m,
@@ -146,6 +157,7 @@
   var FAN_STEP = 2 * Math.PI / 180;
   var BESIDE = 0.02;            // m: how far beside a pencil its notes look (besideNoted)
   var BESIDE_STEP = 0.5e-3;     // and how finely: nothing on the table is thinner
+  var LEAST_MADE = 1e-9;        // W: less green light than this is not followed
   var REFLECTS = ["mirror", "split", "oneway"];
 
   // ----- Small helpers -----
@@ -404,7 +416,7 @@
       });
     });
     var found = follow(placed, bounds, light, { gains: gains });
-    return { segments: found.segments, hits: found.hits, flags: found.flags };
+    return { segments: found.segments, hits: found.hits, flags: found.flags, crystals: found.crystals };
   }
 
   // The table as lasers.js explores it, from the rods with a laser medium:
@@ -414,7 +426,7 @@
   //                       glow: how the ray
   //                       must leave, [{ x, angle, path }], and `mirror`, does
   //                       anything there reflect at all
-  //   pencil(id, end, launch)
+  //   pencil(id, end, launch, shares)
   //                       that ray followed, and where it comes to a rod:
   //                       [{ id, end, x, angle, swaps, h, v, cuts, jones,
   //                       opl, path }]
@@ -422,7 +434,8 @@
   // (rad); both seen the way the light goes, x along h. h, v: the matrices
   // (gauss.js) from the one end to the other; swaps: −1 when the mirrors on
   // the way have changed left and right; cuts: the openings on the way
-  // (noted), path: a name for the way it took.
+  // (noted), path: a name for the way it took; shares: what doubling
+  // crystals take on the way (follow), left out: nothing.
   function open(params) {
     var where = "OpticsEngine.trace.open";
     check.params(where, params, ["parts", "bounds"]);
@@ -463,13 +476,13 @@
       });
     }
 
-    function pencil(id, end, launch) {
+    function pencil(id, end, launch, shares) {
       var from = rodAt(where, placed, id);
       var light = start(fromEnd(from, end, launch.x, launch.angle, {
         lam: from.medium.lam, w0h: 1e-3, w0v: 1e-3, m2h: 1, m2v: 1, J: C.identity()
       }, 0, from.kind), launch);
       light.cuts = [];
-      return follow(placed, bounds, [light], { ends: from.kind, pencil: true, placed: placed }).arrivals.map(function (one) {
+      return follow(placed, bounds, [light], { ends: from.kind, pencil: true, placed: placed, shares: shares }).arrivals.map(function (one) {
         var rod = one.face.part;
         var enters = one.face.rodEnd;
         // The way in is the way out of the rod's other end.
@@ -515,6 +528,9 @@
   // face }]. options:
   //   gains   { a rod's id: its gain }; one that is left out is not pumped
   //   ends    a medium's kind: light stops at every rod of it (open)
+  //   shares  { a doubling crystal's id: the share of the light along its axis
+  //           that turns green }; without it the crystals work it out from
+  //           each beam's power
   //   pencil  true: only the beams' central rays, whole through everything
   //           they meet, with each opening on the way noted (open)
   function follow(placed, bounds, queue, options) {
@@ -564,10 +580,56 @@
       var place = turners[beam.came];
       if (!place || beam.medium === "air") return 0;
       var filling = place.built.filling;
+      if (filling.doubles !== undefined) return 0;
       if (filling.turn) return filling.turn(beam.lam) * length;
       return filling.alongTurn(beam.lam) * length * dot(beam.dir, { x: place.c, y: place.s });
     }
 
+    // A beam that has gone this way through a doubling crystal: what it does
+    // to the beam's polarization, and the green beam it leaves (or null).
+    var made = 0;
+    function doubled(beam, length) {
+      var place = turners[beam.came];
+      if (!place || beam.medium === "air" || place.built.filling.doubles === undefined) return null;
+      var along = dot(beam.dir, { x: place.c, y: place.s });
+      var theta = along >= 0 ? place.built.filling.doubles : Math.PI - place.built.filling.doubles;
+      var c = Math.cos(theta);
+      var s = Math.sin(theta);
+      var J = P.transform(beam.jones, beam.J0);
+      var power = Math.max(0, c * c * J[0][0].re + s * s * J[1][1].re + 2 * c * s * J[0][1].re);
+      var share = 0;
+      if (options.shares) share = options.shares[place.id] || 0;
+      else if (!options.ends) {
+        share = O.doubling.share({
+          lam: beam.lam, power: power / beam.lit, length: length, angle: Math.acos(Math.min(1, Math.abs(along))),
+          qh: beam.qh, qv: beam.qv, m2h: beam.m2h, m2v: beam.m2v
+        });
+        if (share > 0) crystals[place.id].along += power;
+        if (share * power < LEAST_MADE) share = 0;
+      }
+      // Light along the axis falls behind light across it, as in a thick
+      // wave plate.
+      var through = C.matMul(C.rotation(theta), C.matMul(
+        C.diag(C.scale(C.expi(O.doubling.retardance({ lam: beam.lam, length: length })), Math.sqrt(1 - share)), C.of(1)), C.rotation(-theta)));
+      if (options.shares || share === 0) return { through: through, green: null };
+      crystals[place.id].made += share * power;
+      // Green light has twice the infrared's phase: the same way in m. Each
+      // green beam counts as a colour of its own, never the next one's
+      // neighbour (as a rod's light does).
+      var green = Object.assign({}, beam, {
+        source: place.id, sourceKind: "doubler", sample: 2 * made, lam: beam.lam / 2, sourcePower: share * power,
+        J0: [[C.of(share * power * c * c), C.of(share * power * c * s)], [C.of(share * power * c * s), C.of(share * power * s * s)]],
+        jones: C.identity(), fh: C.of(1), fv: C.of(1), parent: -1,
+        aperture: null, abcd: null, mirrored: 1, swaps: 1, shadows: [], lit: 1, whole: null, launch: null
+      });
+      made += 1;
+      return { through: through, green: green };
+    }
+
+    var crystals = {};
+    placed.forEach(function (place) {
+      if (place.kind === "doubler") crystals[place.id] = { along: 0, made: 0 };
+    });
     var segments = [];
     var hits = [];
     var flags = { leavesTable: false, intoLaser: [], truncated: false, limited: false };
@@ -626,6 +688,11 @@
       }
       var turn = turned(beam, length);
       if (turn) arrived.jones = C.matMul(C.rotation(turn), beam.jones);
+      var crystal = doubled(beam, length);
+      if (crystal) {
+        arrived.jones = C.matMul(crystal.through, beam.jones);
+        if (crystal.green) queue.push(crystal.green);
+      }
       record.finish = { kind: "optic", partId: (beside ? beside.place : hit.face.part).id, share: 1, outline: null };
       if (!pencil && !beside && middleOnMetal(arrived, hit)) beside = { place: hit.face.part };
       var children = beside
@@ -645,7 +712,7 @@
       if (!children.length && record.finish.kind === "optic") record.finish.kind = "stopped";
     }
 
-    return { segments: segments, hits: hits, flags: flags, arrivals: arrivals };
+    return { segments: segments, hits: hits, flags: flags, arrivals: arrivals, crystals: crystals };
   }
 
   // ----- What each face does -----
