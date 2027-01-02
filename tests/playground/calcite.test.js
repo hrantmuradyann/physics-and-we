@@ -6,6 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { oldSetup } = require("./old-setups.js");
 
 // Within a share of what is expected, or within `off` itself.
 const close = (got, expected, share, off) => assertClose(got, expected, share, "value", off || 0);
@@ -175,7 +176,7 @@ test("with the lamp they come together too, but 5 mm behind each other its light
 });
 
 test("the setup: two Fs on the screen, and the polarizer leaves one or the other", () => {
-  const setup = O.setups.byId("calcite");
+  const setup = oldSetup("calcite");
   const seen = (theta) => {
     const parts = setup.parts.map((one) => one.id === "polarizer" ? Object.assign({}, one, { settings: Object.assign({}, one.settings, { theta: theta * DEG }) }) : one);
     const hits = on(run(parts), "card");
@@ -219,7 +220,7 @@ test("light.js: the lamp's colours, moved aside by a little more or less, are dr
   globalThis.window = { OpticsEngine: O };
   try {
     const onCard = (parts) => drawing.piecesOf(run(parts).segments, {}).filter((piece) => piece.segment.finish.partId === "card" && piece.share > 1e-5);
-    const pieces = onCard(O.setups.byId("calcite").parts);
+    const pieces = onCard(oldSetup("calcite").parts);
     assert.equal(pieces.length, 2, "one white beam for each F");
     for (const piece of pieces) assert.equal(piece.members.length, 31);
     // Its weak ghosts, from light reflected inside the prism, are below 3 × 10⁻⁵.

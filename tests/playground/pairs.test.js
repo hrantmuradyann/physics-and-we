@@ -7,6 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { oldSetup } = require("./old-setups.js");
 
 const O = loadEngine();
 const D = O.detect;
@@ -158,7 +159,7 @@ test("no signal: whatever stands on one side, the other side's answer is the sam
 });
 
 test("every answer is a measurement that can be: none negative, all together at most 1", () => {
-  const tables = [twoPolarizers(20, 50), twoCubes(30, 70), O.setups.byId("entangled").parts, O.setups.byId("eraser").parts];
+  const tables = [twoPolarizers(20, 50), twoCubes(30, 70), oldSetup("entangled").parts, O.setups.byId("eraser").parts];
   for (const parts of tables) {
     const sum = [[0, 0, 0, 0], [0, 0, 0, 0]];
     const counters = countersOf(parts);
@@ -380,6 +381,6 @@ test("drawn dots: those whose partner was caught follow the stripes, all of them
 });
 
 test("the setup: equal polarizers, both click for 31 % of the pairs", () => {
-  const counters = countersOf(O.setups.byId("entangled").parts);
+  const counters = countersOf(oldSetup("entangled").parts);
   assertClose(both(answer(counters.detector1, 0), answer(counters.detector2, 1)), T * T / 2, 2e-3);
 });

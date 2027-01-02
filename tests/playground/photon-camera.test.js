@@ -8,6 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { oldSetup } = require("./old-setups.js");
 
 const O = loadEngine();
 const D = O.detect;
@@ -46,7 +47,7 @@ function chiSquare(found, shares) {
 
 // The setup photonSlit: two slits b wide and d apart, 0.1 m from the source,
 // a −50 mm lens 25 mm behind them, the camera 500 mm behind the lens.
-const SETUP = O.setups.byId("photonSlit");
+const SETUP = oldSetup("photonSlit");
 const SLIT = 50e-6;
 const APART = 250e-6;
 const setupHits = () => on(O.trace.run({ parts: SETUP.parts, bounds: O.setups.BOUNDS }), "camera");

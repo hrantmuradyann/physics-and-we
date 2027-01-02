@@ -243,6 +243,9 @@
     ],
     camera: [{ key: "exposure", type: "range", word: "exposure", min: 40e-6, max: 26.8, log: true, unit: "s", digits: 3, page: true }]
   };
+  var MORE_SETUPS = ["doubleSlit", "brewster", "lensImage", "eraser", "green"];   // shown after "Show more"
+  var moreSetups = false;         // is the longer list open?
+
   // What was added from 2027-01-02 on, shown on a green background (the
   // owner's wish, to see it all at a glance): parts by kind, ready setups by
   // id, and new settings of older parts as "kind.key". To turn everything to
@@ -255,9 +258,7 @@
       "pairSource", "doubler", "calcite"
     ],
     setups: [
-      "gases", "brewster", "sugar", "green", "calcite",
-      "doubleSlit", "photonSlit", "lensImage",
-      "entangled", "eraser"
+      "brewster", "green", "doubleSlit", "lensImage", "eraser"
     ],
     settings: [
       "photonSource.rate"
@@ -2803,12 +2804,19 @@
   }
 
   function showSetups(current) {
+    each(current.container, "[data-playground-more]", function (button) {
+      button.setAttribute("aria-expanded", String(moreSetups));
+      each(button, "span", function (words, i) { words.hidden = (i === 1) !== moreSetups; });
+    });
     if (!setupId) {
       each(current.container, "[data-playground-try]", function (line) { line.textContent = ""; });
     }
     each(current.container, "[data-playground-setup]", function (button) {
       var on = button.getAttribute("data-id") === setupId;
       button.setAttribute("aria-pressed", on ? "true" : "false");
+      // The one on the table shows in the short list too.
+      var item = closest(button, "li");
+      if (item) item.hidden = !moreSetups && !on && MORE_SETUPS.indexOf(button.getAttribute("data-id")) !== -1;
       if (!on) return;
       var tryIt = button.querySelector("[data-playground-setup-try]");
       each(current.container, "[data-playground-try]", function (line) {
@@ -3018,6 +3026,11 @@
       var setup = closest(click.target, "[data-playground-setup]");
       if (setup) {
         chooseSetup(current, setup.getAttribute("data-id"));
+        return;
+      }
+      if (closest(click.target, "[data-playground-more]")) {
+        moreSetups = !moreSetups;
+        showSetups(current);
         return;
       }
       var goal = closest(click.target, "[data-playground-challenge]");

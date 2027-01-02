@@ -539,7 +539,7 @@ So every stripe, ring and polarization effect is in the chances, and no photon e
 
 **Simplified.** Every photon on the sensor leaves a dot (a real one: about 9 in 10), with no false dots, and the room's light is left out. The dots stay until the light on the sensor changes or the visitor clears them. Above 20 photons a second only 20 of them are drawn flying; all are drawn in the lottery.
 
-**Ready setup `photonSlit`:** 632.8 nm, b = 50 µm, d = 250 µm, a −50 mm lens behind the slits to spread the light over the sensor. With the lens the far-field formula of the double slit no longer holds: each slit's light spreads from its own middle, 1.4 mm to its side. From the slits to the camera A = 10.97, B = 764 mm, so the stripes are λB/d = 1.93 mm apart. 11.8 % of the photons leave a dot, about 35 a second of 300 sent. Checked in `tests/playground/photon-camera.test.js` by χ² against Huygens' waves and, without the lens, against the textbook's pattern.
+**The table `photonSlit`** (a ready setup until 2027-01-02, now in `tests/playground/old-setups.js`): 632.8 nm, b = 50 µm, d = 250 µm, a −50 mm lens behind the slits to spread the light over the sensor. With the lens the far-field formula of the double slit no longer holds: each slit's light spreads from its own middle, 1.4 mm to its side. From the slits to the camera A = 10.97, B = 764 mm, so the stripes are λB/d = 1.93 mm apart. 11.8 % of the photons leave a dot, about 35 a second of 300 sent. Checked in `tests/playground/photon-camera.test.js` by χ² against Huygens' waves and, without the lens, against the textbook's pattern.
 
 ### The slide
 
@@ -645,7 +645,7 @@ T counts the two faces' reflections head on. The front face also sends its 4 % b
 - It is equally sensitive to every colour (a real one is calibrated to read so). Under 1 nW it shows nothing.
 - White light ends at 700 nm here only because the lamp is traced no further.
 
-### The setup `gases`
+### The setup `gases` (off the page since 2027-01-02; `tests/playground/old-setups.js`)
 
 Slit, lens, prism, a second lens, screen: a spectroscope. The slit (500 µm) stands at the first lens's focus (100 mm), the prism gets parallel light, and the second lens (500 mm) makes an image of the slit in each colour on the card. One lens alone left some colours out of focus.
 
@@ -729,7 +729,7 @@ The field is 1 T all through the crystal, along the white arrow on the magnet, a
 | Ruby in a ring of four mirrors, a polarizer, a λ/2 plate | both ways round, alike |
 | The same with the rotator | one way round only; the plate at 108° instead of 72°, or the rotator turned round, makes it the other way |
 
-### The setup `sugar`
+### The setup `sugar` (off the page since 2027-01-02; `tests/playground/old-setups.js`)
 
 White lamp, polarizer at 90°, 2 dm tube with 50 g in 100 ml, polarizer, card. The tube turns 700 nm by 46° and 400 nm by 156°. With the second polarizer at 120° red and orange are stopped and the light is sky blue; at 30° it is yellow to orange; at about 100° pink. Without sugar every angle gives the same white, brighter or weaker.
 
@@ -784,7 +784,7 @@ Simplified: the piece is drawn and traced as an upright box that leans sideways 
 
 Sources: G. Ghosh, *Opt. Commun.* 163, 95 (1999), for the indices (1.6583 and 1.4861 at 589.3 nm; handbooks 1.6584 and 1.4864); Born & Wolf, ch. 15, for the wave vectors and rays; Hecht, *Optics*, ch. 8.
 
-### The setup `calcite`
+### The setup `calcite` (off the page since 2027-01-02; `tests/playground/old-setups.js`)
 
 `lensImage` with the crystal behind the slide and a polarizer behind the lens: two Fs, 6.2 mm apart on the screen. At 90° the upright one is left, at 0° the level one.
 

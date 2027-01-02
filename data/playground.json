@@ -937,6 +937,14 @@
         "en": "Nd:YAG"
       }
     },
+    "more": {
+      "hy": "Ցույց տալ ավելին",
+      "en": "Show more"
+    },
+    "fewer": {
+      "hy": "Ցույց տալ ավելի քիչ",
+      "en": "Show fewer"
+    },
     "groups": [
       {
         "title": {
@@ -998,17 +1006,6 @@
               "hy": "F տառը էկրանին գլխիվայր է, աջն ու ձախն էլ տեղերով փոխված են։ Շարժի՛ր էկրանը կամ ոսպնյակը․ պատկերը կաղոտանա, այն հստակ է միայն մեկ հեռավորության վրա։",
               "en": "The F on the screen is upside down, and its left and right are swapped. Move the screen or the lens: the image blurs, because it is sharp at one distance only."
             }
-          },
-          {
-            "id": "calcite",
-            "name": {
-              "hy": "Կրկնակի պատկեր",
-              "en": "Seeing double"
-            },
-            "try": {
-              "hy": "Կալցիտի բյուրեղը մեկ F տառից էկրանին երկուսն է ստանում։ Պտտի՛ր բևեռացնողը. 0°-ում և 90°-ում մնում է միայն մեկը, ամեն անգամ՝ մյուսը։",
-              "en": "The calcite crystal turns one letter F into two on the screen. Turn the polarizer: at 0° and at 90° only one is left, each time the other one."
-            }
           }
         ]
       },
@@ -1028,28 +1025,6 @@
               "hy": "Նեղացրո՛ւ ճեղքը՝ գույներն ավելի հստակ կդառնան։",
               "en": "Make the slit narrower and the colours get sharper."
             }
-          },
-          {
-            "id": "gases",
-            "name": {
-              "hy": "Գազերի մատնահետքերը",
-              "en": "Fingerprints of gases"
-            },
-            "try": {
-              "hy": "Փոխի՛ր լամպի գազը. էկրանի գունավոր գծերը փոխվում են։ Երկու գազ նույն գծերը չունեն, այդպես էլ աստղագետներն իմանում են, թե ինչից են աստղերը։",
-              "en": "Change the gas in the lamp: the coloured lines on the screen change. No two gases have the same lines, and that is how astronomers know what stars are made of."
-            }
-          },
-          {
-            "id": "sugar",
-            "name": {
-              "hy": "Շաքարը պտտում է լույսը",
-              "en": "Sugar turns light"
-            },
-            "try": {
-              "hy": "Պտտի՛ր երկրորդ բևեռացնողը. սպիտակ լույսը դուրս է գալիս դեղին, վարդագույն կամ երկնագույն։ Շաքարն ամեն գույն պտտում է տարբեր անկյունով։ Հետո սեղմի՛ր խողովակին և հանի՛ր շաքարը՝ գույները կվերանան։",
-              "en": "Turn the second polarizer: the white light comes out yellow, pink or sky blue. The sugar turns each colour by a different angle. Then click the tube and take the sugar out: the colours are gone."
-            }
           }
         ]
       },
@@ -1068,28 +1043,6 @@
             "try": {
               "hy": "Առաջին թիթեղը ֆոտոնին տալիս է բևեռացում՝ 0° կամ 45°-ում հորիզոնական կամ ուղղաձիգ, 22,5° կամ 67,5°-ում՝ անկյունագծային։ Երկրորդը՝ 0° կամ 22,5°, ընտրում է՝ ինչպես չափել։ Եթե երկուսն էլ նույն խմբից են, գրեթե միշտ նույն դետեկտորն է բռնկվում, եթե ոչ՝ ամեն ֆոտոն պատահաբար ընտրում է մեկը։",
               "en": "The first plate sets each photon's polarization: at 0° or 45° horizontal or vertical, at 22.5° or 67.5° diagonal. The second, at 0° or 22.5°, chooses how it is measured. If both are from the same pair, nearly always the same detector flashes; if not, each photon picks one at random."
-            }
-          },
-          {
-            "id": "photonSlit",
-            "name": {
-              "hy": "Մեկական ֆոտոններով",
-              "en": "One photon at a time"
-            },
-            "try": {
-              "hy": "Թո՛ղ աշխատի մեկ րոպե։ Ամեն ֆոտոնն ընկնում է մեկ տեղում՝ պատահական, բայց բոլորը միասին նկարում են շերտեր։",
-              "en": "Let it run for a minute. Each photon lands at one spot, at random, yet together they draw stripes."
-            }
-          },
-          {
-            "id": "entangled",
-            "name": {
-              "hy": "Խճճված ֆոտոններ",
-              "en": "Entangled photons"
-            },
-            "try": {
-              "hy": "Պտտի՛ր բևեռացնողներից մեկը և նորից բացի՛ր աղբյուրի քարտը։ Առանձին՝ ամեն դետեկտոր բռնկվում է նույնքան հաճախ։ Բայց միասին դրանք ամենից հաճախ բռնկվում են, երբ երկու անկյունները հավասար են, և գրեթե երբեք՝ երբ տարբերությունը 90° է։ Դա երևում է միայն երկու կողմերը համեմատելիս, ուստի այսպես հաղորդագրություն չես ուղարկի։",
-              "en": "Turn one polarizer, then open the source's card again. Alone, each detector flashes just as often as before. But both flash together most often when the two angles are equal, and almost never when they are 90° apart. You see this only by comparing the two sides, so it cannot send a message."
             }
           },
           {

@@ -1255,6 +1255,27 @@ html.playground-open #site-footer {
   color: var(--heading);
 }
 
+.playground-setups__item[hidden] {
+  display: none;
+}
+
+.playground-setups__more {
+  margin-top: 0.7rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background-color: var(--card-bg);
+  color: var(--red);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.playground-setups__more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .playground-setups__try {
   margin: 0.6rem 0 0;
   font-size: 0.84rem;
@@ -1444,6 +1465,7 @@ html.playground-open #site-footer {
 
   /* Big enough for a finger: about 40 px. */
   .playground-setup,
+  .playground-setups__more,
   .playground-challenge,
   .playground-challenges summary,
   .playground-note__remove,

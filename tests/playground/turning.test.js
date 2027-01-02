@@ -14,6 +14,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { oldSetup } = require("./old-setups.js");
 
 const O = loadEngine();
 const P = O.polar;
@@ -162,7 +163,7 @@ test("sugar between crossed polarizers lets sin² of its turn through; white lig
   }
   // The ready setup: what is left of each colour of the white lamp.
   const white = (theta, sugar) => {
-    const parts = O.setups.byId("sugar").parts.map((one) => {
+    const parts = oldSetup("sugar").parts.map((one) => {
       const settings = Object.assign({}, one.settings);
       if (one.id === "analyser") settings.theta = theta * DEG;
       if (one.id === "tube") settings.sugar = sugar;

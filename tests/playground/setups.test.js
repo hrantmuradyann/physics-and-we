@@ -7,6 +7,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { loadEngine, assertClose, DEG } = require("./helpers.js");
+const { oldSetup } = require("./old-setups.js");
 
 const O = loadEngine();
 const S = O.setups;
@@ -217,7 +218,7 @@ test("the prism spectrum: all 31 colours on the screen, violet farthest from red
 
 test("the gases' fingerprints: each gas its own sharp, separate lines on the screen, violet to red in order", () => {
   const linesOn = (gas) => {
-    const hits = on(traced(S.byId("gases"), { lamp: { gas: gas } }), "card");
+    const hits = on(traced(oldSetup("gases"), { lamp: { gas: gas } }), "card");
     const main = {};
     hits.forEach((hit) => { if (!main[hit.sample] || main[hit.sample].power < hit.power) main[hit.sample] = hit; });
     return Object.values(main).sort((a, b) => a.lam - b.lam);
