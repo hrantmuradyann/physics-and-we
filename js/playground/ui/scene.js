@@ -103,7 +103,7 @@ import {
   SCREEN_HALF_THICKNESS, SATELLITES
 } from "./models.js";
 import {
-  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear, rulerCatch, measured } from "./place.js";
+  besidePart, cablePath, sideOf, onHole, onStep, clampToArea, overlaps, withinReach, turnTowards, nextId, freeHoleNear, rulerCatch, measured, frameTop, frameAngled } from "./place.js";
 import { createArrows } from "./arrows.js";
 import { beamAt, readBeam } from "./beam-pick.js";
 import { createLight, paintScreen, paintCamera, paintMeter, photonTexture } from "./light.js";
@@ -158,6 +158,7 @@ const UNLIT = Object.freeze({ soft: 0.2, lamp: 0.12, reflections: 0.09, light: F
 const FADE_SECONDS = 0.6;
 const PICTURE_RATIO = 2;      // a saved picture has at least this many pixels to one of the page's
 
+const FRAME = Object.freeze({ gap: 18, nearest: 0.6 });   // pixels kept free round a table in sight; how near the view comes, of its first distance
 const AREA_MARGIN = 0.03;    // m: pieces stay this far inside the traced area
 const BOX_STEP = 0.005;      // m: a box's grid (a part's posts snap to the holes)
 const TURN_STEP = THREE.MathUtils.degToRad(5);
@@ -165,6 +166,7 @@ const SOCKET_LEAD = 0.03;     // m: a cable rises this far out of its socket bef
 const CABLE_REACH = 0.75;    // how far a box may be from its part, in cable lengths (the rest hangs and bends)
 const RING = Object.freeze({ min: 0.035, margin: 0.012, width: 0.005, knob: 0.011 });
 const BEAM_SLACK = Object.freeze({ mouse: 6, touch: 14 });   // pixels beside a beam that still click it
+const FINGER = 10;            // pixels beside a part that a finger still presses
 const PIN = Object.freeze({ gap: 14, edge: 6 });            // pixels from a beam to its label, and from the label to the board's edge
 const TAG_LIFT = 0.012;       // m above a source's button: where its "Turn on" label points
 // Single photons (stage P10), slowed down a great deal so the eye can follow them.
@@ -268,13 +270,19 @@ export function createScene(options) {
   angledControls.minDistance = 0.25;
   angledControls.maxDistance = 3.0;
   angledControls.screenSpacePanning = false;   // a pan slides along the table
+  angledControls.zoomToCursor = true;          // what is under the pointer or the fingers stays there
 
   const topControls = new OrbitControls(orthographic, canvas);
   topControls.enableRotate = false;
   topControls.minZoom = 0.6;
   topControls.maxZoom = 25;
+  topControls.zoomToCursor = true;
   topControls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
   topControls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+
+  // Where each view starts: the first one over the work area; then, for
+  // every table put on (frameTable), so that all of it is in sight.
+  let homes = null;            // { angled: { x, z, radius }, top: { x, z, half } }
 
   let camera = perspective;
   let width = 1;
@@ -462,8 +470,8 @@ export function createScene(options) {
 
   // ----- The two views -----
 
-  function topDistance(fov) {
-    return topHalfHeight() / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
+  function topDistance(fov, half) {
+    return half / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
   }
 
   // Further back on a narrow (portrait) screen, so the work area fits.
@@ -477,8 +485,68 @@ export function createScene(options) {
     return { position: target.clone().add(offset), target: target.clone() };
   }
 
+  function angledHome() {
+    return homes ? homes.angled : { x: 0, z: 0, radius: angledRadius() };
+  }
+
+  function topHome() {
+    return homes ? homes.top : { x: 0, z: 0, half: topHalfHeight() };
+  }
+
   function angledPose() {
-    return pose(ANGLED.polar, ANGLED.azimuth, angledRadius(), new THREE.Vector3(0, 0, 0));
+    const home = angledHome();
+    return pose(ANGLED.polar, ANGLED.azimuth, home.radius, new THREE.Vector3(home.x, 0, home.z));
+  }
+
+  // Everything on the table, beside what covers the board (options.covered:
+  // { left, right, top, bottom } in pixels), for both views; an empty table
+  // has the first view. Parts far apart (metres) do not all fit.
+  function findHomes() {
+    const points = [];
+    table.group.updateMatrixWorld(true);
+    Object.keys(table.byId).forEach(function (id) {
+      [table.byId[id], table.boxById[id]].forEach(function (piece) {
+        if (!piece) return;
+        const box = new THREE.Box3().setFromObject(piece);
+        [box.min.x, box.max.x].forEach(function (x) {
+          [0, box.max.y].forEach(function (y) {
+            [box.min.z, box.max.z].forEach(function (z) { points.push([x, y, z]); });
+          });
+        });
+      });
+    });
+    homes = null;
+    if (!points.length) return;
+    const covered = options.covered ? options.covered() : { left: 0, right: 0, top: 0, bottom: 0 };
+    const gap = FRAME.gap;
+    const free = {
+      left: 2 * (covered.left + gap) / width - 1, right: 1 - 2 * (covered.right + gap) / width,
+      bottom: 2 * (covered.bottom + gap) / height - 1, top: 1 - 2 * (covered.top + gap) / height
+    };
+    if (free.right - free.left < 0.2 || free.top - free.bottom < 0.2) return;
+    const aspect = width / height;
+    const top = frameTop({ points: points, free: free, aspect: aspect, least: FRAME.nearest * topHalfHeight() });
+    const angled = frameAngled({
+      points: points, free: free, aspect: aspect, polar: ANGLED.polar, azimuth: ANGLED.azimuth,
+      fov: THREE.MathUtils.degToRad(ANGLED.fov), nearest: FRAME.nearest * ANGLED.radius, farthest: angledControls.maxDistance
+    });
+    top.half = Math.min(top.half, topHalfHeight() / topControls.minZoom);
+    [top, angled].forEach(function (home) {
+      home.x = THREE.MathUtils.clamp(home.x, -WORK.roamX, WORK.roamX);
+      home.z = THREE.MathUtils.clamp(home.z, -WORK.roamZ, WORK.roamZ);
+    });
+    homes = { angled: angled, top: top };
+  }
+
+  // A new table: the view goes where all of it is in sight, at once.
+  function frameTable() {
+    if (destroyed) return;
+    findHomes();
+    glide = null;
+    canvas.setAttribute("data-running", "false");
+    if (view === "top") useTop();
+    else useAngled(angledPose(), ANGLED.fov);
+    requestRender();
   }
 
   // The fog belongs to the angled view: from straight above every part of
@@ -494,7 +562,7 @@ export function createScene(options) {
   // begins farther off too, or it would swallow them.
   function placeFog(back) {
     if (!scene.fog) return;
-    const farther = Math.max(angledRadius() / ANGLED.radius, 1 + darkness);
+    const farther = Math.max(angledRadius() / ANGLED.radius, angledHome().radius / ANGLED.radius, 1 + darkness);
     scene.fog.near = FOG_NEAR * back * farther;
     scene.fog.far = FOG_FAR * back * farther;
   }
@@ -515,11 +583,12 @@ export function createScene(options) {
   function useTop() {
     camera = orthographic;
     useFog(false);
-    orthographic.zoom = 1;
+    const home = topHome();
+    orthographic.zoom = topHalfHeight() / home.half;
     fitOrthographic();
-    orthographic.position.set(0, TOP_HEIGHT, 0);
-    topControls.target.set(0, 0, 0);
-    orthographic.lookAt(0, 0, 0);
+    orthographic.position.set(home.x, TOP_HEIGHT, home.z);
+    topControls.target.set(home.x, 0, home.z);
+    orthographic.lookAt(home.x, 0, home.z);
     topControls.enabled = true;
     angledControls.enabled = false;
     topControls.update();
@@ -528,18 +597,21 @@ export function createScene(options) {
   // The camera glides from where the perspective camera is to the other
   // view, as one move of its angles, distance, target and lens.
   function startGlide(to) {
+    findHomes();                            // parts may have moved since
     let from;
     if (camera === orthographic) {
-      // From the top: start right above the table, with the narrow lens.
-      from = { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV), target: new THREE.Vector3(), fov: TOP_FOV };
+      // From the top: start right above what is seen now, with the narrow lens.
+      from = { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV, topHalfHeight() / orthographic.zoom), target: topControls.target.clone(), fov: TOP_FOV };
     } else {
       const offset = new THREE.Vector3().subVectors(perspective.position, angledControls.target);
       const spherical = new THREE.Spherical().setFromVector3(offset);
       from = { polar: spherical.phi, azimuth: spherical.theta, radius: spherical.radius, target: angledControls.target.clone(), fov: perspective.fov };
     }
+    const above = topHome();
+    const beside = angledHome();
     const goal = to === "top"
-      ? { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV), target: new THREE.Vector3(), fov: TOP_FOV }
-      : { polar: ANGLED.polar, azimuth: ANGLED.azimuth, radius: angledRadius(), target: new THREE.Vector3(), fov: ANGLED.fov };
+      ? { polar: 1e-4, azimuth: 0, radius: topDistance(TOP_FOV, above.half), target: new THREE.Vector3(above.x, 0, above.z), fov: TOP_FOV }
+      : { polar: ANGLED.polar, azimuth: ANGLED.azimuth, radius: beside.radius, target: new THREE.Vector3(beside.x, 0, beside.z), fov: ANGLED.fov };
     // Turn the short way round.
     let turn = goal.azimuth - from.azimuth;
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -571,7 +643,7 @@ export function createScene(options) {
     perspective.position.copy(place.position);
     perspective.lookAt(target);
     // The fog stays as far behind the middle of the view as the camera is far from it.
-    const back = radius / angledRadius();
+    const back = radius / angledHome().radius;
     placeFog(back);
     if (k >= 1) {
       const done = glide.view;
@@ -588,6 +660,7 @@ export function createScene(options) {
     view = next;
     if (reducedMotion) {
       glide = null;
+      findHomes();
       if (next === "top") useTop();
       else useAngled(angledPose(), ANGLED.fov);
       requestRender();
@@ -635,6 +708,20 @@ export function createScene(options) {
     if (!hits.length) return null;
     const data = hits[0].object.userData;
     return { id: data.partId, piece: data.piece || "part", control: data.control || null };
+  }
+
+  // The same for a press: a finger is less exact than a mouse, and a part
+  // may be 10 px wide on a phone, so what is just beside it counts too.
+  function pressedOn(event) {
+    let found = touchedBy(event);
+    for (let i = 0; i < 8 && !found && event.pointerType === "touch"; i += 1) {
+      const angle = i * Math.PI / 4;
+      found = touchedBy({
+        clientX: event.clientX + FINGER * Math.cos(angle),
+        clientY: event.clientY + FINGER * Math.sin(angle)
+      });
+    }
+    return found;
   }
 
   // The beam under the pointer, or a few pixels beside it (beam-pick.js), or null.
@@ -741,7 +828,7 @@ export function createScene(options) {
       requestRender();
       return;
     }
-    const target = glide || event.button !== 0 ? null : touchedBy(event);
+    const target = glide || event.button !== 0 ? null : pressedOn(event);
     pressed = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, target: target };
     if (!target || !pieceGroup(target.id, target.piece)) return;
     angledControls.enabled = false;           // this press is ours: a click, a drag or a turn
@@ -1256,10 +1343,22 @@ export function createScene(options) {
     });
   }
 
+  // The point of the table in the middle of what is in sight; on a phone
+  // that is above the new part's card, which opens along the bottom.
+  function middleInSight() {
+    const covered = options.covered ? options.covered(true) : { top: 0, bottom: 0 };
+    const box = canvas.getBoundingClientRect();
+    return tablePointAt({
+      clientX: box.left + box.width / 2,
+      clientY: box.top + (covered.top + box.height - covered.bottom) / 2
+    });
+  }
+
   function freeSpot(kind) {
     if (destroyed) return null;
-    const middle = (camera === orthographic ? topControls : angledControls).target;
-    const place = freeHoleNear({ x: middle.x, y: -middle.z }, TABLE.pitch, area, function (one) { return fits(kind, turnedFor(kind, one)); });
+    const target = (camera === orthographic ? topControls : angledControls).target;
+    const middle = middleInSight() || { x: target.x, y: -target.z };
+    const place = freeHoleNear(middle, TABLE.pitch, area, function (one) { return fits(kind, turnedFor(kind, one)); });
     return place ? withBox(kind, turnedFor(kind, place)) : null;
   }
 
@@ -1671,7 +1770,7 @@ export function createScene(options) {
   }
 
   return {
-    setView: setView, setTable: setTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
+    setView: setView, setTable: setTable, frameTable: frameTable, addPart: addPart, removePart: removePart, updatePart: updatePart,
     movePart: movePart, freeSpot: freeSpot, freeSpotBeside: freeSpotBeside, ghost: ghost, showLight: showLight, showPicture: showPicture, sendPhoton: sendPhoton, flash: flash,
     select: select, setPolarization: setPolarization, setDark: setDark, setRuler: setRuler, picture: picture, pin: pin, destroy: destroy, canvas: canvas
   };

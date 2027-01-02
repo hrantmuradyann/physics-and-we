@@ -296,3 +296,69 @@ export function measured(a, b) {
   const dy = Math.abs(b.y - a.y);
   return { distance: Math.hypot(dx, dy), angle: Math.atan2(dy, dx) };
 }
+
+// ----- What a view shows -----
+
+// Where a view must stand so that everything on the table is in sight.
+// points: [[x, y, z]], the corners of what must be seen (scene frame);
+// free: the part of the board nothing covers (the chosen part's card and the
+// buttons lie over the rest), { left, right, top, bottom } with the board
+// from −1 to 1, left to right and bottom to top.
+
+// From straight above: the middle of the view and half the height it shows,
+// never less than `least`.
+export function frameTop({ points, free, aspect, least }) {
+  const xs = points.map(function (point) { return point[0]; });
+  const zs = points.map(function (point) { return point[2]; });
+  const wide = Math.max(...xs) - Math.min(...xs);
+  const deep = Math.max(...zs) - Math.min(...zs);
+  const half = Math.max(least, wide / (free.right - free.left) / aspect, deep / (free.top - free.bottom));
+  return {
+    x: (Math.max(...xs) + Math.min(...xs)) / 2 - half * aspect * (free.left + free.right) / 2,
+    z: (Math.max(...zs) + Math.min(...zs)) / 2 + half * (free.top + free.bottom) / 2,
+    half: half
+  };
+}
+
+// From an angle: the point of the table the camera looks at and how far it
+// stands from it, between `nearest` and `farthest`. polar, azimuth and fov
+// (rad) as three.js has them. What is nearer looks bigger, so there is no
+// short formula: a few rounds of "look there, see what sticks out, correct".
+export function frameAngled({ points, free, aspect, polar, azimuth, fov, nearest, farthest }) {
+  const back = [Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)];
+  const right = [Math.cos(azimuth), 0, -Math.sin(azimuth)];
+  const up = [-Math.cos(polar) * Math.sin(azimuth), Math.sin(polar), -Math.cos(polar) * Math.cos(azimuth)];
+  const dot = function (a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+  const lens = Math.tan(fov / 2);
+  const place = { x: 0, z: 0, radius: nearest };
+
+  // Where a point of the scene is on the board.
+  const seen = function (point) {
+    const from = [point[0] - place.x, point[1], point[2] - place.z];
+    const far = Math.max(0.05, place.radius - dot(from, back));
+    return [dot(from, right) / (far * lens * aspect), dot(from, up) / (far * lens)];
+  };
+  // The point of the table seen at a place of the board.
+  const under = function (sx, sy) {
+    const ray = [0, 1, 2].map(function (i) {
+      return -back[i] + right[i] * sx * lens * aspect + up[i] * sy * lens;
+    });
+    const t = place.radius * back[1] / -ray[1];
+    return { x: place.x + back[0] * place.radius + ray[0] * t, z: place.z + back[2] * place.radius + ray[2] * t };
+  };
+
+  for (let round = 0; round < 40; round += 1) {
+    const all = points.map(seen);
+    const sx = all.map(function (one) { return one[0]; });
+    const sy = all.map(function (one) { return one[1]; });
+    const box = { left: Math.min(...sx), right: Math.max(...sx), bottom: Math.min(...sy), top: Math.max(...sy) };
+    const size = Math.max((box.right - box.left) / (free.right - free.left), (box.top - box.bottom) / (free.top - free.bottom));
+    place.radius = Math.min(farthest, Math.max(nearest, place.radius * size));
+    // The table's point in the middle of what is seen goes to the free part's middle.
+    const middle = under((box.left + box.right) / 2, Math.min(0.9, (box.bottom + box.top) / 2));
+    const wanted = under((free.left + free.right) / 2, (free.bottom + free.top) / 2);
+    place.x += middle.x - wanted.x;
+    place.z += middle.z - wanted.z;
+  }
+  return place;
+}

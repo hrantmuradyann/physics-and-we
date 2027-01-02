@@ -200,3 +200,56 @@ test("the free hole on the whole 10 × 6 m table: the same nearest hole as looki
   const corner = freeHoleNear({ x: 4.9, y: 2.9 }, 0.025, area, () => true);
   assert.ok(corner.x > 4.8 && corner.y > 2.8);
 });
+
+test("a view from above: everything fits in the part of the board nothing covers", async () => {
+  const { frameTop } = await load();
+  const points = [[-0.5, 0, 0.1], [0.3, 0.1, -0.2]];
+  const free = { left: -0.4, right: 0.8, bottom: -0.9, top: 0.9 };
+  const aspect = 1.6;
+  const view = frameTop({ points, free, aspect, least: 0.1 });
+  const across = points.map((p) => (p[0] - view.x) / (view.half * aspect));
+  const upward = points.map((p) => -(p[2] - view.z) / view.half);
+  assertClose(across[0], -0.4, 1e-9);                      // as wide as the free part
+  assertClose(across[1], 0.8, 1e-9);
+  assertClose((upward[0] + upward[1]) / 2, 0, 1e-9);       // and in its middle
+  assert.equal(frameTop({ points, free, aspect, least: 2 }).half, 2);
+});
+
+test("a view from an angle: everything fits beside a card, above one, and however it lies", async () => {
+  const { frameAngled } = await load();
+  const polar = 55 * Math.PI / 180;
+  const azimuth = 18 * Math.PI / 180;
+  const fov = 35 * Math.PI / 180;
+  // Where three.js's camera on that sphere shows a point.
+  const seen = (point, place, aspect) => {
+    const back = [Math.sin(polar) * Math.sin(azimuth), Math.cos(polar), Math.sin(polar) * Math.cos(azimuth)];
+    const right = [Math.cos(azimuth), 0, -Math.sin(azimuth)];
+    const up = [                                           // back × right
+      back[1] * right[2] - back[2] * right[1], back[2] * right[0] - back[0] * right[2], back[0] * right[1] - back[1] * right[0]
+    ];
+    const from = [point[0] - place.x, point[1], point[2] - place.z];
+    const far = (place.radius - dot(from, back)) * Math.tan(fov / 2);
+    return [dot(from, right) / far / aspect, dot(from, up) / far];
+  };
+  const box = (x0, x1, z0, z1) => [x0, x1].flatMap((x) => [0, 0.15].flatMap((y) => [z0, z1].map((z) => [x, y, z])));
+  const tables = [box(-0.5, 0.5, -0.05, 0.05), box(0, 0.1, -0.6, 0.6), box(1.2, 2, -1.5, -1), box(-0.02, 0.02, 0, 0.02)];
+  const boards = [
+    { free: { left: -0.4, right: 0.75, bottom: -0.88, top: 0.95 }, aspect: 1.57 },
+    { free: { left: -0.9, right: 0.9, bottom: 0.18, top: 0.92 }, aspect: 0.76 }
+  ];
+  tables.forEach((points, i) => boards.forEach(({ free, aspect }) => {
+    const place = frameAngled({ points, free, aspect, polar, azimuth, fov, nearest: 0.8, farthest: 30 });
+    const all = points.map((point) => seen(point, place, aspect));
+    all.forEach(([sx, sy]) => {
+      assert.ok(sx > free.left - 0.01 && sx < free.right + 0.01 && sy > free.bottom - 0.01 && sy < free.top + 0.01,
+        `table ${i}: a corner at ${sx.toFixed(3)}, ${sy.toFixed(3)}`);
+    });
+    if (i < 3) {                                           // as near as it can be: it fills the free part one way
+      const wide = (Math.max(...all.map((one) => one[0])) - Math.min(...all.map((one) => one[0]))) / (free.right - free.left);
+      const high = (Math.max(...all.map((one) => one[1])) - Math.min(...all.map((one) => one[1]))) / (free.top - free.bottom);
+      assertClose(Math.max(wide, high), 1, 0.01);
+    } else {
+      assert.equal(place.radius, 0.8);
+    }
+  }));
+});

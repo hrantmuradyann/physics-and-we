@@ -357,6 +357,7 @@
   var UNDO_STEPS = 30;
   var STORE_KEY = "playground-table-1";
   var KEEP_DELAY = 300;           // ms: the table is written to localStorage this long after a change
+  var READING_TIME = 70;          // ms a letter: a long one stays longer
   var MESSAGE_TIME = 4000;        // ms a message on the board stays
 
   var started = false;            // the table was set up once (restored or the first setup)
@@ -377,6 +378,7 @@
   // and the light follows when it is let go.
   var SLOW_LASERS = 200;
   var canvases = {};              // each screen's and camera's picture, by part id (the scene's textures)
+  var tableNumber = 0;            // one more for each setup, challenge or link opened (kept with each Undo step)
   var kept = null;                // the table after the last placing: { setupId, table (JSON) }
   var steps = global.PlaygroundTable ? global.PlaygroundTable.createHistory(UNDO_STEPS) : null;   // the ones before it (Undo) and after it (Redo)
   var tableReader = null;         // tables()
@@ -621,9 +623,10 @@
   function placed(current, fromSetup) {
     var now = JSON.stringify(table);
     if (kept && now === kept.table && kept.setupId === setupId && (kept.challenge || null) === challenge) return;   // nothing moved (a drop put back)
-    if (!fromSetup) setupId = null;
+    if (fromSetup) tableNumber += 1;
+    else setupId = null;
     if (kept) steps.add(kept);
-    kept = { setupId: setupId, table: now, challenge: challenge };
+    kept = { setupId: setupId, table: now, challenge: challenge, number: tableNumber };
     keepTable();
     showSetups(current);
     showTableButtons(current);
@@ -638,7 +641,7 @@
   }
 
   function keepNow() {
-    if (kept) kept = { setupId: kept.setupId, table: JSON.stringify(table), challenge: challenge };
+    if (kept) kept = { setupId: kept.setupId, table: JSON.stringify(table), challenge: challenge, number: tableNumber };
     keepTable();
   }
 
@@ -652,11 +655,16 @@
     if ((kept.challenge || null) !== challenge) openChallenge(current, kept.challenge || null);
     if (chosen && !partById(chosen.id)) chosen = null;
     tableReplaced(current);
+    // Back on another table, its parts may be out of sight; a step on the
+    // same table leaves the view alone.
+    if (kept.number !== tableNumber && current.scene) current.scene.frameTable();
+    tableNumber = kept.number;
   }
 
   // The whole table is new (Undo, Clear): drawn again and traced.
   function tableReplaced(current) {
     seen = null;
+    hideMessage(current);
     if (current.scene) {
       giveBoxes(current.module);
       current.scene.setTable(table);
@@ -750,6 +758,7 @@
     placed(current, true);
     fromLink = kept;
     tableReplaced(current);
+    current.scene.frameTable();
     say(current, "fromLink");
   }
 
@@ -838,6 +847,7 @@
     giveBoxes(current.module);
     placed(current, true);
     tableReplaced(current);
+    current.scene.frameTable();
   }
 
   function closeChallenge(current) {
@@ -924,7 +934,14 @@
     messageTimer = global.setTimeout(function () {
       messageTimer = 0;
       line.hidden = true;
-    }, MESSAGE_TIME);
+    }, Math.max(MESSAGE_TIME, READING_TIME * text.length));
+  }
+
+  // What it said was about a table that is gone.
+  function hideMessage(current) {
+    if (messageTimer) global.clearTimeout(messageTimer);
+    messageTimer = 0;
+    each(current.container, "[data-playground-message]", function (line) { line.hidden = true; });
   }
 
   function say(current, key) {
@@ -1334,6 +1351,7 @@
   }
 
   // A phone's board, where the card covers half of it (css/playground.css).
+  var PHONE_CARD = 0.55;        // how much of a phone's board an open card takes (css/playground.css)
   function smallBoard() {
     return !!(global.matchMedia && global.matchMedia("(max-width: 639px)").matches);
   }
@@ -1862,6 +1880,8 @@
     list.appendChild(row);
   }
 
+  var COUNTING = ["photonSource", "pairSource", "photonDetector", "photonCamera"];
+
   function showReadouts(current) {
     var container = current.container;
     var list = container.querySelector("[data-playground-readouts]");
@@ -1875,6 +1895,8 @@
     if (over) over.hidden = true;
     each(container, "[data-playground-meeting]", function (line) { line.hidden = true; });
     var part = chosen && chosen.id ? partById(chosen.id) : null;
+    // Counts of photons change all the time: a screen reader would never stop.
+    list.setAttribute("aria-live", part && COUNTING.indexOf(part.kind) !== -1 ? "off" : "polite");
     list.hidden = !part || !seen || isNote(part.kind);    // no light comes to a note
     if (list.hidden) return;
     // Counts that run all the time are not read out to a screen reader.
@@ -2691,6 +2713,7 @@
 
   function chooseSetup(current, id) {
     loadSetup(id);
+    hideMessage(current);
     showSetups(current);
     showChallenges(current);
     showChosen(current);
@@ -2698,10 +2721,16 @@
       giveBoxes(current.module);
       current.scene.setTable(table);
       current.scene.select(chosen ? chosen.id : null, chosen ? chosen.piece : null);
+      current.scene.frameTable();
     }
     placed(current, true);
     each(current.container, "[data-playground-board-note]", function (note) { note.hidden = true; });
     schedule();
+    // What to try stands under the list, on a low screen below its column's
+    // edge. Not on a phone: there the page would scroll.
+    if (!smallBoard()) {
+      each(current.container, "[data-playground-try]", function (line) { line.scrollIntoView({ block: "nearest" }); });
+    }
   }
 
   // ----- The 3D -----
@@ -2714,6 +2743,27 @@
       });
     }
     return sceneModule;
+  }
+
+  // How much of the board lies under the chosen part's card, the buttons and
+  // the hint, from each side (px): a new table is shown in what is left.
+  // adding: as it will be with a new part's card open.
+  function coveredOf(current, host, adding) {
+    var board = host.getBoundingClientRect();
+    var covered = { left: 0, right: 0, top: 0, bottom: 0 };
+    var card = current.container.querySelector("[data-playground-inspect]");
+    var foot = current.container.querySelector(".playground-view__foot");
+    var open = !card.hidden ? card.getBoundingClientRect() : null;
+    if (smallBoard()) {                    // the card is a strip along the bottom
+      if (adding) covered.bottom = PHONE_CARD * board.height;
+      else covered.bottom = board.bottom - (open || foot.getBoundingClientRect()).top;
+      return covered;
+    }
+    var tools = current.container.querySelector(".playground-tools");
+    if (open) covered.left = open.right - board.left;
+    covered.right = board.right - tools.getBoundingClientRect().left;
+    covered.bottom = board.bottom - foot.getBoundingClientRect().top;
+    return covered;
   }
 
   function startScene(current) {
@@ -2737,6 +2787,7 @@
         powerLabel: turnOn ? turnOn.textContent : "",
         shootLabel: shoot ? shoot.textContent : "",
         noteText: function (page) { return noteText(current, page); },
+        covered: function (adding) { return coveredOf(current, host, adding); },
         area: engine().setups.LIGHT_BOUNDS,   // parts go anywhere on the table (the owner, 2026-12-31)
         onPick: function (id, touched) {
           if (build !== current || !id) return;
@@ -2781,10 +2832,11 @@
       showPictures(current.container);
       giveBoxes(module);
       current.scene.setTable(table);
-      if (!kept) kept = { setupId: setupId, table: JSON.stringify(table) };   // the first table, boxes and all
+      if (!kept) kept = { setupId: setupId, table: JSON.stringify(table), number: tableNumber };   // the first table, boxes and all
       else keepNow();
       openLink(current);
       showChosen(current);
+      current.scene.frameTable();
       showTableButtons(current);
       schedule();
       if (shown) startPhotons();

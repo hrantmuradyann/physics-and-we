@@ -46,7 +46,7 @@ export function addDot(picture, u, v) {
 export function paintPicture(canvas, picture, blinded) {
   if (canvas.width !== PIXELS) canvas.width = PIXELS;
   if (canvas.height !== PIXELS) canvas.height = PIXELS;
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   context.fillStyle = blinded ? FINISHES.cameraFull : FINISHES.cameraDark;
   context.fillRect(0, 0, PIXELS, PIXELS);
   if (blinded || !picture.caught) return;

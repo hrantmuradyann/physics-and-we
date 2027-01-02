@@ -267,3 +267,16 @@ test("every round optic has a size slider on its card, its range the engine's; a
   assert.match(page, /part\.settings = fitLens\(part\.settings\)/, "every lens change goes through fitLens");
   assert.match(page, /lensMaxDiameter\(settings\.focal\)/);
 });
+
+test("the buttons among the words under the table can be pressed: those words let clicks through, the buttons do not", () => {
+  const html = read("sections/playground.html");
+  const css = read("css/playground.css");
+  const foot = html.slice(html.indexOf("playground-view__foot"));
+  assert.match(css, /\.playground-view__foot \{[^}]*pointer-events: none/);
+  for (const [box, rule] of [["data-playground-link-box", ".playground-link {"], ["data-playground-aim-note", ".playground-aim .playground-tool {"]]) {
+    assert.ok(foot.includes(box), box);
+    const start = css.indexOf("\n" + rule);
+    assert.ok(start > 0, rule);
+    assert.match(css.slice(start, css.indexOf("}", start)), /pointer-events: auto/, rule);
+  }
+});

@@ -795,7 +795,7 @@ export function paintCamera(canvas, shot) {
   const nz = shot.zs.length;
   if (canvas.width !== nx) canvas.width = nx;
   if (canvas.height !== nz) canvas.height = nz;
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   context.fillStyle = FINISHES.cameraDark;
   context.fillRect(0, 0, nx, nz);
   const picture = context.getImageData(0, 0, nx, nz);

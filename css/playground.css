@@ -433,6 +433,7 @@ html.playground-open #site-footer {
   flex: none;
   width: auto;
   white-space: nowrap;
+  pointer-events: auto;               /* the notes around it let clicks through to the table */
 }
 
 .playground-note__actions[hidden] {
@@ -797,6 +798,13 @@ html.playground-open #site-footer {
 
 .playground-note[hidden] {
   display: none;
+}
+
+/* The words under the table begin beside an open card, not behind it. */
+@media (min-width: 1100px) {
+  .playground-note:not([hidden]) ~ .playground-view__foot {
+    left: 20.4rem;
+  }
 }
 
 .playground-note__name {
@@ -1335,8 +1343,79 @@ html.playground-open #site-footer {
     width: auto;
     max-height: 55%;
   }
+
+  /* With a card there, a short message goes above the table, and the
+     standing notes wait: there is no room for them. */
+  .playground-note:not([hidden]) ~ .playground-view__foot {
+    top: 0.6rem;
+    bottom: auto;
+  }
+
+  .playground-note:not([hidden]) ~ .playground-view__scale {
+    display: none;
+  }
+
+  .playground-note:not([hidden]) ~ .playground-view__foot > :not([data-playground-message], .playground-link) {
+    display: none;
+  }
+
   .playground-note__picture {
     max-height: 9rem;
+  }
+
+  /* Big enough for a finger: about 40 px. */
+  .playground-setup,
+  .playground-challenge,
+  .playground-challenges summary,
+  .playground-note__remove,
+  .playground-view__foot .playground-tool,
+  .playground-control__button,
+  .playground-control__choice,
+  .playground-control--switch {
+    min-height: 2.5rem;
+  }
+
+  .playground-challenges__head {
+    padding-top: 0.5rem;
+  }
+
+  .playground-note__close,
+  .playground-control__step {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .playground-note__name {
+    margin-right: 2.4rem;
+  }
+
+  .playground-control__slider {
+    min-height: 2.2rem;
+  }
+
+  .playground-control__switch {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .playground-control__help {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .playground-control__help::after {
+    inset: -0.5rem;
+  }
+
+  .playground-power {
+    padding: 0.35rem 0.6rem;
+  }
+
+  /* Under 16 px an iPhone zooms into a field as it is touched. */
+  .playground-search__input,
+  .playground-control__choice,
+  .playground-control__text {
+    font-size: 1rem;
   }
 }
 
