@@ -91,3 +91,88 @@ test("chances add up, and drawn pairs follow them", () => {
     assert.ok(Math.abs(both / many - met.both[0].chance) < 0.03, travel + ": " + both / many + ", " + met.both[0].chance);
   });
 });
+
+// ----- A short and a long way for each (Franson) -----
+
+// On each side of the source an interferometer with one arm longer by `longer`
+// (m, there and back twice that): a cube, a mirror near it, a mirror far from
+// it, and a detector. turn: how far the first far mirror is moved (wavelengths).
+function shortAndLong(change) {
+  const c = Object.assign({ longer: [0.1, 0.1], turn: 0, other: 0 }, change);
+  const side = (name, sign, longer, turn) => [
+    part("cube" + name, "bsCube", sign * 0.3, 0), part("near" + name, "mirror", sign * 0.3, sign * 0.1, -90 * sign),
+    part("far" + name, "stageMirror", sign * (0.4 + longer), 0, sign > 0 ? 180 : 0, { travel: 0 }),
+    part("seen" + name, "photonDetector", sign * 0.3, -sign * 0.2, -90 * sign)
+  ].map((one) => one.id === "far" + name ? Object.assign(one, { x: one.x + sign * turn * LAM }) : one);
+  return [part("source", "pairSource", 0, 0)].concat(side("A", 1, c.longer[0], c.turn), side("B", -1, c.longer[1], c.other));
+}
+const ARM = 0.94 * 0.94 * 0.99 / 4;            // of one photon, by one of its two ways: the cube twice and a mirror
+
+test("a short and a long way for each photon: neither detector shows fringes, the two together do", () => {
+  const alone = [];
+  const both = [];
+  for (let i = 0; i < 8; i++) {
+    const counters = countersOf(shortAndLong({ turn: i / 16 }));
+    alone.push(counters.seenA.pairs[0].answer[0]);
+    both.push(O.pairs.ends({ counters: counters, source: "source" }).both[0].chance);
+  }
+  alone.forEach((chance) => assertClose(chance, 2 * ARM, 0.01, "one detector alone"));
+  // |short-short + long-long|² + |short-long|² + |long-short|²: 4 + 2cos(the two phases' sum).
+  both.forEach((chance, i) => assert.ok(chance > 1.9 * ARM * ARM && chance < 6.1 * ARM * ARM, i + ": " + chance / ARM / ARM));
+  const mean = both.reduce((sum, one) => sum + one, 0) / 8;
+  const swing = (Math.max(...both) - Math.min(...both)) / 2 / mean;
+  assertClose(mean, 4 * ARM * ARM, 0.01);
+  // Half at most; a little less, as the long way's beam is a little wider.
+  assert.ok(swing > 0.44 && swing <= 0.5, "swing: " + swing);
+});
+
+test("it is the sum of the two phases that counts, whichever side is moved", () => {
+  const at = (turn, other) => endsOf(shortAndLong({ turn: turn, other: other })).both[0].chance;
+  assertClose(at(0.1, 0), at(0, 0.1), 1e-3);
+  assertClose(at(0.1, 0.15), at(0.25, 0), 1e-3);
+  assertClose(at(0.1, -0.1), at(0, 0), 1e-3);
+  // Half a wave and a quarter of one further: one of the two changes it whatever it was.
+  const changes = [0.25, 0.125].map((turn) => Math.abs(at(turn, 0) - at(0, 0)));
+  assert.ok(Math.max(...changes) > ARM * ARM, "and it does change: " + changes);
+});
+
+test("the two differences must agree to a photon's length, 0.1 mm", () => {
+  // By 1 mm: no two ways for the pair are alike any more.
+  const at = (turn) => O.pairs.ends({ counters: countersOf(shortAndLong({ longer: [0.1, 0.101], turn: turn })), source: "source" });
+  [0, 0.125, 0.25].forEach((turn) => {
+    const found = at(turn);
+    const chance = found ? found.both[0].chance : null;
+    if (chance !== null) assertClose(chance, 4 * ARM * ARM, 0.01);
+    const counters = countersOf(shortAndLong({ longer: [0.1, 0.101], turn: turn }));
+    assertClose(O.pairs.together({ one: counters.seenA.pairs[0].answer, other: counters.seenB.pairs[0].answer }), 4 * ARM * ARM, 0.01);
+  });
+});
+
+test("one side alone with a long way, or arms of equal length: as each photon does by itself", () => {
+  const plain = shortAndLong().filter((one) => one.id !== "nearB");
+  const counters = countersOf(plain);
+  assert.equal(O.pairs.ends({ counters: counters, source: "source" }), null);
+  const equal = countersOf(shortAndLong({ longer: [0, 0], turn: 0.1, other: 0.05 }));
+  const alone = equal.seenA.pairs[0].answer[0] * equal.seenB.pairs[0].answer[0];
+  assertClose(O.pairs.together({ one: equal.seenA.pairs[0].answer, other: equal.seenB.pairs[0].answer }), alone, 1e-3);
+  const found = O.pairs.ends({ counters: equal, source: "source" });
+  if (found) assertClose(found.both[0].chance, alone, 0.01);
+});
+
+test("pairs drawn with long and short ways follow those chances", () => {
+  let state = 3;
+  const random = () => { state = (state * 48271) % 2147483647; return state / 2147483647; };
+  [0, 0.25].forEach((turn) => {
+    const counters = countersOf(shortAndLong({ turn: turn }));
+    const found = O.pairs.ends({ counters: counters, source: "source" });
+    let both = 0;
+    const many = 6000;
+    for (let i = 0; i < many; i++) {
+      const [one, other] = O.pairs.draw({ counters: counters, source: "source", random: Array.from({ length: 8 }, random) });
+      // Each photon stays on its own side.
+      assert.ok(one.target !== "seenB" && other.target !== "seenA");
+      if (one.target && other.target) both += 1;
+    }
+    assert.ok(Math.abs(both / many - found.both[0].chance) < 0.02, turn + ": " + both / many + ", " + found.both[0].chance);
+  });
+});

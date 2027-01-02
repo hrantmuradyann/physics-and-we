@@ -608,6 +608,14 @@ The photons must arrive together. Each is 4 nm wide (coherence length about 0.1 
 
 In the engine: `detect.counter` and `detect.photonCamera` give `meets` (what every two ways to the detector have in common), and `pairs.ends` the chances; `draw` uses them by itself. Checked by hand in `tests/playground/two-photons.test.js`.
 
+**A short and a long way for each photon (Franson 1989; here 2027-01-02).** The two photons of a pair are made at the same moment, but which moment that is nobody knows (the laser that makes them is one endless wave). Give each its own interferometer with one arm far longer than a photon (0.1 mm): alone, neither detector shows fringes. But "both by the short way" and "both by the long way" end alike, and add as waves. The same g decides, now of the two differences' difference, Δ₁ − Δ₂, so the two interferometers must agree to 0.1 mm while each may be as unequal as one likes:
+
+  P(A and B) = P₁P₂ × [4 + 2 g(Δ₁ − Δ₂) cos(φ₁ + φ₂)]/4,  P₁, P₂: each detector's own, always the same
+
+It is the *sum* of the two phases that counts: moving a mirror on either side does the same. All pairs are counted, also those where one took the short and one the long way, which cannot interfere; so at most half comes and goes (contrast 50 %). Real experiments throw those away by the time between the two clicks and reach nearly 100 %, which no picture of two separate waves can explain; the playground does not time the clicks.
+
+In the engine: `meets` gives every photon's ways to every detector, and `pairs.ends` uses them where a pair has such ways (`hasLongAndShort`) or meets. On a photon camera the dots' places then follow each photon's own light. Checked in `tests/playground/two-photons.test.js`.
+
 **Single photons from several sources that meet (2027-01-02, `photons.js`).** Photons alike in everything cannot be told apart, wherever they come from, so two from two separate single-photon sources leave a half-and-half splitter by the same side too. With M_D[a][b] = ∫_D E_a E_b*, one photon of each source, and lost light as one more detector, M = 1 − Σ M_D:
 
   P(n₁ on D₁, n₂ on D₂, …) = Σ_σ Σ Π_a M_{D(a)}[a][σ(a)],

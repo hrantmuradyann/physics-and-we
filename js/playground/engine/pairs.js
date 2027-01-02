@@ -37,12 +37,22 @@
    splitter by the same side always (Hong, Ou and Mandel). The detectors'
    `meets` (detect.js) say what the ways have in common:
 
-     A.ends({ counters, source })    → null where no detector gets both, else
+     A.ends({ counters, source })    → null where neither this nor what follows
+                                       plays a part, else
        { once: { id: photons expected on it, of 2 },
          both: [{ ids: [id, id], chance }]   both click,
          same: { id: the chance that both photons end on this one } }
 
    A detector on which both end clicks once. draw uses this by itself.
+
+   A SHORT AND A LONG WAY. The two are made at the same moment, but nobody
+   knows which moment. So when each has a short and a long way to its
+   detector, "both short" and "both long" cannot be told apart either, and add
+   as waves: how often the two detectors click together goes up and down with
+   either way's length, though the ways differ by far more than a photon's
+   length and neither detector alone shows anything (Franson). Counted are all
+   pairs, also those with one short and one long way, so at most half of the
+   clicks come and go.
 
    Tests: tests/playground/pairs.test.js, two-photons.test.js
    ========================================================================== */
@@ -122,6 +132,8 @@
 
   // ----- Two that meet (the header) -----
 
+  var LEAST = 1e-3;              // less than this does not show
+
   // The state's parts |hh⟩ and |vv⟩ in the beams' own bases.
   var STATE = [-Math.SQRT1_2, Math.SQRT1_2];
 
@@ -157,6 +169,33 @@
     return Math.max(0, sum);
   }
 
+  // Has each photon ways of different length that belong together although
+  // each photon's own do not (the header)? Taken by itself, a photon is in step
+  // over g(own difference); as a pair, over g(the two differences' difference).
+  function hasLongAndShort(seen) {
+    var turns = [[], []];
+    seen.forEach(function (one) {
+      if (!one.meets) return;
+      one.meets.ways.forEach(function (way, a) {
+        one.meets.ways.forEach(function (other, b) {
+          if (a !== b && way.photon === other.photon && most(one.meets.shared[a][b]) > LEAST) turns[way.photon].push(way.path - other.path);
+        });
+      });
+    });
+    function inStep(path) { return O.detect.inStepAfter({ kind: "pairSource", path: path }); }
+    return turns[0].some(function (one) {
+      return turns[1].some(function (other) { return Math.abs(inStep(one - other) - inStep(one) * inStep(other)) > LEAST; });
+    });
+  }
+
+  function most(shared) {
+    var found = 0;
+    shared.forEach(function (row) {
+      row.forEach(function (value) { found = Math.max(found, Math.hypot(value.re, value.im)); });
+    });
+    return found;
+  }
+
   function ends(params) {
     check.params("OpticsEngine.pairs.ends", params, ["counters", "source"]);
     var source = params.source;
@@ -167,7 +206,8 @@
       });
       return { id: id, answers: answers, meets: meetAt(params.counters[id], source) };
     }).filter(function (one) { return one.answers[0] || one.answers[1]; });
-    if (!seen.some(function (one) { return one.meets; })) return null;
+    var meeting = seen.some(function (one) { return one.meets && one.answers[0] && one.answers[1]; });
+    if (!meeting && !hasLongAndShort(seen)) return null;
     var found = { once: {}, both: [], same: {} };
     seen.forEach(function (one, i) {
       found.once[one.id] = (one.answers[0] ? one.answers[0][0] : 0) + (one.answers[1] ? one.answers[1][0] : 0);
@@ -187,8 +227,8 @@
     return found;
   }
 
-  // One pair's two ends, where its photons may meet. Which photon is called
-  // the first has no meaning then: it is drawn by what each could do alone.
+  // One pair's two ends, from ends(). Which photon is called the first has no
+  // meaning where they meet: it is drawn by what each could do alone.
   function drawMet(found, counters, source, random) {
     var left = random[0];
     var ids = null;

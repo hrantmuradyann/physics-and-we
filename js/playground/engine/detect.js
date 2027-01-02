@@ -1639,10 +1639,11 @@
     return seen.map(function (value, i) { return i === 0 ? value : value - seen[0]; });
   }
 
-  // Where both photons of a pair can reach one detector, nobody can tell
-  // which of them clicked it, and the two possibilities add as waves (doc
-  // §16; pairs.js ends). For that pairs.js needs each photon's ways to the
-  // detector and what every two of them have in common there:
+  // Different ways for a pair to end add as waves (doc §16; pairs.js ends):
+  // nobody can tell which of its photons clicked a detector that both reach, nor
+  // how long ago they were made when each had a short and a long way. For that
+  // pairs.js needs each photon's ways to the detector and what every two of
+  // them have in common there:
   // [{ source, ways: [{ photon, path }], shared }], path the group path (m),
   // shared[a][b][k][l] = ∫ E_a E_b* over the window for light sent polarized
   // along k (way a) and l (way b), 0 for h and 1 for v, per photon sent.
@@ -1651,7 +1652,7 @@
     photons.forEach(function (one) {
       (bySource[one.source] = bySource[one.source] || []).push(one);
     });
-    return Object.keys(bySource).filter(function (id) { return bySource[id].length === 2; }).map(function (id) {
+    return Object.keys(bySource).map(function (id) {
       var ways = [];
       bySource[id].forEach(function (photon) {
         var strongest = photon.hits.slice().sort(function (a, b) { return b.power - a.power; }).slice(0, MOST_WAYS);
