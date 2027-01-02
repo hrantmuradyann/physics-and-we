@@ -403,6 +403,73 @@ html.playground-open #site-footer {
   box-shadow: inset 0 0 0 1px var(--red);
 }
 
+/* The list of keys, beside the tools. */
+.playground-keys {
+  position: absolute;
+  top: 0.7rem;
+  right: 11.5rem;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 25rem;
+  max-width: calc(100% - 12.2rem);
+  max-height: calc(100% - 1.4rem);
+  overflow-y: auto;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--card-bg);
+  color: var(--text);
+  font-size: 0.84rem;
+}
+
+.playground-keys[hidden] {
+  display: none;
+}
+
+.playground-keys__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.playground-keys__title {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--heading);
+}
+
+.playground-keys__list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.playground-keys__row {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  gap: 0.8rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.playground-keys__key {
+  font: inherit;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.playground-keys__note {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+
+@media (max-width: 639px) {
+  .playground-tools__group--keys,
+  .playground-keys {
+    display: none;
+  }
+}
+
 /* The ruler (scene.js places both): its line, with a dot at each end, in
    navy edged in white, so it shows on steel and in the dark; its number in
    the middle. Clicks go through to the table. */

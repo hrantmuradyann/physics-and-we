@@ -294,7 +294,29 @@
               <span data-text="view.link"></span>
             </button>
           </div>
+          <div class="playground-tools__group playground-tools__group--keys">
+            <button class="playground-tool playground-new" type="button" data-playground-keys aria-expanded="false" aria-controls="playground-keys">
+              <span data-text="view.keys.title"></span>
+            </button>
+          </div>
         </div>
+
+        <!-- What the keyboard does: opened by its button, closed by ×, Esc
+             or the button. Not on a phone, which has no keyboard. -->
+        <section class="playground-keys" id="playground-keys" data-playground-keys-box aria-labelledby="playground-keys-title" hidden>
+          <div class="playground-keys__head">
+            <h2 class="playground-keys__title" id="playground-keys-title" data-text="view.keys.title"></h2>
+            <button class="playground-note__close" type="button" data-playground-keys-close>
+              <span aria-hidden="true">×</span><span class="playground-hidden" data-text="inspector.close"></span>
+            </button>
+          </div>
+          <ul class="playground-keys__list" data-list="view.keys.items">
+            <template>
+              <li class="playground-keys__row"><kbd class="playground-keys__key" data-text="keys"></kbd><span data-text="does"></span></li>
+            </template>
+          </ul>
+          <p class="playground-keys__note" data-text="view.keys.note"></p>
+        </section>
       </div>
 
     </div>

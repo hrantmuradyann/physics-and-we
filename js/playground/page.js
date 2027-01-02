@@ -840,6 +840,17 @@
   }
 
   // The link in a field, to copy by hand (null: put away).
+  // The list of what the keyboard does (the owner, 2027-01-02). Closed while
+  // the focus is in it, the focus goes back to its button.
+  function showKeys(current, open) {
+    var button = current.container.querySelector("[data-playground-keys]");
+    each(current.container, "[data-playground-keys-box]", function (box) {
+      if (!open && button && box.contains(document.activeElement)) button.focus({ preventScroll: true });
+      box.hidden = !open;
+    });
+    if (button) button.setAttribute("aria-expanded", String(open));
+  }
+
   function showLink(current, link) {
     each(current.container, "[data-playground-link-box]", function (box) { box.hidden = link === null; });
     each(current.container, "[data-playground-link-field]", function (field) {
@@ -3096,6 +3107,11 @@
         copyLink(current);
         return;
       }
+      if (closest(click.target, "[data-playground-keys], [data-playground-keys-close]")) {
+        var keysBox = current.container.querySelector("[data-playground-keys-box]");
+        showKeys(current, !!keysBox && keysBox.hidden);
+        return;
+      }
       if (closest(click.target, "[data-playground-link-close]")) {
         showLink(current, null);
         return;
@@ -3136,6 +3152,7 @@
       if (!shown) return;
       if (key.key === "Escape") {
         hideBeam(current);
+        showKeys(current, false);
         showLink(current, null);
         if (rulerOn) setRuler(current, false);
         stopAiming(current);

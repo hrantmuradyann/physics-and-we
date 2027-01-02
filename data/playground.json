@@ -71,6 +71,108 @@
       "hy": "Պահել նկարը",
       "en": "Save a picture"
     },
+    "keys": {
+      "title": {
+        "hy": "Ստեղնաշար",
+        "en": "Keyboard"
+      },
+      "items": [
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + C",
+            "en": "Ctrl / Cmd + C"
+          },
+          "does": {
+            "hy": "Պատճենել ընտրված մասը",
+            "en": "Copy the chosen part, with its settings"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + V",
+            "en": "Ctrl / Cmd + V"
+          },
+          "does": {
+            "hy": "Սեղանին դնել պատճենը",
+            "en": "Put the copy on the table"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + Z",
+            "en": "Ctrl / Cmd + Z"
+          },
+          "does": {
+            "hy": "Հետարկել",
+            "en": "Undo"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Ctrl / Cmd + Shift + Z",
+            "en": "Ctrl / Cmd + Shift + Z"
+          },
+          "does": {
+            "hy": "Վերադարձնել հետարկածը",
+            "en": "Redo"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Enter",
+            "en": "Enter"
+          },
+          "does": {
+            "hy": "Ընտրել հաջորդ մասը (Shift + Enter՝ նախորդը)",
+            "en": "Choose the next part (Shift + Enter: the one before)"
+          }
+        },
+        {
+          "keys": {
+            "hy": "← ↑ → ↓",
+            "en": "← ↑ → ↓"
+          },
+          "does": {
+            "hy": "Տեղափոխել մասը մեկ անցքով (Shift-ով՝ 1 մմ)",
+            "en": "Move the part by one hole (with Shift: 1 mm)"
+          }
+        },
+        {
+          "keys": {
+            "hy": "[  ]",
+            "en": "[  ]"
+          },
+          "does": {
+            "hy": "Պտտել մասը 5°-ով",
+            "en": "Turn the part by 5°"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Delete",
+            "en": "Delete"
+          },
+          "does": {
+            "hy": "Հանել մասը սեղանից",
+            "en": "Take the part off the table"
+          }
+        },
+        {
+          "keys": {
+            "hy": "Esc",
+            "en": "Esc"
+          },
+          "does": {
+            "hy": "Բաց թողնել մասը",
+            "en": "Let the part go"
+          }
+        }
+      ],
+      "note": {
+        "hy": "Enter-ը, սլաքները, [ ] և Delete ստեղները գործում են, երբ սեղմել ես սեղանի կամ նրա վրայի մասի վրա։",
+        "en": "Enter, the arrows, [ ] and Delete work once you have clicked the table or a part on it."
+      }
+    },
     "link": {
       "hy": "Պատճենել հղումը",
       "en": "Copy link"
